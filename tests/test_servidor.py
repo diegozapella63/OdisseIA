@@ -1049,9 +1049,9 @@ class TestAgora019(unittest.TestCase):
             t(8, "Em Dia", temp=1, ep=8, ultimo={"data": "2026-01-01", "temp": 1, "ep": 8, "nome": ""})]}
         r = json.loads(F.chamar("agora", {}, d, [], None, None, "2026-11-27T20:00:00")[0])
         self.assertEqual(r["linhas"], [
-            {"texto": "Sai Hoje", "detalhe": "sai hoje: T2 E4", "tom": "hoje"}, {"texto": "Jogo de Hoje", "detalhe": "sai hoje", "tom": "hoje"},
-            {"texto": "Andando", "detalhe": "2 episódios para ver"}, {"texto": "Uma Só", "detalhe": "1 episódio para ver"},
-            {"texto": "Semana Que Vem", "detalhe": "sai 01/12: T1 E1"}])
+            {"texto": "Sai Hoje", "detalhe": "sai hoje: T2 E4", "tom": "hoje", "tipo": "serie"}, {"texto": "Jogo de Hoje", "detalhe": "sai hoje", "tom": "hoje", "tipo": "jogo"},
+            {"texto": "Andando", "detalhe": "2 episódios para ver", "tipo": "serie"}, {"texto": "Uma Só", "detalhe": "1 episódio para ver", "tipo": "serie"},
+            {"texto": "Semana Que Vem", "detalhe": "sai 01/12: T1 E1", "tipo": "serie"}])
         self.assertEqual(r["total"], 5)
         self.assertFalse(F.POR_NOME["agora"]["grava"])
 

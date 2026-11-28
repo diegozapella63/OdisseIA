@@ -301,14 +301,14 @@ def texto_agora(d, hoje):
     for t in d["titulos"]:
         p = t.get("proximo") if t["tipo"] == "serie" else None
         if p and p.get("data") == h:
-            itens.append((0, h, {"texto": t["nome"], "detalhe": f"sai hoje: {R.ep_txt(p['temp'], p['ep'])}", "tom": "hoje"}))
+            itens.append((0, h, {"texto": t["nome"], "detalhe": f"sai hoje: {R.ep_txt(p['temp'], p['ep'])}", "tom": "hoje", "tipo": "serie"}))
         elif p and h < str(p.get("data")) <= ate:
-            itens.append((2, p["data"], {"texto": t["nome"], "detalhe": f"sai {R.data_br(p['data'])[:5]}: {R.ep_txt(p['temp'], p['ep'])}"}))
+            itens.append((2, p["data"], {"texto": t["nome"], "detalhe": f"sai {R.data_br(p['data'])[:5]}: {R.ep_txt(p['temp'], p['ep'])}", "tipo": "serie"}))
         if t["tipo"] == "jogo" and t["situacao"] == "quero" and t.get("data") == h:
-            itens.append((0, h, {"texto": t["nome"], "detalhe": "sai hoje", "tom": "hoje"}))
+            itens.append((0, h, {"texto": t["nome"], "detalhe": "sai hoje", "tom": "hoje", "tipo": "jogo"}))
         n = R.faltam(t) if R.em_andamento(t) else None
         if n:
-            itens.append((1, t.get("visto_em") or "", {"texto": t["nome"], "detalhe": f"{n} {'episódio' if n == 1 else 'episódios'} para ver"}))
+            itens.append((1, t.get("visto_em") or "", {"texto": t["nome"], "detalhe": f"{n} {'episódio' if n == 1 else 'episódios'} para ver", "tipo": "serie"}))
     itens.sort(key=lambda x: (x[0], x[1]))
     return json.dumps({"linhas": [x[2] for x in itens[:AGORA_MAX]], "total": len(itens)}, ensure_ascii=False)
 

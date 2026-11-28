@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.19.1
+
+- **No Agora do CorrerIA** (1.53.0 ou mais novo), cada linha do OdisseIA tem o ícone do que é: a série ou o jogo.
+
 ## 0.19.0
 
 - **No Agora do CorrerIA** (1.52.0 ou mais novo): o OdisseIA aparece em **Hoje nos apps**. Mostra os episódios e os jogos que saem hoje, as séries com episódio para ver e os episódios dos próximos 7 dias.
