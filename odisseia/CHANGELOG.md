@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.19.0
+
+- **No Agora do CorrerIA** (1.52.0 ou mais novo): o OdisseIA aparece em **Hoje nos apps**. Mostra os episódios e os jogos que saem hoje, as séries com episódio para ver e os episódios dos próximos 7 dias.
+
 ## 0.18.0
 
 - **Mais coisas da tela pela IA do CorrerIA** (no WhatsApp, no Claude, no Gemini e na Conversa daqui): ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê e os sensores), **atualizar** os dados de um título, **desfazer** um apagar feito pela conversa (volta como estava, com o episódio e quem viu) e **fazer um backup**. Ex.: "liga os livros", "atualiza a série X", "desfaz o que você apagou".

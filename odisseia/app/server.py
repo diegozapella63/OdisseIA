@@ -1119,7 +1119,8 @@ def usar_ferramenta(corpo):
             log(f"{corpo.get('cliente') or 'CorrerIA'}:", nome, "→", texto.split("\n")[0][:160])
         return {"texto": texto}
     args = corpo.get("argumentos") if isinstance(corpo.get("argumentos"), dict) else {}
-    de_fora = corpo.get("cliente") != "OdisseIA"  # 0.7.0: a Conversa daqui não conta como uso do CorrerIA
+    # 0.7.0: a Conversa daqui não conta como uso do CorrerIA; 0.19.0: nem o agora (o Agora do CorrerIA pede a cada minuto)
+    de_fora = corpo.get("cliente") != "OdisseIA" and nome != "agora"
     p = corpo.get("pessoa") if isinstance(corpo.get("pessoa"), dict) else {}
     ps = [{"id": x["id"], "nome": x["nome"]} for x in pessoas()]
     pid = str(p.get("id") or "") if str(p.get("id") or "").startswith("person.") else next(

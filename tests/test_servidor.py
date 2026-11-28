@@ -232,8 +232,10 @@ class TestCorrerIA(unittest.TestCase):
         self.assertEqual(oct(os.stat(arq).st_mode & 0o777), "0o600")
         self.assertEqual(self.ferr("GET", chave="errada")[0], 401)
         st, r = self.ferr("GET")
-        self.assertEqual([f["nome"] for f in r["ferramentas"]], ["resumo", "buscar", "ver", "lista_pronta", "adicionar", "adicionar_colecao", "sugerir", "marcar", "marcar_varios", "proximo_episodio", "categoria", "apagar_varios", "apagar", "opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup"])
+        self.assertEqual([f["nome"] for f in r["ferramentas"]], ["resumo", "agora", "buscar", "ver", "lista_pronta", "adicionar", "adicionar_colecao", "sugerir", "marcar", "marcar_varios", "proximo_episodio", "categoria", "apagar_varios", "apagar", "opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup"])
         self.assertEqual(self.usar("resumo")[1]["texto"], "A lista da casa está vazia.")
+        self.assertEqual(json.loads(self.usar("agora")[1]["texto"]), {"linhas": [], "total": 0})
+        self.assertEqual(S.CORRERIA.ultimo["nome"], "resumo", "0.19.0: o agora não conta como uso")
         self.assertIn("Falta a chave do TMDB", self.usar("adicionar", {"nome": "Mar de Estrelas"})[1]["erro"])
         pedir(self.base, "POST", "/api/tmdb", {"chave": apoio.CHAVE})
         st, r = self.usar("adicionar", {"nome": "mar de estrelas", "situacao": "quero"})
@@ -1025,6 +1027,33 @@ class TestNovidades018(unittest.TestCase):
         with mock.patch.object(S, "fazer_backup", side_effect=OSError("disco cheio")):
             with self.assertRaisesRegex(S.ferramentas.ErroFerramenta, "disco cheio"):
                 self.usa("fazer_backup")
+
+
+class TestAgora019(unittest.TestCase):
+    """0.19.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
+    uma centralzinha de infos"): o agora, para o Agora do CorrerIA."""
+
+    def test_o_que_sai_hoje_o_que_ver_e_os_proximos(self):
+        import ferramentas as F
+
+        def t(i, nome, tipo="serie", sit="quero", **k):
+            return dict({"id": f"t{i:08d}", "nome": nome, "original": nome, "ano": 2020, "tipo": tipo, "situacao": sit, "quem": [], "temp": 0, "ep": 0,
+                         "temporadas": [{"n": 1, "episodios": 8}, {"n": 2, "episodios": 8}], "generos": [], "onde": {}}, **k)
+        d = {"titulos": [
+            t(1, "Sai Hoje", temp=2, ep=3, ultimo={"data": "2026-11-20", "temp": 2, "ep": 3, "nome": ""}, proximo={"data": "2026-11-27", "temp": 2, "ep": 4, "nome": ""}),
+            t(2, "Andando", temp=1, ep=6, ultimo={"data": "2026-01-01", "temp": 1, "ep": 8, "nome": ""}),
+            t(3, "Uma Só", temp=1, ep=7, ultimo={"data": "2026-01-01", "temp": 1, "ep": 8, "nome": ""}),
+            t(4, "Semana Que Vem", proximo={"data": "2026-12-01", "temp": 1, "ep": 1, "nome": ""}),
+            t(5, "Longe", proximo={"data": "2027-01-01", "temp": 1, "ep": 1, "nome": ""}),
+            t(6, "Jogo de Hoje", tipo="jogo", data="2026-11-27"), t(7, "Jogo Jogado", tipo="jogo", sit="visto", data="2026-11-27"),
+            t(8, "Em Dia", temp=1, ep=8, ultimo={"data": "2026-01-01", "temp": 1, "ep": 8, "nome": ""})]}
+        r = json.loads(F.chamar("agora", {}, d, [], None, None, "2026-11-27T20:00:00")[0])
+        self.assertEqual(r["linhas"], [
+            {"texto": "Sai Hoje", "detalhe": "sai hoje: T2 E4", "tom": "hoje"}, {"texto": "Jogo de Hoje", "detalhe": "sai hoje", "tom": "hoje"},
+            {"texto": "Andando", "detalhe": "2 episódios para ver"}, {"texto": "Uma Só", "detalhe": "1 episódio para ver"},
+            {"texto": "Semana Que Vem", "detalhe": "sai 01/12: T1 E1"}])
+        self.assertEqual(r["total"], 5)
+        self.assertFalse(F.POR_NOME["agora"]["grava"])
 
 
 class TestSugerir(unittest.TestCase):

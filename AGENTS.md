@@ -181,3 +181,6 @@ A lista fica em `tools/iguais.py` e as regras, em **Arquivos iguais** e **Os app
 
 Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versão e se está publicado. Ele usa o app do Home
 Assistant no Android: pense no Voltar do celular, no teclado e na câmera.
+
+0.19.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire uma centralzinha de infos"; à pergunta do que entra: "Resumo de cada app"): a ferramenta de leitura `agora` (logo depois do `resumo`; `texto_agora` no ferramentas.py, `AGORA_MAX` 8): `{linhas: [{texto, detalhe?, tom?: hoje}], total}`, dos tipos ligados: o episódio (`proximo`) e o jogo em Quero jogar que saem hoje, as séries em andamento com episódio para ver (`R.em_andamento`, `R.faltam`) e os episódios dos próximos `AGORA_DIAS` 7. Não conta como uso (o `de_fora` do `usar_ferramenta`; o CorrerIA 1.52.0 pede a cada minuto). Testes: `TestAgora019` e o `test_ligar_e_usar` no `tests/test_servidor.py`.
+
