@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.21.0
+
+- Em **Mais › Categorias**, o **+** da barra de baixo cria uma categoria (o nome diz **Nova categoria**). Com mais de um tipo ligado e sem as categorias únicas, a janela pergunta o tipo.
+
 ## 0.20.0
 
 - **Configurações › Dados** no padrão dos outros apps: **Exportar** com o **Baixar ZIP**; **Criar backup** e **Ver backups** lado a lado; **Ver versões** sempre à vista. As listas abrem numa janela, com a data «28/11/2026 às 15:37» e o **Restaurar**. O Voltar do celular fecha a janela.

@@ -482,10 +482,14 @@
     }
     return h;
   }
+  const ICONE_TIPO = { serie: 'tv', filme: 'film', jogo: 'gamepad', livro: 'book-open' };
   function folhaCategoria(f) {
     const c = f.id ? (S.e.categorias[f.k] || []).find(x => x.id === f.id) : null, F = S.catf;
     const n = c ? S.e.titulos.filter(t => t.categoria === c.id).length : 0;
-    const corpo = `<div class="campo">${lbl('nota', 'Nome', 'cat-nome')}<textarea class="inp umalinha" rows="1" id="cat-nome" maxlength="40" placeholder="${unicas() ? 'Ex.: Favoritos' : EXEMPLO_CAT[f.k]}" enterkeyhint="done">${esc(F.nome)}</textarea></div>
+    // 0.21.0: pelo + da tela Categorias, com mais de um tipo (sem as categorias únicas), o tipo da categoria nova
+    const tipo = f.escolher ? `<div class="campo">${lbl('tag', 'Tipo')}<div class="escolhas">${['serie', 'filme', 'jogo', 'livro'].filter(k => ligados().includes(k))
+      .map(k => `<button class="escolha${F.k === k ? ' on' : ''}" data-a="cat-tipo" data-v="${k}">${ic(F.k === k ? 'check' : ICONE_TIPO[k], 'ic-s')}${NOMES[k]}</button>`).join('')}</div></div>` : '';
+    const corpo = tipo + `<div class="campo">${lbl('nota', 'Nome', 'cat-nome')}<textarea class="inp umalinha" rows="1" id="cat-nome" maxlength="40" placeholder="${unicas() ? 'Ex.: Favoritos' : EXEMPLO_CAT[F.k || f.k]}" enterkeyhint="done">${esc(F.nome)}</textarea></div>
       <div class="campo">${lbl('palette', 'Cor')}<div class="cores" role="radiogroup" aria-label="Cor da categoria">${PALETA.map(x => `<button class="tsw${x.id === F.cor ? ' on' : ''}" role="radio" aria-checked="${x.id === F.cor}" style="--a:${x.fill}" data-a="cat-cor" data-v="${x.id}">
         <svg viewBox="-5 -5 40 30" aria-hidden="true"><path class="sw-ring" d="${TAG}"/><path class="sw-gap" d="${TAG}"/><path class="sw-fill" d="${TAG + FURO}"/><path class="sw-check" d="m14.6 10.3 3.2 3.2 6.5-6.9"/></svg><span>${x.nome}</span></button>`).join('')}</div></div>`;
     const pe = c && S.conf === 'cat:' + c.id ? `<p class="conf">Apagar «${esc(c.nome)}»?${n ? ` ${n === 1 ? 'O título dela fica' : `Os ${n} títulos dela ficam`} sem categoria.` : ''}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="cat-apagar" data-id="${c.id}">${ic('trash', 'ic-s')}Apagar</button>`
@@ -856,7 +860,7 @@
   const NAV = [['agora', 'Agora', 'clock'], ['buscar', 'Buscar', 'search'], ['+', 'Adicionar', 'plus'], ['vistos', 'Concluídos', 'visto'], ['mais', 'Mais', 'mais']];
   const aba = () => (['config', 'sobre', 'categorias'].includes(S.tela) ? 'mais' : S.tela);
   function pintarNav() {
-    $('#nav').innerHTML = `<div class="in">${NAV.map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" aria-label="Adicionar"><span class="pill">${ic(i)}</span></button>`
+    $('#nav').innerHTML = `<div class="in">${NAV.map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" aria-label="${S.tela === 'categorias' ? 'Nova categoria' : 'Adicionar'}"><span class="pill">${ic(i)}</span></button>`
       : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`).join('')}</div>`;
     const ts = S.e.titulos, n = k => ts.filter(t => t.situacao === k).length;
     $('#lado').innerHTML = `<div class="side-brand">Odisse<span>IA</span></div><nav class="side-nav">${NAV.map(([k, nome, i]) => k === '+' ? `<button class="side-link add" data-a="adicionar">${ic(i)}Adicionar</button>`
@@ -1425,7 +1429,15 @@
     ir: el => ir(el.dataset.v),
     voltar: () => history.back(),
     // abre nas listas prontas, sem o foco no campo (o teclado não sobe por cima delas)
-    adicionar: () => { S.add = { q: '', tipo: '', res: null, erro: '', buscando: false, lista: guardada('odisseia-lista') || 'alta', listas: {} }; abrirFolha({ tipo: 'adicionar' }); },
+    // 0.21.0 (PADROES.md: "o Adicionar do meio sabe onde está"): em Mais › Categorias, uma categoria nova
+    adicionar: () => {
+      if (S.tela === 'categorias') {
+        const k = ['serie', 'filme', 'jogo', 'livro'].find(x => ligados().includes(x)) || ligados()[0];
+        S.catf = { nome: '', cor: corLivre(S.e.categorias[k] || []), k };
+        abrirFolha({ tipo: 'categoria', k, id: '', escolher: !unicas() && ligados().length > 1 });
+        return;
+      }
+      S.add = { q: '', tipo: '', res: null, erro: '', buscando: false, lista: guardada('odisseia-lista') || 'alta', listas: {} }; abrirFolha({ tipo: 'adicionar' }); },
     fechar: () => fecharFolha(),
     abrir: el => abrirFolha({ tipo: 'titulo', id: el.dataset.id }),
     'add-tipo': el => { S.add.tipo = el.dataset.v; if (S.add.q.trim().length >= 2) { S.add.res = null; buscarTMDB(); } render(); },
@@ -1616,11 +1628,12 @@
       abrirFolha({ tipo: 'categoria', k, id: c ? c.id : '' });
     },
     'cat-cor': el => { S.catf.cor = el.dataset.v; render(); },
+    'cat-tipo': el => { S.catf.k = el.dataset.v; render(); },
     'cat-salvar': async el => {
       const f = S.folha, nome = (S.catf.nome || '').trim();
       if (!nome) { toast('Escreva o nome da categoria.'); const c = $('#cat-nome'); if (c) c.focus(); return; }
       el.disabled = true;
-      if (await categorias(f.id ? { acao: 'editar', id: f.id, nome, cor: S.catf.cor } : { acao: 'nova', tipo: f.k, nome, cor: S.catf.cor })) { toast(f.id ? 'Categoria salva.' : 'Categoria criada.'); fecharFolha(); } else el.disabled = false;
+      if (await categorias(f.id ? { acao: 'editar', id: f.id, nome, cor: S.catf.cor } : { acao: 'nova', tipo: S.catf.k || f.k, nome, cor: S.catf.cor })) { toast(f.id ? 'Categoria salva.' : 'Categoria criada.'); fecharFolha(); } else el.disabled = false;
     },
     'cat-apagar': async el => { if (await categorias({ acao: 'apagar', id: el.dataset.id })) { toast('Categoria apagada.'); fecharFolha(); } },
     'chave-salvar': async el => {
