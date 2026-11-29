@@ -127,3 +127,5 @@ Em **Configurações › Dados**, nesta ordem:
 Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Onde assistir: dados da [JustWatch](https://www.justwatch.com/br). Os jogos: dados do [IGDB](https://www.igdb.com/). Os livros: dados da [Open Library](https://openlibrary.org).
 
 **Atalhos no computador**: o **F2** abre o Adicionar; o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla.
+
+**Abrir tudo e Fechar tudo**: à direita, embaixo do campo de busca das Configurações, um toque fecha todos os cartões abertos (**Fechar tudo**) ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um.

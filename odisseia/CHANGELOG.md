@@ -1,5 +1,13 @@
 # Mudanças
 
+## 0.24.0
+
+- No computador, o **Adicionar** fica no alto, à direita, depois do Conversar e do Falar (como no ResolvIA); a barra lateral fica só com as telas.
+- **Abrir tudo e Fechar tudo** nas Configurações: um toque fecha ou abre todos os cartões.
+- **Adicionar**, **Nova categoria**, **Adicionar na memória** e o **Adicionar** das perguntas prontas ficam em laranja, a cor de criar algo novo em todos os apps.
+- O **Verificar de novo** da IA fica no fim do cartão, do mesmo tamanho e alinhado com os outros botões.
+- Todo campo de busca tem o X no fim: aparece assim que você escreve e limpa num toque.
+
 ## 0.23.5
 
 - No computador, o F2 abre o Adicionar e o F4 toca no Salvar (o botão verde) da janela aberta; sem janela, o F4 toca no botão verde do cartão onde você está. Passando o mouse, o botão mostra a tecla.

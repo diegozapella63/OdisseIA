@@ -237,8 +237,12 @@
     const eu = S.e && pessoa(S.e.eu);
     return `<div class="mh-row"><p class="eyebrow"><span class="brand">${ICONE_APP}Odisse<span>IA</span></span>${eu ? `<span class="ola"><span class="sep"> · </span>olá, ${esc(eu.nome.split(' ')[0])}</span>` : ''}</p>
       ${iaOn() ? `<button class="chat-top" data-a="conversa" aria-label="Conversar com a IA" title="Conversar">${ic('chat')}<span class="top-lbl">Conversar</span></button>` : ''}
-      ${falaOn() ? `<button class="mic-top" data-a="falar-top" aria-label="Falar: adicionar títulos falando" title="Falar">${ic('mic')}<span class="top-lbl">Falar</span></button>` : ''}</div>`;
+      ${falaOn() ? `<button class="mic-top" data-a="falar-top" aria-label="Falar: adicionar títulos falando" title="Falar">${ic('mic')}<span class="top-lbl">Falar</span></button>` : ''}
+      ${/* 0.24.0 (o dono, no MemorIA: "No resolvia em tela grande o adicionar fica no lado direito… deixa do lado direito também"): no computador, o Adicionar no alto, à direita, em laranja */ ''}<button class="btn nova add-top" data-a="adicionar" aria-label="${S.tela === 'categorias' ? 'Nova categoria' : 'Adicionar'}">${ic('plus', 'ic-s')}Adicionar</button></div>`;
   }
+  // 0.24.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o botão do dobrartudo.js
+  // (o mesmo em todos os apps), à direita, embaixo da busca
+  const DOBRAR_TUDO = '<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" hidden></button></div>';
   const topo = (titulo, volta) => `<header class="cab-tela">${barraTopo()}${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1><span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>${titulo}</h1></header>`;
   const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="api/capa/${esc(t.capa)}" alt="" loading="lazy">` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
   const avs = ids => ids && ids.length && S.e.ajustes.quem ? `<span class="pessoas-mini">${ids.map(i => `<span class="av" title="${esc((pessoa(i) || {}).nome || i)}">${esc(inicial(i))}</span>`).join('')}</span>` : '';
@@ -349,7 +353,7 @@
     }
     if (!ts.length) {
       return h + card('vazia', 'film', 'A lista está vazia', `<p class="lead">Ponha o que a casa quer ver e o que já viu.</p>
-        <div class="acoes"><button class="btn pri" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button></div>`);
+        <div class="acoes"><button class="btn nova" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button></div>`);
     }
     const vendo = ordem(ts.filter(emAndamento));
     if (vendo.length) h += card('vendo', 'play', `Continuar vendo <span class="cont">${vendo.length}</span>`, lista(vendo, { mais1: true }), 'Continuar vendo');
@@ -474,7 +478,7 @@
       }).join('');
       return h + card('cat-todas', 'tag', `Todos os tipos <span class="cont">${cs.length}</span>`, `<div class="cats-lista">${linhas}
 </div>
-        ${cs.length ? '' : `<div class="nova-fim"><button class="btn out" data-a="cat-abrir" data-k="${k}">${ic('plus', 'ic-s')}Nova categoria</button></div>`}`, 'Categorias de todos os tipos');
+        ${cs.length ? '' : `<div class="nova-fim"><button class="btn nova" data-a="cat-abrir" data-k="${k}">${ic('plus', 'ic-s')}Nova categoria</button></div>`}`, 'Categorias de todos os tipos');
     }
     for (const [k, nome, icone] of [['serie', 'Séries', 'tv'], ['filme', 'Filmes', 'film'], ['jogo', 'Jogos', 'gamepad'], ['livro', 'Livros', 'book-open']].filter(([k]) => ligados().includes(k))) {
       const cs = S.e.categorias[k] || [];
@@ -485,7 +489,7 @@
       }).join('');
       h += card('cat-' + k, icone, `${nome} <span class="cont">${cs.length}</span>`, `<div class="cats-lista">${linhas}
 </div>
-        ${cs.length ? '' : `<div class="nova-fim"><button class="btn out" data-a="cat-abrir" data-k="${k}">${ic('plus', 'ic-s')}Nova categoria</button></div>`}`, 'Categorias de ' + nome);
+        ${cs.length ? '' : `<div class="nova-fim"><button class="btn nova" data-a="cat-abrir" data-k="${k}">${ic('plus', 'ic-s')}Nova categoria</button></div>`}`, 'Categorias de ' + nome);
     }
     return h;
   }
@@ -653,9 +657,9 @@
     if (semAcento(bq('config'))) {  // 0.23.0: procurando, os cartões de todas as abas
       const tudo = cardCorrerIA() + cardIA() + (S.e.ajustes.ia ? cardMemoria() + cardFalar() + cardUso() : '') + (l.some(ehTV) ? cardTMDB() : '')
         + (l.includes('jogo') ? cardIGDB() : '') + cardSensores() + abaDados() + abaAparencia() + abaOpcoes();
-      return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.') + tudo;
+      return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.') + DOBRAR_TUDO + tudo;
     }
-    return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.') + abas + corpo;
+    return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.') + DOBRAR_TUDO + abas + corpo;
   }
   const GITHUB = 'https://github.com/diegozapella63';
   const PRODUTOS = [
@@ -921,7 +925,7 @@
     $('#nav').innerHTML = `<div class="in">${NAV.map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" aria-label="${S.tela === 'categorias' ? 'Nova categoria' : 'Adicionar'}"><span class="pill">${ic(i)}</span></button>`
       : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`).join('')}</div>`;
     const ts = S.e.titulos, n = k => ts.filter(t => t.situacao === k).length;
-    $('#lado').innerHTML = `<div class="side-brand">${ICONE_APP}Odisse<span>IA</span></div><nav class="side-nav">${NAV.map(([k, nome, i]) => k === '+' ? `<button class="side-link add" data-a="adicionar">${ic(i)}Adicionar</button>`
+    $('#lado').innerHTML = `<div class="side-brand">${ICONE_APP}Odisse<span>IA</span></div><nav class="side-nav">${NAV.map(([k, nome, i]) => k === '+' ? ''
       : `<button class="side-link" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}${nome}</button>`).join('')}</nav>
       <div class="side-h">Na lista</div><nav class="side-nav">${Object.entries(SIT).map(([k, [nome, i]]) => `<button class="side-link" data-a="lado-sit" data-v="${k}">${ic(i)}${nome}<span class="side-num">${n(k)}</span></button>`).join('')}</nav>
       <div class="side-foot">OdisseIA v${esc(S.e.versao)}</div>`;
@@ -1208,7 +1212,7 @@
       const mais = perguntas().modelos.filter(q => !ed.lista.includes(q));
       return `<div class="perg-ed">${edCab('prontas', 'nota', `Perguntas prontas (${ed.lista.length})`, F.prontas)}
         ${F.prontas ? '' : `${ed.lista.map((q, i) => `<div class="perg-lin"><textarea class="perg-txt" data-ed-i="${i}" rows="1" maxlength="120" data-size="off" aria-label="Mudar “${esc(q)}”">${esc(q)}</textarea><button class="perg-x" data-a="perg-tirar" data-v="${i}" aria-label="Tirar “${esc(q)}”" title="Tirar">${ic('x', 'ic-s')}</button></div>`).join('')}
-        <div class="perg-nova"><textarea id="perg-nova" class="inp umalinha" rows="1" maxlength="120" placeholder="Nova pergunta" aria-label="Nova pergunta">${esc(ed.rascunho || '')}</textarea><button class="btn out" data-a="perg-add">${ic('plus', 'ic-s')}Adicionar</button></div>`}
+        <div class="perg-nova"><textarea id="perg-nova" class="inp umalinha" rows="1" maxlength="120" placeholder="Nova pergunta" aria-label="Nova pergunta">${esc(ed.rascunho || '')}</textarea><button class="btn nova" data-a="perg-add">${ic('plus', 'ic-s')}Adicionar</button></div>`}
         ${mais.length ? `${edCab('mais', 'sparkles', `Mais perguntas (${mais.length})`, F.mais)}
           ${F.mais ? '' : mais.map(q => `<button class="perg-lin perg-modelo" data-a="perg-por" data-v="${esc(q)}" aria-label="Pôr “${esc(q)}”"><span>${esc(q)}</span>${ic('plus', 'ic-s')}</button>`).join('')}` : ''}
         <div class="acoes dois"><button class="btn out" data-a="perg-padrao">${ic('refresh', 'ic-s')}Padrão</button><button class="btn pri" data-a="perg-pronto">${ic('check', 'ic-s')}Pronto</button></div></div>`;
@@ -1475,8 +1479,8 @@
         <div class="campo">${lbl('chat', 'Para conversar', 'ia-conversa')}<select id="ia-conversa" class="inp select" data-aj-sel="ia_conversa">${op('ia_conversa', 'Padrão do Home Assistant')}</select></div>
         <div class="campo">${lbl('image', 'Para ler fotos', 'ia-fotos')}<select id="ia-fotos" class="inp select" data-aj-sel="ia_fotos">${op('ia_fotos', 'Igual à de conversar', true)}</select></div>
         <div class="campo">${lbl('search', 'Para pesquisar na internet', 'ia-pesquisa')}<select id="ia-pesquisa" class="inp select" data-aj-sel="ia_pesquisa">${op('ia_pesquisa', 'Igual à de conversar')}</select></div>
-        <div class="acoes"><button class="btn out" data-a="ia-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button></div>
-        <p class="nota">Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.</p></div>`);
+        <p class="nota">Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.</p></div>
+      <div class="acoes"><button class="btn out" data-a="ia-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button></div>`);
   }
   function cardMemoria() {
     if (!S.mem && !S.memPedida) { S.memPedida = true; api.get('memoria-ia').then(r => { S.mem = r; render(); }).catch(() => { S.mem = { lista: [] }; render(); }); }
@@ -1484,7 +1488,7 @@
     const quando = x => { const t = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(x.em || ''); return [t ? `${t[3]}/${t[2]}/${t[1]} ${t[4]}:${t[5]}` : '', x.app, x.quem].filter(Boolean).join(' · '); };
     return card('memoria-ia', 'nota', 'Memória da IA', `<p class="lead">Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.</p>
       <div class="campo">${lbl('texto', 'O que lembrar', 'mem-texto')}<textarea id="mem-texto" class="inp umalinha" rows="1" maxlength="240" placeholder="A Ana não gosta de filme de terror"></textarea></div>
-      <div class="acoes"><button class="btn pri" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
+      <div class="acoes"><button class="btn nova" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
       ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
       ${!S.mem ? '<p class="lead mem-vazio">Carregando…</p>' : lista.length ? `<ul class="mem-lista">${lista.map(x => `<li><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
         <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" aria-label="Apagar">${ic('trash')}</button></li>`).join('')}</ul>` : ''}`);
@@ -1949,7 +1953,8 @@
   history.replaceState({ t: 'agora' }, '');
   carregar().catch(err => { $('#app').innerHTML = `<p class="boot">Não consegui abrir: ${esc(err.message)}</p>`; });
   // 0.23.0: o Tab preso na janela de cima e as setas nas escolhas, no computador (o teclas.js, o mesmo em todos os apps)
-  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .folha, #janela .sair-caixa', grupos: '.escolhas, .modo, .cores, .temas, [role=radiogroup], [role=group]', adicionar: '#lado [data-a="adicionar"], #nav [data-a="adicionar"]' });
+  if (window.dobrarTudo) window.dobrarTudo.observar(document); // 0.24.0: o Abrir tudo e o Fechar tudo
+  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .folha, #janela .sair-caixa', grupos: '.escolhas, .modo, .cores, .temas, [role=radiogroup], [role=group]', adicionar: '.add-top, #nav [data-a="adicionar"]' });
 })();
 
 // O teclado do celular: ao abrir uma janela, o campo recebe o foco enquanto ela ainda sobe, e o navegador rola as páginas

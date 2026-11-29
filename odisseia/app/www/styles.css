@@ -114,6 +114,9 @@ textarea.inp { resize: vertical; min-height: 96px; display: block; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: var(--altura); padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font); border: 1.5px solid var(--line-2); background: var(--card-2); color: var(--text); text-decoration: none; }
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
 .btn.pri { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
+/* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não temos em
+   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
+button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; color: #fff; font-weight: 600; }
 /* PADROES.md ("a cor só no que importa"): um botão cheio por cartão ou janela; os outros com contorno, o texto na cor do texto */
 .btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
 /* Apagar sempre em vermelho: o contorno e o texto, com a lixeira (também na confirmação, onde é o único vermelho) */
@@ -612,7 +615,9 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .sair-caixa .acoes.dois { grid-template-columns: 1fr 1fr !important; }
 /* o Conversar e o Falar do alto com o nome no computador; a Conversa na lateral direita */
 .top-lbl { display: none; }
+.mh-row > .add-top { display: none; }
 @media (min-width: 1000px) {
+  .mh-row > .add-top { display: inline-flex; flex: none; width: auto; height: 44px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 10px; font-size: 14px; }
   .mh-row > .chat-top, .mh-row > .mic-top { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; padding: 0 16px 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
   .mh-row > .chat-top .top-lbl, .mh-row > .mic-top .top-lbl { display: inline; }
   .folha.conversa { top: 0 !important; bottom: 0 !important; left: auto !important; right: 0 !important; width: 440px !important; max-width: 440px; height: auto !important; max-height: none !important; transform: none !important; margin: 0; border-radius: 0 !important; border-left: 1px solid var(--line); }
@@ -622,3 +627,18 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .folha:focus { outline: none; }
 .folha button:focus-visible, .folha [role="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+
+/* PADROES.md (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o Abrir tudo e o
+   Fechar tudo (o dobrartudo.js, o mesmo em todos os apps), na cor do app, sem caixa, à direita */
+.dobrar-linha { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
+.dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--accent-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dobrar-tudo[hidden] { display: none; }
+
+/* o Verificar de novo fora do quadro recuado (o dono: "Botões devem ter a mesma largura") */
+.sub-box + .acoes { margin-top: 12px; }
+
+/* O X no fim de toda busca (o dono: "Cadê o x no final das buscas… quando eu começo a digitar?"; o PADROES.md): o do próprio
+   campo, à vista com algo escrito, também com o teclado fechado; onde o app desenha o X dele, o do campo fica escondido */
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; flex: none; width: 36px; height: 36px; margin: -8px -10px -8px 4px; opacity: 1; pointer-events: auto; cursor: pointer; background: var(--muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; }
+.busca input::-webkit-search-cancel-button, .busca-rapida input::-webkit-search-cancel-button { display: none; }
