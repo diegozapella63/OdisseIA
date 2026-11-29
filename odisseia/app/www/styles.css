@@ -592,3 +592,32 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 
 /* PADROES.md, «Apagar sempre em vermelho»: o Apagar de uma frase da Memória da IA */
 .icbtn[data-a="mem-del"] { color: var(--danger); border: 1.5px solid color-mix(in srgb, var(--danger) 55%, transparent); }
+
+/* 0.23.0 (o PADROES.md): a busca rápida no alto (Configurações, Memória da IA) */
+.busca-rapida { position: relative; margin: 0 0 14px; }
+.busca-rapida .br-ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); display: grid; pointer-events: none; }
+.busca-rapida .inp { padding-left: 40px; padding-right: 44px; }
+.busca-rapida .busca-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.busca-rapida .busca-x[hidden] { display: none; }
+.card .busca-rapida { margin-top: 12px; }
+.bq-vazio { margin: 0 0 14px; }
+/* a Nova categoria no fim da lista (o modelo é a Nova lista do ResolvIA): um botão com contorno, na largura do cartão */
+.nova-fim { margin-top: 12px; }
+.nova-fim .btn { width: 100%; }
+/* «Salvar as mudanças?», por cima da janela */
+.sair-fundo { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .45); }
+.sair-caixa { width: 100%; max-width: 420px; box-sizing: border-box; background: var(--card); color: var(--text); border-radius: 22px; padding: 20px 18px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
+.sair-caixa h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; font-size: 20px; }
+.sair-caixa .acoes.dois { grid-template-columns: 1fr 1fr !important; }
+/* o Conversar e o Falar do alto com o nome no computador; a Conversa na lateral direita */
+.top-lbl { display: none; }
+@media (min-width: 1000px) {
+  .mh-row > .chat-top, .mh-row > .mic-top { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; padding: 0 16px 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+  .mh-row > .chat-top .top-lbl, .mh-row > .mic-top .top-lbl { display: inline; }
+  .folha.conversa { top: 0 !important; bottom: 0 !important; left: auto !important; right: 0 !important; width: 440px !important; max-width: 440px; height: auto !important; max-height: none !important; transform: none !important; margin: 0; border-radius: 0 !important; border-left: 1px solid var(--line); }
+  #janela:has(.folha.conversa) .veu { background: rgba(0, 0, 0, .12); }
+}
+/* o foco do teclado nas janelas */
+.folha:focus { outline: none; }
+.folha button:focus-visible, .folha [role="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+

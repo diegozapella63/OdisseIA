@@ -1,5 +1,13 @@
 # Mudanças
 
+## 0.23.0
+
+- **Busca rápida** no alto das Configurações: o que você escreve procura nos cartões de todas as abas. A Memória da IA também tem a busca, com mais de uma frase.
+- **Salvar as mudanças?**: mudou uma categoria ou o Alterar e tocou no X, no Cancelar, fora da janela ou no Voltar, o app pergunta se descarta ou salva.
+- **Nova categoria** no fim de cada lista, um botão com contorno, como nos outros apps.
+- No computador: o Conversar e o Falar com o nome ao lado do ícone, e a Conversa abre na lateral direita, da altura da tela.
+- No computador, com o teclado: o Tab fica dentro da janela aberta e para uma vez em cada campo de escolhas; as setas mudam a escolha. Os títulos que abrem e fecham saíram do Tab.
+
 ## 0.22.4
 
 - **Integrações** na ordem dos outros apps: CorrerIA, IA, Memória da IA, Falar, Uso da IA, depois o TMDB e o IGDB, e os Sensores no fim.

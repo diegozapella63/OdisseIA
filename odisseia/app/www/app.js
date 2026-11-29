@@ -228,7 +228,7 @@
   /* ---------- pedaços da tela */
   const fechadas = () => new Set(lerJSON('odisseia-fechadas', []));
   // toda seção (cartão) contrai e expande num toque no cabeçalho; o aparelho lembra as fechadas
-  const cab = (icone, titulo, chave, extra = '') => `<div class="rot" role="button" tabindex="0" data-dobra="${esc(chave || titulo)}" aria-expanded="${!fechadas().has(chave || titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
+  const cab = (icone, titulo, chave, extra = '') => `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(chave || titulo)}" aria-expanded="${!fechadas().has(chave || titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
   const card = (id, icone, titulo, corpo, chave) => `<section class="card${fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
   const lbl = (icone, titulo, para) => para ? `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>` : `<span class="lbl">${ic(icone, 'ic-s')}${titulo}</span>`;
   const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info' };
@@ -236,8 +236,8 @@
   function barraTopo() {
     const eu = S.e && pessoa(S.e.eu);
     return `<div class="mh-row"><p class="eyebrow"><span class="brand">${ICONE_APP}Odisse<span>IA</span></span>${eu ? `<span class="ola"><span class="sep"> · </span>olá, ${esc(eu.nome.split(' ')[0])}</span>` : ''}</p>
-      ${iaOn() ? `<button class="chat-top" data-a="conversa" aria-label="Conversar com a IA" title="Conversar">${ic('chat')}</button>` : ''}
-      ${falaOn() ? `<button class="mic-top" data-a="falar-top" aria-label="Falar: adicionar títulos falando" title="Falar">${ic('mic')}</button>` : ''}</div>`;
+      ${iaOn() ? `<button class="chat-top" data-a="conversa" aria-label="Conversar com a IA" title="Conversar">${ic('chat')}<span class="top-lbl">Conversar</span></button>` : ''}
+      ${falaOn() ? `<button class="mic-top" data-a="falar-top" aria-label="Falar: adicionar títulos falando" title="Falar">${ic('mic')}<span class="top-lbl">Falar</span></button>` : ''}</div>`;
   }
   const topo = (titulo, volta) => `<header class="cab-tela">${barraTopo()}${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1><span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>${titulo}</h1></header>`;
   const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="api/capa/${esc(t.capa)}" alt="" loading="lazy">` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
@@ -315,7 +315,7 @@
     const ag = guardada('odisseia-agrupar') || '', ul = l => `<ul class="titulos${modo === 'lista' ? ' curtas' : ''}">${l.map(t => linhaTit(t, o)).join('')}</ul>`;
     return barra + (ag ? grupos(ts, ag).map(g => {
       const k = ag + ':' + g.k, F = new Set(lerJSON('odisseia-grupos', [])), fechado = F.has(k);
-      return `<div class="grupo${fechado ? ' fechado' : ''}"><button class="grupo-h" data-a="grupo" data-v="${esc(k)}" aria-expanded="${!fechado}"><span class="grupo-ic${g.c ? ' cor' : ''}"${g.c ? ` style="${estiloCor(g.c.cor)}"` : ''}>${ic(ag === 'genero' ? 'texto' : 'tag', 'ic-s')}</span><b>${esc(g.nome)}</b><span class="cont">${plural(g.ts.length, 'título', 'títulos')}</span>${ic('chev', 'ic-s seta')}</button>${fechado ? '' : ul(g.ts)}</div>`;
+      return `<div class="grupo${fechado ? ' fechado' : ''}"><button class="grupo-h" tabindex="-1" data-a="grupo" data-v="${esc(k)}" aria-expanded="${!fechado}"><span class="grupo-ic${g.c ? ' cor' : ''}"${g.c ? ` style="${estiloCor(g.c.cor)}"` : ''}>${ic(ag === 'genero' ? 'texto' : 'tag', 'ic-s')}</span><b>${esc(g.nome)}</b><span class="cont">${plural(g.ts.length, 'título', 'títulos')}</span>${ic('chev', 'ic-s seta')}</button>${fechado ? '' : ul(g.ts)}</div>`;
     }).join('') : ul(ts))
       // 0.10.0 (o padrão da família): o Apagar ao lado do Alterar, com o Desfazer
       + (sel ? `<div class="selbar dois"><button class="btn perigo" data-a="sel-apagar"${n ? '' : ' disabled'}>${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="sel-alterar"${n ? '' : ' disabled'}>${ic('nota', 'ic-s')}${n ? 'Alterar ' + plural(n, 'título', 'títulos') : 'Alterar'}</button></div>` : '');
@@ -327,7 +327,7 @@
   function agruparBloco() {
     if (S.sel) return '';
     const ag = guardada('odisseia-agrupar') || '', agF = guardada('odisseia-agrupar-fechado') === '1';
-    return `<div class="agrupar${agF ? ' fechado' : ''}"><button class="agrupar-l" id="agrupar-l" data-a="agrupar-dobra" aria-expanded="${!agF}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${agF ? `<span class="agrupar-val">· ${(AG.find(([k]) => k === ag) || AG[2])[1]}</span>` : ''}${ic('chev', 'ic-s seta')}</button>
+    return `<div class="agrupar${agF ? ' fechado' : ''}"><button class="agrupar-l" id="agrupar-l" tabindex="-1" data-a="agrupar-dobra" aria-expanded="${!agF}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${agF ? `<span class="agrupar-val">· ${(AG.find(([k]) => k === ag) || AG[2])[1]}</span>` : ''}${ic('chev', 'ic-s seta')}</button>
       <div class="modo agrupar-seg" role="group" aria-labelledby="agrupar-l"${agF ? ' hidden' : ''}>${AG.map(([k, n, i]) => `<button class="${ag === k ? 'on' : ''}" data-a="agrupar" data-v="${k}" aria-pressed="${ag === k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div></div>`;
   }
   // 0.22.0 (o PADROES.md: o alto das telas): o ícone do app ao lado do nome (o mesmo desenho do ícone do add-on), na cor do app
@@ -421,7 +421,7 @@
     if (e.ajustes.quem && e.pessoas.length > 1) sel.push(caixa('f-quem', 'users', 'Quem', opt('', 'Todas as pessoas', b.quem) + e.pessoas.map(p => opt(p.id, p.nome.split(' ')[0], b.quem)).join('')));
     const ts = filtrados();
     let h = topo('Buscar') + `<section class="sbar"><label class="busca">${ic('search')}<input id="b-texto" type="search" placeholder="${oQue()}" value="${esc(b.texto)}" enterkeyhint="search" autocomplete="off">${b.texto ? `<button class="limpar" data-a="b-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
-      <button class="filtros-h" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosVal(sel)}</span>${ic('chev', 'ic-s seta')}</button>
+      <button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosVal(sel)}</span>${ic('chev', 'ic-s seta')}</button>
       <div class="sfiltros n${sel.length}"${aberto ? '' : ' hidden'}>${sel.join('')}</div>${ts.length ? agruparBloco() : ''}</section>`;
     const corpo = ts.length ? listaSel(ts, { mais1: true }) : `<p class="vazio">${e.titulos.length ? 'Nenhum título com esses filtros.' : 'A lista está vazia.'}</p>`;
     return h + card('resultado', 'list', `Títulos <span class="cont">${ts.length}</span>`, corpo, 'Títulos');
@@ -446,7 +446,7 @@
     // ao lado), e o Agrupar por logo embaixo
     const vf = guardada('odisseia-vistos-filtros') === 'fechado';
     const fNome = f === 'sem' ? 'Sem categoria' : f ? (cats.find(c => c.id === f) || {}).nome : 'Todas';
-    h += `<section class="sbar"><button class="filtros-h" id="vistos-filtros" data-a="vistos-filtros" aria-expanded="${!vf}">${ic('sliders', 'ic-s')}<span>Filtros${vf ? `<span class="filtros-val"> · ${esc(fNome)}</span>` : ''}</span>${ic('chev', 'ic-s seta')}</button>
+    h += `<section class="sbar"><button class="filtros-h" id="vistos-filtros" tabindex="-1" data-a="vistos-filtros" aria-expanded="${!vf}">${ic('sliders', 'ic-s')}<span>Filtros${vf ? `<span class="filtros-val"> · ${esc(fNome)}</span>` : ''}</span>${ic('chev', 'ic-s seta')}</button>
       <div class="chips filtro-cat" role="group" aria-label="Categoria"${vf ? ' hidden' : ''}>${chip('', 'Todas', ic('layers', 'ic-s'))}${cats.map(chipCat).join('')}${cats.length && semCat ? chip('sem', 'Sem categoria', ic('x', 'ic-s')) : ''}
       ${cats.length ? '' : `<button class="chip" data-a="ir-categorias">${ic('plus', 'ic-s')}Criar categorias</button>`}</div>${ts.length ? agruparBloco() : ''}</section>`;
     return h + card('vistos', icone, `${titulo} <span class="cont">${ts.length}</span>`, ts.length ? listaSel(ts) : '<p class="vazio">Nenhum com essa categoria.</p>', 'vistos-' + aba);
@@ -472,7 +472,8 @@
           <span class="linha-t"><b>${esc(c.nome)}</b><small>${n ? plural(n, 'título', 'títulos') : 'Nenhum título'}</small></span>${ic('chev', 'ic-s chev')}</button>`;
       }).join('');
       return h + card('cat-todas', 'tag', `Todos os tipos <span class="cont">${cs.length}</span>`, `<div class="cats-lista">${linhas}
-        <button class="linha cat-linha nova" data-a="cat-abrir" data-k="${k}"><span class="rot-ic">${ic('plus')}</span><span class="linha-t"><b>Nova categoria</b></span></button></div>`, 'Categorias de todos os tipos');
+</div>
+        <div class="nova-fim"><button class="btn out" data-a="cat-abrir" data-k="${k}">${ic('plus', 'ic-s')}Nova categoria</button></div>`, 'Categorias de todos os tipos');
     }
     for (const [k, nome, icone] of [['serie', 'Séries', 'tv'], ['filme', 'Filmes', 'film'], ['jogo', 'Jogos', 'gamepad'], ['livro', 'Livros', 'book-open']].filter(([k]) => ligados().includes(k))) {
       const cs = S.e.categorias[k] || [];
@@ -482,7 +483,8 @@
           <span class="linha-t"><b>${esc(c.nome)}</b><small>${n ? plural(n, 'título', 'títulos') : 'Nenhum título'}</small></span>${ic('chev', 'ic-s chev')}</button>`;
       }).join('');
       h += card('cat-' + k, icone, `${nome} <span class="cont">${cs.length}</span>`, `<div class="cats-lista">${linhas}
-        <button class="linha cat-linha nova" data-a="cat-abrir" data-k="${k}"><span class="rot-ic">${ic('plus')}</span><span class="linha-t"><b>Nova categoria</b></span></button></div>`, 'Categorias de ' + nome);
+</div>
+        <div class="nova-fim"><button class="btn out" data-a="cat-abrir" data-k="${k}">${ic('plus', 'ic-s')}Nova categoria</button></div>`, 'Categorias de ' + nome);
     }
     return h;
   }
@@ -620,6 +622,25 @@
       <button class="sw${a.cat_unicas ? ' on' : ''}" data-a="aj-cat" role="switch" aria-checked="${!!a.cat_unicas}" aria-label="Categorias únicas"></button></div>`) + card('quem-ve', 'users', 'Quem vê', `<div class="linha-sw"><div><b>${ic('users', 'ic-s')}Marcar quem vê</b><span>Cada título diz quem da casa está vendo ou já viu.</span></div>
       <button class="sw${a.quem ? ' on' : ''}" data-a="aj" data-k="quem" role="switch" aria-checked="${a.quem}" aria-label="Marcar quem vê"></button></div>`);
   }
+  /* 0.23.0 (o PADROES.md, «Busca rápida»; o dono: "busca rápida de uma config, vale para todos os apps"; "busca rápida de
+     memórias cadastradas"): o campo no alto, sempre à vista; filtra enquanto se escreve, sem acento nem maiúscula. Nas
+     Configurações, com algo escrito, os cartões de todas as abas, sem as abas */
+  const bq = k => (S.bq && S.bq[k]) || '';
+  const campoBusca = (k, ph, vazio) => `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('search', 'ic-s')}</span>
+      <input id="bq-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-bq-campo="${k}" placeholder="${ph}" aria-label="${ph}" value="${esc(bq(k))}">
+      <button type="button" class="busca-x" data-a="bq-limpar" data-v="${k}" aria-label="Limpar a busca"${bq(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>
+    <p class="lead bq-vazio" data-bq-vazio="${k}" hidden>${vazio}</p>`;
+  function aplicarBuscas() {
+    const vale = (k, els) => {
+      const q = semAcento(bq(k));
+      let algum = false;
+      els.forEach(x => { const v = !q || semAcento(x.textContent).includes(q); x.hidden = !v; if (v) algum = true; });
+      document.querySelectorAll(`[data-bq-vazio="${k}"]`).forEach(v => { v.hidden = !q || algum; });
+      document.querySelectorAll(`[data-a="bq-limpar"][data-v="${k}"]`).forEach(x => { x.hidden = !bq(k); });
+    };
+    if (document.getElementById('bq-config')) vale('config', document.querySelectorAll('#app > section.card'));
+    if (document.getElementById('bq-mem')) vale('mem', document.querySelectorAll('.mem-lista > li'));
+  }
   function telaConfig() {
     const abas = `<div class="abas" role="tablist">${ABAS.map(([k, n, i]) => `<button role="tab" aria-selected="${S.aba === k}" class="${S.aba === k ? 'on' : ''}" data-a="aba" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>`;
     const l = ligados();
@@ -628,7 +649,12 @@
       // próprias do app (o TMDB e o IGDB) › Sensores
       : cardCorrerIA() + cardIA() + (S.e.ajustes.ia ? cardMemoria() + cardFalar() + cardUso() : '')
         + (l.some(ehTV) ? cardTMDB() : '') + (l.includes('jogo') ? cardIGDB() : '') + cardSensores();
-    return topo('Configurações', 'Mais') + abas + corpo;
+    if (semAcento(bq('config'))) {  // 0.23.0: procurando, os cartões de todas as abas
+      const tudo = cardCorrerIA() + cardIA() + (S.e.ajustes.ia ? cardMemoria() + cardFalar() + cardUso() : '') + (l.some(ehTV) ? cardTMDB() : '')
+        + (l.includes('jogo') ? cardIGDB() : '') + cardSensores() + abaDados() + abaAparencia() + abaOpcoes();
+      return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.') + tudo;
+    }
+    return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.') + abas + corpo;
   }
   const GITHUB = 'https://github.com/diegozapella63';
   const PRODUTOS = [
@@ -837,11 +863,15 @@
     const corpoAntes = el.querySelector('.folha-corpo'), rolou = corpoAntes && corpoAntes.dataset.k === (f.tipo + (f.id || '')) ? corpoAntes.scrollTop : 0;
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : '';
     const sel = foco && document.activeElement.selectionStart;
+    const focoBt = !foco ? focoDe(el) : null;  // 0.23.0: um botão com o foco do teclado continua com ele
     // a mesma janela pintada de novo (um toque, a lista que chegou) não sobe outra vez
     const fixa = corpoAntes && corpoAntes.dataset.k === (f.tipo + (f.id || ''));
-    el.innerHTML = `<div class="veu" data-a="fechar"></div><div class="folha${j.alta ? ' alta' : ''}${j.conversa ? ' conversa' : ''}${fixa ? ' fixa' : ''}" role="dialog" aria-modal="true" aria-label="${esc(j.titulo)}">
+    el.innerHTML = `<div class="veu" data-a="fechar"></div><div class="folha${j.alta ? ' alta' : ''}${j.conversa ? ' conversa' : ''}${fixa ? ' fixa' : ''}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(j.titulo)}">
       <div class="folha-cab"><h2><span class="folha-ic">${ic(j.icone)}</span><span class="folha-tt">${esc(j.titulo)}</span></h2><button class="fechar" data-a="fechar" aria-label="Fechar">${ic('x')}</button></div>
-      <div class="folha-corpo" data-k="${f.tipo + (f.id || '')}">${j.corpo}</div>${j.pe ? `<div class="folha-pe">${j.pe}</div>` : ''}</div>`;
+      <div class="folha-corpo" data-k="${f.tipo + (f.id || '')}">${j.corpo}</div>${j.pe ? `<div class="folha-pe">${j.pe}</div>` : ''}</div>
+      ${S.sair && mudouFolha() ? `<div class="sair-fundo" data-a="sair-ficar"><div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t" data-a="sair-nada">
+        <h2 id="sair-t"><span class="folha-ic" aria-hidden="true">${ic('alert')}</span>Salvar as mudanças?</h2>
+        <div class="acoes dois"><button class="btn perigo" data-a="sair-descartar">${ic('trash', 'ic-s')}Descartar</button><button class="btn pri" data-a="sair-salvar">${ic('check', 'ic-s')}Salvar</button></div></div></div>` : ''}`;
     document.body.classList.add('com-folha');
     const corpo = el.querySelector('.folha-corpo');
     // 0.5.0 (o dono: "falta de opções de retrair, igual os outros apps"): cada campo da janela fecha e abre pelo título, com a
@@ -865,6 +895,22 @@
     if (rolou) corpo.scrollTop = rolou;
     if (j.conversa && S.ch.rolar) { corpo.scrollTop = corpo.scrollHeight; S.ch.rolar = false; }  // a mensagem nova à vista
     if (foco && $('#' + foco)) { const x = $('#' + foco); x.focus({ preventScroll: true }); try { if (sel != null) x.setSelectionRange(sel, sel); } catch (e) { /* sem seleção */ } }
+    else if (focoBt) voltarFoco(el, focoBt);
+    else if (S.focarFolha) { S.focarFolha = false; const fo = el.querySelector('.folha'); if (fo) fo.focus({ preventScroll: true }); }
+  }
+  /* 0.23.0 (o dono: "fui tentando usar tab… muda da tela atrás, focando nas opções da barra lateral"): o teclado de verdade;
+     o botão com o foco dentro da janela, para pôr de novo depois de desenhar */
+  const teclado = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const FOCO_SEL = 'a[href], button, input, select, textarea, [tabindex]';
+  function focoDe(caixa) {
+    const a = document.activeElement;
+    if (!a || a === document.body || !caixa.contains(a) || a.classList.contains('folha')) return null;
+    return { a: a.dataset && a.dataset.a, v: a.dataset && a.dataset.v, i: [...caixa.querySelectorAll(FOCO_SEL)].indexOf(a) };
+  }
+  function voltarFoco(caixa, f) {
+    const sel = f.a ? `[data-a="${CSS.escape(f.a)}"]${f.v != null ? `[data-v="${CSS.escape(f.v)}"]` : ''}` : '';
+    const el = (sel && caixa.querySelector(sel)) || (f.i >= 0 ? caixa.querySelectorAll(FOCO_SEL)[f.i] : null);
+    if (el && el !== document.activeElement) el.focus({ preventScroll: true });
   }
 
   /* ---------- a barra de baixo e a lateral (o padrão da família) */
@@ -891,6 +937,7 @@
     if (foco && $('#' + foco)) { const x = $('#' + foco); x.focus({ preventScroll: true }); try { if (sel != null) x.setSelectionRange(sel, sel); } catch (e) { /* sem seleção */ } }
     pintarNav();
     pintarJanela();
+    aplicarBuscas();
     ovSync();
   }
   /* 0.22.2 (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"): ouvindo na Conversa ou no
@@ -913,6 +960,7 @@
     S.folhas = [];
     S.conf = '';
     S.sel = null; // o Selecionar acaba ao sair da tela
+    S.bq = {};  // 0.23.0: a busca rápida é da tela de onde se saiu
     if (tela === 'config') { S.uso = null; S.usoPedido = false; S.memPedida = false; }  // o Uso e a Memória de agora
     if (!sem) history.pushState({ t: tela }, '');
     render();
@@ -928,16 +976,41 @@
     else if (S.folhas.length) { S.folhas[S.folhas.length - 1] = f; history.replaceState(est(S.folhas.length), ''); }
     else { S.folhas = [f]; history.pushState(est(1), ''); }
     S.folha = f;
+    if (f.orig === undefined) f.orig = fotoGuarda(f);  // 0.23.0: o que era, para perguntar antes de fechar sem salvar
+    S.sair = false;
+    if (!sobre && !S.folhas.slice(0, -1).length && teclado()) S.focarFolha = true;  // 0.23.0: no computador, o foco vai para a janela
     render();
   }
   function fecharFolha() {
+    if (S.folha) S.folha.orig = null;  // 0.23.0: fechar de propósito (salvou ou descartou) não pergunta de novo
+    S.sair = false;
     // o X da Conversa com as perguntas prontas abertas fecha as duas (a entrada delas e a da janela)
     const ov = history.state && history.state.ov ? 1 : 0; // a entrada do microfone sai junto
     if (history.state && history.state.painel && history.state.folha) { S.ch.rapidas = false; S.ch.editando = null; history.go(-2 - ov); }
     else if (history.state && history.state.folha) history.go(-1 - ov);
     else { S.folhas = []; S.folha = null; render(); }
   }
+  /* 0.23.0 (o PADROES.md, «Mudanças sem salvar»; o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se
+     quero mesmo descartar sem salvar ou salvar as alterações"): a janela com Salvar (a categoria, o Alterar) guarda o que era
+     ao abrir; mudou, o X, o Cancelar, o fundo, o Esc e o Voltar perguntam «Salvar as mudanças?», sem entrada no histórico.
+     No Voltar, o app volta para a entrada da janela com o history.forward() (PULA_POP); o Voltar de novo só fecha a pergunta. */
+  let PULA_POP = 0;
+  const fotoGuarda = f => !f ? null : f.tipo === 'categoria' ? JSON.stringify(S.catf || {}) : f.tipo === 'lote' ? JSON.stringify(S.lote || {}) : null;
+  const mudouFolha = () => !!(S.folha && S.folha.orig != null && fotoGuarda(S.folha) !== S.folha.orig);
+  function guardaFechar() {
+    if (mudouFolha()) { S.sair = true; render(); return; }
+    fecharFolha();
+  }
   window.addEventListener('popstate', ev => {
+    if (PULA_POP) { PULA_POP--; return; }
+    if (S.folha && mudouFolha() && ((ev.state && ev.state.folha) || 0) < S.folhas.length && !(window.__selectSheet && window.__selectSheet.isOpen())) {
+      S.sair = !S.sair;
+      PULA_POP++;
+      history.forward();
+      render();
+      return;
+    }
+    S.sair = false;
     const st = ev.state || { t: 'agora' };
     if (window.__selectSheet && window.__selectSheet.isOpen()) return;
     // 0.22.1 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
@@ -1411,6 +1484,7 @@
     return card('memoria-ia', 'nota', 'Memória da IA', `<p class="lead">Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.</p>
       <div class="campo">${lbl('texto', 'O que lembrar', 'mem-texto')}<textarea id="mem-texto" class="inp umalinha" rows="1" maxlength="240" placeholder="A Ana não gosta de filme de terror"></textarea></div>
       <div class="acoes"><button class="btn pri" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
+      ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
       ${!S.mem ? '<p class="lead mem-vazio">Carregando…</p>' : lista.length ? `<ul class="mem-lista">${lista.map(x => `<li><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
         <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" aria-label="Apagar">${ic('trash')}</button></li>`).join('')}</ul>` : ''}`);
   }
@@ -1525,7 +1599,12 @@
         return;
       }
       abrirAdicionar(); },
-    fechar: () => fecharFolha(),
+    fechar: () => guardaFechar(),
+    'bq-limpar': el => { S.bq = Object.assign({}, S.bq, { [el.dataset.v]: '' }); render(); const i = $('#bq-' + el.dataset.v); if (i) i.focus(); },
+    'sair-ficar': () => { S.sair = false; render(); },
+    'sair-nada': () => {},
+    'sair-descartar': () => { S.sair = false; fecharFolha(); },
+    'sair-salvar': () => { S.sair = false; const b = $(`#janela [data-a="${S.folha && S.folha.tipo === 'lote' ? 'lote-aplicar' : 'cat-salvar'}"]`); if (b) ACOES[b.dataset.a](b); else render(); },
     abrir: el => abrirFolha({ tipo: 'titulo', id: el.dataset.id }),
     'add-tipo': el => { S.add.tipo = el.dataset.v; if (S.add.q.trim().length >= 2) { S.add.res = null; buscarTMDB(); } render(); },
     'add-lista': el => { S.add.lista = el.dataset.v; guardar('odisseia-lista', S.add.lista); render(); },
@@ -1789,7 +1868,7 @@
   });
   document.addEventListener('keydown', ev => {
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('[data-dobra]')) { ev.preventDefault(); ev.target.click(); }
-    if (ev.key === 'Escape' && S.folha && !(window.__selectSheet && window.__selectSheet.isOpen())) fecharFolha();
+    if (ev.key === 'Escape' && S.folha && !(window.__selectSheet && window.__selectSheet.isOpen())) { if (S.sair) { S.sair = false; render(); } else guardaFechar(); }
     // a Conversa: com teclado de verdade, o Enter envia; no celular, é uma linha nova (o botão envia), como nos outros apps
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'conv-texto' && !noCelular() && !ev.isComposing) { ev.preventDefault(); enviarConversa(); }
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'mem-texto') { ev.preventDefault(); ACOES['mem-add'](); }
@@ -1803,6 +1882,12 @@
   });
   document.addEventListener('input', ev => {
     const id = ev.target.id;
+    if (ev.target.dataset && ev.target.dataset.bqCampo) {  // 0.23.0: a busca rápida
+      const k = ev.target.dataset.bqCampo, antes = !!semAcento(bq(k));
+      S.bq = Object.assign({}, S.bq, { [k]: ev.target.value });
+      if (k === 'config' && antes !== !!semAcento(ev.target.value)) render(); else aplicarBuscas();
+      return;
+    }
     if (id === 'b-texto') { S.busca.texto = ev.target.value; render(); }
     if (id === 'add-q') { S.add.q = ev.target.value; buscarTMDB(); }
     if (id === 'cat-nome' && S.catf) S.catf.nome = ev.target.value;
@@ -1862,6 +1947,8 @@
 
   history.replaceState({ t: 'agora' }, '');
   carregar().catch(err => { $('#app').innerHTML = `<p class="boot">Não consegui abrir: ${esc(err.message)}</p>`; });
+  // 0.23.0: o Tab preso na janela de cima e as setas nas escolhas, no computador (o teclas.js, o mesmo em todos os apps)
+  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .folha, #janela .sair-caixa', grupos: '.escolhas, .modo, .cores, .temas, [role=radiogroup], [role=group]' });
 })();
 
 // O teclado do celular: ao abrir uma janela, o campo recebe o foco enquanto ela ainda sobe, e o navegador rola as páginas
