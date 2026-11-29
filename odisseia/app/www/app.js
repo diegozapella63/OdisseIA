@@ -887,6 +887,18 @@
     if (foco && $('#' + foco)) { const x = $('#' + foco); x.focus({ preventScroll: true }); try { if (sel != null) x.setSelectionRange(sel, sel); } catch (e) { /* sem seleção */ } }
     pintarNav();
     pintarJanela();
+    ovSync();
+  }
+  /* 0.22.2 (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"): ouvindo na Conversa ou no
+     Adicionar, o microfone ganha uma entrada no histórico quando começa (no toque); o Voltar que a tira só para o microfone.
+     Pôr a entrada depois do Voltar não serve: o Chrome pula a entrada posta sem um toque, e o Voltar seguinte sairia do app. */
+  let OV_VOLTA = false;
+  const ovQuer = () => !!(S.folha && ((S.folha.tipo === 'conversa' && S.ch.fala) || (S.folha.tipo === 'adicionar' && S.add && S.add.fala)));
+  function ovSync() {
+    if (!S.folha || COD.aberto) return;
+    const st = history.state || {}, quer = ovQuer();
+    if (quer && !st.ov && st.folha === S.folhas.length) { try { history.pushState({ ...st, ov: 1 }, ''); } catch (e) { /* sem histórico */ } }
+    else if (!quer && st.ov && !OV_VOLTA) { OV_VOLTA = true; history.back(); }
   }
 
   /* ---------- o histórico (o Voltar do celular fecha a janela ou volta à tela de antes) */
@@ -916,19 +928,19 @@
   }
   function fecharFolha() {
     // o X da Conversa com as perguntas prontas abertas fecha as duas (a entrada delas e a da janela)
-    if (history.state && history.state.painel && history.state.folha) { S.ch.rapidas = false; S.ch.editando = null; history.go(-2); }
-    else if (history.state && history.state.folha) history.back();
+    const ov = history.state && history.state.ov ? 1 : 0; // a entrada do microfone sai junto
+    if (history.state && history.state.painel && history.state.folha) { S.ch.rapidas = false; S.ch.editando = null; history.go(-2 - ov); }
+    else if (history.state && history.state.folha) history.go(-1 - ov);
     else { S.folhas = []; S.folha = null; render(); }
   }
   window.addEventListener('popstate', ev => {
     const st = ev.state || { t: 'agora' };
     if (window.__selectSheet && window.__selectSheet.isOpen()) return;
     // 0.22.1 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
-    // gravar"): ouvindo na Conversa ou no Adicionar, o Voltar só para o microfone; a janela fica, com a entrada dela
-    const tipo = S.folha && S.folha.tipo;
-    if ((st.folha || 0) < S.folhas.length && ((tipo === 'conversa' && S.ch.fala) || (tipo === 'adicionar' && S.add && S.add.fala))) {
-      if (tipo === 'conversa') pararFala(); else pararFalaAdd();
-      history.pushState(Object.assign({ t: S.tela, folha: S.folhas.length }, S.sel ? { sel: 1 } : {}, S.ch.rapidas || S.ch.editando ? { painel: 1 } : {}), '');
+    // gravar"): saiu a entrada do microfone (ovSync): só para de ouvir, e a janela fica
+    if (OV_VOLTA) { OV_VOLTA = false; return; }
+    if (!st.ov && (st.folha || 0) === S.folhas.length && ovQuer()) {
+      if (S.folha.tipo === 'conversa') pararFala(); else pararFalaAdd();
       render();
       return;
     }

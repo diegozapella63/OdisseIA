@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.22.2
+
+- O **Voltar** do celular ouvindo (no Falar ou na Conversa) não sai mais do app no segundo toque: o primeiro para de ouvir, e o segundo fecha a janela.
+- Na Memória da IA, o botão de apagar uma frase ficou vermelho.
+
 ## 0.22.1
 
 - Ouvindo no **Adicionar** ou na Conversa, o **Voltar** do celular só para de ouvir: a janela continua aberta.
