@@ -923,6 +923,15 @@
   window.addEventListener('popstate', ev => {
     const st = ev.state || { t: 'agora' };
     if (window.__selectSheet && window.__selectSheet.isOpen()) return;
+    // 0.22.1 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
+    // gravar"): ouvindo na Conversa ou no Adicionar, o Voltar só para o microfone; a janela fica, com a entrada dela
+    const tipo = S.folha && S.folha.tipo;
+    if ((st.folha || 0) < S.folhas.length && ((tipo === 'conversa' && S.ch.fala) || (tipo === 'adicionar' && S.add && S.add.fala))) {
+      if (tipo === 'conversa') pararFala(); else pararFalaAdd();
+      history.pushState(Object.assign({ t: S.tela, folha: S.folhas.length }, S.sel ? { sel: 1 } : {}, S.ch.rapidas || S.ch.editando ? { painel: 1 } : {}), '');
+      render();
+      return;
+    }
     S.folhas = S.folhas.slice(0, st.folha || 0);
     S.folha = S.folhas[S.folhas.length - 1] || null;
     if (S.ch.fala && !(S.folha && S.folha.tipo === 'conversa')) pararFala();  // o Voltar fechou a Conversa: o microfone para
@@ -1846,6 +1855,42 @@
 (function (win) {
   if (!win || win.__tecladoCalmo) return;
   win.__tecladoCalmo = true;
+  // Nada abre o teclado sozinho (o dono: "tira de todos os apps essa merda de recurso de abrir automático o teclado"):
+  // no celular, o foco num campo de texto só vem do toque da pessoa nele. O foco que o app põe (ao abrir uma janela, a
+  // Conversa, um formulário) só vale se a pessoa já estava escrevendo: um campo com o foco agora ou há menos de 1 s.
+  const fino = win.matchMedia && win.matchMedia("(hover: none) and (pointer: coarse)");
+  const P = win.HTMLElement && win.HTMLElement.prototype;
+  if (fino && fino.matches && P && P.focus) {
+    let escrevendo = null, saiu = 0, toque = null, toqueEm = 0;
+    const texto = (t) => {
+      if (!t || !t.tagName || t.disabled || t.readOnly) return false;
+      if (t.isContentEditable || t.tagName === "TEXTAREA") return true;
+      return t.tagName === "INPUT" && /^(text|search|email|number|tel|url|password|)$/.test((t.getAttribute("type") || "").toLowerCase());
+    };
+    const alvo = (e) => (e.composedPath && e.composedPath()[0]) || e.target;
+    const pode = () => !!escrevendo || Date.now() - saiu < 1000;
+    // o toque foi no campo, no rótulo dele ou numa área de escrever (data-escrever: a folha do MemorIA, que põe o cursor ali)
+    const tocou = (t) => {
+      if (!toque || Date.now() - toqueEm > 1500) return false;
+      if (toque === t || (t.contains && t.contains(toque))) return true;
+      const r = toque.closest && toque.closest("label");
+      return !!(r && (r.contains(t) || (r.htmlFor && r.htmlFor === t.id))) || !!(toque.closest && toque.closest("[data-escrever]"));
+    };
+    win.addEventListener("pointerdown", (e) => { toque = alvo(e); toqueEm = Date.now(); }, true);
+    win.addEventListener("focusin", (e) => {
+      const t = alvo(e);
+      if (!texto(t)) { escrevendo = null; return; }
+      // o foco que o navegador põe sozinho (a primeira caixa de uma janela que abre) também sai
+      if (!pode() && !tocou(t)) { t.blur(); return; }
+      escrevendo = t;
+    }, true);
+    win.addEventListener("focusout", (e) => { if (texto(alvo(e))) { escrevendo = null; saiu = Date.now(); } }, true);
+    const focar = P.focus;
+    P.focus = function () {
+      if (texto(this) && !pode() && !tocou(this)) return;
+      return focar.apply(this, arguments);
+    };
+  }
   const voltar = () => {
     for (const w of [win.parent, win.top]) {
       try {

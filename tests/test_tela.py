@@ -724,6 +724,16 @@ class TestTela(unittest.TestCase):
         pg.wait_for_selector(".folha .add-fala")
         pg.click(".folha [data-a=add-falar-x]")
         pg.wait_for_function("!document.querySelector('.folha .add-fala') && !document.querySelector('#add-q').disabled")
+        # 0.22.1 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar")
+        pg.go_back()
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#app .mic-top")
+        pg.wait_for_selector(".folha .add-fala >> text=Ouvindo")
+        pg.go_back()
+        pg.wait_for_function("!document.querySelector('.folha .add-fala')")
+        self.assertEqual((pg.locator(".folha").count(), pg.inner_text(".folha .folha-tt")), (1, "Adicionar"), "o Voltar só para o microfone; o Adicionar fica")
+        pg.go_back()
+        pg.wait_for_selector(".folha", state="detached")
         self.assertEqual(self.erros, [])
 
     def test_a_ia_conversa_falar_e_integracoes(self):

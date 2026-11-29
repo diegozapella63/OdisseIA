@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.22.1
+
+- Ouvindo no **Adicionar** ou na Conversa, o **Voltar** do celular só para de ouvir: a janela continua aberta.
+- O teclado só abre quando você toca num campo. Abrir uma janela, a Conversa ou um formulário não abre mais o teclado sozinho.
+
 ## 0.22.0
 
 - O microfone no alto das telas agora adiciona falando: ele abre o **Adicionar** já ouvindo. Fale o nome do filme, da série, do jogo ou do livro e toque em ✓. O nome vai para a busca. A **Conversa** continua no botão ao lado.
