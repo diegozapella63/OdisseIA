@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.27.0
+
+- No **Buscar** e no **Concluídos**, o **Filtros** e o **Agrupar por** ficam num cartão, com a borda e os cantos dos outros cartões. Abertos, as caixas e as escolhas ficam dentro dele.
+- O **Adicionar** abre no tipo da tela: o Tipo escolhido nos Filtros do Buscar ou a aba do Concluídos (Filmes, Séries, Jogos ou Livros). Dá para trocar ali mesmo.
+
 ## 0.26.1
 
 - No computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova também com o app aberto pela barra lateral do Home Assistant. Antes, ali, nada acontecia.

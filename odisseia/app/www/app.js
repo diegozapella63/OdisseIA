@@ -326,7 +326,9 @@
   }
   // 0.11.0 (o dono: "deixa tudo bem bonito nesse padrão", o dos Consumíveis do InventarIA): o título fecha o bloco (fechado,
   // o escolhido ao lado), as escolhas numa barra só, do mesmo tamanho, e cada grupo com o ícone, o nome, quantos e a seta.
-  // 0.12.0 (PADROES.md, "O alto das listas"): fora do cartão, logo embaixo do Filtros; o Nenhum por último
+  // 0.12.0 (PADROES.md, "O alto das listas"): fora do cartão da lista, logo embaixo do Filtros; o Nenhum por último
+  // 0.27.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"): o
+  // Filtros e o Agrupar por, com o que eles mostram abertos, num cartão só (`.alto-card`), embaixo da busca
   const AG = [['categoria', 'Categoria', 'tag'], ['genero', 'Gênero', 'texto'], ['', 'Nenhum', 'list']];
   function agruparBloco() {
     if (S.sel) return '';
@@ -425,8 +427,8 @@
     if (e.ajustes.quem && e.pessoas.length > 1) sel.push(caixa('f-quem', 'users', 'Quem', opt('', 'Todas as pessoas', b.quem) + e.pessoas.map(p => opt(p.id, p.nome.split(' ')[0], b.quem)).join('')));
     const ts = filtrados();
     let h = topo('Buscar') + `<section class="sbar"><label class="busca">${ic('search')}<input id="b-texto" type="search" placeholder="${oQue()}" value="${esc(b.texto)}" enterkeyhint="search" autocomplete="off">${b.texto ? `<button class="limpar" data-a="b-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
-      <button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosVal(sel)}</span>${ic('chev', 'ic-s seta')}</button>
-      <div class="sfiltros n${sel.length}"${aberto ? '' : ' hidden'}>${sel.join('')}</div>${ts.length ? agruparBloco() : ''}</section>`;
+      <div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosVal(sel)}</span>${ic('chev', 'ic-s seta')}</button>
+      <div class="sfiltros n${sel.length}"${aberto ? '' : ' hidden'}>${sel.join('')}</div>${ts.length ? agruparBloco() : ''}</div></section>`;
     const corpo = ts.length ? listaSel(ts, { mais1: true }) : `<p class="vazio">${e.titulos.length ? 'Nenhum título com esses filtros.' : 'A lista está vazia.'}</p>`;
     return h + card('resultado', 'list', `Títulos <span class="cont">${ts.length}</span>`, corpo, 'Títulos');
   }
@@ -450,16 +452,22 @@
     // ao lado), e o Agrupar por logo embaixo
     const vf = guardada('odisseia-vistos-filtros') === 'fechado';
     const fNome = f === 'sem' ? 'Sem categoria' : f ? (cats.find(c => c.id === f) || {}).nome : 'Todas';
-    h += `<section class="sbar"><button class="filtros-h" id="vistos-filtros" tabindex="-1" data-a="vistos-filtros" aria-expanded="${!vf}">${ic('sliders', 'ic-s')}<span>Filtros${vf ? `<span class="filtros-val"> · ${esc(fNome)}</span>` : ''}</span>${ic('chev', 'ic-s seta')}</button>
+    h += `<section class="sbar"><div class="alto-card"><button class="filtros-h" id="vistos-filtros" tabindex="-1" data-a="vistos-filtros" aria-expanded="${!vf}">${ic('sliders', 'ic-s')}<span>Filtros${vf ? `<span class="filtros-val"> · ${esc(fNome)}</span>` : ''}</span>${ic('chev', 'ic-s seta')}</button>
       <div class="chips filtro-cat" role="group" aria-label="Categoria"${vf ? ' hidden' : ''}>${chip('', 'Todas', ic('layers', 'ic-s'))}${cats.map(chipCat).join('')}${cats.length && semCat ? chip('sem', 'Sem categoria', ic('x', 'ic-s')) : ''}
-      ${cats.length ? '' : `<button class="chip" data-a="ir-categorias">${ic('plus', 'ic-s')}Criar categorias</button>`}</div>${ts.length ? agruparBloco() : ''}</section>`;
+      ${cats.length ? '' : `<button class="chip" data-a="ir-categorias">${ic('plus', 'ic-s')}Criar categorias</button>`}</div>${ts.length ? agruparBloco() : ''}</div></section>`;
     return h + card('vistos', icone, `${titulo} <span class="cont">${ts.length}</span>`, ts.length ? listaSel(ts) : '<p class="vazio">Nenhum com essa categoria.</p>', 'vistos-' + aba);
   }
 
   /* ---------- Mais, Configurações e Sobre */
+  // 0.27.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em todos os
+  // apps"): no computador, com a barra lateral à vista (`comLado`, o mesmo 1000 px do styles.css), o Mais deixa de fora a linha
+  // cuja tela já está na barra (`telasDoLado`); no celular, tudo. Hoje a barra tem Agora, Buscar, Concluídos e Mais (e as
+  // situações, que abrem o Buscar): nenhuma linha do Mais se repete, e Categorias, Configurações e Sobre ficam.
+  const MAIS = [['categorias', 'ir-categorias', 'tag', 'Categorias', 'As categorias de cada tipo.'], ['config', 'ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.'], ['sobre', 'sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.']];
   function telaMais() {
-    const linha = (a, icone, titulo, txt) => `<button class="linha" data-a="${a}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
-    return topo('Mais') + `<section class="card linha-card">${linha('ir-categorias', 'tag', 'Categorias', 'As categorias de cada tipo.')}${linha('ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.')}${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
+    const linha = ([k, a, icone, titulo, txt]) => `<button class="linha" data-a="${a}" data-tela="${k}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
+    const lado = comLado() ? telasDoLado() : new Set();
+    return topo('Mais') + `<section class="card linha-card">${MAIS.filter(([k]) => !lado.has(k)).map(linha).join('')}</section>
       <p class="mais-ver"><b>Odisse<span class="ia">IA</span></b><small>v${esc(S.e.versao)} · Filmes, séries e jogos: o que ver, jogar e onde.</small></p>`;  // 0.23.2 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
   // 0.3.0 (o dono: "tirar a opção de nota e colocar um campo de categoria... vou poder definir categorias para filme, outra
@@ -925,6 +933,10 @@
   /* ---------- a barra de baixo e a lateral (o padrão da família) */
   const NAV = [['agora', 'Agora', 'clock'], ['buscar', 'Buscar', 'search'], ['+', 'Adicionar', 'plus'], ['vistos', 'Concluídos', 'visto'], ['mais', 'Mais', 'mais']];
   const aba = () => (['config', 'sobre', 'categorias'].includes(S.tela) ? 'mais' : S.tela);
+  // a barra lateral à vista: o mesmo @media do styles.css (#lado); as telas que ela lista (as situações abrem o Buscar)
+  const LADO_MQ = '(min-width: 1000px)';
+  const comLado = () => { try { return matchMedia(LADO_MQ).matches; } catch (e) { return false; } };
+  const telasDoLado = () => new Set(NAV.map(([k]) => k).filter(k => k !== '+'));
   function pintarNav() {
     $('#nav').innerHTML = `<div class="in">${NAV.map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" aria-label="${S.tela === 'categorias' ? 'Nova categoria' : 'Adicionar'}"><span class="pill">${ic(i)}</span></button>`
       : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`).join('')}</div>`;
@@ -1410,8 +1422,14 @@
     falarConversa.t = setTimeout(() => S.ch.fala === 'ouvindo' && falarConversa(), MAX_FALA * 1000);
   }
   // 0.22.0: o Falar do alto abre o Adicionar ouvindo; o nome falado vira a busca (o ✓ ou o tempo acabando)
+  // 0.27.0 (o dono: "se eu clico em adicionar dentro da lista de compras ele deve já sugerir por padrão a lista de compras…
+  // vale para todos os apps"): o Adicionar abre no tipo da tela: o Tipo dos Filtros do Buscar ou a aba do Concluídos
+  const tipoDaTela = () => {
+    const t = S.tela === 'buscar' ? S.busca.tipo : S.tela === 'vistos' ? S.hist : '';
+    return ligados().length > 1 && ligados().includes(t) ? t : '';
+  };
   function abrirAdicionar() {
-    S.add = { q: '', tipo: '', res: null, erro: '', buscando: false, lista: guardada('odisseia-lista') || 'alta', listas: {}, fala: '' };
+    S.add = { q: '', tipo: tipoDaTela(), res: null, erro: '', buscando: false, lista: guardada('odisseia-lista') || 'alta', listas: {}, fala: '' };
     abrirFolha({ tipo: 'adicionar' });
   }
   let GRAV_ADD = null;
@@ -1954,6 +1972,9 @@
     if (!S.e || document.visibilityState !== 'visible' || document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
     try { const r = await api.get('rev'); if (r.rev !== S.e.rev) await carregar(); } catch (e) { /* sem conexão agora */ }
   }, 20000);
+
+  // 0.27.0: a barra lateral aparece ou some com a largura (o styles.css); o Mais desenha de novo junto
+  try { matchMedia(LADO_MQ).addEventListener('change', () => { if (S.e && S.tela === 'mais') render(); }); } catch (e) { /* navegador antigo */ }
 
   history.replaceState({ t: 'agora' }, '');
   carregar().catch(err => { $('#app').innerHTML = `<p class="boot">Não consegui abrir: ${esc(err.message)}</p>`; });

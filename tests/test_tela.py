@@ -101,6 +101,10 @@ class TestTela(unittest.TestCase):
         pg.click("#nav [data-v=buscar]")
         self.assertFalse(pg.is_visible(".sfiltros"))
         pg.click("[data-a=filtros]")
+        # 0.27.0 (o PADROES.md, «O alto das listas»): a busca em cima e, embaixo, um cartão só com o Filtros, as caixas e o
+        # Agrupar por, sem vão entre eles
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar').children].map(c => c.className)"), ["busca", "alto-card"])
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.split(' ')[0])"), ["filtros-h", "sfiltros", "agrupar"])
         pg.fill("#b-texto", "zzz")
         self.assertIn("Nenhum título", pg.inner_text("#resultado"))
         self.padrao(pg, "Buscar")
@@ -115,6 +119,7 @@ class TestTela(unittest.TestCase):
         self.assertIn("A Grande Viagem", pg.inner_text("#app"))
         self.padrao(pg, "Vistos")
         pg.click("#nav [data-v=mais]")
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"), ["categorias", "config", "sobre"], "0.27.0: no celular, o Mais tem tudo")
         pg.click("[data-a=ir-config]")
         self.assertIn("••••aaaa", pg.inner_text("#app"))
         self.assertIn("não é endossado nem certificado pelo TMDB", pg.inner_text("#tmdb"), "o crédito do TMDB fica no cartão dele")
@@ -137,6 +142,15 @@ class TestTela(unittest.TestCase):
         pg.wait_for_function("document.querySelector('#app h1').textContent.includes('Concluídos')")
         self.assertEqual(pg.get_attribute("#nav [data-v=vistos]", "aria-current"), "page", "o Voltar do celular volta tela por tela")
         self.assertIn("A Grande Viagem", pg.inner_text("#app"), "a aba de Vistos fica guardada")
+        # 0.27.0 (PADROES.md, «O Adicionar sabe onde está»): o + abre no tipo da aba do Concluídos; do Agora, em Tudo
+        aba = pg.evaluate("localStorage.getItem('odisseia-vistos') || 'serie'")
+        pg.click("#nav .add")
+        self.assertEqual(pg.get_attribute("[data-a=add-tipo].on", "data-v"), aba)
+        pg.keyboard.press("Escape")
+        pg.click("#nav [data-v=agora]")
+        pg.click("#nav .add")
+        self.assertEqual(pg.get_attribute("[data-a=add-tipo].on", "data-v"), "")
+        pg.keyboard.press("Escape")
         self.assertEqual(self.erros, [])
 
     def test_ja_vi_e_colecao(self):
@@ -373,6 +387,17 @@ class TestTela(unittest.TestCase):
             pg.click(".sbar .filtros-h")
         fh, ah = pg.locator(".sbar .filtros-h").bounding_box(), pg.locator(".sbar .agrupar-l").bounding_box()
         self.assertTrue(abs(fh["height"] - ah["height"]) < 1 and pg.evaluate("getComputedStyle(document.querySelector('.agrupar-l')).fontSize") == "15px", f"Filtros e Agrupar por iguais ({fh}, {ah})")
+        # 0.27.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"):
+        # um cartão só, com o fundo, a borda, os cantos e o respiro dos cartões do app; as categorias abertas dentro dele
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.split(' ')[0])"), ["filtros-h", "chips", "agrupar"])
+        estilo = "(s => [s.backgroundColor, s.borderTopWidth, s.borderTopColor, s.borderTopLeftRadius, s.paddingTop, s.paddingLeft])(getComputedStyle(document.querySelector(%r)))"
+        self.assertEqual(pg.evaluate(estilo % ".sbar > .alto-card"), pg.evaluate(estilo % "#vistos"), "o cartão com o visual dos outros")
+        if aberto:
+            pg.click(".sbar .filtros-h")
+        fh, ah = pg.locator(".sbar .filtros-h").bounding_box(), pg.locator(".sbar .agrupar-l").bounding_box()
+        self.assertLess(abs(fh["y"] + fh["height"] - ah["y"]), 1, "fechado o Filtros, o Agrupar por logo embaixo, sem vão")
+        if aberto:
+            pg.click(".sbar .filtros-h")
         larg = pg.evaluate("[...document.querySelectorAll('.agrupar-seg button')].map(b => Math.round(b.getBoundingClientRect().width))")
         self.assertEqual(len(set(larg)), 1, f"as escolhas do mesmo tamanho ({larg})")
         pg.click("[data-a=agrupar][data-v=categoria]")
@@ -696,6 +721,18 @@ class TestTela(unittest.TestCase):
         self.assertEqual(r, [0, 0, 0], "a Conversa na lateral direita, da altura da tela")
         pc.keyboard.press("Escape")
         pc.click("#lado [data-v=mais]")
+        # 0.27.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais"): no computador, o
+        # Mais sem as telas da barra lateral (hoje nenhuma se repete); estreita, a barra some e o Mais fica com tudo
+        mais = "[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"
+        lado = pc.evaluate("[...document.querySelectorAll('#lado [data-a=ir]')].map(b => b.dataset.v)")
+        self.assertEqual(set(pc.evaluate(mais)) & set(lado), set())
+        self.assertEqual(pc.evaluate(mais), ["categorias", "config", "sobre"])
+        pc.set_viewport_size({"width": 390, "height": 800})
+        pc.wait_for_function("!getComputedStyle(document.querySelector('#lado')).display.startsWith('flex')")
+        self.assertEqual(pc.evaluate(mais), ["categorias", "config", "sobre"], "no celular, o Mais tem tudo")
+        pc.set_viewport_size({"width": 1280, "height": 800})
+        pc.wait_for_function("getComputedStyle(document.querySelector('#lado')).display === 'flex'")
+        self.assertEqual(pc.evaluate(mais), ["categorias", "config", "sobre"], "a largura volta e o Mais desenha de novo")
         pc.click("[data-a=ir-categorias]")
         self.assertEqual(pc.get_attribute("#cat-filme .rot", "tabindex"), "-1", "o título que fecha fica fora do Tab")
         pc.click("#cat-filme .cat-linha:has-text('favoritos')")
