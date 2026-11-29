@@ -242,7 +242,7 @@
   }
   // 0.24.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o botão do dobrartudo.js
   // (o mesmo em todos os apps), à direita, embaixo da busca
-  const DOBRAR_TUDO = '<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" hidden></button></div>';
+  const DOBRAR_TUDO = '<button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" hidden></button>';
   const topo = (titulo, volta) => `<header class="cab-tela">${barraTopo()}${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1><span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>${titulo}</h1></header>`;
   const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="api/capa/${esc(t.capa)}" alt="" loading="lazy">` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
   const avs = ids => ids && ids.length && S.e.ajustes.quem ? `<span class="pessoas-mini">${ids.map(i => `<span class="av" title="${esc((pessoa(i) || {}).nome || i)}">${esc(inicial(i))}</span>`).join('')}</span>` : '';
@@ -631,10 +631,14 @@
      memórias cadastradas"): o campo no alto, sempre à vista; filtra enquanto se escreve, sem acento nem maiúscula. Nas
      Configurações, com algo escrito, os cartões de todas as abas, sem as abas */
   const bq = k => (S.bq && S.bq[k]) || '';
-  const campoBusca = (k, ph, vazio) => `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('search', 'ic-s')}</span>
+  // 0.25.1 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo
+  const campoBusca = (k, ph, vazio, lado = '') => {
+    const campo = `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('search', 'ic-s')}</span>
       <input id="bq-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-bq-campo="${k}" placeholder="${ph}" aria-label="${ph}" value="${esc(bq(k))}">
-      <button type="button" class="busca-x" data-a="bq-limpar" data-v="${k}" aria-label="Limpar a busca"${bq(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>
+      <button type="button" class="busca-x" data-a="bq-limpar" data-v="${k}" aria-label="Limpar a busca"${bq(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
+    return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
     <p class="lead bq-vazio" data-bq-vazio="${k}" hidden>${vazio}</p>`;
+  };
   function aplicarBuscas() {
     const vale = (k, els) => {
       const q = semAcento(bq(k));
@@ -657,9 +661,9 @@
     if (semAcento(bq('config'))) {  // 0.23.0: procurando, os cartões de todas as abas
       const tudo = cardCorrerIA() + cardIA() + (S.e.ajustes.ia ? cardMemoria() + cardFalar() + cardUso() : '') + (l.some(ehTV) ? cardTMDB() : '')
         + (l.includes('jogo') ? cardIGDB() : '') + cardSensores() + abaDados() + abaAparencia() + abaOpcoes();
-      return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.') + DOBRAR_TUDO + tudo;
+      return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + tudo;
     }
-    return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.') + DOBRAR_TUDO + abas + corpo;
+    return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + abas + corpo;
   }
   const GITHUB = 'https://github.com/diegozapella63';
   const PRODUTOS = [
@@ -998,7 +1002,8 @@
   /* 0.23.0 (o PADROES.md, «Mudanças sem salvar»; o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se
      quero mesmo descartar sem salvar ou salvar as alterações"): a janela com Salvar (a categoria, o Alterar) guarda o que era
      ao abrir; mudou, o X, o Cancelar, o fundo, o Esc e o Voltar perguntam «Salvar as mudanças?», sem entrada no histórico.
-     No Voltar, o app volta para a entrada da janela com o history.forward() (PULA_POP); o Voltar de novo só fecha a pergunta. */
+     No Voltar, o app volta para a entrada da janela com o history.forward() (PULA_POP); o Voltar de novo, com a pergunta
+     aberta, fecha a janela sem salvar (0.25.1; o dono: "O voltar deve fechar a tela"). */
   let PULA_POP = 0;
   const fotoGuarda = f => !f ? null : f.tipo === 'categoria' ? JSON.stringify(S.catf || {}) : f.tipo === 'lote' ? JSON.stringify(S.lote || {}) : null;
   const mudouFolha = () => !!(S.folha && S.folha.orig != null && fotoGuarda(S.folha) !== S.folha.orig);
@@ -1008,8 +1013,8 @@
   }
   window.addEventListener('popstate', ev => {
     if (PULA_POP) { PULA_POP--; return; }
-    if (S.folha && mudouFolha() && ((ev.state && ev.state.folha) || 0) < S.folhas.length && !(window.__selectSheet && window.__selectSheet.isOpen())) {
-      S.sair = !S.sair;
+    if (S.folha && mudouFolha() && !S.sair && ((ev.state && ev.state.folha) || 0) < S.folhas.length && !(window.__selectSheet && window.__selectSheet.isOpen())) {
+      S.sair = true;
       PULA_POP++;
       history.forward();
       render();
