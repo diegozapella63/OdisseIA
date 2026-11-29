@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.28.0
+
+- Com a Conversa larga (um tablet ou uma janela grande), cada botão da barra dela mostra o nome ao lado do ícone: **Escolher fotos**, **Perguntas prontas**, **Falar** e **Enviar**. No celular e na Conversa na lateral do computador, continua só o ícone.
+
 ## 0.27.0
 
 - No **Buscar** e no **Concluídos**, o **Filtros** e o **Agrupar por** ficam num cartão, com a borda e os cantos dos outros cartões. Abertos, as caixas e as escolhas ficam dentro dele.

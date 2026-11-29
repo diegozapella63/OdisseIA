@@ -522,6 +522,16 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .conv-anexo img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; }
 .conv-anexo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text-2); }
 .conv-linha { display: flex; align-items: flex-end; gap: 8px; }
+/* 0.28.0 (PADROES.md; o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos botões, isso
+   vale para todos os apps"): com a barra larga (600 px ou mais), cada botão com o nome ao lado do ícone; estreita (o celular,
+   a Conversa na lateral do computador), só o ícone */
+.conv-linha { container-type: inline-size; }
+.conv-linha .cb-n { display: none; }
+@container (min-width: 600px) {
+  .conv-linha .conv-bt:has(> .cb-n) { width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px 0 12px;
+    border-radius: 23px; font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
+  .conv-linha .cb-n { display: inline; }
+}
 .conv-linha textarea { flex: 1; min-height: 46px; max-height: 30vh; resize: none; field-sizing: content; border-radius: 23px; padding: 11px 16px; }
 .conv-bt { flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: var(--card-2); color: var(--text); cursor: pointer; }
 .conv-bt.pri { background: var(--accent); color: var(--on-accent); }
