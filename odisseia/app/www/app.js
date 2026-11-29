@@ -242,7 +242,7 @@
   }
   // 0.24.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o botão do dobrartudo.js
   // (o mesmo em todos os apps), à direita, embaixo da busca
-  const DOBRAR_TUDO = '<button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" hidden></button>';
+  const DOBRAR_TUDO = '<button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-todas hidden></button>';
   const topo = (titulo, volta) => `<header class="cab-tela">${barraTopo()}${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1><span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>${titulo}</h1></header>`;
   const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="api/capa/${esc(t.capa)}" alt="" loading="lazy">` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
   const avs = ids => ids && ids.length && S.e.ajustes.quem ? `<span class="pessoas-mini">${ids.map(i => `<span class="av" title="${esc((pessoa(i) || {}).nome || i)}">${esc(inicial(i))}</span>`).join('')}</span>` : '';
@@ -658,7 +658,7 @@
       // próprias do app (o TMDB e o IGDB) › Sensores
       : cardCorrerIA() + cardIA() + (S.e.ajustes.ia ? cardMemoria() + cardFalar() + cardUso() : '')
         + (l.some(ehTV) ? cardTMDB() : '') + (l.includes('jogo') ? cardIGDB() : '') + cardSensores();
-    if (semAcento(bq('config'))) {  // 0.23.0: procurando, os cartões de todas as abas
+    if (semAcento(bq('config')) || S.cfgTodas) {  // 0.23.0: procurando, os cartões de todas as abas (0.26.0: e no Abrir tudo e no Fechar tudo)
       const tudo = cardCorrerIA() + cardIA() + (S.e.ajustes.ia ? cardMemoria() + cardFalar() + cardUso() : '') + (l.some(ehTV) ? cardTMDB() : '')
         + (l.includes('jogo') ? cardIGDB() : '') + cardSensores() + abaDados() + abaAparencia() + abaOpcoes();
       return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + tudo;
@@ -1958,7 +1958,12 @@
   history.replaceState({ t: 'agora' }, '');
   carregar().catch(err => { $('#app').innerHTML = `<p class="boot">Não consegui abrir: ${esc(err.message)}</p>`; });
   // 0.23.0: o Tab preso na janela de cima e as setas nas escolhas, no computador (o teclas.js, o mesmo em todos os apps)
-  if (window.dobrarTudo) window.dobrarTudo.observar(document); // 0.24.0: o Abrir tudo e o Fechar tudo
+  // 0.24.0: o Abrir tudo e o Fechar tudo; 0.26.0, nas janelas também, numa linha no alto (o dono: "faltou o abrir tudo e
+  // fechar tudo dentro das telas de cadastro")
+  if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: '.folha-corpo', cabeca: '', cabecas: '.campo > .dobra-campo[aria-expanded]' }] });
+  // 0.26.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
+  // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
+  document.addEventListener('dobrartudo-todas', (e) => { S.cfgTodas = !!e.detail.liga; render(); });
   /* 0.25.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o botão do meio do mouse
      (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova (o abanova.js, o mesmo em todos os apps), pelo
      painel do Home Assistant (/app/<slug>/<caminho>), que passa o resto do endereço por mensagem (home-assistant/properties) */
