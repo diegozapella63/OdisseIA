@@ -316,6 +316,9 @@ def limpar():
     for p in (S.DATA_DIR, os.path.dirname(S.SHARE_DIR)):
         shutil.rmtree(p, ignore_errors=True)
     os.makedirs(S.DATA_DIR, exist_ok=True)
+    # uma casa que já usava o Marcar quem vê (0.22.0: numa casa nova, ele começa desligado; o test_casa_nova confere)
+    with open(S.DADOS_ARQ, "w", encoding="utf-8") as f:
+        json.dump({"ajustes": {"quem": True}}, f)
     S.ESTADO_TMDB.update(erro="", em="")
     S.ESTADO_IGDB.update(erro="", em="")
     S.G._TOKENS.clear()

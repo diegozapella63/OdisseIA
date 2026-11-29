@@ -690,6 +690,42 @@ class TestTela(unittest.TestCase):
         self.assertEqual(S.chave_tmdb(), apoio.CHAVE)
         self.assertEqual(self.erros, [])
 
+    def test_falar_adiciona_titulos(self):
+        """0.22.0 (o PADROES.md: "o Falar abre o «adicionar falando» do app, não a Conversa"): o microfone do alto abre o
+        Adicionar ouvindo; o ✓ manda a fala e o nome falado vira a busca; o X cancela. Um microfone e a fala de mentira."""
+        pg = self.nav.new_page(viewport={"width": 390, "height": 800})
+        self.addCleanup(pg.close)
+        pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        pg.add_init_script("""
+            navigator.mediaDevices.getUserMedia = async () => {
+              const ac = new AudioContext(), o = ac.createOscillator(), d = ac.createMediaStreamDestination();
+              o.connect(d); o.start(); return d.stream;
+            };
+        """)
+        pg.route("**/api/fala", lambda r: r.fulfill(status=200, content_type="application/json", body='{"texto": "Farol Distante."}'))
+        pg.goto(self.base + "/")
+        pg.wait_for_selector("#app .mic-top")
+        self.assertEqual(pg.get_attribute("#app .mic-top", "aria-label"), "Falar: adicionar títulos falando")
+        pg.click("#app .mic-top")
+        pg.wait_for_selector(".folha .add-fala >> text=Ouvindo")
+        self.assertEqual(pg.inner_text(".folha .folha-tt"), "Adicionar")
+        self.assertEqual(pg.locator(".folha.conversa").count(), 0, "não abre a Conversa")
+        self.assertTrue(pg.is_disabled("#add-q"), "o campo espera a fala")
+        self.padrao(pg, "Adicionar ouvindo")
+        pg.wait_for_timeout(700)
+        pg.click("#add-pri")
+        pg.wait_for_function("document.querySelector('#add-q').value === 'Farol Distante'")
+        pg.wait_for_selector(".cz:has-text('Farol Distante')")
+        self.assertEqual(pg.locator(".folha .add-fala").count(), 0)
+        # o X cancela: o campo volta
+        pg.go_back()
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#app .mic-top")
+        pg.wait_for_selector(".folha .add-fala")
+        pg.click(".folha [data-a=add-falar-x]")
+        pg.wait_for_function("!document.querySelector('.folha .add-fala') && !document.querySelector('#add-q').disabled")
+        self.assertEqual(self.erros, [])
+
     def test_a_ia_conversa_falar_e_integracoes(self):
         """0.7.0 (o dono: "no topo das telas opções de chat e de falar igual os outros apps"): no alto de toda tela, a Conversa
         e o Falar; a Conversa com as perguntas prontas, a resposta, o Sim e o Não, Nova conversa e o Voltar do celular; em

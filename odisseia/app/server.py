@@ -107,6 +107,12 @@ def ler():
     try:
         with open(DADOS_ARQ, encoding="utf-8") as f:
             return R.limpar_dados(json.load(f))
+    except FileNotFoundError:
+        # 0.22.0 (o PADROES.md: "De início, o básico"): numa casa nova, o Marcar quem vê começa desligado (como o De quem é
+        # do ResolvIA); uma casa que já usava, sem a chave gravada, fica como estava (ligado)
+        d = R.limpar_dados({})
+        d["ajustes"]["quem"] = False
+        return d
     except (OSError, ValueError):
         return R.limpar_dados({})
 

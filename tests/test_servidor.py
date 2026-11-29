@@ -371,6 +371,7 @@ class TestBordas(unittest.TestCase):
             S.usar_ferramenta({"nome": "adicionar", "argumentos": {"nome": "Mar"}})
 
     def test_o_que_sobra(self):
+        os.remove(S.DADOS_ARQ)  # sem dados ainda
         os.makedirs(S.VERSOES, exist_ok=True)
         open(os.path.join(S.VERSOES, "lixo.txt"), "w").close()
         self.assertEqual(S.versoes(), [])
@@ -1003,6 +1004,20 @@ class TestPorServico(unittest.TestCase):
                                           "- Cine Lumen: 6 títulos (T0, T1, T2, T3, …)", "- Tela Azul: 2 títulos (T0, T1)",
                                           "- Em nenhuma assinatura: 1"])
         self.assertEqual(F.texto_servicos([], {}), "Nenhum título com esses filtros.")
+
+
+class TestCasaNova(unittest.TestCase):
+    def setUp(self):
+        apoio.limpar()
+
+    def test_casa_nova(self):
+        """0.22.0 (o PADROES.md: "De início, o básico"): numa casa nova, o Marcar quem vê começa desligado; numa casa que
+        já usava, sem a chave gravada, continua ligado."""
+        os.remove(S.DADOS_ARQ)
+        self.assertFalse(S.ler()["ajustes"]["quem"])
+        with open(S.DADOS_ARQ, "w", encoding="utf-8") as f:
+            json.dump({"titulos": []}, f)
+        self.assertTrue(S.ler()["ajustes"]["quem"])
 
 
 class TestNovidades018(unittest.TestCase):

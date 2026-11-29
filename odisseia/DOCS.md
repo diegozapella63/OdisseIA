@@ -60,7 +60,7 @@ Cada campo da janela (Situação, Categoria, Quem, Onde assistir, Sinopse…) fe
 - **Situação**: Quero ver ou Visto (num jogo, Quero jogar ou Jogado). Visto numa série marca até o último episódio que saiu. A série em Quero ver com algum episódio visto aparece em **Continuar vendo**, no Agora.
 - **Parou em** (séries): a temporada e o último episódio visto. **Vi o T2 E6** marca o seguinte. No último episódio de uma série que acabou, ela vira **Visto** sozinha.
 - **Categoria**: Sem categoria ou uma das categorias da casa do tipo do título, com a bolinha na cor dela; **Nova** cria uma ali mesmo.
-- **Quem**: quem da casa quer ver ou viu (as pessoas do Home Assistant); **Todos** marca a casa toda. Desliga em **Configurações › Opções › Quem vê**.
+- **Quem**: quem da casa quer ver ou viu (as pessoas do Home Assistant); **Todos** marca a casa toda. Liga e desliga em **Configurações › Opções › Quem vê** (numa instalação nova, começa desligado).
 - **Onde assistir**: no Brasil, por assinatura, grátis, para alugar ou comprar. Dados da JustWatch, pelo TMDB. Num jogo, **Onde jogar**: as plataformas, pelo IGDB.
 - **Notas**: o que a casa achou, quem indicou.
 - **Atualizar** busca de novo no TMDB ou no IGDB (o app já atualiza sozinho: as séries que a casa vê ou quer ver e os jogos que ainda vão sair, uma vez por dia; o resto, uma vez por semana).
@@ -93,7 +93,7 @@ Com uma IA no Home Assistant (uma tarefa de IA, como Google Gemini ou OpenAI, em
 
 - **Conversa**: pergunte sobre a lista da casa (o que ver ou jogar, em que episódio vocês pararam, o que vai sair, onde assistir) ou peça para pôr, marcar, mudar a categoria ou apagar um título. A IA lê a lista na hora; para mudar, ela mostra o que vai fazer e espera você tocar em **Sim** (em **Não**, nada muda; outra mensagem também descarta). Ela também pesquisa na internet o que a lista não tem (críticas, se vale a pena, quando sai a próxima temporada) e guarda na **Memória da IA** o que você pedir para lembrar ("a Ana não gosta de terror"). **Nova conversa** recomeça; o Voltar do celular fecha. Com a conversa vazia, aparecem 6 **perguntas prontas**: é só tocar; depois, o ✨ ao lado da caixa abre as mesmas. Em **Editar perguntas**, toque numa para mudar o texto, o ✕ tira e **Adicionar** põe outra; embaixo, as **Mais perguntas** trazem 20 modelos (um toque põe); **Padrão** volta às de início. Ficam guardadas no aparelho.
 - **Escolher fotos** (o botão da foto, na Conversa): a foto de um pôster, de um print de um streaming, da capa de um jogo ou de uma lista escrita; a IA vê a foto e propõe pôr os títulos na lista.
-- **Falar** (o microfone): fale e toque em ✓; o que você falou vira texto pela fala para texto do Home Assistant e vai para a Conversa. Precisa do Home Assistant aberto por um endereço seguro (https).
+- **Falar** (o microfone): abre o **Adicionar** já ouvindo. Fale o nome do filme, da série, do jogo ou do livro e toque em ✓. O que você falou vira texto pela fala para texto do Home Assistant e vai para a busca. Precisa do Home Assistant aberto por um endereço seguro (https). Na **Conversa**, o microfone dela manda o que você falou para a IA.
 
 Em **Mais › Configurações › Integrações**:
 

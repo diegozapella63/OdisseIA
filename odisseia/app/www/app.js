@@ -234,9 +234,9 @@
   // 0.7.0: no alto de toda tela, como nos outros apps: a marca e o olá, a Conversa e o Falar (com a IA ligada e pronta)
   function barraTopo() {
     const eu = S.e && pessoa(S.e.eu);
-    return `<div class="mh-row"><p class="eyebrow"><span class="brand">Odisse<span>IA</span></span>${eu ? `<span class="ola"><span class="sep"> · </span>olá, ${esc(eu.nome.split(' ')[0])}</span>` : ''}</p>
+    return `<div class="mh-row"><p class="eyebrow"><span class="brand">${ICONE_APP}Odisse<span>IA</span></span>${eu ? `<span class="ola"><span class="sep"> · </span>olá, ${esc(eu.nome.split(' ')[0])}</span>` : ''}</p>
       ${iaOn() ? `<button class="chat-top" data-a="conversa" aria-label="Conversar com a IA" title="Conversar">${ic('chat')}</button>` : ''}
-      ${falaOn() ? `<button class="mic-top" data-a="falar-top" aria-label="Falar com a IA" title="Falar">${ic('mic')}</button>` : ''}</div>`;
+      ${falaOn() ? `<button class="mic-top" data-a="falar-top" aria-label="Falar: adicionar títulos falando" title="Falar">${ic('mic')}</button>` : ''}</div>`;
   }
   const topo = (titulo, volta) => `<header class="cab-tela">${barraTopo()}${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1><span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>${titulo}</h1></header>`;
   const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="api/capa/${esc(t.capa)}" alt="" loading="lazy">` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
@@ -329,6 +329,8 @@
     return `<div class="agrupar${agF ? ' fechado' : ''}"><button class="agrupar-l" id="agrupar-l" data-a="agrupar-dobra" aria-expanded="${!agF}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${agF ? `<span class="agrupar-val">· ${(AG.find(([k]) => k === ag) || AG[2])[1]}</span>` : ''}${ic('chev', 'ic-s seta')}</button>
       <div class="modo agrupar-seg" role="group" aria-labelledby="agrupar-l"${agF ? ' hidden' : ''}>${AG.map(([k, n, i]) => `<button class="${ag === k ? 'on' : ''}" data-a="agrupar" data-v="${k}" aria-pressed="${ag === k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div></div>`;
   }
+  // 0.22.0 (o PADROES.md: o alto das telas): o ícone do app ao lado do nome (o mesmo desenho do ícone do add-on), na cor do app
+  const ICONE_APP = '<svg class="app-ic" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="48" height="48" rx="13" transform="rotate(-8 32 32)" fill="var(--accent)"/><path d="M26 21.5v21a2 2 0 0 0 3 1.7l17-10.5a2 2 0 0 0 0-3.4L29 19.8a2 2 0 0 0-3 1.7z" fill="#1a1206"/></svg>';
   const lista = (ts, opts) => `<ul class="titulos">${ts.map(t => linhaTit(t, opts)).join('')}</ul>`;
   const ordem = ts => ts.slice().sort((a, b) => String(b.atualizado).localeCompare(String(a.atualizado)));
 
@@ -493,7 +495,7 @@
       <div class="campo">${lbl('palette', 'Cor')}<div class="cores" role="radiogroup" aria-label="Cor da categoria">${PALETA.map(x => `<button class="tsw${x.id === F.cor ? ' on' : ''}" role="radio" aria-checked="${x.id === F.cor}" style="--a:${x.fill}" data-a="cat-cor" data-v="${x.id}">
         <svg viewBox="-5 -5 40 30" aria-hidden="true"><path class="sw-ring" d="${TAG}"/><path class="sw-gap" d="${TAG}"/><path class="sw-fill" d="${TAG + FURO}"/><path class="sw-check" d="m14.6 10.3 3.2 3.2 6.5-6.9"/></svg><span>${x.nome}</span></button>`).join('')}</div></div>`;
     const pe = c && S.conf === 'cat:' + c.id ? `<p class="conf">Apagar «${esc(c.nome)}»?${n ? ` ${n === 1 ? 'O título dela fica' : `Os ${n} títulos dela ficam`} sem categoria.` : ''}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="cat-apagar" data-id="${c.id}">${ic('trash', 'ic-s')}Apagar</button>`
-      : c ? `<button class="btn out" data-a="conf" data-v="cat:${c.id}">${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="cat-salvar">${ic('check', 'ic-s')}Salvar</button>`
+      : c ? `<button class="btn perigo" data-a="conf" data-v="cat:${c.id}">${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="cat-salvar">${ic('check', 'ic-s')}Salvar</button>`
         : `<button class="btn out" data-a="fechar">${ic('x', 'ic-s')}Cancelar</button><button class="btn pri" data-a="cat-salvar">${ic('plus', 'ic-s')}Criar categoria</button>`;
     return { titulo: c ? 'Categoria' : 'Nova categoria', icone: 'tag', corpo, pe };
   }
@@ -525,17 +527,17 @@
       ${t.chave ? `<p class="status${t.erro ? ' erro' : ''}">${t.erro ? esc(t.erro) : `Chave ${esc(t.fim)} · funcionando`}</p>` : ''}
       ${mostrar ? `<div class="campo">${lbl('key', 'Chave da API ou token de leitura', 'f-chave')}<input class="inp" id="f-chave" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui"></div>
         <div class="acoes${t.chave ? ' dois' : ''}">${t.chave ? `<button class="btn out" data-a="chave-cancelar">${ic('x', 'ic-s')}Cancelar</button>` : ''}<button class="btn pri" data-a="chave-salvar">${ic('check', 'ic-s')}Salvar e testar</button></div>`
-        : `<div class="acoes dois"><button class="btn out" data-a="chave-apagar">${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="chave-trocar">${ic('key', 'ic-s')}Trocar</button></div>`}`);
+        : `<div class="acoes dois"><button class="btn perigo" data-a="chave-apagar">${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="chave-trocar">${ic('key', 'ic-s')}Trocar</button></div>`}`);
   }
   // 0.4.0: os jogos vêm do IGDB (da Twitch), com o Client ID e o Client Secret de um app grátis no Twitch Developers
   function cardIGDB() {
     const t = S.e.igdb, mostrar = !t.chave || S.trocarIGDB;
-    return card('igdb', 'gamepad', 'Jogos (IGDB)', `<p class="lead">De onde vêm os jogos e as capas deles. Crie um app grátis no ${site('https://dev.twitch.tv/console/apps/create', 'Twitch Developers')} (a conta da Twitch precisa da verificação em duas etapas), com o endereço <code>http://localhost</code> e a categoria Application Integration, e cole aqui o Client ID e um Client Secret novo.</p>
+    return card('igdb', 'gamepad', 'Jogos (IGDB)', `<p class="lead">De onde vêm os jogos e as capas deles. Crie um app grátis no ${site('https://dev.twitch.tv/console/apps/create', 'Twitch Developers')}. A conta da Twitch precisa da verificação em duas etapas. Use o endereço <code>http://localhost</code> e a categoria Application Integration. Depois, cole aqui o Client ID e um Client Secret novo.</p>
       ${t.chave ? `<p class="status${t.erro ? ' erro' : ''}">${t.erro ? esc(t.erro) : `Client ID ${esc(t.fim)} · funcionando`}</p>` : ''}
       ${mostrar ? `<div class="campo">${lbl('key', 'Client ID', 'f-igdb-id')}<input class="inp" id="f-igdb-id" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Cole aqui"></div>
         <div class="campo">${lbl('key', 'Client Secret', 'f-igdb-segredo')}<input class="inp" id="f-igdb-segredo" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui"></div>
         <div class="acoes${t.chave ? ' dois' : ''}">${t.chave ? `<button class="btn out" data-a="igdb-cancelar">${ic('x', 'ic-s')}Cancelar</button>` : ''}<button class="btn pri" data-a="igdb-salvar">${ic('check', 'ic-s')}Salvar e testar</button></div>`
-        : `<div class="acoes dois"><button class="btn out" data-a="igdb-apagar">${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="igdb-trocar">${ic('key', 'ic-s')}Trocar</button></div>`}`);
+        : `<div class="acoes dois"><button class="btn perigo" data-a="igdb-apagar">${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="igdb-trocar">${ic('key', 'ic-s')}Trocar</button></div>`}`);
   }
   function cardCorrerIA() {
     const c = S.e.correria, u = c.ultimo;
@@ -702,7 +704,12 @@
       else res += grade(L.itens, 'lista') + (L.mais ? `<div class="acoes" style="margin-top:16px"><button class="btn out" data-a="add-mais"${L.carregando ? ' disabled' : ''}>${ic('plus', 'ic-s')}Mostrar mais</button></div>` : '');
       if (!L) carregarLista();
     }
-    return { titulo: 'Adicionar', icone: 'plus', alta: true, corpo: `<label class="busca" style="margin-bottom:12px">${ic('search')}<input id="add-q" type="search" placeholder="${oQue(a.tipo)}" value="${esc(a.q)}" enterkeyhint="search" autocomplete="off"${semChave ? ' disabled' : ''}>${a.q ? `<button class="limpar" data-a="add-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
+    // 0.22.0 (o PADROES.md: "o Falar abre o «adicionar falando» do app"): o nome falado vai para a busca
+    const fa = a.fala, ouvindo = fa === 'ouvindo' || fa === 'abrindo';
+    const fala = fa ? `<div class="add-fala"><button class="conv-bt" data-a="add-falar-x" aria-label="Cancelar">${ic('x')}</button>
+      <span>${ouvindo ? 'Ouvindo… toque em ✓ quando terminar' : 'Entendendo…'}</span>
+      <button class="conv-bt pri${ouvindo ? ' gravando' : ''}" id="add-pri" data-a="add-falar" aria-label="Pronto: buscar o que falei"${fa === 'abrindo' || fa === 'entendendo' ? ' disabled' : ''}>${ic('check')}</button></div>` : '';
+    return { titulo: 'Adicionar', icone: 'plus', alta: true, corpo: `${fala}<label class="busca" style="margin-bottom:12px">${ic('search')}<input id="add-q" type="search" placeholder="${oQue(a.tipo)}" value="${esc(a.q)}" enterkeyhint="search" autocomplete="off"${semChave || fa ? ' disabled' : ''}>${a.q ? `<button class="limpar" data-a="add-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
       ${seg}${res}` };
   }
   // Sem categoria, as da casa e a Nova (o nome aparece embaixo; a categoria nasce com uma cor livre), como no MemorIA
@@ -761,7 +768,7 @@
     if (t.sinopse) h += `<div class="campo">${lbl('texto', 'Sinopse')}<p class="sinopse">${esc(t.sinopse)}</p></div>`;
     h += `<div class="campo">${lbl('nota', 'Notas', 'f-notas')}<textarea class="inp" id="f-notas" rows="3" placeholder="${jg || lv ? 'Onde parou, o que achou…' : 'O que a casa achou, quem indicou…'}">${esc(t.notas)}</textarea></div>`;
     const pe = S.conf === 'apagar:' + t.id ? `<p class="conf">Apagar «${esc(t.nome)}» da lista?</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="apagar" data-id="${t.id}">${ic('trash', 'ic-s')}Apagar</button>`
-      : `<button class="btn out" data-a="conf" data-v="apagar:${t.id}">${ic('trash', 'ic-s')}Apagar</button><button class="btn out" data-a="atualizar" data-id="${t.id}"${ref(t) ? '' : ' disabled'}>${ic('refresh', 'ic-s')}Atualizar</button>`;
+      : `<button class="btn perigo" data-a="conf" data-v="apagar:${t.id}">${ic('trash', 'ic-s')}Apagar</button><button class="btn out" data-a="atualizar" data-id="${t.id}"${ref(t) ? '' : ' disabled'}>${ic('refresh', 'ic-s')}Atualizar</button>`;
     return { titulo: t.nome, icone: TIPO[t.tipo][1], corpo: h, pe };
   }
   function folhaColecao(f) {
@@ -863,7 +870,7 @@
     $('#nav').innerHTML = `<div class="in">${NAV.map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" aria-label="${S.tela === 'categorias' ? 'Nova categoria' : 'Adicionar'}"><span class="pill">${ic(i)}</span></button>`
       : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`).join('')}</div>`;
     const ts = S.e.titulos, n = k => ts.filter(t => t.situacao === k).length;
-    $('#lado').innerHTML = `<div class="side-brand">Odisse<span>IA</span></div><nav class="side-nav">${NAV.map(([k, nome, i]) => k === '+' ? `<button class="side-link add" data-a="adicionar">${ic(i)}Adicionar</button>`
+    $('#lado').innerHTML = `<div class="side-brand">${ICONE_APP}Odisse<span>IA</span></div><nav class="side-nav">${NAV.map(([k, nome, i]) => k === '+' ? `<button class="side-link add" data-a="adicionar">${ic(i)}Adicionar</button>`
       : `<button class="side-link" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}${nome}</button>`).join('')}</nav>
       <div class="side-h">Na lista</div><nav class="side-nav">${Object.entries(SIT).map(([k, [nome, i]]) => `<button class="side-link" data-a="lado-sit" data-v="${k}">${ic(i)}${nome}<span class="side-num">${n(k)}</span></button>`).join('')}</nav>
       <div class="side-foot">OdisseIA v${esc(S.e.versao)}</div>`;
@@ -919,6 +926,7 @@
     S.folhas = S.folhas.slice(0, st.folha || 0);
     S.folha = S.folhas[S.folhas.length - 1] || null;
     if (S.ch.fala && !(S.folha && S.folha.tipo === 'conversa')) pararFala();  // o Voltar fechou a Conversa: o microfone para
+    if (S.add && S.add.fala && !(S.folha && S.folha.tipo === 'adicionar')) pararFalaAdd();  // e o do Adicionar
     S.conf = '';
     S.novaCat = null;
     if (COD.aberto && !st.cod) fecharCodigo();  // e fecha a câmera do código de barras
@@ -1293,13 +1301,65 @@
     ch.fala = 'ouvindo'; render();
     falarConversa.t = setTimeout(() => S.ch.fala === 'ouvindo' && falarConversa(), MAX_FALA * 1000);
   }
+  // 0.22.0: o Falar do alto abre o Adicionar ouvindo; o nome falado vira a busca (o ✓ ou o tempo acabando)
+  function abrirAdicionar() {
+    S.add = { q: '', tipo: '', res: null, erro: '', buscando: false, lista: guardada('odisseia-lista') || 'alta', listas: {}, fala: '' };
+    abrirFolha({ tipo: 'adicionar' });
+  }
+  let GRAV_ADD = null;
+  async function falarAdicionar() {
+    const a = S.add;
+    if (!a) return;
+    if (a.fala === 'ouvindo') {
+      const g = GRAV_ADD;
+      GRAV_ADD = null; clearTimeout(falarAdicionar.t);
+      if (!g) { a.fala = ''; return render(); }
+      const pcm = g.parar();
+      if (pcm.length < TAXA * 0.4) { a.fala = ''; render(); return toast('Não ouvi nada. Toque no microfone e fale.'); }
+      a.fala = 'entendendo'; render();
+      try {
+        const r = await fetch('api/fala', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm.buffer }).then(ok);
+        if (S.add !== a || a.fala !== 'entendendo') return;
+        a.fala = '';
+        const t = String((r && r.texto) || '').trim().replace(/[.!?]+$/, '');
+        if (!t) { render(); return toast('Não entendi. Toque no microfone e fale de novo.'); }
+        a.q = t; render(); buscarTMDB();
+      } catch (err) {
+        if (a.fala === 'entendendo') { a.fala = ''; render(); }
+        toast(err.message);
+      }
+      return;
+    }
+    if (a.fala) return;
+    const g = new Gravador(nv => { const b = $('#add-pri'); if (b) b.style.setProperty('--nivel', nv.toFixed(2)); });
+    GRAV_ADD = g; a.fala = 'abrindo'; render();
+    try {
+      await g.iniciar();
+    } catch (err) {
+      g.cancelar();
+      if (GRAV_ADD === g) { GRAV_ADD = null; a.fala = ''; render(); toast(erroMicrofone(err)); }
+      return;
+    }
+    if (GRAV_ADD !== g) return g.cancelar();
+    a.fala = 'ouvindo'; render();
+    falarAdicionar.t = setTimeout(() => S.add === a && a.fala === 'ouvindo' && falarAdicionar(), MAX_FALA * 1000);
+  }
+  function pararFalaAdd() {
+    clearTimeout(falarAdicionar.t);
+    if (GRAV_ADD) GRAV_ADD.cancelar();
+    GRAV_ADD = null;
+    if (S.add && S.add.fala) S.add.fala = '';
+  }
   function pararFala() {  // Cancelar, fechar a Conversa ou sair do app: o que estava ouvindo some
     clearTimeout(falarConversa.t);
     if (GRAV) GRAV.cancelar();
     GRAV = null;
     if (S.ch.fala) S.ch.fala = '';
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden && S.ch.fala) { pararFala(); render(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && S.ch.fala) { pararFala(); render(); }
+    if (document.hidden && S.add && S.add.fala) { pararFalaAdd(); render(); }
+  });
 
   /* Configurações › Integrações: IA, Memória da IA, Falar e Uso da IA (os textos dos outros apps) */
   const nomeIA = id => { const e = ((S.ia && S.ia.entidades) || []).find(x => x.id === id); return e ? e.nome : id || 'a padrão do Home Assistant'; };
@@ -1390,7 +1450,9 @@
   const ACOES = {
     // 0.7.0: a IA
     conversa: () => abrirConversa(),
-    'falar-top': () => abrirConversa(true),
+    'falar-top': () => { abrirAdicionar(); falarAdicionar(); },
+    'add-falar': () => falarAdicionar(),
+    'add-falar-x': () => { pararFalaAdd(); render(); },
     'conv-ideia': el => { const t = el.dataset.v; if (S.ch.rapidas || S.ch.editando) fecharPerguntas(); enviarConversa(t); },
     'perg-rapidas': () => (S.ch.rapidas || S.ch.editando ? fecharPerguntas() : abrirPerguntas({ rapidas: true })),
     'perg-editar': () => abrirPerguntas({ editando: { lista: perguntas().lista.slice(), rascunho: '' } }),
@@ -1437,7 +1499,7 @@
         abrirFolha({ tipo: 'categoria', k, id: '', escolher: !unicas() && ligados().length > 1 });
         return;
       }
-      S.add = { q: '', tipo: '', res: null, erro: '', buscando: false, lista: guardada('odisseia-lista') || 'alta', listas: {} }; abrirFolha({ tipo: 'adicionar' }); },
+      abrirAdicionar(); },
     fechar: () => fecharFolha(),
     abrir: el => abrirFolha({ tipo: 'titulo', id: el.dataset.id }),
     'add-tipo': el => { S.add.tipo = el.dataset.v; if (S.add.q.trim().length >= 2) { S.add.res = null; buscarTMDB(); } render(); },

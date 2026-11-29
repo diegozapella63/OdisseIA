@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.22.0
+
+- O microfone no alto das telas agora adiciona falando: ele abre o **Adicionar** já ouvindo. Fale o nome do filme, da série, do jogo ou do livro e toque em ✓. O nome vai para a busca. A **Conversa** continua no botão ao lado.
+- Os cabeçalhos dos cartões e o título das telas ficaram do tamanho dos outros apps. O ícone do app aparece ao lado do nome, no alto.
+- Os botões **Apagar** ficaram vermelhos: na janela da categoria, no título e nas chaves do TMDB e do IGDB.
+- Numa instalação nova, o **Marcar quem vê** começa desligado. Ligue em **Configurações › Opções**. Quem já usava continua como estava.
+
 ## 0.21.0
 
 - Em **Mais › Categorias**, o **+** da barra de baixo cria uma categoria (o nome diz **Nova categoria**). Com mais de um tipo ligado e sem as categorias únicas, a janela pergunta o tipo.
