@@ -1949,7 +1949,7 @@
   history.replaceState({ t: 'agora' }, '');
   carregar().catch(err => { $('#app').innerHTML = `<p class="boot">Não consegui abrir: ${esc(err.message)}</p>`; });
   // 0.23.0: o Tab preso na janela de cima e as setas nas escolhas, no computador (o teclas.js, o mesmo em todos os apps)
-  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .folha, #janela .sair-caixa', grupos: '.escolhas, .modo, .cores, .temas, [role=radiogroup], [role=group]' });
+  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .folha, #janela .sair-caixa', grupos: '.escolhas, .modo, .cores, .temas, [role=radiogroup], [role=group]', adicionar: '#lado [data-a="adicionar"], #nav [data-a="adicionar"]' });
 })();
 
 // O teclado do celular: ao abrir uma janela, o campo recebe o foco enquanto ela ainda sobe, e o navegador rola as páginas
