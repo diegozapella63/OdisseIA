@@ -112,8 +112,10 @@ textarea.inp { resize: vertical; min-height: 96px; display: block; }
 :root[data-theme="light"] { --sel-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667180' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: var(--altura); padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font); border: 1.5px solid var(--line-2); background: var(--card-2); color: var(--text); text-decoration: none; }
 .btn.pri { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
-.btn.out { background: transparent; border: 1.5px solid var(--accent); color: var(--accent-text); }
-.btn.perigo { background: transparent; border-color: var(--danger); color: var(--danger); }
+/* PADROES.md ("a cor só no que importa"): um botão cheio por cartão ou janela; os outros com contorno, o texto na cor do texto */
+.btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
+/* Apagar sempre em vermelho: o contorno e o texto, com a lixeira (também na confirmação, onde é o único vermelho) */
+.btn.perigo { background: transparent; border-color: color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .acoes { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .acoes.dois { grid-template-columns: 1fr 1fr; }
@@ -129,6 +131,14 @@ textarea.inp { resize: vertical; min-height: 96px; display: block; }
 .linha-sw > div { flex: 1; min-width: 0; }
 .linha-sw b, .t-linha { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 600; }
 .linha-sw span { color: var(--muted); font-size: 14px; }
+/* 0.20.0: Exportar, uma linha por formato (o ícone pequeno, o nome, uma frase e o botão), como nos outros apps */
+.exp-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
+.exp-linha > div { flex: 1 1 200px; min-width: 0; }
+.exp-linha b { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 600; }
+.exp-linha span { display: block; color: var(--muted); font-size: 14px; }
+.exp-linha > .btn { flex: 1 1 100%; }
+@media (min-width: 1000px) { .exp-linha > .btn { flex: none; width: 280px; } }
+ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* escolhas em botões do mesmo tamanho (como nos outros apps) */
 .seg { display: flex; background: var(--card-2); border-radius: 14px; padding: 4px; gap: 4px; }

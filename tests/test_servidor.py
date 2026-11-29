@@ -148,10 +148,14 @@ class TestServidor(unittest.TestCase):
         self.assertEqual(self.post("/api/dados/restaurar", {"origem": "backup", "nome": "../x"})[0], 400)
         self.assertEqual(self.post("/api/dados/restaurar", {"origem": "backup", "nome": "odisseia-2000-01-01-000000.zip"})[0], 400)
         self.assertEqual(self.post("/api/dados/zerar", {})[0], 400)
+        S.gravar_conversa({"mensagens": [{"papel": "eu", "texto": "Oi"}], "pendente": None})
         st, r = self.post("/api/dados/zerar", {"confirmar": True})
         self.assertEqual((st, self.get("/api/estado")[1]["titulos"]), (200, []))
         self.assertFalse(os.path.exists(S.caminho_capa(t["capa"])))
         self.assertTrue(self.get("/api/estado")[1]["tmdb"]["chave"], "a chave fica")
+        # 0.20.0 (PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): a Conversa sai junto
+        self.assertEqual(S.ler_conversa()["mensagens"], [], "a Conversa sai junto")
+        self.assertIn("antes de começar do zero", [v["motivo"] for v in S.versoes()])
         nomes = iter(f"odisseia-2026-11-{i:02d}-120000.zip" for i in range(1, 13))
         with mock.patch.object(S, "nome_zip", lambda: next(nomes)):
             for _ in range(12):
@@ -159,7 +163,26 @@ class TestServidor(unittest.TestCase):
         self.assertEqual(len(S.backups()), 10)
         for _ in range(7):
             S.guardar_versao("teste")
-        self.assertEqual(len(S.versoes()), 5)
+        self.assertEqual(len(S.versoes()), 3, "0.20.0: ficam as 3 mais recentes")
+
+    def test_versao_automatica_a_cada_10_minutos(self):
+        """0.20.0 (PADROES.md): uma cópia a cada 10 minutos de uso (antes, uma por dia)."""
+        S._versao_auto["em"] = 1e12
+        S.salvar(S.ler())  # o arquivo existe
+        agora = [10_000.0]
+        with mock.patch.object(S.time, "time", lambda: agora[0]):
+            S._versao_auto["em"] = 0.0
+            S.salvar(S.ler())
+            n = len(S.versoes())
+            self.assertEqual(S.versoes()[0]["motivo"], "automática")
+            agora[0] += 300
+            S.salvar(S.ler())
+            self.assertEqual(len(S.versoes()), n, "antes de 10 minutos, nenhuma nova")
+            agora[0] += 301
+            with mock.patch.object(S, "datetime", wraps=S.datetime) as dt:
+                dt.now.return_value = S.datetime(2030, 1, 1, 12, 0, 0)
+                S.salvar(S.ler())
+            self.assertEqual(len(S.versoes()), min(n + 1, 3), "depois de 10 minutos, outra")
 
     def test_ajustes(self):
         st, r = self.post("/api/ajustes", {"cor": "azul"})

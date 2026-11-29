@@ -17,7 +17,7 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 - **Situação, episódio, categoria (com cor), quem vê, onde assistir no Brasil** (dados da JustWatch) e **onde jogar**.
 - **Buscar** e **Concluídos**, em capas ou em lista, agrupados por categoria ou gênero, com o Selecionar para mudar vários de uma vez.
 - **IA**: a **Conversa** e o **Falar** no alto de toda tela, com a IA do Home Assistant; a Memória da IA da casa.
-- **Pelo CorrerIA**: no WhatsApp, no Claude, no Gemini e na Ronda do lazer.
+- **Pelo CorrerIA**: no WhatsApp, em qualquer IA com MCP e na Ronda do lazer.
 - **Sensores no Home Assistant**: Quero ver, as séries em andamento, o próximo episódio e o próximo jogo.
 - Exportar, backup, importar e versões anteriores; tema claro e escuro e a cor da casa.
 

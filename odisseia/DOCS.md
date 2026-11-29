@@ -105,13 +105,20 @@ Em **Mais › Configurações › Integrações**:
 
 ## Pelo CorrerIA
 
-Com **Configurações › Integrações › CorrerIA** ligado, o CorrerIA (WhatsApp, Claude e Gemini) pode perguntar o que a casa está vendo e jogando, adicionar um filme, uma série ou um jogo pelo nome (também uma série inteira já vista), uma coleção inteira (de filmes ou de jogos), marcar o próximo episódio, a categoria, a situação e quem vê (também de vários de uma vez), dizer onde assistir e em que plataformas jogar, achar o que a lista tem num serviço (Netflix, Max…) e contar quantos títulos de cada assinatura, mostrar as listas prontas, dizer os episódios e os jogos que vão sair e criar, renomear e apagar as categorias.
+Com **Configurações › Integrações › CorrerIA** ligado, o CorrerIA (o WhatsApp e qualquer IA com MCP) pode perguntar o que a casa está vendo e jogando, adicionar um filme, uma série ou um jogo pelo nome (também uma série inteira já vista), uma coleção inteira (de filmes ou de jogos), marcar o próximo episódio, a categoria, a situação e quem vê (também de vários de uma vez), dizer onde assistir e em que plataformas jogar, achar o que a lista tem num serviço (Netflix, Max…) e contar quantos títulos de cada assinatura, mostrar as listas prontas, dizer os episódios e os jogos que vão sair e criar, renomear e apagar as categorias.
 
 Também dá para ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê e os sensores), **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
 
 ## Dados
 
-Em **Configurações › Dados**: **Exportar** (a lista e as capas num .zip), **Backup na pasta share** (`share/odisseia/backups`, os 10 últimos), **Importar**, **Versões anteriores** (as 5 últimas: uma por dia e antes de importar, restaurar ou apagar tudo) e **Começar do zero** (apaga a lista; as chaves e as configurações ficam).
+Em **Configurações › Dados**, nesta ordem:
+
+- **Exportar**: **Baixar ZIP**, com a lista, as categorias e as capas. As chaves do TMDB e do IGDB não vão junto.
+- **Backup na pasta share**: **Criar backup** grava em `share/odisseia/backups` (ficam os 10 últimos). **Ver backups** abre a lista deles, cada um com **Restaurar**.
+- **Importar**: o arquivo de um Exportar ou de um backup. Troca tudo o que há agora.
+- **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero; ficam as 3 mais recentes. **Ver versões** abre a lista, cada uma com **Restaurar**.
+- **Onde ficam os dados**.
+- **Começar do zero**: **Apagar tudo** apaga tudo, menos as configurações: os títulos, as capas e a Conversa. Ficam as categorias, as chaves e as opções. Antes, uma confirmação; uma cópia fica em **Versões anteriores**, e restaurar põe os títulos de volta (as capas são baixadas de novo).
 
 ## Créditos
 

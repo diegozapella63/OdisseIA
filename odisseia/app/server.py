@@ -111,11 +111,21 @@ def ler():
         return R.limpar_dados({})
 
 
+# 0.20.0 (PADROES.md: "uma cópia… a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3
+# mais recentes"): antes, uma por dia e as 5 últimas
+VERSAO_A_CADA = 600
+MAX_VERSOES = 3
+_versao_auto = {"em": 0.0}
+MOTIVOS = {"automatica": "automática", "do dia": "automática", "antes de comecar do zero": "antes de começar do zero",
+           "antes de apagar tudo": "antes de começar do zero"}
+
+
 def salvar(d, motivo=""):
-    """Grava com a revisão nova. Uma vez por dia, a versão de antes vai para as Versões anteriores."""
+    """Grava com a revisão nova. A cada 10 minutos de uso, a versão de antes vai para as Versões anteriores."""
     d["rev"] = d.get("rev", 0) + 1
-    if os.path.exists(DADOS_ARQ) and not any(v["motivo"] == "do dia" and v["em"][:10] == agora_iso()[:10] for v in versoes()):
-        guardar_versao("do dia")
+    if os.path.exists(DADOS_ARQ) and time.time() - _versao_auto["em"] >= VERSAO_A_CADA:
+        _versao_auto["em"] = time.time()
+        guardar_versao("automatica")
     _gravar(DADOS_ARQ, json.dumps(d, ensure_ascii=False, indent=1))
     sensores_depois(d)
     return d
@@ -133,12 +143,13 @@ def versoes():
         if not m:
             continue
         em = f"{m.group(1)[:4]}-{m.group(1)[4:6]}-{m.group(1)[6:]}T{m.group(2)[:2]}:{m.group(2)[2:4]}:{m.group(2)[4:]}"
-        out.append({"nome": n, "em": em, "tamanho": os.path.getsize(os.path.join(VERSOES, n)), "motivo": m.group(3).replace("-", " ")})
+        motivo = m.group(3).replace("-", " ").strip()
+        out.append({"nome": n, "em": em, "tamanho": os.path.getsize(os.path.join(VERSOES, n)), "motivo": MOTIVOS.get(motivo, motivo)})
     return sorted(out, key=lambda v: v["nome"], reverse=True)
 
 
 def guardar_versao(motivo):
-    """Uma cópia do arquivo de agora (as 5 últimas ficam)."""
+    """Uma cópia do arquivo de agora (as 3 últimas ficam)."""
     try:
         with open(DADOS_ARQ, "rb") as f:
             dado = f.read()
@@ -146,7 +157,7 @@ def guardar_versao(motivo):
         return
     nome = f"odisseia-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{re.sub(r'[^a-z]+', '-', motivo)}.json"
     _gravar(os.path.join(VERSOES, nome), dado, 0o600)
-    for v in versoes()[5:]:
+    for v in versoes()[MAX_VERSOES:]:
         try:
             os.remove(os.path.join(VERSOES, v["nome"]))
         except OSError:
@@ -974,17 +985,22 @@ def restaurar(origem, nome):
 
 
 def zerar():
+    """Começar do zero (PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): saem os títulos,
+    as capas e a Conversa; ficam as categorias, as chaves e os ajustes. Antes, uma versão com tudo (restaurar põe os
+    títulos de volta, e o laço baixa as capas de novo)."""
     with TRAVA:
-        guardar_versao("antes de apagar tudo")
+        guardar_versao("antes de comecar do zero")
         d = ler()
         for t in d["titulos"]:
             apagar_capa(t.get("capa"))
         d["titulos"] = []
         salvar(d)
+    nova_conversa()
+    APAGADOS.update(em=0.0, titulos=[])
     return d
 
 
-# ---------------------------------------------------------------- CorrerIA (o WhatsApp, o Claude e o Gemini)
+# ---------------------------------------------------------------- CorrerIA (o WhatsApp e qualquer IA com MCP)
 
 class Conexao:
     """A chave (em /data) e o arquivo na pasta share que o CorrerIA lê (url, ip_url, chave, as ferramentas)."""

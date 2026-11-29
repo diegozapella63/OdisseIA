@@ -1,5 +1,14 @@
 # Mudanças
 
+## 0.20.0
+
+- **Configurações › Dados** no padrão dos outros apps: **Exportar** com o **Baixar ZIP**; **Criar backup** e **Ver backups** lado a lado; **Ver versões** sempre à vista. As listas abrem numa janela, com a data «28/11/2026 às 15:37» e o **Restaurar**. O Voltar do celular fecha a janela.
+- **Versões anteriores**: uma cópia a cada 10 minutos de uso (antes, uma por dia); ficam as 3 mais recentes.
+- **Começar do zero** apaga tudo, menos as configurações: os títulos, as capas e a Conversa. O botão **Apagar tudo** é vermelho, também na confirmação.
+- Os botões com contorno ficam na cor do texto; só a ação principal de cada cartão é na cor do app.
+- Embaixo das chaves, o que cada recurso faz, sem o «Ligado» e o «Desligado».
+- O CorrerIA aparece como os apps no WhatsApp e em qualquer IA com MCP, não só no Claude e no Gemini.
+
 ## 0.19.1
 
 - **No Agora do CorrerIA** (1.53.0 ou mais novo), cada linha do OdisseIA tem o ícone do que é: a série ou o jogo.

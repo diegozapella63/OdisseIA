@@ -1,4 +1,4 @@
-"""As ferramentas do CorrerIA (o WhatsApp, o Claude, o Gemini e a conversa do CorrerIA): ler e mudar os títulos com as
+"""As ferramentas do CorrerIA (o WhatsApp, qualquer IA com MCP e a conversa do CorrerIA): ler e mudar os títulos com as
 mesmas regras da tela (regras.py). O contrato é o mesmo de todos os apps da família: GET /api/integracao/ferramentas dá a
 lista e POST {nome, argumentos, pessoa, cliente} chama uma; um argumento que não vale volta como erro (400) com a frase
 do que vale, para a IA tentar de novo."""

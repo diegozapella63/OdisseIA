@@ -8,6 +8,8 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const IC = {
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+    'archive-restore': '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
     gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -533,7 +535,7 @@
   }
   function cardCorrerIA() {
     const c = S.e.correria, u = c.ultimo;
-    return card('correria', 'chat', 'CorrerIA', `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar pelo CorrerIA</b><span>Pergunte e marque o que viu pelo WhatsApp, pelo Claude ou pelo Gemini, com o CorrerIA.</span></div>
+    return card('correria', 'chat', 'CorrerIA', `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar pelo CorrerIA</b><span>Pergunte e marque o que viu pelo WhatsApp ou por qualquer IA com MCP, com o CorrerIA.</span></div>
       <button class="sw${c.ligado ? ' on' : ''}" data-a="aj" data-k="correria" role="switch" aria-checked="${c.ligado}" aria-label="Usar pelo CorrerIA"></button></div>
       ${c.ligado && u ? `<p class="lead" style="margin:12px 0 0">Último uso: ${esc(u.app)}, ${esc(dia(u.em.slice(0, 10)))} às ${esc(u.em.slice(11, 16))}.</p>` : ''}`);
   }
@@ -548,34 +550,45 @@
       ['sensor.odisseia_concluidos_no_mes', 'quantos foram vistos ou jogados neste mês'],
     ].filter(Boolean);
     return card('sensores', 'gauge', 'Sensores no Home Assistant', `<p class="lead">Para usar em painéis e automações do Home Assistant.</p>
-      <div class="linha-sw"><div><b>${ic('gauge', 'ic-s')}Criar sensores</b><span>${on ? 'Ligado.' : 'Desligado: nenhum sensor no Home Assistant.'}</span></div>
+      <div class="linha-sw"><div><b>${ic('gauge', 'ic-s')}Criar sensores</b><span>O que a casa quer ver e já viu vira sensor no Home Assistant.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="aj" data-k="sensores" role="switch" aria-checked="${on}" aria-label="Criar sensores"></button></div>
       ${on ? `<div class="sub-box sensor-list">${lista.map(([id, o]) => `<div class="sensor-row"><code>${id}</code><span>${o}</span></div>`).join('')}</div>` : ''}`);
   }
   const tamanho = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-  const quando = iso => `${dia(iso.slice(0, 10))} às ${iso.slice(11, 16)}`;
-  const confirma = (texto, a, icone, rotulo, extra = '') => `<div class="conf-box"><p>${esc(texto)}</p><div class="acoes dois"><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn pri" data-a="${a}" ${extra}>${ic(icone, 'ic-s')}${rotulo}</button></div></div>`;
+  // a data «às» a hora, como nos outros apps («28/11/2026 às 15:37»)
+  const quando = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} às ${iso.slice(11, 16)}`;
+  const confirma = (texto, a, icone, rotulo, extra = '', classe = 'pri') => `<div class="conf-box"><p>${esc(texto)}</p><div class="acoes dois"><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn ${classe}" data-a="${a}" ${extra}>${ic(icone, 'ic-s')}${rotulo}</button></div></div>`;
   function zips(origem, l) {
     return `<ul class="zips">${l.map(x => {
       const k = `${origem}:${x.nome}`;
-      return `<li><span>${esc(quando(x.em))}<small>${esc(tamanho(x.tamanho))}${x.motivo ? ' · ' + esc(x.motivo) : ''}</small></span>
+      return `<li><span><b>${esc(quando(x.em))}</b><small>${origem === 'backup' ? `${esc(tamanho(x.tamanho))} · ${esc(x.nome)}` : esc(x.motivo || 'automática')}</small></span>
         ${S.conf === k ? confirma('Trocar tudo o que há agora por este?', 'restaurar', 'refresh', 'Restaurar', `data-origem="${origem}" data-nome="${esc(x.nome)}"`)
           : `<button class="btn out" data-a="conf" data-v="${esc(k)}">${ic('refresh', 'ic-s')}Restaurar</button>`}</li>`;
     }).join('')}</ul>`;
   }
+  const pedirDados = () => { if (!S.dados) { S.dados = { backups: [], versoes: [], carregando: true }; api.get('dados').then(r => { S.dados = r; render(); }).catch(err => toast(err.message)); } };
+  // 0.20.0 (PADROES.md: "o restaurar backup deve estar dentro de um botão de backups, igual o ver versões"): as listas na janela
+  function folhaZips(f) {
+    pedirDados();
+    const d = S.dados, backup = f.tipo === 'backups', l = backup ? d.backups : d.versoes;
+    const corpo = d.carregando ? '<p class="lead">Carregando…</p>' : l.length ? zips(backup ? 'backup' : 'versao', l)
+      : `<p class="lead">${backup ? 'Ainda não há backups.' : 'Ainda não há versões anteriores.'}</p>`;
+    return { titulo: backup ? 'Backups' : 'Versões anteriores', icone: backup ? 'archive' : 'archive-restore', corpo };
+  }
   function abaDados() {
-    if (!S.dados) { S.dados = { backups: [], versoes: [] }; api.get('dados').then(r => { S.dados = r; render(); }).catch(err => toast(err.message)); }
-    const d = S.dados;
-    return card('exportar', 'baixar', 'Exportar', `<p class="lead">Um arquivo com a lista e as capas. As chaves do TMDB e do IGDB não vão junto.</p>
-        <div class="acoes"><a class="btn" href="api/dados/exportar" download>${ic('baixar', 'ic-s')}Baixar</a></div>`)
-      + card('backup', 'arquivo', 'Backup na pasta share', `<p class="lead">Em <code>share/odisseia/backups</code>, os 10 últimos.</p>
-        <div class="acoes"><button class="btn" data-a="backup">${ic('arquivo', 'ic-s')}Fazer backup agora</button></div>${d.backups.length ? zips('backup', d.backups) : ''}`)
-      + card('importar', 'subir', 'Importar', `<p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
-        ${S.importar ? confirma(`Trocar tudo pelo arquivo ${S.importar.nome}?`, 'importar', 'subir', 'Importar') : `<div class="acoes"><button class="btn" data-a="escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}`)
-      + (d.versoes.length ? card('versoes', 'clock', `Versões anteriores (${d.versoes.length})`, zips('versao', d.versoes), 'Versões anteriores') : '')
+    pedirDados();
+    const linha = (icone, nome, txt, botao) => `<div class="exp-linha"><div><b>${ic(icone, 'ic-s')}${nome}</b><span>${txt}</span></div>${botao}</div>`;
+    return card('exportar', 'baixar', 'Exportar', `<p class="lead">Um arquivo para guardar ou levar para outra casa.</p>
+        ${linha('package', 'Tudo (ZIP)', 'A lista, as categorias e as capas. As chaves do TMDB e do IGDB não vão junto.', `<a class="btn out" href="api/dados/exportar" download>${ic('baixar', 'ic-s')}Baixar ZIP</a>`)}`)
+      + card('backup', 'archive', 'Backup na pasta share', `<p class="lead">Cópia completa em <code>share/odisseia/backups</code>. Os backups do Home Assistant também incluem o OdisseIA.</p>
+        <div class="acoes dois"><button class="btn pri" data-a="backup">${ic('archive', 'ic-s')}Criar backup</button><button class="btn out" data-a="ver-zips" data-v="backups">${ic('list-checks', 'ic-s')}Ver backups</button></div>`)
+      + card('importar', 'subir', 'Importar', `<p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora; antes, uma cópia fica em Versões anteriores.</p>
+        ${S.importar ? confirma(`Trocar tudo pelo arquivo ${S.importar.nome}?`, 'importar', 'subir', 'Importar') : `<div class="acoes"><button class="btn out" data-a="escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}`)
+      + card('versoes', 'archive-restore', 'Versões anteriores', `<p class="lead">Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes.</p>
+        <div class="acoes"><button class="btn out" data-a="ver-zips" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div>`)
       + card('onde', 'database', 'Onde ficam os dados', '<p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant: <code>odisseia.json</code> (a lista), <code>capas</code>, <code>segredos.json</code> (as chaves do TMDB e do IGDB), <code>conversa.json</code> (a Conversa) e <code>uso_ia.json</code> (o Uso da IA). A Memória da IA, de todos os apps, fica em <code>share/familia</code>.</p>')
-      + card('zerar', 'trash', 'Começar do zero', `<p class="lead">Apaga a lista e as capas. As chaves e as configurações ficam.</p>
-        ${S.conf === 'zerar' ? confirma('Apagar a lista toda agora?', 'zerar', 'trash', 'Apagar') : `<div class="acoes"><button class="btn out" data-a="conf" data-v="zerar">${ic('trash', 'ic-s')}Começar do zero</button></div>`}`);
+      + card('zerar', 'trash', 'Começar do zero', `<p class="lead">Apaga tudo, menos as configurações: os títulos, as capas e a Conversa. Ficam as categorias, as chaves e as opções. Uma cópia fica em Versões anteriores.</p>
+        ${S.conf === 'zerar' ? confirma('Apagar tudo agora?', 'zerar', 'trash', 'Apagar tudo', '', 'perigo') : `<div class="acoes"><button class="btn perigo" data-a="conf" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}`);
   }
   const TEMAS = [['auto', 'Sistema', 'phone'], ['claro', 'Claro', 'sun'], ['escuro', 'Escuro', 'moon']];
   const TAG = 'M8 0h20a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8L0 13V7z', FURO = 'M9.7 10a2.7 2.7 0 1 0-5.4 0a2.7 2.7 0 1 0 5.4 0z';
@@ -595,7 +608,7 @@
       <button class="sw${a.tipos[k] ? ' on' : ''}" data-a="aj-tipo" data-k="${k}" role="switch" aria-checked="${a.tipos[k]}" aria-label="${nome}"${so && a.tipos[k] ? ' disabled' : ''}></button></div>`;
     return card('controlar', 'layers', 'O que controlar', `<p class="lead">Desligado some da tela e do CorrerIA; nada é apagado.</p>
       ${tipo('serie', 'tv', 'Séries', 'O episódio em que cada um parou e os que vão sair.')}${tipo('filme', 'film', 'Filmes', 'Os filmes e as coleções (as sagas).')}${tipo('jogo', 'gamepad', 'Jogos', 'Os jogos e as coleções, pelo IGDB.')}${tipo('livro', 'book-open', 'Livros', 'Os livros, pelo nome ou pelo código de barras.')}`)
-      + card('cat-unicas', 'tag', 'Categorias', `<div class="linha-sw"><div><b>${ic('tag', 'ic-s')}Categorias únicas</b><span>${a.cat_unicas ? 'Uma lista só, para todos os tipos.' : 'Cada tipo tem as suas.'}</span></div>
+      + card('cat-unicas', 'tag', 'Categorias', `<div class="linha-sw"><div><b>${ic('tag', 'ic-s')}Categorias únicas</b><span>Uma lista só de categorias, para todos os tipos.</span></div>
       <button class="sw${a.cat_unicas ? ' on' : ''}" data-a="aj-cat" role="switch" aria-checked="${!!a.cat_unicas}" aria-label="Categorias únicas"></button></div>`) + card('quem-ve', 'users', 'Quem vê', `<div class="linha-sw"><div><b>${ic('users', 'ic-s')}Marcar quem vê</b><span>Cada título diz quem da casa está vendo ou já viu.</span></div>
       <button class="sw${a.quem ? ' on' : ''}" data-a="aj" data-k="quem" role="switch" aria-checked="${a.quem}" aria-label="Marcar quem vê"></button></div>`);
   }
@@ -799,7 +812,8 @@
     const f = S.folha;
     const t = f && (f.tipo === 'titulo' || f.tipo === 'cat-titulo') ? S.e.titulos.find(x => x.id === f.id) : null;
     const j = !f || ((f.tipo === 'titulo' || f.tipo === 'cat-titulo') && !t) || (f.tipo === 'conversa' && !iaOn()) ? null : f.tipo === 'conversa' ? folhaConversa() : f.tipo === 'adicionar' ? folhaAdicionar() : f.tipo === 'colecao' ? folhaColecao(f)
-      : f.tipo === 'categoria' ? folhaCategoria(f) : f.tipo === 'lote' ? folhaLote() : f.tipo === 'cat-titulo' ? folhaCatTitulo(t) : folhaTitulo(t);
+      : f.tipo === 'categoria' ? folhaCategoria(f) : f.tipo === 'lote' ? folhaLote() : f.tipo === 'cat-titulo' ? folhaCatTitulo(t)
+        : f.tipo === 'backups' || f.tipo === 'versoes' ? folhaZips(f) : folhaTitulo(t);
     if (!j) {
       if (el.innerHTML) el.innerHTML = '';
       document.body.classList.remove('com-folha');
@@ -1287,7 +1301,7 @@
   const nomeIA = id => { const e = ((S.ia && S.ia.entidades) || []).find(x => x.id === id); return e ? e.nome : id || 'a padrão do Home Assistant'; };
   function cardIA() {
     const a = S.e.ajustes, i = S.ia, on = a.ia;
-    const chave = `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar IA</b><span>${on ? 'Ligado: a Conversa, o Falar e as fotos na Conversa.' : 'Desligado: a Conversa e o Falar somem em todos os aparelhos.'}</span></div>
+    const chave = `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar IA</b><span>A Conversa, o Falar e as fotos na Conversa.</span></div>
       <button class="sw${on ? ' on' : ''}" data-a="aj" data-k="ia" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
     if (!on) return card('ia', 'zap', 'IA', `<p class="lead">Usa a IA configurada no Home Assistant. O app não guarda chave.</p>${chave}`);
     const st = !i ? ['manual', 'Verificando a IA do Home Assistant…'] : i.pronta ? ['', `Pronta. Usando ${esc(nomeIA(i.conversa))}.`] : ['erro', esc(i.motivo || 'A IA não está pronta.')];
@@ -1627,15 +1641,22 @@
     'chave-trocar': () => { S.trocarChave = true; render(); },
     'chave-cancelar': () => { S.trocarChave = false; render(); },
     'chave-apagar': async () => { try { S.e.tmdb = (await api.post('tmdb', { chave: '' })).tmdb; render(); } catch (err) { toast(err.message); } },
-    backup: async el => { el.disabled = true; try { const r = await api.post('dados/backup'); S.dados.backups = r.backups; toast('Backup feito.'); render(); } catch (err) { el.disabled = false; toast(err.message); } },
+    backup: async el => { el.disabled = true; try { const r = await api.post('dados/backup'); S.dados.backups = r.backups; toast('Backup criado'); render(); } catch (err) { el.disabled = false; toast(err.message); } },
+    'ver-zips': el => { S.dados = null; abrirFolha({ tipo: el.dataset.v }); },
     restaurar: async el => {
-      try { await api.post('dados/restaurar', { origem: el.dataset.origem, nome: el.dataset.nome }); S.conf = ''; S.dados = null; toast('Restaurado.'); await carregar(); } catch (err) { toast(err.message); }
+      try {
+        const v = el.dataset.origem === 'versao';
+        await api.post('dados/restaurar', { origem: el.dataset.origem, nome: el.dataset.nome });
+        S.conf = ''; S.dados = null;
+        if (S.folha) fecharFolha();
+        toast(v ? 'Versão restaurada' : 'Backup restaurado'); await carregar();
+      } catch (err) { toast(err.message); }
     },
     escolher: () => $('#dados-arquivo').click(),
     importar: async () => {
       try { await api.post('dados/importar', { arquivo: S.importar.b64 }); S.importar = null; S.dados = null; toast('Importado.'); await carregar(); } catch (err) { toast(err.message); }
     },
-    zerar: async () => { try { await api.post('dados/zerar', { confirmar: true }); S.conf = ''; S.dados = null; toast('A lista foi apagada.'); await carregar(); } catch (err) { toast(err.message); } },
+    zerar: async () => { try { await api.post('dados/zerar', { confirmar: true }); S.conf = ''; S.dados = null; S.conv = null; toast('Tudo apagado. Uma cópia ficou em Versões anteriores.'); await carregar(); } catch (err) { toast(err.message); } },
   };
   document.addEventListener('click', ev => {
     const el = ev.target.closest('[data-a]');
