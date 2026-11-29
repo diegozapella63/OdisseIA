@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.22.3
+
+- Na **Memória da IA**, o botão se chama **Adicionar na memória**, com o +, como em todos os apps.
+
 ## 0.22.2
 
 - O **Voltar** do celular ouvindo (no Falar ou na Conversa) não sai mais do app no segundo toque: o primeiro para de ouvir, e o segundo fecha a janela.
