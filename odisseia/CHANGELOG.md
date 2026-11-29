@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.23.1
+
+- Em **Mais › Categorias**, saiu o botão **Nova categoria** do fim de cada lista: o **+** da barra de baixo já cria. Ele só aparece numa lista vazia.
+
 ## 0.23.0
 
 - **Busca rápida** no alto das Configurações: o que você escreve procura nos cartões de todas as abas. A Memória da IA também tem a busca, com mais de uma frase.

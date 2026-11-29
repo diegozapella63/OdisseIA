@@ -638,7 +638,7 @@ class TestTela(unittest.TestCase):
         self.assertEqual(pg.locator(".card").count(), 1, "uma lista só")
         self.assertEqual(pg.locator("#cat-todas .cat-linha:not(.nova)").count(), 1, "as duas Favoritos viraram uma")
         self.assertIn("2 títulos", pg.inner_text("#cat-todas"))
-        pg.click("#cat-todas .nova-fim [data-a=cat-abrir]")
+        pg.click("#nav [data-a=adicionar]")  # 0.23.1: o + da barra cria a categoria
         pg.fill("#cat-nome", "Clássicos")
         pg.click("[data-a=cat-salvar]")
         pg.wait_for_function("document.querySelectorAll('#cat-todas .cat-linha:not(.nova)').length === 2")
@@ -671,7 +671,8 @@ class TestTela(unittest.TestCase):
         # a Nova categoria no fim da lista, e a pergunta ao fechar com mudança
         pg.click("#nav [data-v=mais]")
         pg.click("[data-a=ir-categorias]")
-        self.assertEqual(pg.locator("#cat-filme .nova-fim .btn.out").inner_text().strip(), "Nova categoria")
+        self.assertEqual(pg.locator("#cat-filme .nova-fim").count(), 0, "com categorias, sem a Nova no fim: o + da barra cria")
+        self.assertEqual(pg.get_attribute("#nav [data-a=adicionar]", "aria-label"), "Nova categoria")
         pg.click("#cat-filme .cat-linha:has-text('Favoritos')")
         pg.click(".folha .fechar")
         pg.wait_for_function("!document.querySelector('#janela .folha')")  # sem mudança, fecha direto

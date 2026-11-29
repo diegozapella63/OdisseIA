@@ -43,7 +43,7 @@ O que já está na lista mostra a situação no canto da capa.
 
 ## Categorias
 
-Em **Mais › Categorias** ficam as categorias da casa, uma lista para cada tipo (até 40 em cada), cada uma com uma cor. **Nova categoria** abre o nome e a cor (começa numa cor que nenhuma usa); o **+** da barra de baixo, nessa tela, faz o mesmo e pergunta o tipo (Séries, Filmes, Jogos, Livros); tocar numa categoria muda o nome e a cor, ou apaga (os títulos ficam sem categoria). No título, a categoria aparece na cor dela; **Nova** cria uma ali mesmo. O Buscar e o Vistos filtram pela categoria.
+Em **Mais › Categorias** ficam as categorias da casa, uma lista para cada tipo (até 40 em cada), cada uma com uma cor. O **+** da barra de baixo, nessa tela, cria uma: pergunta o tipo (Séries, Filmes, Jogos, Livros) e abre o nome e a cor (começa numa cor que nenhuma usa); uma lista vazia tem a **Nova categoria** no fim; tocar numa categoria muda o nome e a cor, ou apaga (os títulos ficam sem categoria). No título, a categoria aparece na cor dela; **Nova** cria uma ali mesmo. O Buscar e o Vistos filtram pela categoria.
 
 ### Categorias únicas
 

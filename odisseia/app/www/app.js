@@ -464,6 +464,7 @@
   const EXEMPLO_CAT = { filme: 'Ex.: Para ver em família', serie: 'Ex.: Para ver a dois', jogo: 'Ex.: Para jogar junto', livro: 'Ex.: Para ler nas férias' };
   function telaCategorias() {
     let h = topo('Categorias', 'Mais');
+    // 0.23.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): a Nova categoria só com a lista vazia
     if (unicas()) {  // uma lista só, de todos os tipos
       const k = ligados()[0], cs = S.e.categorias[k] || [];
       const linhas = cs.map(c => {
@@ -473,7 +474,7 @@
       }).join('');
       return h + card('cat-todas', 'tag', `Todos os tipos <span class="cont">${cs.length}</span>`, `<div class="cats-lista">${linhas}
 </div>
-        <div class="nova-fim"><button class="btn out" data-a="cat-abrir" data-k="${k}">${ic('plus', 'ic-s')}Nova categoria</button></div>`, 'Categorias de todos os tipos');
+        ${cs.length ? '' : `<div class="nova-fim"><button class="btn out" data-a="cat-abrir" data-k="${k}">${ic('plus', 'ic-s')}Nova categoria</button></div>`}`, 'Categorias de todos os tipos');
     }
     for (const [k, nome, icone] of [['serie', 'Séries', 'tv'], ['filme', 'Filmes', 'film'], ['jogo', 'Jogos', 'gamepad'], ['livro', 'Livros', 'book-open']].filter(([k]) => ligados().includes(k))) {
       const cs = S.e.categorias[k] || [];
@@ -484,7 +485,7 @@
       }).join('');
       h += card('cat-' + k, icone, `${nome} <span class="cont">${cs.length}</span>`, `<div class="cats-lista">${linhas}
 </div>
-        <div class="nova-fim"><button class="btn out" data-a="cat-abrir" data-k="${k}">${ic('plus', 'ic-s')}Nova categoria</button></div>`, 'Categorias de ' + nome);
+        ${cs.length ? '' : `<div class="nova-fim"><button class="btn out" data-a="cat-abrir" data-k="${k}">${ic('plus', 'ic-s')}Nova categoria</button></div>`}`, 'Categorias de ' + nome);
     }
     return h;
   }
