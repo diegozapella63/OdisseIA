@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.23.2
+
+- Embaixo do Mais, a linha diz a versão e o que o app é.
+
 ## 0.23.1
 
 - Em **Mais › Categorias**, saiu o botão **Nova categoria** do fim de cada lista: o **+** da barra de baixo já cria. Ele só aparece numa lista vazia.

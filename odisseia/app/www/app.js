@@ -456,7 +456,7 @@
   function telaMais() {
     const linha = (a, icone, titulo, txt) => `<button class="linha" data-a="${a}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
     return topo('Mais') + `<section class="card linha-card">${linha('ir-categorias', 'tag', 'Categorias', 'As categorias de cada tipo.')}${linha('ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.')}${linha('sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.')}</section>
-      <p class="mais-ver"><b>Odisse<span class="ia">IA</span></b><small>v${esc(S.e.versao)}</small></p>`;  // 0.22.4 (o PADROES.md): embaixo do cartão, o nome do app e a versão
+      <p class="mais-ver"><b>Odisse<span class="ia">IA</span></b><small>v${esc(S.e.versao)} · Filmes, séries e jogos: o que ver, jogar e onde.</small></p>`;  // 0.23.2 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
   // 0.3.0 (o dono: "tirar a opção de nota e colocar um campo de categoria... vou poder definir categorias para filme, outra
   // para séries e outra para jogos"); 0.4.0 (o dono: "colocar cor, fazer no mesmo padrão dos outros apps"): uma lista por

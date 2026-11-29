@@ -292,7 +292,7 @@ textarea.inp.umalinha::placeholder { white-space: nowrap; overflow: hidden; text
 .mais-ver { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 22px 0 0; color: var(--muted); }
 .mais-ver b { font-family: var(--font-d); font-size: 19px; color: var(--text); }
 .mais-ver b .ia { color: var(--accent-text); }
-.mais-ver small { font-size: 13px; }
+.mais-ver small { font-size: 13px; text-align: center; }
 .linha { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; text-align: left; color: inherit; }
 .linha + .linha { border-top: 1px solid var(--line); }
 .linha-t { flex: 1; min-width: 0; }
