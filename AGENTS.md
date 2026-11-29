@@ -205,3 +205,5 @@ Assistant no Android: pense no Voltar do celular, no teclado e na câmera.
 0.23.1 (o dono, ao tirar o Novo bloco do MemorIA: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): no `telaCategorias`, o `.nova-fim` só com a lista vazia; o + (`adicionar`) cria. Testes: `test_categorias_unicas` e `test_busca_pergunta_e_teclado`.
 
 0.23.2 (o dono, com o print do rodapé do Mais de outro app: "Coloca a versão e objetivo e não coisas técnicas"; "Isso já não é até em nossos padrões?"): a `.mais-ver` com a versão e a linha do Sobre.
+
+0.23.3 (o dono, com o print de uma janela: "Esses botões de cores iguais quebram, os botões de adicionar/salvar devem ficar com outra cor, verde talvez, isso vale para todos os apps, pega um verde padrão que não tenha nas cores dos temas"): o botão cheio da ação principal em `#1e8e3e` com o texto branco (`var(--acao, #1e8e3e)`), fora da paleta; o PADROES.md diz isso em «A cor só no que importa».

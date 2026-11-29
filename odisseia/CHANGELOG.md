@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.23.3
+
+- O botão da ação principal (Salvar, Adicionar, Criar backup) agora é verde, o mesmo em todos os apps. Assim ele não se confunde com uma escolha marcada, que fica na cor do app.
+
 ## 0.23.2
 
 - Embaixo do Mais, a linha diz a versão e o que o app é.
