@@ -638,7 +638,7 @@ class TestTela(unittest.TestCase):
         self.assertEqual(pg.locator(".card").count(), 1, "uma lista só")
         self.assertEqual(pg.locator("#cat-todas .cat-linha:not(.nova)").count(), 1, "as duas Favoritos viraram uma")
         self.assertIn("2 títulos", pg.inner_text("#cat-todas"))
-        pg.click("#cat-todas .cat-linha.nova")
+        pg.click("#cat-todas .nova-fim [data-a=cat-abrir]")
         pg.fill("#cat-nome", "Clássicos")
         pg.click("[data-a=cat-salvar]")
         pg.wait_for_function("document.querySelectorAll('#cat-todas .cat-linha:not(.nova)').length === 2")
@@ -648,6 +648,60 @@ class TestTela(unittest.TestCase):
         self.assertFalse(pg.is_disabled("#f-cat"), "uma lista só: a categoria vale com todos os tipos")
         pg.select_option("#f-cat", label="Favoritos")
         pg.wait_for_function("document.querySelectorAll('#resultado .linha-tit, #resultado .cz').length === 2")
+        self.assertEqual(self.erros, [])
+
+    def test_busca_pergunta_e_teclado(self):
+        """0.23.0 (o PADROES.md): a busca rápida nas Configurações, «Salvar as mudanças?», a Nova categoria no fim, o Conversar
+        e o Falar com o nome e a Conversa na lateral no computador, e o Tab preso na janela."""
+        S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "quero"})
+        d = S.ler()
+        S.R.mudar_categorias(d, {"acao": "nova", "tipo": "filme", "nome": "Favoritos"})
+        S.salvar(d)
+        pg = self.abrir()
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-config]")
+        pg.fill("#bq-config", "tema")
+        pg.wait_for_function("!!document.querySelector('#tema') && !document.querySelector('[data-a=aba]')")
+        vis = pg.evaluate("[...document.querySelectorAll('#app > section.card')].filter(c => !c.hidden).map(c => c.id)")
+        self.assertEqual(vis, ["tema"], "procurando, os cartões de todas as abas, só o que casa")
+        pg.fill("#bq-config", "zzzz")
+        pg.wait_for_selector("[data-bq-vazio=config]:not([hidden])")
+        pg.click("[data-a=bq-limpar][data-v=config]")
+        pg.wait_for_selector("[data-a=aba]")
+        # a Nova categoria no fim da lista, e a pergunta ao fechar com mudança
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-categorias]")
+        self.assertEqual(pg.locator("#cat-filme .nova-fim .btn.out").inner_text().strip(), "Nova categoria")
+        pg.click("#cat-filme .cat-linha:has-text('Favoritos')")
+        pg.click(".folha .fechar")
+        pg.wait_for_function("!document.querySelector('#janela .folha')")  # sem mudança, fecha direto
+        pg.click("#cat-filme .cat-linha:has-text('Favoritos')")
+        pg.fill("#cat-nome", "Os favoritos")
+        pg.click(".folha .fechar")
+        pg.wait_for_selector(".sair-caixa")
+        pg.go_back()
+        pg.wait_for_function("!document.querySelector('.sair-caixa') && !!document.querySelector('#janela .folha')")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".sair-caixa")
+        pg.click("[data-a=sair-salvar]")
+        pg.wait_for_function("!document.querySelector('#janela .folha')")
+        self.assertEqual(S.ler()["categorias"]["filme"][0]["nome"], "Os favoritos")
+        # no computador: o nome ao lado do ícone, a Conversa na lateral e o Tab dentro da janela
+        pc = self.abrir(largura=1280)
+        self.assertEqual(pc.inner_text(".mh-row .chat-top").strip(), "Conversar")
+        pc.click(".mh-row .chat-top")
+        pc.wait_for_selector(".folha.conversa")
+        r = pc.evaluate("(() => { const b = document.querySelector('.folha.conversa').getBoundingClientRect(); return [b.top, Math.round(innerWidth - b.right), Math.round(b.height - innerHeight)]; })()")
+        self.assertEqual(r, [0, 0, 0], "a Conversa na lateral direita, da altura da tela")
+        pc.keyboard.press("Escape")
+        pc.click("#lado [data-v=mais]")
+        pc.click("[data-a=ir-categorias]")
+        self.assertEqual(pc.get_attribute("#cat-filme .rot", "tabindex"), "-1", "o título que fecha fica fora do Tab")
+        pc.click("#cat-filme .cat-linha:has-text('favoritos')")
+        pc.wait_for_function("document.activeElement && document.activeElement.classList.contains('folha')")
+        for _ in range(25):
+            pc.keyboard.press("Tab")
+            self.assertTrue(pc.evaluate("!!document.activeElement.closest('#janela .folha')"), "o Tab fica na janela")
         self.assertEqual(self.erros, [])
 
     def test_o_que_controlar(self):
@@ -812,7 +866,8 @@ class TestTela(unittest.TestCase):
         pg.wait_for_function("() => !/Carregando/.test(document.querySelector('#uso-ia').innerText)")  # no GitHub, às vezes ainda carregando
         self.assertIn("Sem dados de uso ainda.", pg.inner_text("#uso-ia"), "a IA simulada não conta")
         ids = pg.evaluate("[...document.querySelectorAll('#app .card')].map(c => c.id)")
-        self.assertEqual(ids[ids.index("correria"):], ["correria", "ia", "memoria-ia", "falar", "uso-ia", "sensores"])
+        fontes = [x for x in ("tmdb", "igdb") if x in ids]  # o TMDB e o IGDB, com o tipo deles ligado
+        self.assertEqual(ids[ids.index("correria"):], ["correria", "ia", "memoria-ia", "falar", "uso-ia", *fontes, "sensores"])
         self.assertIn("Pronta. Usando a padrão do Home Assistant.", pg.inner_text("#ia"))
         self.assertIn("Pronto para ouvir", pg.inner_text("#falar"))
         # 0.9.0 (o dono: "cadê a opção para alterar o falar igual os outros apps?"): a Fala para texto
