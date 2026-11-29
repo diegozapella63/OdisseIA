@@ -269,6 +269,10 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .sfiltros.n1 { grid-template-columns: 1fr; }
 .sfiltros.n3 > :first-child { grid-column: 1 / -1; }
 .sfiltros .select { font-size: 15px; padding-left: 12px; padding-right: 32px; background-position: right 10px center; }
+/* 0.22.4: no celular, um filtro por linha: «Filmes, séries, jogos e livros» não cabe em meia largura (nada cortado) */
+@media (max-width: 430px) { .sfiltros { grid-template-columns: 1fr; } .sfiltros.n3 > :first-child { grid-column: auto; } }
+/* as categorias do Concluídos quebram a linha, em vez de sumir na borda do cartão */
+.chips.filtro-cat { flex-wrap: wrap; overflow: visible; }
 @media (min-width: 1000px) { .sfiltros { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sfiltros.n3 > :first-child { grid-column: auto; } .sfiltros.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Mais › Categorias */
@@ -284,6 +288,11 @@ textarea.inp.umalinha::placeholder { white-space: nowrap; overflow: hidden; text
 
 /* ---------- Mais (o menu) e Sobre */
 .linha-card { padding: 6px 18px; }
+/* 0.22.4 (o PADROES.md: o Mais): embaixo do cartão, o nome do app e a versão */
+.mais-ver { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 22px 0 0; color: var(--muted); }
+.mais-ver b { font-family: var(--font-d); font-size: 19px; color: var(--text); }
+.mais-ver b .ia { color: var(--accent-text); }
+.mais-ver small { font-size: 13px; }
 .linha { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; text-align: left; color: inherit; }
 .linha + .linha { border-top: 1px solid var(--line); }
 .linha-t { flex: 1; min-width: 0; }
@@ -310,7 +319,9 @@ textarea.inp.umalinha::placeholder { white-space: nowrap; overflow: hidden; text
 
 /* ---------- Configurações › Aparência (o tema e a cor, como nos outros apps) */
 .temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 14px; background: var(--card-2); }
-.temas button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 66px; border-radius: 10px; color: var(--muted); font: 500 15px/1.1 var(--font); }
+.temas button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: calc(var(--altura) - 8px); border-radius: 10px; color: var(--muted); font: 500 15px/1.1 var(--font); }
+/* o PADROES.md (o Tema): o ícone ao lado do nome; em 380 px ou menos, sem o ícone */
+@media (max-width: 380px) { .temas button .ic { display: none; } }
 .temas button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 .temas button.on .ic { color: var(--accent-text); }
 :root[data-theme="dark"] .temas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }

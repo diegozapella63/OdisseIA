@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.22.4
+
+- **Integrações** na ordem dos outros apps: CorrerIA, IA, Memória da IA, Falar, Uso da IA, depois o TMDB e o IGDB, e os Sensores no fim.
+- O menu **Mais** mostra o nome do app e a versão embaixo do cartão. **Configurações** usa o ícone de ajustes, como nos outros apps.
+- No **Buscar**, no celular, cada filtro fica numa linha e o nome não aparece mais cortado. No **Concluídos**, as categorias quebram a linha em vez de sumir na borda.
+- O **Tema** ficou numa barra com o ícone ao lado do nome. Os textos do Tema, da Cor do dia e do O que controlar ficaram mais curtos.
+
 ## 0.22.3
 
 - Na **Memória da IA**, o botão se chama **Adicionar na memória**, com o +, como em todos os apps.

@@ -197,3 +197,5 @@ Assistant no Android: pense no Voltar do celular, no teclado e na câmera.
 0.22.2 (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"): `ovQuer` e `ovSync` (no `render`: a entrada `ov`), o `OV_VOLTA` no `popstate` e o `fecharFolha` com o passo a mais. A entrada do microfone e do menu do clipe é posta no toque que os abre e tirada quando fecham pelo botão; o `popstate` nunca põe entrada (o Chrome pula a entrada posta sem um toque e o Voltar seguinte saía do app). O `[data-a="mem-del"]` vermelho.
 
 0.22.3 (o dono: "aqui o botão deve se chamar adicionar na memória, em todos os apps"): o `mem-add` diz «Adicionar na memória», com o `plus`.
+
+0.22.4 (a revisão tela por tela contra o PADROES.md; o dono: "nosso foco agora é estabilizar os apps arrumando coisas fora do padrão, telas desorganizadas"): o `telaConfig` na ordem do PADROES.md (CorrerIA, IA, Memória, Falar, Uso, TMDB, IGDB, Sensores); o `.mais-ver` (o nome e a versão embaixo do cartão do Mais); o ícone `ajustes` em Configurações (no `ICONE_TELA` também); o `.sfiltros` um por linha até 430 px; o `.chips.filtro-cat` que quebra a linha; o `.temas` com o ícone ao lado do nome.
