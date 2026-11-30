@@ -11,15 +11,17 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
   <img src="docs/concluidos.png" width="24%" alt="Concluídos: as séries vistas, em capas ou em lista">
 </p>
 
-- **Agora**: o que a casa está vendo, o episódio em que cada um parou, os episódios e os jogos que vão sair e o que quer ver ou jogar.
-- **Adicionar** pelo nome ou pelas listas prontas (em alta, mais populares, mais bem avaliados, estreias e coleções), com a capa: filmes e séries em português (TMDB), jogos (IGDB); uma série ou uma coleção inteira de uma vez.
+- **Agora**: o que a casa está vendo, o episódio em que cada um parou, os episódios e os jogos que vão sair e o que quer ver, jogar ou ler.
+- **Adicionar** pelo nome ou pelas listas prontas (em alta, mais populares, mais bem avaliados, estreias e coleções), com a capa: filmes e séries em português (TMDB), jogos (IGDB); uma série ou uma coleção inteira de uma vez. O **Falar** do alto adiciona pela voz.
 - **Livros** (opcional): pelo nome, pelo autor ou pelo código de barras (ISBN), com a capa e o autor, da Open Library; Quero ler e Lido.
 - **Situação, episódio, categoria (com cor), quem vê, onde assistir no Brasil** (dados da JustWatch) e **onde jogar**.
-- **Buscar** e **Concluídos**, em capas ou em lista, agrupados por categoria ou gênero, com o Selecionar para mudar vários de uma vez.
-- **IA**: a **Conversa** e o **Falar** no alto de toda tela, com a IA do Home Assistant; a Memória da IA da casa.
-- **Pelo CorrerIA**: no WhatsApp, em qualquer IA com MCP e na Ronda do lazer.
-- **Sensores no Home Assistant**: Quero ver, as séries em andamento, o próximo episódio e o próximo jogo.
-- Exportar, backup, importar e versões anteriores; tema claro e escuro e a cor da casa.
+- **Categorias** com cor, uma lista para cada tipo ou uma só para tudo (**Categorias únicas**).
+- **Buscar** e **Concluídos**, em capas ou em lista, agrupados por categoria ou gênero, com o Selecionar para mudar ou apagar vários de uma vez.
+- **O que controlar**: ligue só o que a casa usa (séries, filmes, jogos, livros). O resto some da tela, sem apagar nada.
+- **IA**: a **Conversa** no alto de toda tela, com a IA do Home Assistant. Pergunte o que ver ou peça para pôr um título; a mudança espera o **Sim**. Mande a foto de um pôster ou de um print e a IA acha os títulos. Ela também pesquisa na internet e usa a Memória da IA da casa. O Uso da IA mostra as chamadas.
+- **Pelo CorrerIA**: no WhatsApp, em qualquer IA com MCP, na Ronda do lazer e nos Gráficos e quadros do CorrerIA (os episódios e os jogos que saem hoje).
+- **Sensores no Home Assistant**: Quero ver, as séries em andamento, o próximo episódio, o próximo jogo e o que foi concluído no mês.
+- **Dados**: exportar, backup na pasta share, importar, versões anteriores e começar do zero; tema claro e escuro e a cor da casa.
 
 ## Instalação
 
