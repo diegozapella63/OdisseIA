@@ -33,6 +33,7 @@ class TestTela(unittest.TestCase):
 
     def abrir(self, largura=390, tema="dark"):
         pg = self.nav.new_page(viewport={"width": largura, "height": 800}, color_scheme=tema)
+        pg.set_default_timeout(8000)  # um clique ou uma leitura que não acha o que procura desiste em 8 s, não nos 30 s do Playwright
         pg.on("pageerror", lambda e: self.erros.append(str(e)))
         pg.goto(self.base + "/")
         pg.wait_for_selector("#app .card")
@@ -502,6 +503,7 @@ class TestTela(unittest.TestCase):
     def test_livros(self):
         """0.16.0: os livros pela Open Library: ligar em Opções, a busca, Já li, o título com o autor e o código de barras."""
         pg = self.nav.new_page(viewport={"width": 390, "height": 800}, color_scheme="dark")
+        pg.set_default_timeout(8000)
         self.addCleanup(pg.close)
         pg.on("pageerror", lambda e: self.erros.append(str(e)))
         # uma câmera e um leitor de código de barras de mentira (o ISBN inventado de A Torre de Vidro)
@@ -570,6 +572,7 @@ class TestTela(unittest.TestCase):
         d["ajustes"]["tipos"] = {"filme": False, "serie": False, "jogo": False, "livro": True}
         S.salvar(d)
         pg = self.nav.new_page(viewport={"width": 320, "height": 700}, color_scheme="light")
+        pg.set_default_timeout(8000)
         self.addCleanup(pg.close)
         pg.on("pageerror", lambda e: self.erros.append(str(e)))
         pg.add_init_script("delete window.BarcodeDetector; window.BarcodeDetector = undefined; delete window.BarcodeDetector;")
@@ -794,6 +797,7 @@ class TestTela(unittest.TestCase):
         """0.22.0 (o PADROES.md: "o Falar abre o «adicionar falando» do app, não a Conversa"): o microfone do alto abre o
         Adicionar ouvindo; o ✓ manda a fala e o nome falado vira a busca; o X cancela. Um microfone e a fala de mentira."""
         pg = self.nav.new_page(viewport={"width": 390, "height": 800})
+        pg.set_default_timeout(8000)
         self.addCleanup(pg.close)
         pg.on("pageerror", lambda e: self.erros.append(str(e)))
         pg.add_init_script("""
