@@ -360,6 +360,9 @@
       return h + card('vazia', 'film', 'A lista está vazia', `<p class="lead">Ponha o que a casa quer ver e o que já viu.</p>
         <div class="acoes"><button class="btn nova" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button></div>`);
     }
+    // 0.30.0 (o InventarIA: "opção para abrir e retrair tudo aqui"; o PADROES.md, nos cartões do Agora já com um): o Abrir tudo
+    // e o Fechar tudo dos cartões, sem busca: no fim da linha fina, à direita, antes deles
+    h += '<div class="dobrar-linha agora-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>';
     const vendo = ordem(ts.filter(emAndamento));
     if (vendo.length) h += card('vendo', 'play', `Continuar vendo <span class="cont">${vendo.length}</span>`, lista(vendo, { mais1: true }), 'Continuar vendo');
     const ate = new Date(hojeISO() + 'T12:00:00'); ate.setDate(ate.getDate() + 30);

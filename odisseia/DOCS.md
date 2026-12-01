@@ -25,6 +25,8 @@ Os dois ficam só no app (em `/data/segredos.json`), como a chave do TMDB. Os no
 
 ## Agora
 
+Os cartões fecham num toque no título; **Fechar tudo** e **Abrir tudo**, à direita, logo antes deles, fecham ou abrem todos de uma vez.
+
 - **Continuar vendo**: as séries em Quero ver com algum episódio visto, com o episódio em que parou e quantos já saíram e faltam. O botão com o episódio (**✓ T2 E6**) marca o seguinte como visto.
 - **Novos episódios**: as séries da lista com episódio saindo nos próximos 30 dias.
 - **Jogos que vão sair**: os jogos em Quero jogar que ainda não saíram, com a data.

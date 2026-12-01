@@ -47,7 +47,7 @@ button:disabled { opacity: .45; cursor: default; }
 a { color: var(--accent-text); }
 svg { display: block; }
 img { display: block; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ic { width: 22px; height: 22px; flex: none; }
 .ic-s { width: 17px; height: 17px; flex: none; }
 .boot { color: var(--muted); text-align: center; margin-top: 30vh; }
@@ -692,3 +692,11 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
     * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent; }
   }
 }
+
+/* 0.30.0 (o PADROES.md, «O contorno do foco só com o teclado»; o dono: "percebi que o foco em vários campos fica muito
+   estranho"): o contorno só com o teclado (o data-foco="teclado" que o teclas.js põe no <html>), na cor do app, 2 px, com os
+   cantos do próprio elemento; nas linhas de lista, por dentro. Com o mouse e o dedo, e no foco que o app põe de volta depois
+   de desenhar a tela, nada: o campo de texto fica só com a borda dele. */
+.linha:focus-visible, .side-link:focus-visible, .menu-row:focus-visible, .linha-tit > .tit:focus-visible { outline-offset: -2px; }
+html:not([data-foco="teclado"]) :focus-visible,
+html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !important; }

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.30.0
+
+- No **Agora**, o **Fechar tudo** e o **Abrir tudo** dos cartões, à direita, logo antes deles.
+- No computador, o contorno do foco aparece só quando você anda pelo teclado (o Tab e as setas): na cor do app, com os cantos do botão, e por dentro nas linhas das listas. Um clique ou um toque não deixa mais o contorno em volta do que você tocou.
+- Passar o mouse não pinta mais nada nas opções das caixas de seleção (só a barra lateral continua com o fundo claro).
+
 ## 0.29.0
 
 - Toda busca tem o mesmo jeito, o do **Procurar** das Configurações: o fundo, a borda e os cantos dos campos, a lupa dentro e o X no fim. Dentro dela está escrito só **Procurar** (no Buscar, no Adicionar, nas Configurações e na Memória da IA).
