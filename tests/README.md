@@ -15,4 +15,5 @@
 | `test_tmdb.py` | a chave nas duas formas, a busca, os detalhes, onde assistir no Brasil, as capas e os erros |
 | `test_servidor.py` | as rotas: a chave, adicionar, mudar, as capas, os Dados, o laço, o CorrerIA |
 | `test_tela.py` | a tela no Chromium: adicionar, marcar, o Voltar, Buscar, Vistos, Configurações, Sobre, 320 px e o computador |
+| `test_tela_mais.py` | a tela no que o `test_tela.py` não passa: as chaves do TMDB e do IGDB, os Dados (backup, restaurar, importar, começar do zero), a janela de um título (situação, quem, apagar), as perguntas prontas, a Memória da IA, o tema e as respostas que falham |
 | `test_versao.py` | a versão do config.yaml e a seção do CHANGELOG |
