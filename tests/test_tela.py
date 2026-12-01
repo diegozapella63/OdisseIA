@@ -466,7 +466,8 @@ class TestTela(unittest.TestCase):
         pg.click("#nav .add")
         pg.click("[data-a=add-tipo][data-v=jogo]")
         pg.wait_for_selector(".cz:has-text('Ilha dos Ventos')")
-        self.assertEqual(pg.get_attribute("#add-q", "placeholder"), "Nome do jogo")
+        # 0.29.0 (o PADROES.md, «Toda busca igual»): dentro, só «Procurar»; o que ele acha vai no nome
+        self.assertEqual((pg.get_attribute("#add-q", "placeholder"), pg.get_attribute("#add-q", "aria-label")), ("Procurar", "Procurar pelo nome do jogo"))
         self.assertEqual(pg.inner_text("[data-a=add-lista][data-v=populares]"), "Mais jogados")
         pg.click(".cz:has-text('Torre do Relógio 2') [data-a=cz-visto]")
         pg.wait_for_selector(".cz:has-text('Torre do Relógio 2') .cz-sit >> text=Jogado")
@@ -520,7 +521,7 @@ class TestTela(unittest.TestCase):
         pg.click("#nav .add")
         pg.click("[data-a=add-tipo][data-v=livro]")
         pg.wait_for_selector("[data-a=add-codigo]")
-        self.assertEqual(pg.get_attribute("#add-q", "placeholder"), "Nome do livro, autor ou ISBN")
+        self.assertEqual(pg.get_attribute("#add-q", "aria-label"), "Procurar pelo nome do livro, autor ou ISBN")
         self.assertEqual(pg.locator("[data-a=add-lista]").count(), 0, "os livros não têm listas prontas")
         self.assertIn("Open Library", pg.inner_text(".folha .credito"))
         self.padrao(pg, "Adicionar livros")

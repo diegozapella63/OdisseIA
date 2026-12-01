@@ -223,6 +223,9 @@
     if (l.length === 1 && l[0] === n.livro) return 'Nome do livro, autor ou ISBN';
     return 'Nome ' + (l.length > 1 ? l.slice(0, -1).join(', ') + ' ou ' + l[l.length - 1] : l[0]);
   }
+  // 0.29.0 (o PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"):
+  // dentro do campo, só «Procurar»; o que ele acha vai no nome para o leitor de tela («Procurar pelo nome do filme…»)
+  const procurarPor = tipo => 'Procurar pelo ' + oQue(tipo).charAt(0).toLowerCase() + oQue(tipo).slice(1);
   const podeProximo = t => { const s = t.tipo === 'serie' && seguinte(t); return s && jaSaiu(t, s) ? s : null; };
 
   /* ---------- pedaços da tela */
@@ -426,7 +429,7 @@
       : `<select class="inp select" id="f-cat" data-ic="tag" aria-label="Categoria: escolha o tipo antes" disabled><option>Categoria</option></select>`);
     if (e.ajustes.quem && e.pessoas.length > 1) sel.push(caixa('f-quem', 'users', 'Quem', opt('', 'Todas as pessoas', b.quem) + e.pessoas.map(p => opt(p.id, p.nome.split(' ')[0], b.quem)).join('')));
     const ts = filtrados();
-    let h = topo('Buscar') + `<section class="sbar"><label class="busca">${ic('search')}<input id="b-texto" type="search" placeholder="${oQue()}" value="${esc(b.texto)}" enterkeyhint="search" autocomplete="off">${b.texto ? `<button class="limpar" data-a="b-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
+    let h = topo('Buscar') + `<section class="sbar"><label class="busca">${ic('search')}<input id="b-texto" type="search" placeholder="Procurar" aria-label="${procurarPor()}" value="${esc(b.texto)}" enterkeyhint="search" autocomplete="off">${b.texto ? `<button class="limpar" data-a="b-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
       <div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosVal(sel)}</span>${ic('chev', 'ic-s seta')}</button>
       <div class="sfiltros n${sel.length}"${aberto ? '' : ' hidden'}>${sel.join('')}</div>${ts.length ? agruparBloco() : ''}</div></section>`;
     const corpo = ts.length ? listaSel(ts, { mais1: true }) : `<p class="vazio">${e.titulos.length ? 'Nenhum título com esses filtros.' : 'A lista está vazia.'}</p>`;
@@ -508,7 +511,7 @@
     // 0.21.0: pelo + da tela Categorias, com mais de um tipo (sem as categorias únicas), o tipo da categoria nova
     const tipo = f.escolher ? `<div class="campo">${lbl('tag', 'Tipo')}<div class="escolhas">${['serie', 'filme', 'jogo', 'livro'].filter(k => ligados().includes(k))
       .map(k => `<button class="escolha${F.k === k ? ' on' : ''}" data-a="cat-tipo" data-v="${k}">${ic(F.k === k ? 'check' : ICONE_TIPO[k], 'ic-s')}${NOMES[k]}</button>`).join('')}</div></div>` : '';
-    const corpo = tipo + `<div class="campo">${lbl('nota', 'Nome', 'cat-nome')}<textarea class="inp umalinha" rows="1" id="cat-nome" maxlength="40" placeholder="${unicas() ? 'Ex.: Favoritos' : EXEMPLO_CAT[F.k || f.k]}" enterkeyhint="done">${esc(F.nome)}</textarea></div>
+    const corpo = tipo + `<div class="campo">${lbl('nota', 'Nome', 'cat-nome')}<textarea class="inp umalinha" rows="1" id="cat-nome" maxlength="40" aria-required="true" placeholder="${unicas() ? 'Ex.: Favoritos' : EXEMPLO_CAT[F.k || f.k]}" enterkeyhint="done">${esc(F.nome)}</textarea></div>
       <div class="campo">${lbl('palette', 'Cor')}<div class="cores" role="radiogroup" aria-label="Cor da categoria">${PALETA.map(x => `<button class="tsw${x.id === F.cor ? ' on' : ''}" role="radio" aria-checked="${x.id === F.cor}" style="--a:${x.fill}" data-a="cat-cor" data-v="${x.id}">
         <svg viewBox="-5 -5 40 30" aria-hidden="true"><path class="sw-ring" d="${TAG}"/><path class="sw-gap" d="${TAG}"/><path class="sw-fill" d="${TAG + FURO}"/><path class="sw-check" d="m14.6 10.3 3.2 3.2 6.5-6.9"/></svg><span>${x.nome}</span></button>`).join('')}</div></div>`;
     const pe = c && S.conf === 'cat:' + c.id ? `<p class="conf">Apagar «${esc(c.nome)}»?${n ? ` ${n === 1 ? 'O título dela fica' : `Os ${n} títulos dela ficam`} sem categoria.` : ''}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="cat-apagar" data-id="${c.id}">${ic('trash', 'ic-s')}Apagar</button>`
@@ -642,7 +645,7 @@
   // 0.25.1 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo
   const campoBusca = (k, ph, vazio, lado = '') => {
     const campo = `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('search', 'ic-s')}</span>
-      <input id="bq-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-bq-campo="${k}" placeholder="${ph}" aria-label="${ph}" value="${esc(bq(k))}">
+      <input id="bq-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-bq-campo="${k}" placeholder="Procurar" aria-label="${ph}" value="${esc(bq(k))}">
       <button type="button" class="busca-x" data-a="bq-limpar" data-v="${k}" aria-label="Limpar a busca"${bq(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
     return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
     <p class="lead bq-vazio" data-bq-vazio="${k}" hidden>${vazio}</p>`;
@@ -756,7 +759,7 @@
     const fala = fa ? `<div class="add-fala"><button class="conv-bt" data-a="add-falar-x" aria-label="Cancelar">${ic('x')}</button>
       <span>${ouvindo ? 'Ouvindo… toque em ✓ quando terminar' : 'Entendendo…'}</span>
       <button class="conv-bt pri${ouvindo ? ' gravando' : ''}" id="add-pri" data-a="add-falar" aria-label="Pronto: buscar o que falei"${fa === 'abrindo' || fa === 'entendendo' ? ' disabled' : ''}>${ic('check')}</button></div>` : '';
-    return { titulo: 'Adicionar', icone: 'plus', alta: true, corpo: `${fala}<label class="busca" style="margin-bottom:12px">${ic('search')}<input id="add-q" type="search" placeholder="${oQue(a.tipo)}" value="${esc(a.q)}" enterkeyhint="search" autocomplete="off"${semChave || fa ? ' disabled' : ''}>${a.q ? `<button class="limpar" data-a="add-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
+    return { titulo: 'Adicionar', icone: 'plus', alta: true, corpo: `${fala}<label class="busca" style="margin-bottom:12px">${ic('search')}<input id="add-q" type="search" placeholder="Procurar" aria-label="${procurarPor(a.tipo)}" value="${esc(a.q)}" enterkeyhint="search" autocomplete="off"${semChave || fa ? ' disabled' : ''}>${a.q ? `<button class="limpar" data-a="add-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
       ${seg}${res}` };
   }
   // Sem categoria, as da casa e a Nova (o nome aparece embaixo; a categoria nasce com uma cor livre), como no MemorIA
@@ -764,7 +767,7 @@
     const cats = S.e.categorias[t.tipo] || [], semC = !(t.categoria && cats.some(c => c.id === t.categoria));
     return `<div class="campo">${lbl('tag', 'Categoria')}<div class="escolhas"><button class="escolha${semC && S.novaCat == null ? ' on' : ''}" data-a="cat" data-v="">${ic('x', 'ic-s')}Sem categoria</button>
       ${cats.map(c => pickCat('cat', c, t.categoria === c.id && S.novaCat == null)).join('')}<button class="escolha${S.novaCat != null ? ' on' : ''}" data-a="cat-nova-t">${ic('plus', 'ic-s')}Nova</button></div>
-      ${S.novaCat != null ? `<div class="nova-cat"><textarea class="inp umalinha" rows="1" id="cat-nova-t" maxlength="40" placeholder="Nome da nova categoria" aria-label="Nome da nova categoria" enterkeyhint="done">${esc(S.novaCat)}</textarea>
+      ${S.novaCat != null ? `<div class="nova-cat"><textarea class="inp umalinha" rows="1" id="cat-nova-t" maxlength="40" aria-required="true" placeholder="Nome da nova categoria" aria-label="Nome da nova categoria" enterkeyhint="done">${esc(S.novaCat)}</textarea>
         <button class="btn pri" data-a="cat-nova-criar">${ic('check', 'ic-s')}Criar</button></div>` : ''}</div>`;
   }
   // 0.5.0 (o dono: "colocar a categoria em cada linha ali"): o toque na categoria de uma linha (ou no Sem categoria) abre só a
@@ -884,7 +887,7 @@
     // a mesma janela pintada de novo (um toque, a lista que chegou) não sobe outra vez
     const fixa = corpoAntes && corpoAntes.dataset.k === (f.tipo + (f.id || ''));
     el.innerHTML = `<div class="veu" data-a="fechar"></div><div class="folha${j.alta ? ' alta' : ''}${j.conversa ? ' conversa' : ''}${fixa ? ' fixa' : ''}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(j.titulo)}">
-      <div class="folha-cab"><h2><span class="folha-ic">${ic(j.icone)}</span><span class="folha-tt">${esc(j.titulo)}</span></h2><button class="fechar" data-a="fechar" aria-label="Fechar">${ic('x')}</button></div>
+      <div class="folha-cab"><h2><span class="folha-ic">${ic(j.icone)}</span><span class="folha-tt">${esc(j.titulo)}</span></h2><button class="fechar" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
       <div class="folha-corpo" data-k="${f.tipo + (f.id || '')}">${j.corpo}</div>${j.pe ? `<div class="folha-pe">${j.pe}</div>` : ''}</div>
       ${S.sair && mudouFolha() ? `<div class="sair-fundo" data-a="sair-ficar"><div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t" data-a="sair-nada">
         <h2 id="sair-t"><span class="folha-ic" aria-hidden="true">${ic('alert')}</span>Salvar as mudanças?</h2>
@@ -918,6 +921,23 @@
   /* 0.23.0 (o dono: "fui tentando usar tab… muda da tela atrás, focando nas opções da barra lateral"): o teclado de verdade;
      o botão com o foco dentro da janela, para pôr de novo depois de desenhar */
   const teclado = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+  /* 0.29.0 (o PADROES.md, «Campo obrigatório»; o dono: "o foco deve ir para o campo obrigatório quando rodado em desktop, no
+     celular nunca ir para o campo automático, pois isso iria disparar o teclado do celular"): o campo que o Salvar recusou
+     ganha a borda vermelha (aria-invalid, que sai assim que a pessoa escreve); no computador, o foco nele, já à vista; no
+     celular, nunca o foco (abriria o teclado): só a rolagem até ele, quando está fora da tela. Devolve "foco", "rolou" ou "". */
+  function recusar(campo, win = window) {
+    if (!campo) return '';
+    campo.setAttribute('aria-invalid', 'true');
+    campo.addEventListener('input', () => campo.removeAttribute('aria-invalid'), { once: true });
+    if (win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      campo.focus({ preventScroll: true });
+      campo.scrollIntoView({ block: 'center' });
+      return 'foco';
+    }
+    const r = campo.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > (win.innerHeight || 0)) { campo.scrollIntoView({ block: 'center' }); return 'rolou'; }
+    return '';
+  }
   const FOCO_SEL = 'a[href], button, input, select, textarea, [tabindex]';
   function focoDe(caixa) {
     const a = document.activeElement;
@@ -1514,7 +1534,7 @@
       <div class="acoes"><button class="btn nova" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
       ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
       ${!S.mem ? '<p class="lead mem-vazio">Carregando…</p>' : lista.length ? `<ul class="mem-lista">${lista.map(x => `<li><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
-        <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" aria-label="Apagar">${ic('trash')}</button></li>`).join('')}</ul>` : ''}`);
+        <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic('trash')}</button></li>`).join('')}</ul>` : ''}`);
   }
   function cardFalar() {
     // 0.9.0 (o dono: "cadê a opção para alterar o falar igual os outros apps?"): a Fala para texto, Automático ou um motor
@@ -1699,7 +1719,7 @@
     'cat-nova-t': () => { S.novaCat = S.novaCat == null ? '' : null; render(); if (S.novaCat != null) { const c = $('#cat-nova-t'); if (c) c.focus(); } },
     'cat-nova-criar': async el => {
       const t = S.e.titulos.find(x => x.id === S.folha.id), nome = (S.novaCat || '').trim();
-      if (!nome) { toast('Escreva o nome da categoria.'); const c = $('#cat-nova-t'); if (c) c.focus(); return; }
+      if (!nome) { toast('Escreva o nome da categoria.'); recusar($('#cat-nova-t')); return; }
       el.disabled = true;
       try {
         const r = await api.post('categorias', { acao: 'nova', tipo: t.tipo, nome });
@@ -1825,7 +1845,7 @@
     'cat-tipo': el => { S.catf.k = el.dataset.v; render(); },
     'cat-salvar': async el => {
       const f = S.folha, nome = (S.catf.nome || '').trim();
-      if (!nome) { toast('Escreva o nome da categoria.'); const c = $('#cat-nome'); if (c) c.focus(); return; }
+      if (!nome) { toast('Escreva o nome da categoria.'); recusar($('#cat-nome')); return; }
       el.disabled = true;
       if (await categorias(f.id ? { acao: 'editar', id: f.id, nome, cor: S.catf.cor } : { acao: 'nova', tipo: S.catf.k || f.k, nome, cor: S.catf.cor })) { toast(f.id ? 'Categoria salva.' : 'Categoria criada.'); fecharFolha(); } else el.disabled = false;
     },

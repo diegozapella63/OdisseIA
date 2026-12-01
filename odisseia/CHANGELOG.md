@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.29.0
+
+- Toda busca tem o mesmo jeito, o do **Procurar** das Configurações: o fundo, a borda e os cantos dos campos, a lupa dentro e o X no fim. Dentro dela está escrito só **Procurar** (no Buscar, no Adicionar, nas Configurações e na Memória da IA).
+- O nome de uma categoria tem a borda na cor do app: é o campo que não pode ficar vazio. Salvar sem ele deixa a borda vermelha até você escrever; no computador, o cursor vai para ele, e no celular o teclado não abre sozinho.
+- No computador, o Tab não para mais no **Abrir tudo** e no **Fechar tudo**, no X das janelas (o Esc fecha) nem na lixeira de uma frase da Memória da IA.
+
 ## 0.28.1
 
 - No computador, a barra de rolagem ficou fina e discreta, sem as setas, na cor do tema.

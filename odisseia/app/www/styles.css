@@ -109,6 +109,12 @@ img { display: block; }
 .ajuda { color: var(--muted); font-size: 13px; margin-top: 7px; }
 .inp { width: 100%; min-width: 0; min-height: var(--altura); border: 1.5px solid var(--line-2); background: var(--bg); border-radius: var(--r-ctl); padding: 12px 14px; font: 400 16px/1.4 var(--font); outline: none; color: var(--text); }
 .inp:focus { border-color: var(--accent); }
+/* 0.29.0 (o PADROES.md, «Campo obrigatório»; o dono: "campos obrigatórios deve ter talvez uma borda diferente"): o campo
+   que o Salvar recusa vazio tem a borda na cor do app, misturada com a de sempre, com a mesma espessura; recusado
+   (aria-invalid), a borda vermelha, a do Apagar, até a pessoa escrever */
+.inp[aria-required="true"] { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); }
+.inp[aria-required="true"]:focus { border-color: var(--accent); }
+.inp[aria-invalid="true"], .inp[aria-invalid="true"]:focus { border-color: var(--danger); }
 textarea.inp { resize: vertical; min-height: 96px; display: block; }
 .select { appearance: none; -webkit-appearance: none; padding-right: 40px; background-image: var(--sel-arrow); background-repeat: no-repeat; background-position: right 14px center; background-size: 14px; }
 :root { --sel-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a94a2' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
@@ -183,10 +189,13 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .ver-todos { margin-top: 10px; }
 
 /* ---------- Buscar */
-.busca { display: flex; align-items: center; gap: 10px; background: var(--card-2); border-radius: 14px; padding: 0 14px; margin-bottom: 14px; min-height: var(--altura); }
+/* 0.29.0 (o PADROES.md, «Toda busca igual»; o dono: "o buscar deve ser aquele com fundo mais cinza, isso vale para todos os
+   apps"): a busca do Buscar e a do Adicionar com o visual do Procurar das Configurações (o .busca-rapida, que é um .inp):
+   o fundo, a borda e os cantos dos campos e a lupa dentro, à esquerda */
+.busca { display: flex; align-items: center; gap: 10px; box-sizing: border-box; background: var(--bg); border: 1.5px solid var(--line-2); border-radius: var(--r-ctl); padding: 0 6px 0 14px; margin-bottom: 14px; min-height: var(--altura); }
 .busca input { flex: 1; min-width: 0; border: 0; background: none; padding: 13px 0; outline: none; font-size: 16px; color: var(--text); }
 .busca input::-webkit-search-cancel-button { display: none; }
-.busca:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.busca:focus-within { border-color: var(--accent); }
 .busca .ic { color: var(--muted); }
 .busca .limpar { width: 34px; height: 34px; margin-right: -8px; display: grid; place-items: center; color: var(--muted); border-radius: 50%; }
 .filtros .campo { margin-bottom: 14px; }
