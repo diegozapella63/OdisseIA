@@ -75,6 +75,12 @@ CAPAS = os.path.join(DATA_DIR, "capas")
 VERSOES = os.path.join(DATA_DIR, "versoes")
 BACKUPS = os.path.join(SHARE_DIR, "backups")
 PERMITIDOS = {"172.30.32.2", "127.0.0.1", "::1"}  # o ingress do Home Assistant chega sempre por este endereço
+# 0.31.0 (o contrato «Adicionar pelo CorrerIA»): o endereço da tela no navegador, dentro do Home Assistant
+# (/api/hassio_ingress/<token>), pelo cabeçalho que o ingress manda a cada pedido (X-Ingress-Path); vai para o
+# correria.json (tela), e o Adicionar do CorrerIA abre a janela de cadastro daqui num quadro. Fica no /data, para as
+# reinicializações (como o da CronologIA)
+INGRESS_RE = re.compile(r"^/api/hassio_ingress/[A-Za-z0-9_-]{8,128}$")
+TELA_ARQ = os.path.join(DATA_DIR, "tela.txt")
 MAX_CORPO = 1024 * 1024
 MAX_IMPORTAR = 120 * 1024 * 1024
 TRAVA = threading.RLock()
@@ -1051,6 +1057,10 @@ class Conexao:
                      "assunto": "filmes, séries, jogos e livros da casa: o que cada um quer ver (jogar, ler) ou já viu (jogou, leu), episódios, categorias e onde assistir",
                      "versao": VERSAO, "url": url, "ip_url": f"http://{ip}:{PORTA}" if ip else None, "chave": self.chave(),
                      "ferramentas": "/api/integracao/ferramentas", "gravado_em": datetime.now().isoformat(timespec="seconds")}
+            # 0.31.0 (o Adicionar do CorrerIA): a tela no navegador (sem saber ainda, sem a chave) e o que o + daqui cria
+            if tela():
+                corpo["tela"] = tela()
+            corpo["novos"] = novos(ler())
             _gravar(self.arq_share, json.dumps(corpo, ensure_ascii=False, indent=1), 0o600)
         except OSError as e:
             log("CorrerIA: não consegui gravar", self.arq_share, e)
@@ -1069,6 +1079,44 @@ def correria_ligada():
 
 def publicar_correria():
     CORRERIA.publicar(correria_ligada())
+
+
+TELA = {"v": None}  # o endereço da tela no navegador (None: ainda não lido do /data)
+
+
+def tela():
+    if TELA["v"] is None:
+        try:
+            with open(TELA_ARQ, encoding="utf-8") as f:
+                t = f.read().strip()
+        except OSError:
+            t = ""
+        TELA["v"] = t if INGRESS_RE.match(t) else ""
+    return TELA["v"]
+
+
+def notar_ingress(headers):
+    """0.31.0: um pedido da tela pelo ingress: o endereço dela no navegador (X-Ingress-Path), guardado e dito ao CorrerIA."""
+    p = str(headers.get("X-Ingress-Path") or "").rstrip("/")
+    if not INGRESS_RE.match(p) or p == tela():
+        return
+    TELA["v"] = p
+    try:
+        _gravar(TELA_ARQ, p, 0o600)
+    except OSError as e:  # só depois de reiniciar ele falta, até a tela abrir de novo
+        log("Não consegui guardar o endereço da tela:", e)
+    publicar_correria()
+
+
+# 0.31.0: o que o + daqui cria, para o Adicionar do CorrerIA (os nomes do R.TIPOS e os ícones da tela, os da família)
+NOVOS_IC = {"filme": "film", "serie": "tv", "jogo": "gamepad", "livro": "book-open"}
+
+
+def novos(d):
+    """Os tipos ligados (Opções › O que controlar), na ordem do +, que dá para criar agora: os filmes e as séries com a
+    chave do TMDB, os jogos com a conta do IGDB; os livros não pedem conta."""
+    tem = {"filme": bool(chave_tmdb()), "serie": bool(chave_tmdb()), "jogo": bool(conta_igdb()[0]), "livro": True}
+    return [{"tipo": k, "nome": R.TIPOS[k], "ic": NOVOS_IC[k]} for k in R.tipos_ligados(d) if tem[k]]
 
 
 APAGADOS = {"em": 0.0, "titulos": []}  # 0.18.0: os títulos apagados pela conversa, para o desfazer_apagar
@@ -1544,7 +1592,7 @@ def mudar_ajustes(corpo):
                 raise ValueError("Deixe pelo menos um ligado.")
             a["tipos"] = novos
         salvar(d)
-    if "correria" in corpo:
+    if "correria" in corpo or "tipos" in corpo:  # 0.31.0: o que o + cria (os novos do correria.json) segue os tipos ligados
         publicar_correria()
     if "sensores" in corpo:  # 0.9.0: ligou, publica já; desligou, tira do Home Assistant
         threading.Thread(target=publicar_sensores if a["sensores"] else remover_sensores, kwargs={"forcar": True} if a["sensores"] else {}, daemon=True).start()
@@ -1556,12 +1604,14 @@ def salvar_chave(corpo):
     if not chave:
         guardar_chave("")
         ESTADO_TMDB.update(erro="", em="")
+        publicar_correria()
         return estado_tmdb()
     if len(chave) > 600 or not re.match(r"^[A-Za-z0-9._-]+$", chave):
         raise ValueError("Essa chave não parece do TMDB: copie a «Chave da API» ou o «Token de leitura da API».")
     T.TMDB(chave, TMDB_API, TMDB_IMG).testar()
     guardar_chave(chave)
     ESTADO_TMDB.update(erro="", em=agora_iso())
+    publicar_correria()  # 0.31.0: com a chave, os filmes e as séries entram nos novos do correria.json
     return estado_tmdb()
 
 
@@ -1571,12 +1621,14 @@ def salvar_igdb(corpo):
     if not cid and not seg:
         guardar_igdb("", "")
         ESTADO_IGDB.update(erro="", em="")
+        publicar_correria()
         return estado_igdb()
     if not re.match(r"^[A-Za-z0-9]{10,60}$", cid) or not re.match(r"^[A-Za-z0-9]{10,60}$", seg):
         raise ValueError("Copie o Client ID e o Client Secret do app no Twitch Developers.")
     G.IGDB(cid, seg, IGDB_API, IGDB_TOKEN, IGDB_IMG).testar()
     guardar_igdb(cid, seg)
     ESTADO_IGDB.update(erro="", em=agora_iso())
+    publicar_correria()  # 0.31.0: com a conta, os jogos entram nos novos do correria.json
     return estado_igdb()
 
 
@@ -1597,6 +1649,7 @@ class Handler(BaseHTTPRequestHandler):
             self.enviar(401, {"erro": "Chave inválida ou CorrerIA desligado no OdisseIA."})
             return False
         if DEV or self.client_address[0].replace("::ffff:", "") in PERMITIDOS:
+            notar_ingress(self.headers)  # 0.31.0: o endereço da tela, para o Adicionar do CorrerIA
             return True
         self.send_error(403, "Use o OdisseIA pelo painel do Home Assistant.")
         return False
