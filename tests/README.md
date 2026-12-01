@@ -2,6 +2,11 @@
 
 - `tests/run.sh`: todos (servidor e tela). A tela precisa do playwright: `pip install playwright && python -m playwright install chromium`.
 - `tests/run.sh --cobertura`: a cobertura de linhas do servidor (`odisseia/app/*.py`), que fica acima de 95%.
+- `python3 tools/cobertura_tela.py` (`--linhas`, `--funcoes`): a cobertura da tela (`odisseia/app/www/app.js`) nos testes que
+  a desenham no Chromium (`tests/test_tela*.py`): as linhas, os caminhos e as funções. Quem mede é o `tests/cobertura_tela.py`
+  (o mesmo nos apps em Python da família): com `COBERTURA_TELA=<pasta>`, cada página liga a cobertura do V8 pelo CDP e grava
+  na pasta ao fechar; os caminhos são os blocos do V8, como o c8 e o `node --test` contam. No GitHub, o passo dos testes já
+  mede (`COBERTURA_TELA`) e o `--juntar` só junta.
 
 | Arquivo | O que confere |
 |---|---|

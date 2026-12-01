@@ -43,6 +43,8 @@ odisseia/app/www/             a tela: index.html, app.js (JavaScript puro, sem b
 tests/                        testes (unittest; a tela com playwright); tests/apoio.py tem o TMDB e o IGDB de mentira (inventados)
 dev/rodar.py                  o app no computador com o TMDB de mentira
 tools/cobertura.py            a cobertura de linhas do servidor (fica acima de 95%)
+tools/cobertura_tela.py       a cobertura da tela (www/app.js): linhas, caminhos e funções nos tests/test_tela*.py (a medida é a do
+                              tests/cobertura_tela.py, o V8 pelo CDP, igual nos apps em Python da família)
 tools/fazer_logo.py           desenha odisseia/icon.png e odisseia/logo.png
 tools/prints_readme.py        refaz as capturas do README (docs/*.png) com a casa do dev/rodar.py (o TMDB e o IGDB de mentira)
 tools/iguais.py               os arquivos iguais aos dos outros apps (o PADROES.md, as caixas de seleção, o fala.py, o uso.py…)
