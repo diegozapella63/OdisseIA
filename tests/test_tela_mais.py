@@ -312,11 +312,13 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector(".folha .conv-bt.gravando:not([disabled])")
         pg.wait_for_timeout(700)
         pg.click(".folha .conv-bt.gravando")
-        pg.wait_for_function("() => !document.querySelector('.folha .conv-bt.gravando')")
+        # o Pronto: sem som que preste, «Não ouvi nada»; com som, entende e manda (espera acabar de entender e de enviar)
+        pg.wait_for_function("() => !document.querySelector('.folha .conv-bt.gravando, .folha .conv-bt.pri[disabled], .folha .pensando')")
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
         # o Falar do alto: o Adicionar ouvindo; o X para
         pg.evaluate("window.__mic = 'NotAllowedError'; window.__avisos = []")
+        pg.wait_for_selector("#app .mic-top")
         pg.click("#app .mic-top")
         self.viu(pg, "O microfone está bloqueado. Permita o microfone para o Home Assistant (no navegador, no cadeado ao lado do endereço; no app do celular, nas permissões do app Home Assistant) e tente de novo.")
         pg.evaluate("window.__mic = 'ok'")
@@ -354,23 +356,19 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector(".folha #f-temp")
         pg.select_option("#f-temp", "2")
         pg.wait_for_selector("#f-ep option[value='']", state="attached")
-        pg.select_option("#f-ep", "2")
-        for _ in range(50):  # o servidor grava
-            t = S.ler()["titulos"][0]
-            if (t["temp"], t["ep"]) == (2, 2):
-                break
-            pg.wait_for_timeout(100)
+        # cada mudança é um pedido ao servidor: o arquivo só é lido depois da resposta (no Windows, ler enquanto ele grava
+        # tranca o arquivo)
+        with pg.expect_response("**/api/titulo"):
+            pg.select_option("#f-ep", "2")
+        t = S.ler()["titulos"][0]
         self.assertEqual((t["temp"], t["ep"]), (2, 2))
-        pg.select_option("#f-temp", "0")
+        with pg.expect_response("**/api/titulo"):
+            pg.select_option("#f-temp", "0")
         pg.wait_for_function("() => document.querySelector('#f-ep').disabled")
         self.assertEqual((S.ler()["titulos"][0]["temp"], S.ler()["titulos"][0]["ep"]), (0, 0))
         pg.fill("#f-notas", "A Ana indicou")
-        pg.click(".folha .topo-tit")
-        pg.wait_for_function("() => true")
-        for _ in range(30):
-            if S.ler()["titulos"][0]["notas"]:
-                break
-            pg.wait_for_timeout(100)
+        with pg.expect_response("**/api/titulo"):
+            pg.click(".folha .topo-tit")
         self.assertEqual(S.ler()["titulos"][0]["notas"], "A Ana indicou")
 
     def test_respostas_que_falham(self):
