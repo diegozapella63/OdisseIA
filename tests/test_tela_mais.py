@@ -1056,6 +1056,118 @@ class Mais(unittest.TestCase):
         pg.click(".folha #add-pri")
         espera()
 
+    @staticmethod
+    def com_estado(p, mudar):
+        """O /api/estado de verdade, mudado por mudar(j) no caminho (dados que a casa de teste não tem)."""
+        def rota(r):
+            try:
+                res = r.fetch()
+                j = res.json()
+            except Exception:  # noqa: BLE001  (a página fechou no meio do pedido)
+                return
+            mudar(j)
+            r.fulfill(response=res, json=j)
+        p.route("**/api/estado", rota)
+
+    def test_titulos_de_cada_jeito(self):
+        """Títulos que a casa de teste não tem: o episódio seguinte na outra temporada (ou na que vem depois de uma que
+        sumiu), a série que terminou, o próximo episódio amanhã e ontem, os jogos que vão sair em ordem, o filme curto, a
+        pessoa que não é mais da casa, onde assistir com o link, o Agrupar por gênero (o Sem gênero) e por categoria."""
+        import datetime
+        hoje = datetime.date.today()
+        d = lambda n: (hoje + datetime.timedelta(days=n)).isoformat()
+        base = {"quem": ["person.ana"], "categoria": "", "notas": "", "generos": [], "capa": "", "sinopse": "", "original": "", "ano": 2020}
+        cats = {"filme": [{"id": "c000001", "nome": "Família", "cor": "azul"}, {"id": "c000002", "nome": "Ação", "cor": "verde"}]}
+        ts = [
+            dict(base, id="t00000001", tipo="serie", nome="Mar de Estrelas", situacao="quero", temp=1, ep=2,
+                 temporadas=[{"n": 1, "episodios": 2}, {"n": 2, "episodios": 3}], ultimo={"data": d(-3), "temp": 2, "ep": 3, "nome": ""},
+                 proximo={"data": d(1), "temp": 2, "ep": 4, "nome": ""}, fim=False, generos=["Ficção"]),
+            dict(base, id="t00000002", tipo="serie", nome="Casa no Morro", situacao="quero", temp=5, ep=1,
+                 temporadas=[{"n": 1, "episodios": 2}, {"n": 6, "episodios": 4}], ultimo={"data": d(-1), "temp": 6, "ep": 2, "nome": ""},
+                 proximo={"data": d(0), "temp": 6, "ep": 3, "nome": ""}, fim=True),
+            dict(base, id="t00000003", tipo="serie", nome="Vazia", situacao="quero", temp=0, ep=0, temporadas=[], ultimo={"data": d(-9), "temp": 1, "ep": 1, "nome": ""}),
+            dict(base, id="t00000004", tipo="filme", nome="Curta", situacao="quero", duracao=45, quem=["person.ze"], categoria="c000002",
+                 onde={"assinatura": ["Netflix"], "gratis": [], "alugar": [], "comprar": [], "link": "https://www.justwatch.com/br/filme/curta"}, tmdb_em=d(-2) + "T10:00:00"),
+            dict(base, id="t00000005", tipo="filme", nome="Longa", situacao="quero", duracao=None, categoria="c000001", onde={}),
+            dict(base, id="t00000006", tipo="jogo", nome="Torre B", situacao="quero", data=d(40), plataformas=[]),
+            dict(base, id="t00000007", tipo="jogo", nome="Torre A", situacao="quero", data=d(20), plataformas=[]),
+        ]
+
+        def mudar(j):
+            j.update(hoje=hoje.isoformat(), titulos=ts)
+            j["categorias"].update(cats)
+            j["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": True, "livro": False}
+        pg = self.abrir(antes=lambda p: self.com_estado(p, mudar))
+        t = pg.inner_text("#app")
+        for x in ("Novos episódios", "amanhã", "Jogos que vão sair"):
+            self.assertIn(x, t)
+        self.assertLess(t.index("Torre A"), t.index("Torre B"), "o que sai antes primeiro")
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit:has-text('Mar de Estrelas')")
+        self.assertIn("Vi o T2 E1", pg.inner_text(".folha"), "a temporada seguinte")
+        pg.keyboard.press("Escape")
+        pg.click("#resultado .tit:has-text('Casa no Morro')")
+        t = pg.inner_text(".folha")
+        self.assertIn("terminou", t)
+        self.assertIn("Vi o T6 E1", t, "a que vem depois da temporada que sumiu")
+        pg.keyboard.press("Escape")
+        pg.click("#resultado .tit:has-text('Curta')")
+        self.assertIn("45 min", pg.inner_text(".folha"))
+        self.assertEqual(pg.get_attribute(".folha .credito a", "href"), "https://www.justwatch.com/br/filme/curta")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("[data-a=agrupar][data-v=genero]")
+        pg.wait_for_selector(".grupo-h:has-text('Sem gênero')")
+        pg.select_option("#f-tipo", "filme")
+        pg.click("[data-a=agrupar][data-v=categoria]")
+        pg.wait_for_function("() => [...document.querySelectorAll('.grupo-h')].map(h => h.textContent).join('|').indexOf('Família') < [...document.querySelectorAll('.grupo-h')].map(h => h.textContent).join('|').indexOf('Ação')")
+        self.assertEqual(self.erros, [])
+
+    def test_estados_e_respostas_de_cada_jeito(self):
+        """As chaves com erro (TMDB e IGDB), o CorrerIA ligado com o último uso, os backups e as versões (o tamanho em MB, a
+        versão sem motivo, a lista vazia) e as respostas da coleção inteira de cada jeito."""
+        def mudar(j):
+            j["tmdb"] = dict(j["tmdb"], chave=True, fim="••••abcd", erro="A chave do TMDB parou de funcionar.")
+            j["igdb"] = dict(j["igdb"], chave=True, fim="••••wxyz", erro="A conta do IGDB não respondeu.")
+            j["correria"] = dict(j["correria"], ligado=True, ultimo={"app": "WhatsApp", "em": j["hoje"] + "T09:15:00"})
+        dados = {"backups": [{"nome": "odisseia-grande.zip", "em": "2026-11-30T10:00:00", "tamanho": 3 * 1048576}], "versoes": []}
+        respostas = [{"nome": "Saga", "novos": 1, "tipo": "jogo"}, {"nome": "Saga", "marcados": 1, "ja": 2, "fora": 1, "tipo": "filme"},
+                     {"nome": "Saga", "ja": 1, "fora": 2, "categoria": "", "tipo": "filme"}, {"nome": "Saga", "categoria": "Família", "tipo": "filme"}]
+
+        def colecao(r):
+            if r.request.method != "POST" or (r.request.post_data_json or {}).get("acao") != "adicionar_colecao":
+                return r.continue_()
+            r.fulfill(json=dict(respostas.pop(0), rev=1))
+
+        def antes(p):
+            self.com_estado(p, mudar)
+            p.route("**/api/dados", lambda r: r.fulfill(json=dados))
+            p.route("**/api/titulo", colecao)
+        pg = self.abrir(antes=antes)
+        self.config(pg)
+        self.assertIn("A chave do TMDB parou de funcionar.", pg.inner_text("#tmdb .status.erro"))
+        self.assertIn("A conta do IGDB não respondeu.", pg.inner_text("#igdb .status.erro"))
+        self.assertIn("Último uso: WhatsApp, hoje às 09:15.", pg.inner_text("#correria"))
+        pg.click("[data-a=aba][data-v=dados]")
+        pg.click("[data-a=ver-zips][data-v=backups]")
+        pg.wait_for_selector(".folha .zips li")
+        self.assertIn("3,0 MB", pg.inner_text(".folha .zips"))
+        pg.keyboard.press("Escape")
+        pg.click("[data-a=ver-zips][data-v=versoes]")
+        pg.wait_for_selector(".folha:has-text('Ainda não há versões anteriores.')")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#nav .add")
+        col = ".cz:has-text('Coleção A Grande Viagem') [data-a=cz-col-todos][data-v=quero]"
+        for esperado in ("Saga: 1 jogo posto na lista", "Saga: 1 marcado como", "Saga: 1 já estava na lista, 2 ainda não saíram. Categoria de todos: nenhuma.",
+                         "Saga: nada a mudar. Categoria de todos: Família."):
+            pg.fill("#add-q", "vi")
+            pg.fill("#add-q", "viagem")  # a busca de novo: a capa volta sem a situação
+            pg.wait_for_selector(col + ":not([disabled])")
+            espera = self.aviso_novo(pg, esperado)
+            pg.click(col)
+            espera()
+
     def test_painel_do_home_assistant_mais(self):
         """No painel do Home Assistant: a mensagem que não vem da página em volta não vale; o mesmo caminho duas vezes não
         abre de novo; /buscar/quero com o Buscar aberto só troca o filtro; e, com o foco num campo do app, a página em volta
