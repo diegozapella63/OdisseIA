@@ -1735,6 +1735,41 @@ class Mais(unittest.TestCase):
         self.assertIn("sem data", pg.inner_text(".cz:has-text('Jogo Sem Data')"))
         self.assertEqual(self.erros, [])
 
+    def test_perguntas_e_uso_vazios(self):
+        """Sem nenhuma pergunta pronta, a Conversa só tem o Editar perguntas; com os 20 modelos postos, o Mais perguntas some.
+        O Uso da IA sem o hoje, sem os dias e com dias sem chamadas mas com as últimas."""
+        def antes(p):
+            p.add_init_script("try { localStorage.setItem('odisseia-perguntas', '[]') } catch (e) {}")
+        pg = self.abrir(antes=antes)
+        self.addCleanup(lambda: pg.evaluate("localStorage.removeItem('odisseia-perguntas')"))
+        pg.click("#app .chat-top")
+        pg.wait_for_selector(".folha [data-a=perg-editar]")
+        self.assertEqual(pg.locator(".folha .conv-ideias").count(), 0, "sem perguntas, sem os botões delas")
+        pg.click(".folha [data-a=perg-editar]")
+        pg.wait_for_selector(".folha .perg-ed")
+        for _ in range(20):
+            pg.click(".folha [data-a=perg-por] >> nth=0")
+        pg.wait_for_function("() => !document.querySelector('.folha [data-a=perg-por]')")
+        self.assertNotIn("Mais perguntas", pg.inner_text(".folha .perg-ed"), "todos os modelos postos: sem o Mais perguntas")
+        self.assertIn("Perguntas prontas (20)", pg.inner_text(".folha .perg-ed"))
+        for uso, esperado in (({}, "Sem dados de uso ainda."), ({"hoje": {"chamadas": 0}}, "Sem dados de uso ainda."),
+                              ({"hoje": {"chamadas": 0}, "semana": {}, "mes": {}, "dias": [{"dia": "2026-11-30", "chamadas": 0}],
+                                "ultimas": [{"tipo": "novo", "ia": "ai_task.openai", "resultado": "ok", "segundos": 1, "tokens": 300}]}, "≈")):
+            pg2 = self.abrir(antes=lambda p, u=uso: p.route("**/api/uso", lambda r: r.fulfill(json=u)))
+            self.config(pg2)
+            pg2.wait_for_function("t => (document.querySelector('#uso-ia') || {}).innerText.includes(t)", arg=esperado)
+            pg2.close()
+        # a categoria nova com dois espaços no nome: o servidor junta os espaços e a tela acha a que acabou de entrar
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.ana")
+        pg3 = self.abrir()
+        pg3.click("#nav [data-v=buscar]")
+        pg3.click("#resultado [data-a=cat-rapida] >> nth=0")
+        pg3.click(".folha [data-a=cat-nova-t]")
+        pg3.fill("#cat-nova-t", "Para  rever")
+        pg3.click(".folha [data-a=cat-nova-criar]")
+        pg3.wait_for_selector(".folha", state="detached")
+        pg3.wait_for_selector("#resultado .cat-tag:has-text('Para rever')")
+
     def test_painel_do_home_assistant_mais(self):
         """No painel do Home Assistant: a mensagem que não vem da página em volta não vale; o mesmo caminho duas vezes não
         abre de novo; /buscar/quero com o Buscar aberto só troca o filtro; e, com o foco num campo do app, a página em volta
