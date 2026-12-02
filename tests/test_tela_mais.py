@@ -1184,6 +1184,8 @@ class Mais(unittest.TestCase):
             p.route("**/api/conversa", lambda r: r.fulfill(json=conversa) if r.request.method == "GET" else r.continue_())
             p.route("**/api/conversa/sim", sim)
         pg = self.abrir(antes=antes)
+        self.addCleanup(lambda: apoio.pedir(self.base, "POST", "/api/conversa/nova", {}))  # a conversa de verdade volta a ficar vazia
+        self.addCleanup(lambda: pg.evaluate("localStorage.removeItem('odisseia-perguntas')"))
         pg.click("#app .chat-top")
         pg.wait_for_selector(".folha [data-a=conv-sim][data-v='1']")
         self.tocar_e_ver(pg, ".folha [data-a=conv-sim][data-v='1']", "O Sim não foi.")
@@ -1259,6 +1261,113 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector(".sel-n:has-text('Selecionar')")
         pg.click("[data-a=sel-apagar]", force=True)
         self.assertEqual(len(S.ler()["titulos"]), 2, "nada apagado")
+
+    def test_concluidos_buscar_e_categorias_de_cada_jeito(self):
+        """O Concluídos sem nenhuma categoria (o Criar categorias leva às Categorias), uma categoria sem nenhum concluído
+        («Nenhum com essa categoria.») e o Filtros fechado com o nome dela; o Buscar pelo Quem e pela Sem categoria, com os
+        Filtros fechados dizendo o escolhido; as Categorias únicas sem nenhuma (a Nova categoria) e o Apagar de uma categoria
+        com dois títulos."""
+        for n in (101, 103):
+            S.adicionar({"tipo": "filme", "tmdb": n, "situacao": "visto"}, "person.ana")
+        pg = self.abrir()
+        pg.click("#nav [data-v=vistos]")
+        pg.click("[data-a=hist][data-v=filme]")
+        pg.click("[data-a=ir-categorias]")
+        pg.wait_for_selector(".linha-t, .nova-fim, #app h1:has-text('Categorias')")
+        apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "Família"})
+        apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "Ação"})
+        d = S.ler()
+        fam = next(c["id"] for c in d["categorias"]["filme"] if c["nome"] == "Família")
+        acao = next(c["id"] for c in d["categorias"]["filme"] if c["nome"] == "Ação")
+        for t in d["titulos"]:
+            t["categoria"] = fam
+        S.salvar(d)
+        pg.goto(self.base + "/")
+        pg.wait_for_selector("#app .card")
+        pg.click("#nav [data-v=vistos]")
+        pg.click(f"[data-a=v-cat][data-v='{acao}']")
+        pg.wait_for_selector("text=Nenhum com essa categoria.")
+        pg.click("[data-a=vistos-filtros]")
+        self.assertIn("Ação", pg.inner_text("#vistos-filtros"))
+        pg.click("[data-a=vistos-filtros]")
+        pg.click("[data-a=v-cat][data-v='']")
+        # o Buscar: o Quem e a Sem categoria
+        pg.click("#nav [data-v=buscar]")
+        pg.select_option("#f-quem", "person.beto")
+        pg.wait_for_selector("text=Nenhum título com esses filtros.")
+        pg.select_option("#f-quem", "")
+        pg.select_option("#f-tipo", "filme")
+        pg.select_option("#f-cat", "sem")
+        pg.wait_for_selector("text=Nenhum título com esses filtros.")
+        pg.click("[data-a=filtros]")
+        self.assertIn("Sem categoria", pg.inner_text(".filtros-h"))
+        pg.click("[data-a=filtros]")
+        pg.select_option("#f-cat", "")
+        # o Apagar da Família, com os dois títulos
+        pg.click("#nav [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.click(f"[data-a=cat-abrir][data-id='{fam}']")
+        pg.click(".folha [data-a=conf][data-v^='cat:']")
+        self.assertIn("Os 2 títulos dela ficam sem categoria.", pg.inner_text(".folha .conf"))
+        pg.click(".folha [data-a=conf-nao]")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        # as categorias únicas, sem nenhuma ainda
+        d = S.ler()
+        d["categorias"] = {k: [] for k in d["categorias"]}
+        d["ajustes"]["cat_unicas"] = True
+        for t in d["titulos"]:
+            t["categoria"] = ""
+        S.salvar(d)
+        pg.goto(self.base + "/")
+        pg.wait_for_selector("#app .card")
+        pg.click("#nav [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.wait_for_selector("#cat-todas [data-a=cat-abrir]")
+        self.assertIn("Nova categoria", pg.inner_text("#cat-todas"))
+
+    def test_sem_as_contas_e_sem_armazenamento(self):
+        """Sem a chave do TMDB: o Comece aqui pede a chave; no Adicionar de jogos, sem a conta do IGDB, «Falta a conta do
+        IGDB.»; a busca que não acha nada diz onde procurou; trocar o tipo com algo escrito procura de novo. Sem o
+        armazenamento do aparelho, a tela abre do mesmo jeito; a resposta de erro sem corpo diz o código; a foto que não é
+        imagem e a que não abre avisam."""
+        def antes(p):
+            p.add_init_script("""Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new Error('sem armazenamento'); } });""")
+            p.route("**/api/titulo", lambda r: r.fulfill(status=502, body="<html>fora</html>") if r.request.method == "POST" else r.continue_())
+        apoio.pedir(self.base, "POST", "/api/tmdb", {"chave": ""})
+        apoio.pedir(self.base, "POST", "/api/igdb", {"cliente": apoio.IGDB_ID, "segredo": apoio.IGDB_SEGREDO})
+        d = S.ler()
+        d["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": True, "livro": False}
+        S.salvar(d)
+        pg = self.abrir(antes=antes)
+        self.assertIn("Crie a sua chave", pg.inner_text("#comeco"))
+        self.assertIn("Pôr a chave", pg.inner_text("#comeco"))
+        apoio.pedir(self.base, "POST", "/api/tmdb", {"chave": apoio.CHAVE})
+        apoio.pedir(self.base, "POST", "/api/igdb", {})
+        pg.reload()
+        pg.wait_for_selector("#comeco")
+        self.assertIn("Pôr a conta", pg.inner_text("#comeco"))
+        pg.click("#nav .add")
+        pg.click("[data-a=add-tipo][data-v=jogo]")
+        pg.wait_for_selector(".folha:has-text('Falta a conta do IGDB.')")
+        pg.click("[data-a=add-tipo][data-v=filme]")
+        pg.fill("#add-q", "zzzz nada")
+        pg.wait_for_selector(".folha:has-text('Nada com esse nome no TMDB.')")
+        pg.click("[data-a=add-tipo][data-v=serie]")
+        pg.wait_for_selector(".folha:has-text('Nada com esse nome no TMDB.')")
+        pg.fill("#add-q", "estrelas")
+        pg.wait_for_selector(".cz [data-a=cz-quero]")
+        self.tocar_e_ver(pg, ".cz [data-a=cz-quero] >> nth=0", "Erro 502")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#app .chat-top")
+        for nome, tipo, dado, aviso in (("nota.txt", "text/plain", b"oi", "Escolha uma foto."), ("quebrada.jpg", "image/jpeg", b"nada", "Não consegui abrir a foto.")):
+            with pg.expect_file_chooser() as fc:
+                pg.click(".folha [data-a=conv-foto]")
+            espera = self.aviso_novo(pg, aviso)
+            fc.value.set_files(files=[{"name": nome, "mimeType": tipo, "buffer": dado}])
+            espera()
+        self.assertEqual(self.erros, [])
 
     def test_painel_do_home_assistant_mais(self):
         """No painel do Home Assistant: a mensagem que não vem da página em volta não vale; o mesmo caminho duas vezes não
