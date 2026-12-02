@@ -17,3 +17,5 @@
 | `test_tela.py` | a tela no Chromium: adicionar, marcar, o Voltar, Buscar, Vistos, Configurações, Sobre, 320 px e o computador |
 | `test_tela_mais.py` | a tela no que o `test_tela.py` não passa: as chaves do TMDB e do IGDB, os Dados (backup, restaurar, importar, começar do zero), a janela de um título (situação, quem, apagar), as perguntas prontas, a Memória da IA, o tema e as respostas que falham |
 | `test_versao.py` | a versão do config.yaml e a seção do CHANGELOG |
+| `test_adicionar_correria.py` | o Adicionar do CorrerIA no servidor: o `tela` (o X-Ingress-Path) e os `novos` no correria.json |
+| `test_tela_adicionar_correria.py` | o Adicionar do CorrerIA na tela: o `?novo=<tipo>&janela=1` num quadro (os avisos, a ordem fechar, nenhuma entrada no histórico) e o `/novo/<tipo>` |

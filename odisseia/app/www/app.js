@@ -76,6 +76,36 @@
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento: só nesta vez */ } };
   const lerJSON = (k, padrao) => { try { return JSON.parse(guardada(k) || '') || padrao; } catch (e) { return padrao; } };
 
+  /* 0.31.0 (o contrato «Adicionar pelo CorrerIA»; o dono, no CorrerIA: "não queria escrever as telas do zero no correria
+     para inserir, ele deveria abrir a tela do próprio app"): com ?novo=<tipo>&janela=1, a página é só a janela do + (o
+     Adicionar, já no tipo), dentro de um quadro do CorrerIA, que põe a moldura e cuida do Voltar. Os avisos vão para a
+     página em volta ({novo: pronto | salvo | fechou, tipo}); a ordem {novo: fechar} é o X. */
+  const PARAMS = new URLSearchParams(location.search);
+  const JANELA = PARAMS.get('janela') === '1' && PARAMS.has('novo') ? { tipo: PARAMS.get('novo'), aberta: false, fim: false, criado: null } : null;
+  // Nesse modo, nenhuma entrada no histórico do navegador (quem cuida do Voltar é o CorrerIA): as do app e as das caixas
+  // de seleção (o selectsheet.js) vão para uma pilha na memória, e o voltar delas (o X, o Esc, o código lido) chega como o
+  // popstate de sempre, depois, como no navegador
+  if (JANELA) {
+    const H = window.history, pilha = [H.state], at = { i: 0 };
+    const andar = n => setTimeout(() => {
+      const j = Math.max(0, Math.min(pilha.length - 1, at.i + n));
+      if (j === at.i) return;
+      at.i = j;
+      window.dispatchEvent(new PopStateEvent('popstate', { state: pilha[j] }));
+    }, 0);
+    Object.defineProperty(H, 'state', { configurable: true, get: () => pilha[at.i] });
+    H.pushState = s => { pilha.splice(at.i + 1, pilha.length, s); at.i++; };
+    H.replaceState = s => { pilha[at.i] = s; };
+    H.back = () => andar(-1);
+    H.forward = () => andar(1);
+    H.go = n => andar(n);  // o app sempre diz o passo
+    document.documentElement.classList.add('janela');
+  }
+  // os avisos só para a página em volta, na mesma origem
+  function avisar(novo, extra) {
+    if (window.parent !== window) window.parent.postMessage(Object.assign({ novo, tipo: JANELA.tipo }, extra), location.origin);
+  }
+
   // 0.3.0 (o dono: "pode tirar a opção de vendo, só vou controlar visto e quero ver")
   const SIT = { quero: ['Quero ver', 'bookmark'], visto: ['Visto', 'visto'] };
   const TIPO = { filme: ['Filme', 'film'], serie: ['Série', 'tv'], jogo: ['Jogo', 'gamepad'], livro: ['Livro', 'book-open'], colecao: ['Coleção de filmes', 'layers'], colecao_jogos: ['Coleção de jogos', 'layers'] };
@@ -118,8 +148,9 @@
   /* ---------- tema e cor (como nos outros apps) */
   function temaHA() {
     try {
-      if (window.parent && window.parent !== window) {
-        const ha = window.parent.document.querySelector('home-assistant');
+      const w = JANELA ? window.top : window.parent;  // 0.31.0: na janela do CorrerIA, o Home Assistant é a página do alto
+      if (w && w !== window) {
+        const ha = w.document.querySelector('home-assistant');
         const dm = ha && ha.hass && ha.hass.themes && ha.hass.themes.darkMode;
         if (typeof dm === 'boolean') return dm ? 'dark' : 'light';
       }
@@ -983,7 +1014,20 @@
     pintarJanela();
     aplicarBuscas();
     ovSync();
+    if (JANELA) conferirJanela();
   }
+  /* 0.31.0: a janela do CorrerIA fechou (o X, o Esc, a ordem fechar): «salvo» quando o título aberto por cima foi criado
+     ali (o toque na capa põe em Quero ver e abre a ficha; fechar a ficha é o fim), senão «fechou» */
+  function conferirJanela() {
+    const J = JANELA;
+    if (!J.aberta || J.fim) return;
+    if (J.criado && !S.e.titulos.some(t => t.id === J.criado.id)) J.criado = null;  // apagado ali mesmo: nada foi criado
+    const criou = !!J.criado && S.folhas.length < J.criado.n;
+    if (criou) { avisar('salvo', { nome: J.criado.nome }); J.criado = null; }
+    if (!S.folhas.length) { J.fim = true; if (!criou) avisar('fechou'); }
+  }
+  // o Quero ver, o Já vi e a coleção inteira, na janela do CorrerIA: salvo (ele fecha a janela e diz «Salvo no OdisseIA»)
+  const salvoNaJanela = nome => { if (JANELA && JANELA.aberta && !JANELA.fim) avisar('salvo', { nome }); };
   /* 0.22.2 (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"): ouvindo na Conversa ou no
      Adicionar, o microfone ganha uma entrada no histórico quando começa (no toque); o Voltar que a tira só para o microfone.
      Pôr a entrada depois do Voltar não serve: o Chrome pula a entrada posta sem um toque, e o Voltar seguinte sairia do app. */
@@ -1145,7 +1189,24 @@
     S.e = e;
     aplicarCor();
     render();
-    if (primeira) carregarIA();
+    if (primeira) { carregarIA(); abrirDeInicio(); }
+  }
+  // 0.31.0: a janela do CorrerIA abre só com um tipo que dá para criar agora (ligado e com de onde vir, os novos do
+  // correria.json); outro tipo: fechou, com o erro
+  function abrirDeInicio() {
+    if (JANELA) {
+      if (JANELA.fim) return;
+      if (!ligados().includes(JANELA.tipo) || !temFonte(JANELA.tipo)) { JANELA.fim = true; avisar('fechou', { erro: 'tipo' }); return; }
+      abrirAdicionar(JANELA.tipo);
+      JANELA.aberta = true;
+      avisar('pronto');
+    } else if (S.novoPend) abrirNovo(S.novoPend);
+  }
+  // 0.31.0: o caminho /novo/<tipo> (o link /app/<slug>/novo/<tipo> do CorrerIA, quando ele não sabe o endereço da tela): o
+  // app abre como sempre, com o Adicionar daquele tipo já aberto (e a entrada no histórico de sempre)
+  function abrirNovo(tipo) {
+    S.novoPend = S.e ? '' : tipo;
+    if (S.e) abrirAdicionar(ligados().includes(tipo) ? tipo : '');
   }
   function carregarLista(mais) {
     const a = S.add, k = a.lista + ':' + a.tipo, L = a.listas[k] || (a.listas[k] = { itens: [], pagina: 0, mais: false, carregando: false, erro: '' });
@@ -1451,8 +1512,8 @@
     const t = S.tela === 'buscar' ? S.busca.tipo : S.tela === 'vistos' ? S.hist : '';
     return ligados().length > 1 && ligados().includes(t) ? t : '';
   };
-  function abrirAdicionar() {
-    S.add = { q: '', tipo: tipoDaTela(), res: null, erro: '', buscando: false, lista: guardada('odisseia-lista') || 'alta', listas: {}, fala: '' };
+  function abrirAdicionar(tipo) {
+    S.add = { q: '', tipo: tipo || tipoDaTela(), res: null, erro: '', buscando: false, lista: guardada('odisseia-lista') || 'alta', listas: {}, fala: '' };
     abrirFolha({ tipo: 'adicionar' });
   }
   let GRAV_ADD = null;
@@ -1668,12 +1729,16 @@
       if (r.tipo === 'colecao' || r.tipo === 'colecao_jogos') { S.col = null; S.colCat = null; abrirFolha({ tipo: 'colecao', id: ref(r), jogo: r.tipo === 'colecao_jogos' }, true); return; }
       if (r.ja) { abrirFolha({ tipo: 'titulo', id: r.ja }, true); return; }
       el.disabled = true;
-      try { const x = await adicionarUm(r, 'quero'); abrirFolha({ tipo: 'titulo', id: x.titulo.id }, true); } catch (err) { el.disabled = false; toast(err.message); }
+      try {
+        const x = await adicionarUm(r, 'quero');
+        abrirFolha({ tipo: 'titulo', id: x.titulo.id }, true);
+        if (JANELA && x.novo) JANELA.criado = { id: x.titulo.id, nome: x.titulo.nome, n: S.folhas.length };  // 0.31.0
+      } catch (err) { el.disabled = false; toast(err.message); }
     },
     'cz-quero': async el => {
       const r = itemDe(el);
       el.disabled = true;
-      try { const x = await adicionarUm(r, 'quero'); toast(`${x.titulo.nome}: ${sitN(x.titulo.tipo, 'quero')}.`); render(); } catch (err) { el.disabled = false; toast(err.message); }
+      try { const x = await adicionarUm(r, 'quero'); toast(`${x.titulo.nome}: ${sitN(x.titulo.tipo, 'quero')}.`); render(); salvoNaJanela(x.titulo.nome); } catch (err) { el.disabled = false; toast(err.message); }
     },
     // uma série inteira (até o último episódio que saiu) ou um filme, já como Visto, sem sair da janela
     'cz-visto': async el => {
@@ -1687,6 +1752,7 @@
         } else t = (await adicionarUm(r, 'visto')).titulo;
         toast(`${t.nome}: ${sitN(t.tipo, 'visto')}` + (t.tipo === 'serie' && t.temp ? `, até ${ep(t.temp, t.ep)}.` : '.'));
         render();
+        salvoNaJanela(t.nome);
       } catch (err) { el.disabled = false; toast(err.message); }
     },
     'abrir-colecao': el => { S.col = null; S.colCat = null; abrirFolha({ tipo: 'colecao', id: +el.dataset.id, jogo: !!el.dataset.j }, true); },
@@ -1700,6 +1766,7 @@
         r.situacao = sit;
         toast(textoColecao(x, sit));
         await carregar();
+        salvoNaJanela(x.nome);
       } catch (err) { el.disabled = false; toast(err.message); }
     },
     'col-todos': async el => {
@@ -1710,6 +1777,7 @@
         toast(textoColecao(r, el.dataset.v));
         S.col = null;
         await carregar();
+        salvoNaJanela(r.nome);
       } catch (err) { el.disabled = false; toast(err.message); }
     },
     sit: el => mudar(S.folha.id, { situacao: el.dataset.v }),
@@ -2012,15 +2080,24 @@
      (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova (o abanova.js, o mesmo em todos os apps), pelo
      painel do Home Assistant (/app/<slug>/<caminho>), que passa o resto do endereço por mensagem (home-assistant/properties) */
   if (window.abaNova) window.abaNova.ligar(document);
-  if (window.parent !== window) {
+  // 0.31.0: a ordem da página em volta (o CorrerIA), só dela e da mesma origem: fechar é o mesmo que tocar no X (o + daqui
+  // não tem Salvar: nunca pergunta)
+  if (JANELA) {
+    window.addEventListener('message', e => {
+      if (e.source !== window.parent || e.origin !== location.origin || !e.data || e.data.novo !== 'fechar' || JANELA.fim) return;
+      if (!JANELA.aberta) { JANELA.fim = true; avisar('fechou'); return; }  // ainda abrindo
+      guardaFechar();
+    });
+  } else if (window.parent !== window) {
     let visto = null;
     window.addEventListener('message', e => {
       if (e.source !== window.parent || !e.data || e.data.type !== 'home-assistant/properties') return;
       const p = String((e.data.route && e.data.route.path) || '').replace(/\/+$/, '');
       if (p === visto) return;
       visto = p;
-      const m = /^\/buscar\/([a-z]+)$/.exec(p);
-      if (m && SIT[m[1]]) { S.busca.texto = ''; S.busca.situacao = m[1]; salvarBusca(); S.tela === 'buscar' ? render() : ir('buscar'); }
+      const m = /^\/buscar\/([a-z]+)$/.exec(p), nv = /^\/novo\/([a-z_]{1,20})$/.exec(p);
+      if (nv) abrirNovo(nv[1]);
+      else if (m && SIT[m[1]]) { S.busca.texto = ''; S.busca.situacao = m[1]; salvarBusca(); S.tela === 'buscar' ? render() : ir('buscar'); }
       else if (/^\/(agora|buscar|vistos|mais|config|sobre|categorias)$/.test(p)) ir(p.slice(1));
     });
     try { window.parent.postMessage({ type: 'home-assistant/subscribe-properties' }, '*'); } catch (e) { /* fora do Home Assistant */ }

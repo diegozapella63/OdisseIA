@@ -700,3 +700,10 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .linha:focus-visible, .side-link:focus-visible, .menu-row:focus-visible, .linha-tit > .tit:focus-visible { outline-offset: -2px; }
 html:not([data-foco="teclado"]) :focus-visible,
 html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !important; }
+
+/* 0.31.0 (o contrato «Adicionar pelo CorrerIA»): com ?novo=<tipo>&janela=1, a página é a janela do + (o CorrerIA põe a
+   moldura): sem a barra lateral, a tela de trás, a barra de baixo e o véu; o fundo é o do cartão, e a janela ocupa tudo */
+html.janela, html.janela body { background: var(--card); }
+html.janela #lado, html.janela #app, html.janela #nav, html.janela #janela .veu { display: none; }
+html.janela #janela .folha { inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; transform: none; border-radius: 0; box-shadow: none; animation: none; }
+html.janela #toast { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }

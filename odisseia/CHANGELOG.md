@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.31.0
+
+- O **Adicionar** do CorrerIA abre a janela do **+** daqui sem sair do CorrerIA, já no tipo escolhido: toque em **Quero ver** ou **Já vi** numa capa, como no app. Lá aparecem só os tipos ligados em **O que controlar** que já têm de onde vir: os filmes e as séries com a chave do TMDB, os jogos com a conta do IGDB e os livros.
+- Um link do CorrerIA para cadastrar abre o OdisseIA com o **+** já aberto naquele tipo.
+
 ## 0.30.0
 
 - No **Agora**, o **Fechar tudo** e o **Abrir tudo** dos cartões, à direita, logo antes deles.

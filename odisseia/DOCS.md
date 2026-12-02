@@ -111,6 +111,8 @@ Em **Mais › Configurações › Integrações**:
 
 Com **Configurações › Integrações › CorrerIA** ligado, o CorrerIA (o WhatsApp e qualquer IA com MCP) pode perguntar o que a casa está vendo e jogando, adicionar um filme, uma série ou um jogo pelo nome (também uma série inteira já vista), uma coleção inteira (de filmes ou de jogos), marcar o próximo episódio, a categoria, a situação e quem vê (também de vários de uma vez), dizer onde assistir e em que plataformas jogar, achar o que a lista tem num serviço (Netflix, Max…) e contar quantos títulos de cada assinatura, mostrar as listas prontas, dizer os episódios e os jogos que vão sair e criar, renomear e apagar as categorias.
 
+No CorrerIA, o **Adicionar** (ao lado do **Tela cheia**) abre por cima da Conversa a janela do **+** daqui, já no tipo escolhido (Filme, Série, Jogo ou Livro). O título entra com **Quero ver** ou **Já vi** na capa, ou tocando na capa: ela entra em Quero ver e a ficha abre; fechar a ficha termina. A lista mostra só os tipos ligados em **O que controlar** que têm de onde vir: os filmes e as séries com a chave do TMDB, os jogos com a conta do IGDB e os livros. Para abrir a janela, o CorrerIA precisa do endereço da tela daqui, que ele aprende quando alguém abre o OdisseIA pelo Home Assistant; antes disso, o Adicionar leva ao OdisseIA com o **+** aberto.
+
 Também dá para ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê e os sensores), **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
 
 ## Dados
