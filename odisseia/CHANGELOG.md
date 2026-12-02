@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.31.1
+
+- Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.
+
 ## 0.31.0
 
 - O **Adicionar** do CorrerIA abre a janela do **+** daqui sem sair do CorrerIA, já no tipo escolhido: toque em **Quero ver** ou **Já vi** numa capa, como no app. Lá aparecem só os tipos ligados em **O que controlar** que já têm de onde vir: os filmes e as séries com a chave do TMDB, os jogos com a conta do IGDB e os livros.
