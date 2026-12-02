@@ -214,14 +214,14 @@
   const duracao = m => m ? (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}` : `${m} min`) : '';
   const semAcento = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-  const pessoa = id => ((S.e && S.e.pessoas) || []).find(p => p.id === id);
+  const pessoa = id => S.e.pessoas.find(p => p.id === id);
   const inicial = id => { const p = pessoa(id); return (p ? p.nome : id.replace('person.', '')).trim().charAt(0).toUpperCase(); };
   const site = (href, texto) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${texto}</a>`;
 
   // as mesmas contas do regras.py (o servidor confere de novo)
   function episodiosAte(t, temp, e) {
     let n = 0;
-    for (const s of t.temporadas || []) { if (s.n < temp) n += s.episodios; else if (s.n === temp) n += Math.min(e, s.episodios); }
+    for (const s of t.temporadas) { if (s.n < temp) n += s.episodios; else if (s.n === temp) n += Math.min(e, s.episodios); }
     return n;
   }
   function faltam(t) {
@@ -229,7 +229,7 @@
     return Math.max(0, episodiosAte(t, t.ultimo.temp, t.ultimo.ep) - (t.temp ? episodiosAte(t, t.temp, t.ep) : 0));
   }
   function seguinte(t) {
-    const ts = t.temporadas || [];
+    const ts = t.temporadas;  // o servidor sempre manda a lista (regras.py)
     if (!ts.length) return null;
     if (!t.temp) return [ts[0].n, 1];
     const i = ts.findIndex(s => s.n === t.temp);
@@ -290,7 +290,7 @@
       const f = faltam(t);
       if (f) p.push(`faltam ${f}`);
     } else if (t.tipo === 'serie') {
-      p.push('Série' + (t.temporadas && t.temporadas.length ? ' · ' + plural(t.temporadas.length, 'temporada', 'temporadas') : ''));
+      p.push('Série' + (t.temporadas.length ? ' · ' + plural(t.temporadas.length, 'temporada', 'temporadas') : ''));
       if (t.ano) p.push(t.ano);
     } else if (t.tipo === 'livro') {
       p.push('Livro');
@@ -331,7 +331,7 @@
   function grupos(ts, ag) {
     const m = new Map();
     for (const t of ts) {
-      const c = ag === 'categoria' ? catDe(t) : null, k = ag === 'categoria' ? (c ? c.id : '') : ((t.generos || [])[0] || '');
+      const c = ag === 'categoria' ? catDe(t) : null, k = ag === 'categoria' ? (c ? c.id : '') : (t.generos[0] || '');
       if (!m.has(k)) m.set(k, { k, c, nome: k ? (c ? c.nome : k) : ag === 'categoria' ? 'Sem categoria' : 'Sem gênero', ts: [] });
       m.get(k).ts.push(t);
     }
@@ -823,7 +823,7 @@
       const f = faltam(t);
       const linhas = [];
       if (t.temp) linhas.push(f ? `Faltam ${plural(f, 'episódio', 'episódios')} que já saíram.` : 'Em dia com o que já saiu.');
-      if (t.proximo) linhas.push(`Próximo: ${ep(t.proximo.temp, t.proximo.ep)}, ${dia(t.proximo.data)}${/^(hoje|amanhã|ontem)$/.test(dia(t.proximo.data)) ? '' : ''}.`);
+      if (t.proximo) linhas.push(`Próximo: ${ep(t.proximo.temp, t.proximo.ep)}, ${dia(t.proximo.data)}.`);
       h += `<div class="campo">${lbl('play', 'Parou em')}<div class="ep-box"><div class="ep-sel">
         <select class="inp select" id="f-temp" data-ic="tv" aria-label="Temporada"><option value="0"${tempSel ? '' : ' selected'}>Nenhum ainda</option>${t.temporadas.map(s => `<option value="${s.n}"${s.n === tempSel ? ' selected' : ''}>Temporada ${s.n}</option>`).join('')}</select>
         <select class="inp select" id="f-ep" data-ic="list" aria-label="Episódio"${temp ? '' : ' disabled'}>${temp ? (tempSel !== t.temp ? '<option value="" selected>Episódio…</option>' : '') + Array.from({ length: temp.episodios }, (_, i) => `<option value="${i + 1}"${tempSel === t.temp && t.ep === i + 1 ? ' selected' : ''}>Episódio ${i + 1}</option>`).join('') : '<option>Episódio</option>'}</select></div>
@@ -1705,7 +1705,7 @@
     // 0.21.0 (PADROES.md: "o Adicionar do meio sabe onde está"): em Mais › Categorias, uma categoria nova
     adicionar: () => {
       if (S.tela === 'categorias') {
-        const k = ['serie', 'filme', 'jogo', 'livro'].find(x => ligados().includes(x)) || ligados()[0];
+        const k = ['serie', 'filme', 'jogo', 'livro'].find(x => ligados().includes(x));
         S.catf = { nome: '', cor: corLivre(S.e.categorias[k] || []), k };
         abrirFolha({ tipo: 'categoria', k, id: '', escolher: !unicas() && ligados().length > 1 });
         return;

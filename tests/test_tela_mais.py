@@ -1590,6 +1590,78 @@ class Mais(unittest.TestCase):
         pg.clock.fast_forward("00:21")
         self.assertEqual(self.erros, [])
 
+    def test_estado_sem_os_extras(self):
+        """O estado sem o dia de hoje (o do aparelho vale), a série sem temporadas e sem gêneros, a categoria
+        com uma cor que saiu da paleta (fica na última), as 11 cores já usadas (a nova pega a da vez) e, nos Concluídos,
+        o filtro guardado de uma categoria que sumiu e o Sem categoria sem nenhum sem categoria (volta para Todas)."""
+        cores = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa"]
+        base = {"quem": ["person.ana"], "categoria": "", "notas": "", "generos": [], "capa": "", "sinopse": "", "original": "", "ano": 2020}
+
+        def mudar(j):
+            j.pop("hoje", None)
+            j["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": False, "livro": False}
+            cs = [{"id": f"c0000{k:02d}", "nome": f"Cat {k}", "cor": c} for k, c in enumerate(cores)]
+            j["categorias"] = {"serie": cs + [{"id": "c000099", "nome": "Cor Antiga", "cor": "xyz"}],
+                               "filme": [{"id": "c000050", "nome": "Drama", "cor": "azul"}]}
+            j["titulos"] = [
+                dict(base, id="t00000031", tipo="serie", nome="Sem Temporadas", situacao="quero", temp=0, ep=0, temporadas=[], categoria="c000099",
+                     ultimo={"data": "2026-01-10", "temp": 1, "ep": 4, "nome": ""}),
+                dict(base, id="t00000034", tipo="serie", nome="Data Vaga", situacao="quero", temp=1, ep=1, temporadas=[{"n": 1, "episodios": 3}],
+                     ultimo={"data": "2026-01-10", "temp": 1, "ep": 1, "nome": ""}, proximo={"data": "", "temp": 1, "ep": 2, "nome": ""}),
+                dict(base, id="t00000032", tipo="serie", nome="Vista Toda", situacao="visto", generos=["Drama"], temporadas=[]),
+                dict(base, id="t00000033", tipo="filme", nome="Filme Visto", situacao="visto", categoria="c000050")]
+
+        def antes(p):
+            self.com_estado(p, mudar)
+            p.add_init_script("""try { localStorage.setItem('odisseia-agrupar', 'genero');
+                localStorage.setItem('odisseia-vistos-cat', JSON.stringify({ serie: 'c-que-sumiu', filme: 'sem' })) } catch (e) {}""")
+        pg = self.abrir(antes=antes)
+        pg.click("#nav [data-v=buscar]")
+        pg.wait_for_selector("#resultado .tit:has-text('Sem Temporadas')")
+        self.assertIn("Sem gênero", pg.inner_text("#app"))
+        pg.click("[data-a=agrupar][data-v=categoria]")
+        pg.wait_for_selector(".grupo-h:has-text('Cor Antiga')")
+        pg.click("#resultado .tit:has-text('Sem Temporadas')")
+        pg.wait_for_selector(".folha .topo-tit")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#resultado .tit:has-text('Data Vaga')")
+        self.assertIn("Próximo: T1 E2, .", pg.inner_text(".folha"), "sem a data do próximo, nada no lugar dela")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        # a pergunta de salvar do Alterar: o Salvar aplica o Alterar (lote-aplicar)
+        pg.select_option("#f-tipo", "serie")
+        pg.click("[data-a=sel-comecar]")
+        pg.click("[data-a=sel-todos]")
+        pg.click("[data-a=sel-alterar]")
+        pg.click(".folha [data-a=lote-cat][data-v=c000001]")
+        pg.keyboard.press("Escape")
+        pg.click("[data-a=sair-salvar]")
+        # o servidor de teste não tem esses títulos: recusa, e a janela fica com o aviso
+        pg.wait_for_function("(window.__avisos || []).length > 0")
+        pg.keyboard.press("Escape")
+        pg.click("[data-a=sair-descartar]")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("[data-a=sel-fim]")
+        pg.click("#nav [data-v=vistos]")
+        self.assertIn("Vista Toda", pg.inner_text("#app"))
+        self.assertEqual(pg.locator("[data-a=v-cat][data-v=''].on").count(), 1, "volta para Todas")
+        pg.click("[data-a=hist][data-v=filme]")
+        self.assertIn("Filme Visto", pg.inner_text("#app"))
+        self.assertEqual(pg.locator("[data-a=v-cat][data-v=''].on").count(), 1, "volta para Todas")
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-categorias]")
+        pg.click("#nav .add")
+        pg.wait_for_selector(".folha #cat-nome")
+        # um toque na própria pergunta de salvar não fecha nada (sair-nada)
+        pg.fill("#cat-nome", "Nova")
+        pg.keyboard.press("Escape")
+        pg.click(".sair-caixa #sair-t")
+        self.assertEqual(pg.locator(".sair-caixa").count(), 1, "a pergunta continua")
+        pg.click("[data-a=sair-descartar]")
+        pg.wait_for_selector(".folha", state="detached")
+        self.assertEqual(self.erros, [])
+
     def test_mais_dados_de_cada_jeito(self):
         """Uma casa com uma pessoa só e sem saber quem está vendo; o jogo que sai amanhã; a série sem episódio para ver, a
         que não tem temporada depois da que parou e o filme sem duração; os concluídos sem data; o Agrupar por guardado que
