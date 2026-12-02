@@ -423,5 +423,87 @@ class Mais(unittest.TestCase):
         app.wait_for_function("() => document.querySelector('#app h1').textContent.includes('Sobre')")
 
 
+    def test_alterar_varios_quem_e_desfazer(self):
+        """Buscar › Selecionar › Alterar: o Quem com Todos (de novo, ninguém), Ninguém, uma pessoa e Manter; aplicado, o
+        Desfazer do aviso volta como estava."""
+        for n in (101, 103):
+            S.adicionar({"tipo": "filme", "tmdb": n, "situacao": "quero"}, "person.ana")
+        pg = self.abrir()
+        pg.click("#nav [data-v=buscar]")
+        pg.click("[data-a=sel-comecar]")
+        pg.click("[data-a=sel-todos]")
+        pg.click("[data-a=sel-alterar]")
+        pg.wait_for_selector(".folha [data-a=lote-quem]")
+        todos = ".folha [data-a=lote-quem][data-v='__todos__']"
+        pg.click(todos)
+        pg.wait_for_selector(todos + ".on")
+        pg.click(todos)
+        pg.wait_for_selector(".folha [data-a=lote-quem][data-v='__ninguem__'].on")
+        pg.click(".folha [data-a=lote-quem][data-v='__manter__']")
+        pg.wait_for_selector(".folha [data-a=lote-aplicar][disabled]", state="attached")
+        pg.click(".folha [data-a=lote-quem][data-v='person.beto']")
+        pg.click(".folha [data-a=lote-aplicar]")
+        self.viu(pg, "2 títulos alterados")
+        self.assertTrue(all(t["quem"] == ["person.beto"] for t in S.ler()["titulos"]))
+        pg.click("#toast .toast-a")
+        self.viu(pg, "Desfeito.")
+        self.assertTrue(all(t["quem"] == ["person.ana"] for t in S.ler()["titulos"]))
+
+    def test_colecao_pela_janela_do_filme(self):
+        """A janela de um filme de uma coleção: o botão da coleção abre a coleção por cima, com a categoria para todos
+        (Manter ou uma) e o Quero ver todos."""
+        S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "visto"}, "person.ana")
+        apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "Família"})
+        pg = self.abrir()
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit")
+        pg.click(".folha [data-a=abrir-colecao]")
+        pg.wait_for_selector(".folha [data-a=col-todos]")
+        cat = next(c for c in S.ler()["categorias"]["filme"] if c["nome"] == "Família")
+        pg.click(f".folha [data-a=col-cat][data-v='{cat['id']}']")
+        pg.click(".folha [data-a=col-todos][data-v=quero]")
+        pg.wait_for_function("() => (window.__avisos || []).length > 0")
+        filmes = {t["tmdb"]: t for t in S.ler()["titulos"]}
+        self.assertIn(105, filmes, "a coleção entrou")
+        self.assertEqual(filmes[105]["categoria"], cat["id"], "com a categoria escolhida")
+
+    def test_concluidos_pela_categoria(self):
+        """Concluídos: o filtro da categoria (a escolhida e Todas)."""
+        S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "visto"}, "person.ana")
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "visto"}, "person.ana")
+        apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "Família"})
+        d = S.ler()
+        cat = d["categorias"]["filme"][0]["id"]
+        d["titulos"][0]["categoria"] = cat
+        S.salvar(d)
+        pg = self.abrir()
+        pg.click("#nav [data-v=vistos]")
+        pg.click("[data-a=hist][data-v=filme]")
+        pg.click(f"[data-a=v-cat][data-v='{cat}']")
+        pg.wait_for_function("() => document.querySelectorAll('#app .tit').length === 1")
+        pg.click("[data-a=v-cat][data-v='']")
+        pg.wait_for_function("() => document.querySelectorAll('#app .tit').length === 2")
+
+    def test_no_celular_nada_abre_o_teclado_sozinho(self):
+        """No celular: o toque no campo põe o foco; passado o tempo, o foco que o app põe sozinho (o Adicionar da Nova
+        pergunta vazia) não vale."""
+        pg = self.nav.new_page(viewport={"width": 390, "height": 800}, has_touch=True, is_mobile=True)
+        pg.set_default_timeout(8000)
+        pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        self.addCleanup(pg.close)
+        pg.goto(self.base + "/")
+        pg.wait_for_selector("#app .card")
+        pg.tap("#app .chat-top")
+        pg.wait_for_selector(".folha #conv-texto")
+        pg.tap("#conv-texto")
+        self.assertEqual(pg.evaluate("document.activeElement.id"), "conv-texto")
+        pg.evaluate("document.activeElement.blur()")
+        pg.wait_for_timeout(1700)
+        pg.tap(".folha [data-a=perg-editar]")
+        pg.tap(".folha [data-a=perg-add]")  # vazio: o app tenta pôr o foco no campo
+        self.assertNotEqual(pg.evaluate("document.activeElement.id"), "perg-nova", "o teclado não abre sozinho")
+        self.assertEqual(self.erros, [])
+
+
 if __name__ == "__main__":
     unittest.main()
