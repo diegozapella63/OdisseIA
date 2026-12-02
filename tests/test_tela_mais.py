@@ -1466,6 +1466,130 @@ class Mais(unittest.TestCase):
         for aviso in ("Uma lista só de categorias.", "Cada tipo com as suas categorias."):
             self.tocar_e_ver(pg, "[data-a=aj-cat]", aviso)
 
+    def test_falar_interrompido(self):
+        """O Falar interrompido (o som de mentira): o Cancelar enquanto o microfone ainda abre; o Esc enquanto entende (a
+        resposta que chega depois não vale); o app que vai para o fundo para de ouvir; o erro sem nome e o navegador sem o
+        microfone. Na Conversa e no Adicionar."""
+        presas = []
+
+        def antes(p):
+            p.add_init_script(self.SOM + """
+              const gum = navigator.mediaDevices.getUserMedia; window.__lento = 0; window.__erroMic = null;
+              navigator.mediaDevices.getUserMedia = async (c) => { if (window.__erroMic) throw window.__erroMic;
+                if (window.__lento) await new Promise(r => setTimeout(r, window.__lento)); return gum(c); };
+              window.__fundo = () => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+                document.dispatchEvent(new Event('visibilitychange'));
+                Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); };""")
+            p.route("**/api/fala", lambda r: presas.append(r))
+        pg = self.abrir(antes=antes)
+        for abre, falar, x, pri in (("#app .chat-top", ".folha [data-a=conv-falar]", ".folha [data-a=conv-falar-x]", ".folha .conv-bt.gravando:not([disabled])"),
+                                    ("#app .mic-top", None, ".folha [data-a=add-falar-x]", ".folha #add-pri:not([disabled])")):
+            # o Cancelar enquanto abre
+            pg.evaluate("window.__lento = 600")
+            pg.click(abre)
+            if falar:
+                pg.click(falar)
+            pg.click(x)
+            pg.wait_for_timeout(800)
+            self.assertEqual(pg.locator(x).count(), 0, "parou")
+            pg.evaluate("window.__lento = 0")
+            # o app no fundo
+            pg.click(falar) if falar else (pg.keyboard.press("Escape"), pg.click(abre))
+            pg.wait_for_selector(pri)
+            pg.evaluate("window.__fundo()")
+            pg.wait_for_selector(x, state="detached")
+            # o Esc enquanto entende
+            pg.click(falar) if falar else (pg.keyboard.press("Escape"), pg.click(abre))
+            pg.wait_for_selector(pri)
+            pg.evaluate("window.__falar(3)")
+            pg.click(pri)
+            while not presas:
+                pg.wait_for_timeout(50)
+            pg.keyboard.press("Escape")
+            pg.wait_for_selector(".folha", state="detached")
+            presas.pop().fulfill(json={"texto": "Farol"})
+            pg.wait_for_timeout(200)
+            self.assertEqual(pg.locator(".folha").count(), 0, "a resposta que chegou depois não abre nada")
+        pg.click("#app .chat-top")
+        for erro, aviso in (("({})", "Não consegui abrir o microfone (erro)."), ("null", "Este navegador não deixa usar o microfone aqui.")):
+            if erro == "null":
+                pg.evaluate("navigator.mediaDevices.getUserMedia = undefined")
+            else:
+                pg.evaluate(f"window.__erroMic = {erro}")
+            self.tocar_e_ver(pg, ".folha [data-a=conv-falar]", aviso)
+
+    def test_jogos_no_adicionar_e_o_que_sobra(self):
+        """Com o IGDB: a coleção de jogos inteira pela capa («jogos postos») e a janela dela com a categoria dos jogos; a busca
+        que não acha nada em cada fonte; segurar o dedo num título começa o Selecionar (e de novo, nada); a IA de conversar
+        escolhida grava, e a que o servidor recusa avisa."""
+        apoio.pedir(self.base, "POST", "/api/igdb", {"cliente": apoio.IGDB_ID, "segredo": apoio.IGDB_SEGREDO})
+        d = S.ler()
+        d["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": True, "livro": True}
+        S.salvar(d)
+        apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "jogo", "nome": "Aventura"})
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.ana")
+        ia = {"ligada": True, "pronta": True, "motivo": "", "conversa": "", "entidades": [{"id": "ai_task.gpt", "nome": "GPT", "imagens": True}], "fala": {"pronta": False}}
+        ajustes = []
+
+        def ajuste(r):
+            if r.request.method != "POST":
+                return r.continue_()
+            ajustes.append(1)
+            if len(ajustes) == 2:
+                return r.fulfill(status=500, json={"erro": "Não gravou a IA."})
+            r.continue_()
+
+        def antes(p):
+            p.route("**/api/ia*", lambda r: r.fulfill(json=ia))
+            p.route("**/api/ajustes", ajuste)
+        pg = self.abrir(1280, antes=antes)
+        pg.click(".add-top")
+        for tipo, texto in (("jogo", "Nada com esse nome no IGDB."), ("livro", "Nada com esse nome na Open Library."), ("", "Nada com esse nome.")):
+            pg.click(f"[data-a=add-tipo][data-v='{tipo}']")
+            pg.fill("#add-q", "zzzz nada")
+            pg.wait_for_selector(f".folha:has-text('{texto}')")
+        pg.click("[data-a=add-tipo][data-v=jogo]")
+        pg.fill("#add-q", "torre")
+        col = ".cz:has-text('Saga da Torre')"
+        pg.wait_for_selector(col + " [data-a=cz-col-todos][data-v=quero]")
+        self.tocar_e_ver(pg, col + " [data-a=cz-col-todos][data-v=quero]", "jogos postos")
+        pg.click(col + " [data-a=cz-abrir]")
+        pg.wait_for_selector(".folha:has-text('Categoria de todos os jogos')")
+        pg.keyboard.press("Escape")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#lado [data-v=buscar]")
+        pg.click("[data-a=modo][data-v=lista]")
+        segurar = "document.querySelector('#resultado .linha-tit .tit[data-a=abrir]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))"
+        pg.wait_for_selector("#resultado .linha-tit .tit[data-a=abrir]")
+        pg.evaluate(segurar)
+        pg.wait_for_selector(".sel-n:has-text('1 selecionado')")
+        pg.evaluate(segurar.replace(".tit[data-a=abrir]", ".tit"))
+        self.assertIn("1 selecionado", pg.inner_text(".sel-n"), "com o Selecionar aberto, segurar não muda nada")
+        pg.click("[data-a=sel-fim]")
+        # a IA de conversar
+        pg.click("#lado [data-v=mais]")
+        pg.click("[data-a=ir-config]")
+        pg.select_option("#ia-conversa", "ai_task.gpt")
+        pg.wait_for_function("() => document.querySelector('#ia-conversa').value === 'ai_task.gpt'")
+        espera = self.aviso_novo(pg, "Não gravou a IA.")
+        pg.select_option("#ia-conversa", "")
+        espera()
+        self.assertEqual(self.erros, [])
+
+    def test_a_revisao_espera_o_campo_e_a_conexao(self):
+        """A revisão a cada 20 s não lê com o foco num campo (o que a pessoa escreve não some) e, sem conexão, não quebra."""
+        pg = self.abrir(antes=lambda p: p.clock.install())
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.beto")
+        pg.click("#nav [data-v=buscar]")
+        pg.focus("#b-texto")
+        pg.clock.fast_forward("00:21")
+        self.assertNotIn("Farol Distante", pg.inner_text("#app"), "com o foco no campo, espera")
+        pg.evaluate("document.activeElement.blur()")
+        pg.route("**/api/rev", lambda r: r.abort())
+        pg.clock.fast_forward("00:21")
+        self.assertEqual(self.erros, [])
+
     def test_painel_do_home_assistant_mais(self):
         """No painel do Home Assistant: a mensagem que não vem da página em volta não vale; o mesmo caminho duas vezes não
         abre de novo; /buscar/quero com o Buscar aberto só troca o filtro; e, com o foco num campo do app, a página em volta
