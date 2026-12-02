@@ -1369,6 +1369,103 @@ class Mais(unittest.TestCase):
             espera()
         self.assertEqual(self.erros, [])
 
+    def test_estado_sem_partes(self):
+        """O estado sem as categorias, uma série sem temporadas, títulos sem os autores e as plataformas, o Marcar quem vê desligado e uma
+        cor que não existe mais (sem a Cor do dia): cada tela abre sem erro, com o que tem."""
+        base = {"quem": [], "categoria": "", "notas": "", "generos": [], "capa": "", "sinopse": "", "original": "", "ano": 2020, "situacao": "visto"}
+        ts = [dict(base, id="t00000011", tipo="serie", nome="Sem temporadas", temp=0, ep=0, temporadas=[]),
+              dict(base, id="t00000012", tipo="livro", nome="Sem autor", ol=901),
+              dict(base, id="t00000013", tipo="jogo", nome="Sem plataforma", igdb=701),
+              dict(base, id="t00000014", tipo="filme", nome="Filme simples", tmdb=101, duracao=95)]
+
+        def mudar(j):
+            j["categorias"] = {}
+            j["titulos"] = ts
+            j["ajustes"].update(quem=False, cor_dia=False, cor="cor-que-saiu", tipos={"filme": True, "serie": True, "jogo": True, "livro": True})
+        pg = self.abrir(antes=lambda p: self.com_estado(p, mudar))
+        pg.click("#nav [data-v=buscar]")
+        for nome in ("Sem temporadas", "Sem autor", "Sem plataforma", "Filme simples"):
+            pg.click(f"#resultado .tit:has-text('{nome}')")
+            pg.wait_for_selector(".folha .topo-tit")
+            self.assertEqual(pg.locator(".folha [data-a=quem]").count(), 0, "sem o Marcar quem vê, sem o Quem")
+            pg.keyboard.press("Escape")
+            pg.wait_for_selector(".folha", state="detached")
+        pg.select_option("#f-tipo", "filme")
+        pg.click("[data-a=sel-comecar]")
+        pg.click("[data-a=sel-todos]")
+        pg.click("[data-a=sel-alterar]")
+        pg.wait_for_selector(".folha [data-a=lote-cat]")
+        pg.keyboard.press("Escape")
+        pg.click("#nav [data-v=vistos]")
+        for k in ("serie", "filme", "jogo", "livro"):
+            pg.click(f"[data-a=hist][data-v={k}]")
+            pg.wait_for_selector(f"[data-a=hist][data-v={k}].on")
+        pg.click("#nav [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.click("#nav .add")
+        pg.wait_for_selector("#cat-nome")
+        self.assertEqual(self.erros, [])
+
+    def test_campos_fechados_grupos_e_o_salvar_da_pergunta(self):
+        """Os campos da janela fechados dizem o que têm: «Sem categoria», a cor pelo nome, as notas longas cortadas com «…»;
+        a temporada e o episódio escolhidos marcam onde parou; um grupo do Agrupar por fecha e abre; no Alterar, tirar a
+        pessoa escolhida; com a mudança, o Esc pergunta e o Salvar da pergunta aplica; o CorrerIA e as Categorias únicas
+        ligam e desligam."""
+        S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "person.ana")
+        S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "quero"}, "person.ana")
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.ana")
+        pg = self.abrir()
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit:has-text('Mar de Estrelas')")
+        pg.select_option("#f-temp", "2")
+        pg.select_option("#f-ep", "1")
+        pg.wait_for_timeout(300)
+        self.assertTrue(any(t.get("temp") == 2 and t.get("ep") == 1 for t in S.ler()["titulos"]), "parou em T2 E1")
+        notas = "Ana quer ver de novo com o Beto no feriado, depois do almoço de domingo na casa da praia"
+        pg.fill("#f-notas", notas)
+        pg.click(".folha .dobra-campo:has-text('Categoria')")
+        pg.wait_for_selector(".folha .campo.fechado .fl-val:has-text('Sem categoria')")
+        pg.click(".folha .dobra-campo:has-text('Notas')")
+        v = pg.inner_text(".folha .campo.fechado:has(#f-notas) .fl-val")
+        self.assertTrue(v.rstrip().endswith("…"), v)
+        pg.click(".folha .dobra-campo:has-text('Categoria')")
+        pg.click(".folha .dobra-campo:has-text('Notas')")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("[data-a=agrupar][data-v=genero]")
+        pg.click(".grupo-h >> nth=0")
+        pg.wait_for_selector(".grupo.fechado")
+        pg.click(".grupo-h >> nth=0")
+        pg.wait_for_selector(".grupo.fechado", state="detached")
+        pg.select_option("#f-tipo", "filme")
+        pg.click("[data-a=sel-comecar]")
+        pg.click("[data-a=sel-todos]")
+        pg.click("[data-a=sel-alterar]")
+        pg.click(".folha [data-a=lote-quem][data-v='person.beto']")
+        pg.click(".folha [data-a=lote-quem][data-v='person.ana']")
+        pg.click(".folha [data-a=lote-quem][data-v='person.ana']")  # tira de novo
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".sair-caixa")
+        espera = self.aviso_novo(pg, "títulos alterados")
+        pg.click("[data-a=sair-salvar]")
+        espera()
+        self.assertTrue(all(t["quem"] == ["person.beto"] for t in S.ler()["titulos"] if t["tipo"] == "filme"))
+        # a categoria nova: a cor fechada diz o nome
+        pg.click("#nav [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.click("#nav .add")
+        pg.click(".folha .dobra-campo:has-text('Cor')")
+        self.assertTrue(pg.inner_text(".folha .campo.fechado .fl-val").strip(" ·"), "a cor pelo nome")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        self.config(pg)
+        for _ in range(2):
+            pg.click("[data-a=aj][data-k=correria]")
+            pg.wait_for_function("v => document.querySelector('[data-a=aj][data-k=correria]').getAttribute('aria-checked') === v", arg="true" if _ == 0 else "false")
+        pg.click("[data-a=aba][data-v=opcoes]")
+        for aviso in ("Uma lista só de categorias.", "Cada tipo com as suas categorias."):
+            self.tocar_e_ver(pg, "[data-a=aj-cat]", aviso)
+
     def test_painel_do_home_assistant_mais(self):
         """No painel do Home Assistant: a mensagem que não vem da página em volta não vale; o mesmo caminho duas vezes não
         abre de novo; /buscar/quero com o Buscar aberto só troca o filtro; e, com o foco num campo do app, a página em volta
