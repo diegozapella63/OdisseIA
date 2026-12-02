@@ -503,5 +503,106 @@ class Mais(unittest.TestCase):
         self.assertEqual(self.erros, [])
 
 
+    def test_leituras_que_falham(self):
+        """Cada leitura que falha não trava a tela: a IA (a linha de que não deu para ver), a Memória da IA (vazia), o Uso
+        da IA (sem dados), os Dados (o aviso), a lista pronta do Adicionar (o erro em vermelho), a coleção (o erro na
+        janela) e a IA de cada uso que não grava (o aviso)."""
+        def falha(rota):
+            return lambda r: r.fulfill(status=500, json={"erro": f"Sem {rota} agora."}) if r.request.method == "GET" else r.continue_()
+
+        def antes(p):
+            for rota in ("ia", "memoria-ia", "uso", "dados", "lista", "colecao"):
+                p.route(f"**/api/{rota}*", falha(rota))
+            p.route("**/api/ajustes", lambda r: r.fulfill(status=500, json={"erro": "Não gravou."}))
+        S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "visto"}, "person.ana")
+        pg = self.abrir(antes=antes)
+        self.config(pg)
+        pg.wait_for_selector("#app .card")
+        self.assertIn("Não consegui ver a IA do Home Assistant.", pg.inner_text("#app"))
+        self.assertEqual(pg.locator("[data-a=mem-del]").count(), 0, "a Memória da IA vazia")
+        pg.click("[data-a=aba][data-v=dados]")
+        self.viu(pg, "Sem dados agora.")
+        pg.click("#nav .add")
+        pg.wait_for_selector(".folha .status.erro")
+        self.assertIn("Sem lista agora.", pg.inner_text(".folha"))
+        pg.keyboard.press("Escape")
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit")
+        pg.click(".folha [data-a=abrir-colecao]")
+        pg.wait_for_selector(".folha .status.erro")
+        self.assertIn("Sem colecao agora.", pg.inner_text(".folha"))
+
+    def test_o_app_que_nao_abre(self):
+        """Sem o estado do servidor ao abrir, a tela diz que não conseguiu abrir e o porquê."""
+        pg = self.nav.new_page(viewport={"width": 390, "height": 800})
+        self.addCleanup(pg.close)
+        pg.route("**/api/estado", lambda r: r.fulfill(status=500, json={"erro": "O servidor caiu."}))
+        pg.goto(self.base + "/")
+        pg.wait_for_selector("p.boot")
+        self.assertIn("Não consegui abrir: O servidor caiu.", pg.inner_text("p.boot"))
+
+    def test_categoria_sem_nome_e_a_caixa_da_temporada(self):
+        """A Nova categoria sem nome: o aviso e a borda vermelha (no computador, com o foco nela). A temporada de uma série
+        abre na caixa do app (com o ícone de cada opção)."""
+        S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "person.ana")
+        pg = self.abrir(1280)
+        pg.click("#lado [data-v=mais]") if pg.locator("#lado [data-v=mais]").count() else pg.click("#nav [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.click(".add-top") if pg.locator(".add-top").count() else pg.click("#nav .add")
+        pg.wait_for_selector("#cat-nome")
+        pg.click(".folha [data-a=cat-salvar]")
+        self.viu(pg, "Escreva o nome da categoria.")
+        self.assertEqual(pg.get_attribute("#cat-nome", "aria-invalid"), "true")
+        self.assertEqual(pg.evaluate("document.activeElement.id"), "cat-nome", "no computador, o foco vai para o campo")
+        pg.fill("#cat-nome", "X")
+        self.assertIsNone(pg.get_attribute("#cat-nome", "aria-invalid"), "escrever tira o vermelho")
+        pg.keyboard.press("Escape")
+        pg.click(".sair-caixa p") if pg.locator(".sair-caixa p").count() else None  # um toque dentro da pergunta: nada
+        pg.click("[data-a=sair-descartar]")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.goto(self.base + "/")  # a série, no celular
+        pg.set_viewport_size({"width": 390, "height": 800})
+        pg.wait_for_selector("#app .card")
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit")
+        pg.wait_for_selector(".folha #f-temp", state="attached")
+        pg.focus("#f-temp")
+        pg.keyboard.press("Enter")  # a caixa do app (o selectsheet.js), com o ícone que o app dá
+        pg.wait_for_selector(".ss-wrap .ss-opt", state="attached")
+        self.assertTrue(pg.evaluate("window.__selectSheet.isOpen()"))
+        pg.keyboard.press("Escape")
+
+    def test_ja_vi_de_um_que_ja_esta_na_lista(self):
+        """No Adicionar, o Quero ver põe na lista; o Já vi do mesmo cartão muda para Visto (sem pôr de novo)."""
+        pg = self.abrir()
+        pg.click("#nav .add")
+        pg.fill("#add-q", "viagem")
+        pg.wait_for_selector(".cz:has-text('A Grande Viagem 2') [data-a=cz-quero]")
+        pg.click(".cz:has-text('A Grande Viagem 2') [data-a=cz-quero]")
+        pg.wait_for_function("() => (window.__avisos || []).length > 0")
+        pg.click(".cz:has-text('A Grande Viagem 2') [data-a=cz-visto]")
+        pg.wait_for_function("() => (window.__avisos || []).length > 1")
+        ts = [t for t in S.ler()["titulos"] if t.get("tmdb") == 105]
+        self.assertEqual([t["situacao"] for t in ts], ["visto"], "um título só, agora Visto")
+
+    def test_fechar_tudo_vale_para_todas_as_abas(self):
+        """Configurações: o Fechar tudo ao lado da busca fecha os cartões de todas as abas, e o Abrir tudo abre de novo."""
+        pg = self.abrir()
+        self.config(pg)
+        pg.click(".busca-linha .dobrar-tudo")
+        pg.click("[data-a=aba][data-v=aparencia]")
+        pg.wait_for_selector("#tema.fechada")
+        pg.click(".busca-linha .dobrar-tudo")
+        pg.wait_for_selector("#tema:not(.fechada)")
+
+    def test_a_lista_confere_a_revisao(self):
+        """A cada 20 s a tela confere a revisão: o que mudou em outro aparelho (ou pelo CorrerIA) aparece sozinho."""
+        pg = self.abrir(antes=lambda p: p.clock.install())
+        self.assertIn("A lista está vazia", pg.inner_text("#app"))
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.beto")
+        pg.clock.fast_forward("00:21")
+        pg.wait_for_function("() => document.querySelector('#app').innerText.includes('Farol Distante')")
+
+
 if __name__ == "__main__":
     unittest.main()
