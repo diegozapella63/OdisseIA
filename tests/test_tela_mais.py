@@ -603,6 +603,259 @@ class Mais(unittest.TestCase):
         pg.clock.fast_forward("00:21")
         pg.wait_for_function("() => document.querySelector('#app').innerText.includes('Farol Distante')")
 
+    @staticmethod
+    def recusa(r, so=None):
+        """O servidor recusa o POST (o 400 com o erro, que diz a rota e o que se pedia); `so(corpo)` escolhe quais."""
+        q = r.request
+        corpo = q.post_data_json if q.method == "POST" and q.post_data else None
+        if not isinstance(corpo, dict) or (so and not so(corpo)):
+            return r.continue_()
+        rota = q.url.split("/api/", 1)[1].split("?")[0]
+        r.fulfill(status=400, json={"erro": f"Recusado: {rota} {corpo.get('acao') or ','.join(sorted(corpo))}."})
+
+    def test_gravacoes_que_falham(self):
+        """Cada gravação que o servidor recusa diz o porquê e não muda nada: na janela da série (o próximo episódio, o
+        Atualizar, o Quem, a Nova categoria e o Apagar), no Selecionar (o Alterar sem mudança, o Alterar e o Apagar), nas
+        Configurações (uma chave, a chave do TMDB, a conta do IGDB, a cor, um tipo e as categorias únicas) e na categoria
+        (o Salvar e o Apagar)."""
+        S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "person.ana")
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.ana")
+        apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "Família"})
+        antes = S.ler()
+        pg = self.abrir(antes=lambda p: p.route("**/api/**", lambda r: self.recusa(r)))
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit:has-text('Mar de Estrelas')")
+        pg.click(".folha [data-a=proximo]")
+        self.viu(pg, "Recusado: titulo proximo.")
+        pg.click(".folha [data-a=atualizar]")
+        self.viu(pg, "Recusado: titulo atualizar.")
+        pg.click(".folha [data-a=quem][data-v='person.beto']")
+        self.viu(pg, "Recusado: titulo mudar.")
+        pg.click(".folha [data-a=cat-nova-t]")
+        pg.fill("#cat-nova-t", "Ficção")
+        pg.click(".folha [data-a=cat-nova-criar]")
+        self.viu(pg, "Recusado: categorias nova.")
+        pg.click(".folha [data-a=conf][data-v^='apagar:']")
+        pg.click(".folha [data-a=apagar]")
+        self.viu(pg, "Recusado: titulo apagar.")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        # o Selecionar: os do tipo do primeiro da lista
+        pg.click("[data-a=sel-comecar]")
+        pg.click("[data-a=sel-todos]")
+        pg.click("[data-a=sel-alterar]")
+        pg.click(".folha [data-a=lote-cat][data-v='']")  # Sem categoria, e nenhum tem: nada muda
+        pg.click(".folha [data-a=lote-aplicar]")
+        self.viu(pg, "Nada mudou.")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("[data-a=sel-alterar]")
+        pg.click(".folha [data-a=lote-quem][data-v='person.beto']")
+        pg.click(".folha [data-a=lote-aplicar]")
+        self.viu(pg, "Recusado: titulo lote.")
+        self.assertFalse(pg.is_disabled(".folha [data-a=lote-aplicar]"), "dá para tentar de novo")
+        pg.keyboard.press("Escape")
+        if pg.locator("[data-a=sair-descartar]").count():
+            pg.click("[data-a=sair-descartar]")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("[data-a=sel-apagar]")
+        self.viu(pg, "Recusado: titulo apagar_varios.")
+        pg.click("[data-a=sel-fim]")
+        # as Configurações
+        self.config(pg)
+        pg.click("[data-a=aj][data-k=sensores]")
+        self.viu(pg, "Recusado: ajustes sensores.")
+        pg.click("#tmdb [data-a=chave-trocar]")
+        pg.fill("#f-chave", "chave-que-nao-vale")
+        pg.click("#tmdb [data-a=chave-salvar]")
+        self.viu(pg, "Recusado: tmdb chave.")
+        pg.fill("#f-igdb-id", apoio.IGDB_ID)
+        pg.fill("#f-igdb-segredo", apoio.IGDB_SEGREDO)
+        pg.click("#igdb [data-a=igdb-salvar]")
+        self.viu(pg, "Recusado: igdb cliente,segredo.")
+        pg.click("[data-a=aba][data-v=aparencia]")
+        pg.click("[data-a=cor]:not(.on)")
+        self.viu(pg, "Recusado: ajustes cor.")
+        pg.click("[data-a=aba][data-v=opcoes]")
+        pg.click("[data-a=aj-tipo][data-k=jogo]")
+        self.viu(pg, "Recusado: ajustes tipos.")
+        pg.click("[data-a=aj-cat]")
+        self.viu(pg, "Recusado: ajustes cat_unicas.")
+        # a categoria
+        pg.click("#nav [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.click("[data-a=cat-abrir][data-id]")
+        pg.fill("#cat-nome", "Família toda")
+        pg.click(".folha [data-a=cat-salvar]")
+        self.viu(pg, "Recusado: categorias editar.")
+        self.assertFalse(pg.is_disabled(".folha [data-a=cat-salvar]"), "dá para tentar de novo")
+        pg.click(".folha [data-a=conf][data-v^='cat:']")
+        pg.click(".folha [data-a=cat-apagar]")
+        self.viu(pg, "Recusado: categorias apagar.")
+        depois = S.ler()
+        self.assertEqual((depois["titulos"], depois["categorias"], depois["ajustes"]), (antes["titulos"], antes["categorias"], antes["ajustes"]), "nada mudou")
+
+    def test_desfazer_que_falha(self):
+        """O Desfazer do Apagar e do Alterar do Selecionar que o servidor recusa diz o porquê (e o que foi feito fica)."""
+        for n in (101, 103):
+            S.adicionar({"tipo": "filme", "tmdb": n, "situacao": "quero"}, "person.ana")
+        lotes = []
+
+        def so(corpo):  # recusa o restaurar e o segundo lote (o do Desfazer)
+            if corpo.get("acao") == "lote":
+                lotes.append(1)
+                return len(lotes) > 1
+            return corpo.get("acao") == "restaurar"
+        pg = self.abrir(antes=lambda p: p.route("**/api/titulo", lambda r: self.recusa(r, so)))
+        pg.click("#nav [data-v=buscar]")
+        pg.click("[data-a=sel-comecar]")
+        pg.click("[data-a=sel-todos]")
+        pg.click("[data-a=sel-alterar]")
+        pg.click(".folha [data-a=lote-quem][data-v='person.beto']")
+        pg.click(".folha [data-a=lote-aplicar]")
+        self.viu(pg, "2 títulos alterados")
+        pg.click("#toast .toast-a")
+        self.viu(pg, "Recusado: titulo lote.")
+        self.assertTrue(all(t["quem"] == ["person.beto"] for t in S.ler()["titulos"]), "o Alterar ficou")
+        pg.click("[data-a=sel-todos]")
+        pg.click("[data-a=sel-apagar]")
+        self.viu(pg, "2 títulos apagados")
+        pg.click("#toast .toast-a")
+        self.viu(pg, "Recusado: titulo restaurar.")
+        self.assertEqual(S.ler()["titulos"], [], "o Apagar ficou")
+
+    def test_mensagens_da_conversa(self):
+        """A Conversa que não abriu avisa e ainda envia (o Enter na caixa vazia, nada). As mensagens de cada jeito: a foto
+        com a miniatura ou só «Foto», o erro, o Não e o Sim já decididos e o Sim que espera; enviar com a foto."""
+        pg = self.abrir(1280, antes=lambda p: p.route("**/api/conversa", lambda r: r.fulfill(status=500, json={"erro": "A conversa não abriu."})
+                                                      if r.request.method == "GET" else r.continue_()))
+        pg.click("#app .chat-top")
+        self.viu(pg, "A conversa não abriu.")
+        pg.focus("#conv-texto")
+        pg.keyboard.press("Enter")  # vazia: nada vai
+        pg.fill("#conv-texto", "o que ver hoje?")
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector(".folha .msg.ia:not(.pensando)")
+        self.assertIn("o que ver hoje?", pg.inner_text(".folha .msgs"))
+        mini = "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="
+        conversa = {"mensagens": [
+            {"papel": "eu", "texto": "olha este", "mini": mini}, {"papel": "eu", "texto": "", "foto": True},
+            {"papel": "ia", "texto": "Não consegui ler a foto.", "erro": True},
+            {"papel": "ia", "texto": "Pôr «Farol Distante»?", "decidido": "nao"},
+            {"papel": "ia", "texto": "Pôr «A Grande Viagem»?", "decidido": "sim"},
+            {"papel": "ia", "texto": "Marcar «Mar de Estrelas» como visto?", "sim": True}], "pendente": {"ferramenta": "marcar"}}
+        pg = self.abrir(antes=lambda p: p.route("**/api/conversa", lambda r: r.fulfill(json=conversa) if r.request.method == "GET" else r.continue_()))
+        pg.click("#app .chat-top")
+        pg.wait_for_selector(".folha .msg-mini")
+        self.assertEqual(pg.locator(".folha .msg.eu .msg-foto").count(), 1)
+        self.assertEqual(pg.locator(".folha .msg.ia.erro").count(), 1)
+        t = pg.inner_text(".folha .msgs")
+        self.assertIn("Você disse não.", t)
+        self.assertIn("Você confirmou.", t)
+        self.assertEqual(pg.locator(".folha [data-a=conv-sim]").count(), 2, "o Sim e o Não na última")
+        with pg.expect_file_chooser() as fc:
+            pg.click(".folha [data-a=conv-foto]")
+        fc.value.set_files(files=[{"name": "poster.jpg", "mimeType": "image/jpeg", "buffer": apoio.CAPAS["/viagem.jpg"]}])
+        pg.wait_for_selector(".folha .conv-anexo img")
+        with pg.expect_request(lambda q: q.url.endswith("/api/conversa") and q.method == "POST") as pedido:
+            pg.click(".folha [data-a=conv-enviar]")
+        self.assertIn("anexo", pedido.value.post_data_json)
+        pg.wait_for_selector(".folha .msg.ia.pensando", state="detached")
+        self.assertNotIn("Mar de Estrelas", pg.inner_text(".folha .msgs"), "a conversa é a que o servidor devolveu")
+
+    def test_jogos_e_livros(self):
+        """Com os quatro tipos: o Concluídos vazio de cada um (a aba guardada que não existe vale a primeira), a Situação do
+        Buscar pelo tipo escolhido (Concluídos, Jogados, Lidos) e a janela do jogo e do livro, com e sem o que a fonte diz."""
+        d = S.ler()
+        d["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": True, "livro": True}
+        d["titulos"] = [
+            {"id": "t0000a001", "tipo": "jogo", "igdb": 701, "nome": "Torre do Relógio", "ano": 2021, "situacao": "quero", "quem": ["person.ana"],
+             "plataformas": ["PC", "PlayStation 5"], "link": "https://www.igdb.com/games/torre", "igdb_em": "2026-11-20T10:00:00", "data": "2021-06-15",
+             "colecao": {"id": 501, "nome": "Saga da Torre", "capa": ""}},
+            {"id": "t0000a002", "tipo": "jogo", "igdb": 703, "nome": "Torre do Relógio 3", "situacao": "quero", "quem": [], "data": "2027-03-01"},
+            {"id": "t0000a003", "tipo": "livro", "ol": 901, "nome": "O Farol das Marés", "ano": 2001, "situacao": "quero", "quem": ["person.ana"],
+             "autores": ["Ana Autora", "Beto Escritor"], "paginas": 320, "isbn": "9786500000017", "link": "https://openlibrary.org/works/OL901W",
+             "ol_em": "2026-11-20T10:00:00"},
+            {"id": "t0000a004", "tipo": "livro", "ol": 903, "nome": "Vidro", "situacao": "quero", "quem": []}]
+        S.salvar(d)
+        pg = self.abrir(antes=lambda p: p.add_init_script("try { localStorage.setItem('odisseia-vistos', 'nada') } catch (e) {}"))
+        pg.click("#nav [data-v=vistos]")
+        pg.wait_for_selector("#nada-visto")
+        self.assertIn("O que a casa viu", pg.inner_text("#app"), "a aba que não existe: a primeira")
+        pg.click("[data-a=hist][data-v=jogo]")
+        pg.wait_for_function("() => document.querySelector('#app').innerText.includes('O que a casa jogou')")
+        pg.click("[data-a=hist][data-v=livro]")
+        pg.wait_for_function("() => document.querySelector('#app').innerText.includes('O que a casa leu')")
+        pg.click("#nav [data-v=buscar]")
+        self.assertIn("Concluídos", pg.text_content("#f-sit"))
+        pg.select_option("#f-tipo", "livro")
+        pg.wait_for_function("() => document.querySelector('#f-sit').textContent.includes('Lidos')")
+        pg.click("#resultado .tit:has-text('O Farol das Marés')")
+        pg.wait_for_selector(".folha .credito a")
+        t = pg.inner_text(".folha")
+        for x in ("Autores", "Ana Autora, Beto Escritor", "ISBN 9786500000017", "320 páginas"):
+            self.assertIn(x, t)
+        pg.keyboard.press("Escape")
+        pg.click("#resultado .tit:has-text('Vidro')")
+        pg.wait_for_selector(".folha .vazio")
+        self.assertIn("A Open Library não diz o autor.", pg.inner_text(".folha"))
+        pg.keyboard.press("Escape")
+        pg.select_option("#f-tipo", "jogo")
+        pg.wait_for_function("() => document.querySelector('#f-sit').textContent.includes('Jogados')")
+        pg.click("#resultado .tit:has-text('Torre do Relógio 3')")
+        pg.wait_for_selector(".folha .vazio")
+        t = pg.inner_text(".folha")
+        self.assertIn("O IGDB não diz as plataformas.", t)
+        self.assertIn("sai ", t)
+        pg.keyboard.press("Escape")
+        pg.locator("#resultado .tit").filter(has_text="Torre do Relógio").filter(has_not_text="Relógio 3").click()
+        pg.wait_for_selector(".folha [data-a=abrir-colecao][data-j]")
+        self.assertIn("PC, PlayStation 5", pg.inner_text(".folha"))
+        self.assertEqual(pg.get_attribute(".folha .credito a", "href"), "https://www.igdb.com/games/torre")
+
+    def test_cartoes_da_ia_em_cada_estado(self):
+        """Integrações: a IA que não está pronta (sem o motivo), a fala pronta sem a IA, o Uso sem chamadas com o provedor
+        único das IAs de lá; depois, com as IAs escolhidas (a de fotos só de texto não vale), a fala com o escolhido que
+        sumiu e o Claude no Uso. A Memória da IA com duas frases tem o Procurar."""
+        ents = [{"id": "ai_task.openai_gpt", "nome": "OpenAI GPT", "imagens": True}, {"id": "ai_task.openai_mini", "nome": "OpenAI mini", "imagens": False}]
+        ia1 = {"ligada": True, "pronta": False, "motivo": "", "entidades": ents, "conversa": "",
+               "fala": {"pronta": True, "nome": "", "automatico": "Whisper", "opcoes": [{"id": "stt.whisper", "nome": "Whisper"}]}}
+        uso1 = {"hoje": {"chamadas": 1}, "semana": {"chamadas": 1}, "mes": {"chamadas": 1}, "dias": [{"dia": "2026-11-30", "chamadas": 1}], "ultimas": []}
+        mem = {"lista": [{"id": "m1", "texto": "A Ana não gosta de terror", "em": "2026-11-20T10:00:00", "app": "OdisseIA", "quem": "Ana"},
+                         {"id": "m2", "texto": "O Beto dorme cedo"}], "max": 60}
+
+        def rotas(ia, uso):
+            def antes(p):
+                p.route("**/api/ia*", lambda r: r.fulfill(json=ia))
+                p.route("**/api/uso", lambda r: r.fulfill(json=uso))
+                p.route("**/api/memoria-ia", lambda r: r.fulfill(json=mem) if r.request.method == "GET" else r.continue_())
+            return antes
+        pg = self.abrir(antes=rotas(ia1, uso1))
+        self.config(pg)
+        pg.wait_for_selector("#uso-ia .uso-tiles")
+        self.assertIn("A IA não está pronta.", pg.inner_text("#ia"))
+        self.assertIn("Só com a IA pronta.", pg.inner_text("#falar"))
+        self.assertIn("Nenhuma chamada ainda.", pg.text_content("#uso-ia details"))
+        self.assertIn("OpenAI: consumo", pg.inner_text("#uso-ia"), "o provedor único das IAs de lá")
+        pg.fill("#bq-mem", "beto")
+        pg.wait_for_function("() => [...document.querySelectorAll('.mem-lista > li')].filter(li => !li.hidden).length === 1")
+        self.assertIn("O Beto dorme cedo", pg.inner_text(".mem-lista"))
+        pg.close()
+        d = S.ler()
+        d["ajustes"].update(ia_conversa="ai_task.openai_gpt", ia_fotos="ai_task.openai_mini", ia_pesquisa="ai_task.claude_sonnet", fala="stt.sumiu")
+        S.salvar(d)
+        ia2 = dict(ia1, pronta=True, conversa="ai_task.openai_gpt", fala=dict(ia1["fala"], escolha_sumiu=True))
+        uso2 = dict(uso1, ultimas=[{"tipo": "pesquisa", "ia": "ai_task.claude_sonnet", "resultado": "ok", "segundos": 2, "tokens": 900, "quando": "2026-11-30T08:00:00"}])
+        pg = self.abrir(antes=rotas(ia2, uso2))
+        self.config(pg)
+        pg.wait_for_selector("#uso-ia .uso-tiles")
+        self.assertIn("Usando OpenAI GPT", pg.inner_text("#ia"))
+        self.assertEqual(pg.input_value("#ia-conversa"), "ai_task.openai_gpt")
+        self.assertTrue(pg.locator("#ia-fotos option[value='ai_task.openai_mini']").is_disabled())
+        self.assertIn("(só texto)", pg.text_content("#ia-fotos"))
+        self.assertIn("O escolhido não foi encontrado: usando o automático.", pg.inner_text("#falar"))
+        self.assertIn("a fala para texto do Home Assistant", pg.inner_text("#falar"))
+        self.assertIn("Claude: consumo", pg.inner_text("#uso-ia"))
+
 
 if __name__ == "__main__":
     unittest.main()
