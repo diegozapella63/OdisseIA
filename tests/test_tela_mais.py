@@ -1590,6 +1590,79 @@ class Mais(unittest.TestCase):
         pg.clock.fast_forward("00:21")
         self.assertEqual(self.erros, [])
 
+    def test_mais_dados_de_cada_jeito(self):
+        """Uma casa com uma pessoa só e sem saber quem está vendo; o jogo que sai amanhã; a série sem episódio para ver, a
+        que não tem temporada depois da que parou e o filme sem duração; os concluídos sem data; o Agrupar por guardado que
+        não existe mais; o Uso sem as últimas chamadas e sem provedor conhecido; os backups vazios e a versão sem motivo; e
+        na busca, o livro sem autor e o jogo sem data."""
+        import datetime
+        base = {"quem": ["person.ana"], "categoria": "", "notas": "", "generos": [], "capa": "", "sinopse": "", "original": "", "ano": 2020}
+
+        def mudar(j):
+            amanha = (datetime.date.fromisoformat(j["hoje"]) + datetime.timedelta(days=1)).isoformat()
+            ontem = (datetime.date.fromisoformat(j["hoje"]) - datetime.timedelta(days=1)).isoformat()
+            j["eu"] = None
+            j["pessoas"] = j["pessoas"][:1]
+            j["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": True, "livro": True}
+            j["correria"] = dict(j["correria"], ligado=True, ultimo={"app": "WhatsApp", "em": ontem + "T08:00:00"})
+            j["titulos"] = [
+                dict(base, id="t00000021", tipo="jogo", nome="Sai Amanhã", situacao="quero", igdb=701, data=amanha, plataformas=[]),
+                dict(base, id="t00000022", tipo="serie", nome="Parada", situacao="quero", temp=0, ep=0, temporadas=[{"n": 1, "episodios": 3}]),
+                dict(base, id="t00000023", tipo="serie", nome="Sem Depois", situacao="quero", temp=5, ep=2, temporadas=[{"n": 1, "episodios": 3}, {"n": 3, "episodios": 3}],
+                     ultimo={"data": ontem, "temp": 3, "ep": 3, "nome": ""}),
+                dict(base, id="t00000024", tipo="filme", nome="Sem Duração", situacao="quero", tmdb=101, duracao=None),
+                dict(base, id="t00000025", tipo="filme", nome="Visto A", situacao="visto", tmdb=103),
+                dict(base, id="t00000026", tipo="filme", nome="Visto B", situacao="visto", tmdb=105)]
+        uso = {"hoje": {}, "semana": {"chamadas": 1}, "mes": {"chamadas": 1}, "dias": [{"dia": "2026-11-30", "chamadas": 1}]}
+        ia = {"ligada": True, "pronta": True, "motivo": "", "conversa": "", "entidades": [], "fala": {"pronta": False}}
+        dados = {"backups": [], "versoes": [{"nome": "v1.json", "em": "2026-11-30T10:00:00", "tamanho": 900, "motivo": ""}]}
+        busca = {"resultados": [{"tipo": "livro", "ol": 1, "nome": "Livro Sem Autor", "ano": 2001},
+                                {"tipo": "jogo", "igdb": 9, "nome": "Jogo Sem Data", "saiu": False}]}
+
+        def antes(p):
+            self.com_estado(p, mudar)
+            p.add_init_script("try { localStorage.setItem('odisseia-agrupar', 'que-saiu') } catch (e) {}")
+            p.route("**/api/uso", lambda r: r.fulfill(json=uso))
+            p.route("**/api/ia*", lambda r: r.fulfill(json=ia))
+            p.route("**/api/dados", lambda r: r.fulfill(json=dados))
+            p.route("**/api/busca?*", lambda r: r.fulfill(json=busca))
+        pg = self.abrir(antes=antes)
+        self.assertIn("sai amanhã", pg.inner_text("#app"))
+        pg.click("#nav [data-v=buscar]")
+        for nome, x in (("Parada", None), ("Sem Depois", None), ("Sem Duração", None)):
+            pg.click(f"#resultado .tit:has-text('{nome}')")
+            pg.wait_for_selector(".folha .topo-tit")
+            self.assertEqual(pg.locator(".folha [data-a=quem-todos]").count(), 0, "uma pessoa só: sem o Todos")
+            pg.keyboard.press("Escape")
+            pg.wait_for_selector(".folha", state="detached")
+        pg.select_option("#f-tipo", "filme")
+        pg.click("[data-a=sel-comecar]")
+        pg.click("[data-a=sel-todos]")
+        pg.click("[data-a=sel-alterar]")
+        self.assertEqual(pg.locator(".folha [data-a=lote-quem][data-v='__todos__']").count(), 0)
+        pg.keyboard.press("Escape")
+        pg.click("[data-a=sel-fim]")
+        pg.click("#nav [data-v=vistos]")
+        pg.click("[data-a=hist][data-v=filme]")
+        self.assertIn("Visto A", pg.inner_text("#app"))
+        self.config(pg)
+        self.assertIn("ontem", pg.inner_text("#correria"))
+        pg.wait_for_selector("#uso-ia .uso-tiles")
+        self.assertIn("O consumo exato fica no painel do provedor da IA.", pg.inner_text("#uso-ia"))
+        pg.click("[data-a=aba][data-v=dados]")
+        pg.click("[data-a=ver-zips][data-v=backups]")
+        pg.wait_for_selector(".folha:has-text('Ainda não há backups.')")
+        pg.keyboard.press("Escape")
+        pg.click("[data-a=ver-zips][data-v=versoes]")
+        pg.wait_for_selector(".folha .zips:has-text('automática')")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#nav .add")
+        pg.fill("#add-q", "sem")
+        pg.wait_for_selector(".cz:has-text('Jogo Sem Data')")
+        self.assertIn("sem data", pg.inner_text(".cz:has-text('Jogo Sem Data')"))
+        self.assertEqual(self.erros, [])
+
     def test_painel_do_home_assistant_mais(self):
         """No painel do Home Assistant: a mensagem que não vem da página em volta não vale; o mesmo caminho duas vezes não
         abre de novo; /buscar/quero com o Buscar aberto só troca o filtro; e, com o foco num campo do app, a página em volta
