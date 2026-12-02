@@ -546,9 +546,9 @@ class Mais(unittest.TestCase):
         abre na caixa do app (com o ícone de cada opção)."""
         S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "person.ana")
         pg = self.abrir(1280)
-        pg.click("#lado [data-v=mais]") if pg.locator("#lado [data-v=mais]").count() else pg.click("#nav [data-v=mais]")
+        pg.click("#lado [data-v=mais]")  # no computador, a barra lateral e o + no alto (.add-top)
         pg.click(".linha[data-tela=categorias]")
-        pg.click(".add-top") if pg.locator(".add-top").count() else pg.click("#nav .add")
+        pg.click(".add-top")
         pg.wait_for_selector("#cat-nome")
         pg.click(".folha [data-a=cat-salvar]")
         self.viu(pg, "Escreva o nome da categoria.")
