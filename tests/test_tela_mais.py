@@ -187,5 +187,241 @@ class Mais(unittest.TestCase):
         self.viu(pg, "A conversa caiu.")
 
 
+    def test_agora_jogos_que_vao_sair_e_ver_todos(self):
+        """O Agora com um jogo que ainda vai sair (Jogos que vão sair, «sai …») e mais de 6 em Quero ver: o Ver todos leva ao
+        Buscar só com o Quero ver."""
+        apoio.pedir(self.base, "POST", "/api/igdb", {"cliente": apoio.IGDB_ID, "segredo": apoio.IGDB_SEGREDO})
+        S.adicionar({"tipo": "jogo", "igdb": 703, "situacao": "quero"}, "person.ana")
+        for tipo, n in (("filme", 101), ("filme", 105), ("filme", 106), ("filme", 103), ("serie", 204), ("serie", 202)):
+            S.adicionar({"tipo": tipo, "tmdb": n, "situacao": "quero"}, "person.ana")
+        d = S.ler()
+        for i in range(3):  # mais títulos em Quero ver (cópias com outro id, inventadas)
+            t = dict(next(x for x in d["titulos"] if x.get("tmdb") == 103), id=f"t0000000{i}", nome=f"Filme inventado {i}")
+            d["titulos"].append(t)
+        S.salvar(d)
+        pg = self.abrir()
+        self.assertIn("sai ", pg.inner_text("#saem"))
+        self.assertIn("Torre do Relógio 3", pg.inner_text("#saem"))
+        pg.click("#quero [data-a=ver-quero]")
+        pg.wait_for_selector("#b-texto")
+        self.assertEqual(pg.input_value("#f-sit"), "quero")
+        # o Buscar: o X limpa o que foi escrito
+        pg.fill("#b-texto", "viagem")
+        pg.click("[data-a=b-limpar]")
+        pg.wait_for_function("document.querySelector('#b-texto').value === ''")
+
+    def test_computador_na_lista_e_voltar(self):
+        """No computador, a barra lateral leva ao Buscar de cada situação (Na lista); o ‹ do alto volta."""
+        S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "visto"}, "person.ana")
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.ana")
+        pg = self.abrir(1280)
+        pg.click("#lado [data-a=lado-sit][data-v=visto]")
+        pg.wait_for_selector("#b-texto")
+        self.assertEqual(pg.input_value("#f-sit"), "visto")
+        pg.click("#lado [data-a=lado-sit][data-v=quero]")
+        pg.wait_for_function("document.querySelector('#f-sit').value === 'quero'")
+        pg.click("#lado [data-a=ir][data-v=mais]") if pg.locator("#lado [data-a=ir][data-v=mais]").count() else pg.click("#lado [data-v=mais]")
+        pg.click("[data-a=sobre]")
+        pg.wait_for_function("document.querySelector('#app h1').textContent.includes('Sobre')")
+        pg.click("[data-a=voltar]")
+        pg.wait_for_function("!document.querySelector('#app h1').textContent.includes('Sobre')")
+
+    def test_conversa_com_foto_e_uso_da_ia(self):
+        """A Conversa: Escolher fotos põe a foto (encolhida) embaixo, o X tira. O Uso da IA com chamadas sem cota e com erro e
+        o site de cada provedor."""
+        uso = {"hoje": {"chamadas": 3, "cota": 1}, "semana": {"chamadas": 5, "erros": 2}, "mes": {"chamadas": 40, "tokens": 12500},
+               "dias": [{"dia": f"2026-11-{d}", "chamadas": d % 4} for d in range(18, 25)],
+               "ultimas": [{"tipo": "foto", "ia": "ai_task.gemini", "resultado": "cota", "segundos": 2.5, "tokens": 1200, "quando": "2026-11-24T09:30:00", "erro": "Sem cota agora"},
+                           {"tipo": "novo", "ia": "ai_task.openai", "resultado": "ok", "segundos": 1, "tokens": 300}]}
+        pg = self.abrir(antes=lambda p: p.route("**/api/uso", lambda r: r.fulfill(json=uso)))
+        pg.click("#app .chat-top")
+        pg.wait_for_selector(".folha .conv-ideias")
+        with pg.expect_file_chooser() as fc:
+            pg.click(".folha [data-a=conv-foto]")
+        fc.value.set_files(files=[{"name": "poster.jpg", "mimeType": "image/jpeg", "buffer": apoio.CAPAS["/viagem.jpg"]}])
+        pg.wait_for_selector(".folha .conv-anexo img")
+        self.assertIn("poster.jpg", pg.inner_text(".folha .conv-anexo"))
+        pg.click(".folha [data-a=conv-tirar-foto]")
+        pg.wait_for_selector(".folha .conv-anexo", state="detached")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        self.config(pg)
+        pg.wait_for_selector("#uso-ia .uso-tiles")
+        t = pg.inner_text("#uso-ia")
+        for x in ("1 sem cota", "2 com erro", "13 mil", "Gemini: consumo", "OpenAI: consumo"):
+            self.assertIn(x, t)
+        self.assertIn("Sem cota agora", pg.text_content("#uso-ia details"))
+
+    def test_categoria_mudou_e_fechou(self):
+        """A janela de uma categoria nova com o nome escrito: fechar pergunta «Salvar as mudanças?»; tocar fora continua; o
+        Descartar fecha sem criar; e o Salvar da pergunta cria."""
+        pg = self.abrir()
+        pg.click("#nav [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.click("#nav .add")
+        pg.wait_for_selector("#cat-nome")
+        pg.fill("#cat-nome", "Favoritos")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".sair-caixa")
+        pg.click(".sair-fundo", position={"x": 5, "y": 5})
+        pg.wait_for_selector(".sair-caixa", state="detached")
+        self.assertEqual(pg.input_value("#cat-nome"), "Favoritos", "continua editando")
+        pg.keyboard.press("Escape")
+        pg.click("[data-a=sair-descartar]")
+        pg.wait_for_selector(".folha", state="detached")
+        self.assertFalse(any(c["nome"] == "Favoritos" for cs in S.ler()["categorias"].values() for c in cs))
+        pg.click("#nav .add")
+        pg.fill("#cat-nome", "Favoritos")
+        pg.keyboard.press("Escape")
+        pg.click("[data-a=sair-salvar]")
+        self.viu(pg, "Categoria criada.")
+        self.assertTrue(any(c["nome"] == "Favoritos" for cs in S.ler()["categorias"].values() for c in cs))
+
+
+    # o microfone de mentira: um tom (o oscilador do próprio Chromium) ou o erro que window.__mic disser
+    MIC = """window.__mic = 'ok';
+      if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => {
+        if (window.__mic === 'sem') throw Object.assign(new Error('sem'), { name: 'NoApi' });
+        if (window.__mic !== 'ok') throw new DOMException('não deu', window.__mic);
+        const ac = new AudioContext(), o = ac.createOscillator(), d = ac.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; };"""
+
+    def test_microfone_cada_erro_e_o_cancelar(self):
+        """O Falar da Conversa e o do alto: cada erro do microfone vira o aviso dele (bloqueado, sem microfone, em uso por outro
+        app, outro erro); ouvindo, o Cancelar e o Voltar do celular param sem sair; o Pronto manda o que ouviu (ou avisa que
+        não ouviu nada)."""
+        pg = self.abrir(antes=lambda p: p.add_init_script(self.MIC))
+        pg.click("#app .chat-top")
+        pg.wait_for_selector(".folha [data-a=conv-falar]")
+        for nome, aviso in (("NotAllowedError", "O microfone está bloqueado."), ("NotFoundError", "Não achei um microfone neste aparelho."),
+                            ("NotReadableError", "O microfone está sendo usado por outro app."), ("OutroErro", "Não consegui abrir o microfone (não deu)."),
+                            ("sem", "Este navegador não deixa usar o microfone aqui.")):
+            pg.evaluate("n => { window.__mic = n; window.__avisos = []; }", nome)
+            pg.click(".folha [data-a=conv-falar]")
+            pg.wait_for_function("t => (window.__avisos || []).some(a => a.startsWith(t))", arg=aviso)
+        pg.evaluate("window.__mic = 'ok'")
+        pg.click(".folha [data-a=conv-falar]")
+        pg.wait_for_selector(".folha [data-a=conv-falar-x]")
+        pg.click(".folha [data-a=conv-falar-x]")
+        pg.wait_for_selector(".folha [data-a=conv-falar-x]", state="detached")
+        pg.click(".folha [data-a=conv-falar]")
+        pg.wait_for_selector(".folha [data-a=conv-falar-x]")
+        pg.go_back()  # gravando, o Voltar só para de gravar
+        pg.wait_for_selector(".folha [data-a=conv-falar-x]", state="detached")
+        self.assertEqual(pg.locator(".folha.conversa").count(), 1, "a Conversa fica")
+        pg.click(".folha [data-a=conv-falar]")
+        pg.wait_for_selector(".folha .conv-bt.gravando:not([disabled])")
+        pg.wait_for_timeout(700)
+        pg.click(".folha .conv-bt.gravando")
+        pg.wait_for_function("() => !document.querySelector('.folha .conv-bt.gravando')")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        # o Falar do alto: o Adicionar ouvindo; o X para
+        pg.evaluate("window.__mic = 'NotAllowedError'; window.__avisos = []")
+        pg.click("#app .mic-top")
+        self.viu(pg, "O microfone está bloqueado. Permita o microfone para o Home Assistant (no navegador, no cadeado ao lado do endereço; no app do celular, nas permissões do app Home Assistant) e tente de novo.")
+        pg.evaluate("window.__mic = 'ok'")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#app .mic-top")
+        pg.wait_for_selector(".folha [data-a=add-falar-x]")
+        pg.click(".folha [data-a=add-falar-x]")
+        pg.wait_for_selector(".folha [data-a=add-falar-x]", state="detached")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#app .mic-top")
+        pg.wait_for_selector(".folha [data-a=add-falar-x]")
+        pg.go_back()  # gravando, o Voltar só para de gravar
+        pg.wait_for_selector(".folha [data-a=add-falar-x]", state="detached")
+        self.assertEqual(pg.locator(".folha #add-q").count(), 1, "o Adicionar fica")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#app .mic-top")
+        pg.wait_for_selector(".folha #add-pri:not([disabled])")
+        pg.wait_for_timeout(700)
+        pg.click(".folha #add-pri")
+        pg.wait_for_function("() => !document.querySelector('.folha [data-a=add-falar-x]')")
+
+    def test_episodio_notas_e_secoes(self):
+        """A série: a temporada Nenhum ainda zera, outra temporada pede o episódio, o episódio grava; as notas gravam ao sair
+        do campo; um cartão do Agora fecha e abre pelo título."""
+        S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "person.ana")
+        pg = self.abrir()
+        pg.click("#app .card > .rot[data-dobra]")
+        pg.wait_for_selector("#app .card.fechada")
+        pg.click("#app .card.fechada > .rot[data-dobra]")
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit")
+        pg.wait_for_selector(".folha #f-temp")
+        pg.select_option("#f-temp", "2")
+        pg.wait_for_selector("#f-ep option[value='']", state="attached")
+        pg.select_option("#f-ep", "2")
+        for _ in range(50):  # o servidor grava
+            t = S.ler()["titulos"][0]
+            if (t["temp"], t["ep"]) == (2, 2):
+                break
+            pg.wait_for_timeout(100)
+        self.assertEqual((t["temp"], t["ep"]), (2, 2))
+        pg.select_option("#f-temp", "0")
+        pg.wait_for_function("() => document.querySelector('#f-ep').disabled")
+        self.assertEqual((S.ler()["titulos"][0]["temp"], S.ler()["titulos"][0]["ep"]), (0, 0))
+        pg.fill("#f-notas", "A Ana indicou")
+        pg.click(".folha .topo-tit")
+        pg.wait_for_function("() => true")
+        for _ in range(30):
+            if S.ler()["titulos"][0]["notas"]:
+                break
+            pg.wait_for_timeout(100)
+        self.assertEqual(S.ler()["titulos"][0]["notas"], "A Ana indicou")
+
+    def test_respostas_que_falham(self):
+        """A busca do Adicionar que falha diz o porquê; a pergunta da Conversa que não vai volta para a caixa; o código de barras
+        sem a câmera pede o número."""
+        def antes(p):
+            p.route("**/api/busca?*", lambda r: r.fulfill(status=500, json={"erro": "O TMDB não respondeu."}))
+            p.route("**/api/conversa", lambda r: r.fulfill(status=500, json={"erro": "A IA não respondeu."}) if r.request.method == "POST" else r.continue_())
+            p.add_init_script("""window.BarcodeDetector = class { async detect() { return []; } };
+              if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('não', 'NotAllowedError'); };""")
+        pg = self.abrir(antes=antes)
+        pg.click("#nav .add")
+        pg.fill("#add-q", "estrelas")
+        pg.wait_for_selector(".folha .status.erro")
+        self.assertIn("O TMDB não respondeu.", pg.inner_text(".folha"))
+        pg.keyboard.press("Escape")
+        pg.click("#app .chat-top")
+        pg.fill("#conv-texto", "o que ver hoje?")
+        pg.click(".folha [data-a=conv-enviar]")
+        self.viu(pg, "A IA não respondeu.")
+        self.assertEqual(pg.input_value("#conv-texto"), "o que ver hoje?")
+        pg.keyboard.press("Escape")
+        S.salvar(dict(S.ler(), ajustes=dict(S.ler()["ajustes"], tipos={"filme": True, "serie": True, "jogo": True, "livro": True})))
+        pg.reload()
+        pg.wait_for_selector("#app .card")
+        pg.click("#nav .add")
+        pg.click("[data-a=add-tipo][data-v=livro]")
+        pg.click("[data-a=add-codigo]")
+        self.viu(pg, "Sem a câmera: escreva o número que fica embaixo do código de barras.")
+
+    def test_no_painel_do_home_assistant(self):
+        """Dentro do painel do Home Assistant (um quadro na mesma origem): o tema de lá e os caminhos que ele passa
+        (home-assistant/properties): /buscar/visto abre o Buscar no Visto, /sobre o Sobre."""
+        casa = """<!doctype html><html><body style="margin:0"><home-assistant></home-assistant>
+<iframe id="app" src="/" style="width:390px;height:800px;border:0"></iframe>
+<script>document.querySelector('home-assistant').hass = { themes: { darkMode: false } };</script></body></html>"""
+        pg = self.nav.new_page(viewport={"width": 420, "height": 820})
+        pg.set_default_timeout(8000)
+        self.addCleanup(pg.close)
+        pg.route("**/casa-falsa.html", lambda r: r.fulfill(body=casa, content_type="text/html"))
+        pg.goto(self.base + "/casa-falsa.html")
+        fr = pg.frame_locator("#app")
+        fr.locator("#app .card").first.wait_for()
+        app = next(f for f in pg.frames if f != pg.main_frame)
+        self.assertEqual(app.evaluate("document.documentElement.dataset.theme"), "light")
+        mandar = lambda p: pg.evaluate("p => document.querySelector('#app').contentWindow.postMessage({type: 'home-assistant/properties', route: {path: p}}, '*')", p)
+        mandar("/buscar/visto/")
+        app.wait_for_function("() => document.querySelector('#f-sit') && document.querySelector('#f-sit').value === 'visto'")
+        mandar("/sobre")
+        app.wait_for_function("() => document.querySelector('#app h1').textContent.includes('Sobre')")
+
+
 if __name__ == "__main__":
     unittest.main()
