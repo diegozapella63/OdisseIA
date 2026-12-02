@@ -1168,6 +1168,98 @@ class Mais(unittest.TestCase):
             pg.click(col)
             espera()
 
+    def test_perguntas_e_o_sim_da_conversa(self):
+        """As perguntas prontas: mudar uma escrita, o rascunho vai junto no Pronto (as vazias saem), o ✨ abre e fecha, e uma
+        pronta tocada com elas abertas fecha e envia. O Sim que o servidor recusa avisa; o Sim aceito lê a lista de novo."""
+        sims = []
+
+        def sim(r):
+            sims.append(1)
+            if len(sims) == 1:
+                return r.fulfill(status=500, json={"erro": "O Sim não foi."})
+            r.fulfill(json={"mensagens": [{"papel": "ia", "texto": "Feito."}], "pendente": None})
+        conversa = {"mensagens": [{"papel": "eu", "texto": "põe o Farol"}, {"papel": "ia", "texto": "Pôr «Farol Distante»?", "sim": True}], "pendente": {"f": 1}}
+
+        def antes(p):
+            p.route("**/api/conversa", lambda r: r.fulfill(json=conversa) if r.request.method == "GET" else r.continue_())
+            p.route("**/api/conversa/sim", sim)
+        pg = self.abrir(antes=antes)
+        pg.click("#app .chat-top")
+        pg.wait_for_selector(".folha [data-a=conv-sim][data-v='1']")
+        self.tocar_e_ver(pg, ".folha [data-a=conv-sim][data-v='1']", "O Sim não foi.")
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.ana")  # a lista mudou: o Sim lê de novo
+        pg.click(".folha [data-a=conv-sim][data-v='1']")
+        pg.wait_for_selector(".folha .msg.ia:has-text('Feito.')")
+        pg.wait_for_function("() => document.querySelector('#app').innerText.includes('Farol Distante')")
+        pg.click(".folha [data-a=perg-rapidas]")
+        pg.wait_for_selector(".folha .conv-rapidas")
+        pg.click(".folha [data-a=perg-rapidas]")
+        pg.wait_for_selector(".folha .conv-rapidas", state="detached")
+        pg.click(".folha [data-a=perg-rapidas]")
+        pg.click(".folha [data-a=perg-editar]")
+        pg.fill(".folha .perg-txt >> nth=0", "")
+        pg.fill(".folha .perg-txt >> nth=1", "O que tem de novo?")
+        pg.fill("#perg-nova", "E para o fim de semana?")
+        pg.click(".folha [data-a=perg-pronto]")
+        pg.wait_for_selector(".folha .perg-ed", state="detached")
+        if not pg.locator(".folha [data-a=conv-ideia]").count():
+            pg.click(".folha [data-a=perg-rapidas]")
+        ideias = pg.locator(".folha [data-a=conv-ideia]").all_inner_texts()
+        self.assertIn("O que tem de novo?", ideias)
+        self.assertIn("E para o fim de semana?", ideias, "o rascunho vai junto")
+        with pg.expect_request(lambda q: q.url.endswith("/api/conversa") and q.method == "POST"):
+            pg.click(".folha [data-a=conv-ideia]:has-text('O que tem de novo?')")
+        pg.wait_for_selector(".folha .conv-rapidas", state="detached")
+
+    def test_categoria_nova_quem_e_a_serie_que_acaba(self):
+        """Na janela de um título: a Nova categoria abre e fecha, vazia avisa e, escrita, cria e escolhe (na janela só da
+        categoria, ela fecha); tirar uma pessoa e o Todos com todos marcados (tira todos); o último episódio acaba a série;
+        o Atualizar de um jogo diz o IGDB. No Selecionar, desmarcar um e o Apagar sem nenhum marcado não faz nada."""
+        apoio.pedir(self.base, "POST", "/api/igdb", {"cliente": apoio.IGDB_ID, "segredo": apoio.IGDB_SEGREDO})
+        S.adicionar({"tipo": "serie", "tmdb": 204, "situacao": "quero"}, "person.ana")
+        S.adicionar({"tipo": "jogo", "igdb": 701, "situacao": "quero"}, "person.ana")
+        d = S.ler()
+        for t in d["titulos"]:
+            if t["tipo"] == "serie":
+                t.update(temp=1, ep=1, quem=["person.ana", "person.beto"])
+        d["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": True, "livro": False}
+        S.salvar(d)
+        pg = self.abrir()
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit:has-text('Casa no Morro')")
+        pg.click(".folha [data-a=cat-nova-t]")
+        pg.wait_for_selector("#cat-nova-t")
+        pg.click(".folha [data-a=cat-nova-t]")
+        pg.wait_for_selector("#cat-nova-t", state="detached")
+        pg.click(".folha [data-a=cat-nova-t]")
+        self.tocar_e_ver(pg, ".folha [data-a=cat-nova-criar]", "Escreva o nome da categoria.")
+        pg.click(".folha [data-a=quem-todos]")  # os dois marcados: tira todos
+        pg.wait_for_function("() => !document.querySelector('.folha [data-a=quem].on')")
+        pg.click(".folha [data-a=quem][data-v='person.ana']")
+        pg.wait_for_selector(".folha [data-a=quem][data-v='person.ana'].on")
+        pg.click(".folha [data-a=quem][data-v='person.ana']")
+        pg.wait_for_selector(".folha [data-a=quem][data-v='person.ana']:not(.on)")
+        self.tocar_e_ver(pg, ".folha [data-a=proximo]", "A série acabou.")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        # a categoria pela etiqueta da linha (a janela só da categoria): criar fecha a janela
+        pg.click("#resultado [data-a=cat-rapida] >> nth=0")
+        pg.click(".folha [data-a=cat-nova-t]")
+        pg.fill("#cat-nova-t", "Rever")
+        pg.click(".folha [data-a=cat-nova-criar]")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#resultado .tit:has-text('Torre do Relógio')")
+        self.tocar_e_ver(pg, ".folha [data-a=atualizar]", "Atualizado pelo IGDB.")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("[data-a=sel-comecar]")
+        pg.click("[data-a=sel-marcar] >> nth=0")
+        pg.wait_for_selector(".selbar:has-text('1 selecionado'), .sel-n:has-text('1 selecionado')")
+        pg.click("[data-a=sel-marcar] >> nth=0")
+        pg.wait_for_selector(".sel-n:has-text('Selecionar')")
+        pg.click("[data-a=sel-apagar]", force=True)
+        self.assertEqual(len(S.ler()["titulos"]), 2, "nada apagado")
+
     def test_painel_do_home_assistant_mais(self):
         """No painel do Home Assistant: a mensagem que não vem da página em volta não vale; o mesmo caminho duas vezes não
         abre de novo; /buscar/quero com o Buscar aberto só troca o filtro; e, com o foco num campo do app, a página em volta
