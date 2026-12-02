@@ -856,6 +856,235 @@ class Mais(unittest.TestCase):
         self.assertIn("a fala para texto do Home Assistant", pg.inner_text("#falar"))
         self.assertIn("Claude: consumo", pg.inner_text("#uso-ia"))
 
+    def aviso_novo(self, pg, contem):
+        """Espera o próximo aviso que tem esse trecho (o mesmo aviso pode vir mais de uma vez)."""
+        n = pg.evaluate("t => (window.__avisos || []).filter(x => x.includes(t)).length", contem)
+        return lambda: pg.wait_for_function("([t, n]) => (window.__avisos || []).filter(x => x.includes(t)).length > n", arg=[contem, n])
+
+    def tocar_e_ver(self, pg, sel, contem="Recusado"):
+        espera = self.aviso_novo(pg, contem)
+        pg.click(sel)
+        espera()
+
+    def test_mais_gravacoes_que_falham(self):
+        """O que mais o servidor pode recusar, com o aviso: no Adicionar (abrir, Quero ver, Já vi, a coleção inteira, pela
+        capa e pela janela da coleção), nas chaves do TMDB e do IGDB (Apagar), nos Dados (criar backup, restaurar,
+        importar, apagar tudo), na Memória da IA (apagar uma frase) e na Nova conversa."""
+        apoio.pedir(self.base, "POST", "/api/igdb", {"cliente": apoio.IGDB_ID, "segredo": apoio.IGDB_SEGREDO})
+        apoio.pedir(self.base, "POST", "/api/dados/backup", {})
+        apoio.pedir(self.base, "POST", "/api/memoria-ia", {"acao": "nova", "texto": "O Beto prefere comédia"})
+        self.addCleanup(lambda: [apoio.pedir(self.base, "POST", "/api/memoria-ia", {"acao": "apagar", "id": x["id"]})
+                                 for x in apoio.pedir(self.base, "GET", "/api/memoria-ia")[1]["lista"]])
+        pg = self.abrir(antes=lambda p: p.route("**/api/**", lambda r: self.recusa(r, lambda c: "texto" not in c)))
+        pg.click("#nav .add")
+        pg.fill("#add-q", "viagem")
+        cz = ".cz:has-text('A Grande Viagem 2')"
+        pg.wait_for_selector(cz + " [data-a=cz-quero]")
+        for a in ("cz-quero", "cz-visto", "cz-abrir"):
+            self.tocar_e_ver(pg, f"{cz} [data-a={a}]")
+        col = ".cz:has-text('Coleção A Grande Viagem')"
+        self.tocar_e_ver(pg, f"{col} [data-a=cz-col-todos][data-v=quero]")
+        pg.click(f"{col} [data-a=cz-abrir]")
+        pg.wait_for_selector(".folha [data-a=col-todos][data-v=quero]")
+        self.tocar_e_ver(pg, ".folha [data-a=col-todos][data-v=quero]")
+        self.assertEqual(S.ler()["titulos"], [], "nada entrou")
+        pg.goto(self.base + "/")
+        pg.wait_for_selector("#app .card")
+        self.config(pg)
+        self.tocar_e_ver(pg, "#tmdb [data-a=chave-apagar]")
+        self.tocar_e_ver(pg, "#igdb [data-a=igdb-apagar]")
+        pg.wait_for_selector("[data-a=mem-del]")
+        self.tocar_e_ver(pg, "[data-a=mem-del]")
+        pg.click("[data-a=aba][data-v=dados]")
+        self.tocar_e_ver(pg, "#backup [data-a=backup]")
+        pg.click("[data-a=ver-zips][data-v=backups]")
+        pg.click(".folha .zips [data-a=conf]")
+        self.tocar_e_ver(pg, ".folha [data-a=restaurar]")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.set_input_files("#dados-arquivo", files=[{"name": "odisseia.zip", "mimeType": "application/zip", "buffer": b"PK nada"}])
+        self.tocar_e_ver(pg, "#importar [data-a=importar]")
+        pg.click("#zerar [data-a=conf]")
+        self.tocar_e_ver(pg, "#zerar [data-a=zerar]")
+        # a Conversa: uma pergunta vai (o servidor aceita o texto); a Nova conversa, não
+        pg.click("#app .chat-top")
+        pg.fill("#conv-texto", "o que ver hoje?")
+        pg.click(".folha [data-a=conv-enviar]")
+        pg.wait_for_selector(".folha [data-a=conv-nova]:not([disabled])")
+        self.tocar_e_ver(pg, ".folha [data-a=conv-nova]")
+        self.assertIn("o que ver hoje?", pg.inner_text(".folha .msgs"), "a conversa ficou")
+
+    def test_teclas_e_o_voltar(self):
+        """No computador: o Enter na Memória da IA, na chave do TMDB, na pergunta nova e numa pergunta escrita; o Espaço no
+        título de um cartão; o Adicionar na memória vazio põe o foco no campo. O Voltar numa categoria mudada pergunta, e o
+        Voltar de novo fecha sem salvar; o Esc com a pergunta aberta fecha só a pergunta; o X da Conversa com as perguntas
+        abertas fecha as duas."""
+        pg = self.abrir(1280)
+        pg.click("#lado [data-v=mais]")
+        pg.click("[data-a=ir-config]")
+        pg.wait_for_selector("#mem-texto")
+        pg.click("[data-a=mem-add]")
+        self.assertEqual(pg.evaluate("document.activeElement.id"), "mem-texto", "vazio: o foco no campo")
+        pg.fill("#mem-texto", "A Ana gosta de séries curtas")
+        espera = self.aviso_novo(pg, "Memória")
+        pg.keyboard.press("Enter")
+        espera()
+        self.addCleanup(lambda: [apoio.pedir(self.base, "POST", "/api/memoria-ia", {"acao": "apagar", "id": x["id"]})
+                                 for x in apoio.pedir(self.base, "GET", "/api/memoria-ia")[1]["lista"]])
+        pg.click("#tmdb [data-a=chave-trocar]")
+        pg.fill("#f-chave", apoio.CHAVE)
+        espera = self.aviso_novo(pg, "TMDB")
+        pg.press("#f-chave", "Enter")
+        espera()
+        pg.focus("#tmdb .rot")
+        pg.keyboard.press(" ")
+        pg.wait_for_selector("#tmdb.fechada")
+        # a Conversa: a pergunta nova pelo Enter, uma pergunta escrita sai com o Enter, e o X fecha tudo
+        pg.click("#lado .chat-top, #app .chat-top")
+        pg.click(".folha [data-a=perg-editar]")
+        n = pg.locator(".folha .perg-txt").count()
+        pg.fill("#perg-nova", "O que estreia amanhã?")
+        pg.press("#perg-nova", "Enter")
+        pg.wait_for_function(f"document.querySelectorAll('.folha .perg-txt').length === {n + 1}")
+        pg.focus(".folha .perg-txt >> nth=0")
+        pg.keyboard.press("Enter")
+        self.assertNotEqual(pg.evaluate("document.activeElement.className"), "perg-txt")
+        pg.click(".folha .folha-cab [data-a=fechar]")
+        pg.wait_for_selector(".folha", state="detached")
+        # a categoria nova com o nome escrito: o Voltar pergunta; o Esc fecha só a pergunta; o Voltar duas vezes sai sem salvar
+        pg.click("#lado [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.click(".add-top")
+        pg.fill("#cat-nome", "Fim de semana")
+        pg.go_back()
+        pg.wait_for_selector(".sair-caixa")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".sair-caixa", state="detached")
+        self.assertEqual(pg.input_value("#cat-nome"), "Fim de semana", "continua escrevendo")
+        pg.go_back()
+        pg.wait_for_selector(".sair-caixa")
+        pg.go_back()
+        pg.wait_for_selector(".folha", state="detached")
+        self.assertEqual([c["nome"] for c in sum(S.ler()["categorias"].values(), [])], [], "nada salvo")
+
+    def test_codigo_de_barras_que_nao_le_e_o_fechar(self):
+        """O leitor de código de barras com a câmera: um quadro que dá erro, um código sem número e um que não é de livro
+        não param a leitura; o Fechar sai da câmera e o Adicionar continua aberto."""
+        def antes(p):
+            p.add_init_script("""navigator.mediaDevices.getUserMedia = async () => document.createElement('canvas').captureStream();
+              window.__vezes = 0;
+              window.BarcodeDetector = class { async detect() { window.__vezes++;
+                if (window.__vezes === 1) throw new Error('quadro ruim');
+                return window.__vezes === 2 ? [{}] : [{ rawValue: '7891234567895' }]; } };""")
+        d = S.ler()
+        d["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": True, "livro": True}
+        S.salvar(d)
+        pg = self.abrir(antes=antes)
+        pg.click("#nav .add")
+        pg.click("[data-a=add-tipo][data-v=livro]")
+        pg.click("[data-a=add-codigo]")
+        pg.wait_for_selector(".cod-cam")
+        pg.wait_for_function("() => window.__vezes >= 4")
+        self.assertEqual(pg.locator(".cod-cam").count(), 1, "continua lendo")
+        pg.click(".cod-cam [data-a=cod-fechar]")
+        pg.wait_for_selector(".cod-cam", state="detached")
+        pg.wait_for_selector(".folha [data-a=add-codigo]")
+        n = pg.evaluate("window.__vezes")
+        pg.wait_for_timeout(600)
+        self.assertEqual(pg.evaluate("window.__vezes"), n, "a leitura parou")
+
+    # o som todo de mentira (o microfone e o AudioContext, só o webkitAudioContext, que recusa a taxa pedida, começa
+    # suspenso e não fecha direito): o som chega pelo window.__falar(n), n pedaços de 4096 amostras
+    SOM = """(() => {
+      navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] });
+      class Ctx {
+        constructor(o) { if (o) throw new Error('sem essa taxa'); this.state = 'suspended'; this.sampleRate = 16000; this.destination = {}; }
+        resume() { return Promise.reject(new Error('não')); }
+        close() { return Promise.reject(new Error('não')); }
+        createMediaStreamSource() { return { connect() {}, disconnect() { throw new Error('já fechado'); } }; }
+        createScriptProcessor() { const no = { connect() {}, disconnect() {} }; window.__no = no; return no; }
+      }
+      delete window.AudioContext; window.AudioContext = undefined; window.webkitAudioContext = Ctx;
+      window.__falar = n => { for (let i = 0; i < n; i++) window.__no.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(4096).fill(0.2) } }); };
+    })();"""
+
+    def test_falar_com_o_som_de_mentira(self):
+        """O Falar (o som de mentira, que roda em qualquer máquina): pouco som, «Não ouvi nada»; a fala que volta vazia, na
+        Conversa nada vai e no Adicionar «Não entendi»; a fala que falha, o aviso; o Esc que fecha a Conversa para o
+        microfone."""
+        falas = []
+
+        def fala(r):
+            falas.append(1)
+            if len(falas) == 2:
+                return r.fulfill(status=500, json={"erro": "A fala caiu."})
+            r.fulfill(json={"texto": ""})
+
+        def antes(p):
+            p.add_init_script(self.SOM)
+            p.route("**/api/fala", fala)
+        pg = self.abrir(antes=antes)
+        pg.click("#app .chat-top")
+        pri = ".folha .conv-bt.gravando:not([disabled])"
+        for n, aviso in ((1, "Não ouvi nada. Toque no microfone e fale."), (3, None), (3, "A fala caiu.")):
+            pg.click(".folha [data-a=conv-falar]")
+            pg.wait_for_selector(pri)
+            pg.evaluate("n => window.__falar(n)", n)
+            espera = self.aviso_novo(pg, aviso) if aviso else None
+            pg.click(pri)
+            if espera:
+                espera()
+            pg.wait_for_selector(".folha [data-a=conv-falar]:not([disabled])")
+        self.assertEqual(pg.locator(".folha .msg.eu").count(), 0, "a fala vazia não vira pergunta")
+        # ouvindo, o Esc fecha a Conversa e o microfone para junto
+        pg.click(".folha [data-a=conv-falar]")
+        pg.wait_for_selector(pri)
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        # o Adicionar falando: a fala vazia
+        pg.click("#app .mic-top")
+        pg.wait_for_selector(".folha #add-pri:not([disabled])")
+        pg.evaluate("window.__falar(3)")
+        espera = self.aviso_novo(pg, "Não entendi.")
+        pg.click(".folha #add-pri")
+        espera()
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click("#app .mic-top")
+        pg.wait_for_selector(".folha #add-pri:not([disabled])")
+        espera = self.aviso_novo(pg, "Não ouvi nada.")
+        pg.click(".folha #add-pri")
+        espera()
+
+    def test_painel_do_home_assistant_mais(self):
+        """No painel do Home Assistant: a mensagem que não vem da página em volta não vale; o mesmo caminho duas vezes não
+        abre de novo; /buscar/quero com o Buscar aberto só troca o filtro; e, com o foco num campo do app, a página em volta
+        volta para o começo (o tecladoCalmo)."""
+        casa = """<!doctype html><html><body style="margin:0;height:3000px"><home-assistant></home-assistant>
+<iframe id="app" src="/" style="width:390px;height:800px;border:0;margin-top:400px"></iframe>
+<script>document.querySelector('home-assistant').hass = { themes: { darkMode: true } };</script></body></html>"""
+        pg = self.nav.new_page(viewport={"width": 420, "height": 820})
+        pg.set_default_timeout(8000)
+        pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        self.addCleanup(pg.close)
+        pg.route("**/casa-falsa.html", lambda r: r.fulfill(body=casa, content_type="text/html"))
+        pg.goto(self.base + "/casa-falsa.html")
+        pg.frame_locator("#app").locator("#app .card").first.wait_for()
+        app = next(f for f in pg.frames if f != pg.main_frame)
+        mandar = lambda c: pg.evaluate("c => document.querySelector('#app').contentWindow.postMessage({type: 'home-assistant/properties', route: c}, '*')", c)
+        app.evaluate("() => window.postMessage({type: 'home-assistant/properties', route: {path: '/sobre'}}, '*')")  # de dentro: não vale
+        mandar({})  # sem caminho
+        mandar({"path": "/buscar"})
+        app.wait_for_selector("#f-sit")
+        mandar({"path": "/buscar"})  # o mesmo de novo: nada
+        mandar({"path": "/buscar/quero/"})
+        app.wait_for_function("() => document.querySelector('#f-sit').value === 'quero'")
+        self.assertNotIn("Sobre", app.inner_text("#app h1"))
+        pg.evaluate("window.scrollTo(0, 300)")
+        app.focus("#b-texto")
+        pg.wait_for_function("() => window.scrollY === 0")
+        self.assertEqual(self.erros, [])
+
 
 if __name__ == "__main__":
     unittest.main()
