@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.34.0
+
+- No Buscar e no Concluídos, o **Selecionar** volta para a direita da linha, como era, e o Capas ou Lista, para a esquerda. No Selecionar, a marca de cada título continua na ponta esquerda da linha, o lugar dela em todos os apps.
+
 ## 0.33.0
 
 - No Buscar e no Concluídos, o **Selecionar** fica na ponta esquerda da linha, e o Capas ou Lista, à direita, como em todos os apps.

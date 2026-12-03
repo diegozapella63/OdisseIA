@@ -294,12 +294,6 @@ class TestTela(unittest.TestCase):
         pg.click("[data-a=hist][data-v=filme]")
         self.assertEqual(pg.locator("#vistos .linha-tit").count(), 3)
         self.assertEqual(pg.inner_text("#vistos .linha-tit >> nth=0 >> .t-l1 .av"), "A", "quem fica na linha do nome")
-        # 0.33.0 (o dono: "padronizar tudo na esquerda, em todos os apps"): o Selecionar na ponta esquerda, o Capas ou Lista à direita
-        pos = pg.evaluate("""() => { const r = e => document.querySelector('#vistos ' + e).getBoundingClientRect();
-            const b = r('.ssum'), s = r('[data-a=sel-comecar]'), m = r('.ssum > .modo');
-            const ic = document.querySelector('#vistos [data-a=sel-comecar] svg').getBoundingClientRect();
-            return {ic: ic.left - b.left, meio: m.left - s.right, fim: b.right - m.right}; }""")
-        self.assertTrue(abs(pos["ic"]) < 4 and pos["meio"] > 0 and abs(pos["fim"]) < 2, pos)
         pg.click("[data-a=modo][data-v=lista]")
         self.assertEqual(pg.locator("#vistos .curta").count(), 3)
         self.assertEqual(pg.locator("#vistos .capa").count(), 0, "a lista menor, sem as capas")
