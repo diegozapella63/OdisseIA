@@ -495,6 +495,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 /* ---------- 0.7.0: a IA. No alto de toda tela, a marca e o olá, a Conversa e o Falar (como nos outros apps) */
 .mh-row { display: flex; align-items: center; gap: 8px; min-height: 26px; align-self: stretch; } /* 8 px entre o Conversar e o Falar */
 .mh-row .eyebrow { flex: 1; min-width: 0; }
+.mh-row > .top-acts { display: contents; }
 .eyebrow .ola { white-space: nowrap; }
 @media (min-width: 1000px) { .eyebrow .brand, .eyebrow .sep { display: none; } }
 .chat-top, .mic-top { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px 0; padding: 0; border: 0; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); cursor: pointer; }
@@ -642,13 +643,30 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .sair-caixa .acoes.dois { grid-template-columns: 1fr 1fr !important; }
 /* o Conversar e o Falar do alto com o nome no computador; a Conversa na lateral direita */
 .top-lbl { display: none; }
-.mh-row > .add-top { display: none; }
+.mh-row .top-acts > .add-top { display: none; }
 @media (min-width: 1000px) {
-  .mh-row > .add-top { display: inline-flex; flex: none; width: auto; height: 44px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 10px; font-size: 14px; }
-  .mh-row > .chat-top, .mh-row > .mic-top { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; padding: 0 16px 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
-  .mh-row > .chat-top .top-lbl, .mh-row > .mic-top .top-lbl { display: inline; }
+  /* 0.35.0 (o dono: "deixar o cabeçalho dos outros apps igual do correria, onde ele se adequa ao tamanho da tela, do zoom"):
+     o alto é uma grade: à esquerda o olá, o ‹ e o título; à direita os botões, que quebram a linha e, sem espaço (a janela
+     estreita, o zoom), ficam só com o ícone. A coluna deles tem o mínimo dos botões só com o ícone, e o título longo quebra
+     em vez de ficar embaixo deles. */
+  .cab-tela { display: grid; grid-template-columns: minmax(0, max-content) minmax(240px, 1fr); column-gap: 20px; row-gap: 4px; align-items: start; }
+  .cab-tela > .mh-row { display: contents; }
+  .cab-tela .eyebrow, .cab-tela > .voltar, .cab-tela > h1 { grid-column: 1; justify-self: start; }
+  .cab-tela .eyebrow { align-self: center; }
+  .cab-tela .mh-row > .top-acts {
+    grid-column: 2; grid-row: 1 / span 3; display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: flex-start;
+    align-items: center; gap: 8px; min-width: 0; container-type: inline-size;
+  }
+  .mh-row .top-acts > .add-top { display: inline-flex; flex: none; width: auto; height: 44px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 10px; font-size: 14px; }
+  .mh-row .top-acts > .chat-top, .mh-row .top-acts > .mic-top { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; margin: 0; padding: 0 16px 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+  .mh-row .top-acts > .chat-top .top-lbl, .mh-row .top-acts > .mic-top .top-lbl { display: inline; }
   .folha.conversa { top: 0 !important; bottom: 0 !important; left: auto !important; right: 0 !important; width: 440px !important; max-width: 440px; height: auto !important; max-height: none !important; transform: none !important; margin: 0; border-radius: 0 !important; border-left: 1px solid var(--line); }
   #janela:has(.folha.conversa) .veu { background: rgba(0, 0, 0, .12); }
+}
+/* 0.35.0: sem espaço na coluna dos botões do alto, o Conversar e o Falar ficam só com o ícone; o Adicionar fica com o nome */
+@container (max-width: 340px) {
+  .mh-row .top-acts > .chat-top, .mh-row .top-acts > .mic-top { width: 44px; padding: 0; border-radius: 50%; justify-content: center; }
+  .mh-row .top-acts > .chat-top .top-lbl, .mh-row .top-acts > .mic-top .top-lbl { display: none; }
 }
 /* o foco do teclado nas janelas */
 .folha:focus { outline: none; }

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.35.0
+
+- No computador, os botões do alto (Conversar, Falar, Adicionar…) ficam à direita do título e se ajustam à largura da janela e ao zoom: sem lugar, passam para a linha de baixo e ficam só com o ícone. Um título comprido quebra a linha em vez de ficar embaixo dos botões.
+
 ## 0.34.0
 
 - No Buscar e no Concluídos, o **Selecionar** volta para a direita da linha, como era, e o Capas ou Lista, para a esquerda. No Selecionar, a marca de cada título continua na ponta esquerda da linha, o lugar dela em todos os apps.
