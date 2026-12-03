@@ -347,8 +347,8 @@
     const n = sel ? sel.size : 0, todos = n > 0 && n === podem.length;
     const barra = sel ? `<div class="ssum sel"><button class="fechar" data-a="sel-fim" aria-label="Cancelar seleção">${ic('x', 'ic-s')}</button><span class="sel-n">${n ? plural(n, 'selecionado', 'selecionados') : 'Selecionar'}</span>
         <button class="btn fino" data-a="sel-todos">${ic('list-checks', 'ic-s')}${todos ? 'Nenhum' : 'Todos'}</button></div>`
-      : `<div class="ssum"><div class="modo" role="group" aria-label="Ver como">${[['capas', 'Capas', 'image'], ['lista', 'Lista', 'list']].map(([k, nome, i]) => `<button class="${modo === k ? 'on' : ''}" data-a="modo" data-v="${k}" aria-pressed="${modo === k}" aria-label="${nome}">${ic(i, 'ic-s')}<span>${nome}</span></button>`).join('')}</div>
-        <button class="btn fino" data-a="sel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button></div>`;
+      : `<div class="ssum"><button class="btn fino" data-a="sel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button>
+        <div class="modo" role="group" aria-label="Ver como">${[['capas', 'Capas', 'image'], ['lista', 'Lista', 'list']].map(([k, nome, i]) => `<button class="${modo === k ? 'on' : ''}" data-a="modo" data-v="${k}" aria-pressed="${modo === k}" aria-label="${nome}">${ic(i, 'ic-s')}<span>${nome}</span></button>`).join('')}</div></div>`;
     const o = { mais1: opts.mais1, sel, lado, curta: modo === 'lista', catToque: true };
     const ag = guardada('odisseia-agrupar') || '', ul = l => `<ul class="titulos${modo === 'lista' ? ' curtas' : ''}">${l.map(t => linhaTit(t, o)).join('')}</ul>`;
     return barra + (ag ? grupos(ts, ag).map(g => {

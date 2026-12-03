@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.33.0
+
+- No Buscar e no Concluídos, o **Selecionar** fica na ponta esquerda da linha, e o Capas ou Lista, à direita, como em todos os apps.
+
 ## 0.32.0
 
 - Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao **Agora**.

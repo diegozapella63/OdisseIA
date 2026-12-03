@@ -437,8 +437,9 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .selbar { position: sticky; z-index: 5; bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom, 0px)); margin-top: 12px; }
 .selbar .btn { width: 100%; box-shadow: 0 10px 28px -10px rgba(0, 0, 0, .55); }
 .chips.filtro-cat { margin: 0 0 14px; padding: 0; }
-/* 0.12.0: a contagem fica no título do cartão; à esquerda, Capas ou Lista, e o Selecionar à direita, em 15 px */
-.ssum > .btn.fino { font-size: 15px; }
+/* 0.12.0: a contagem fica no título do cartão. 0.33.0 (o dono: "padronizar tudo na esquerda, em todos os apps"): o
+   Selecionar na ponta esquerda, em 15 px, e o Capas ou Lista à direita */
+.ssum > .btn.fino { font-size: 15px; margin-left: -10px; }
 .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .chip.cor.on, .escolha.cor.on { background: color-mix(in srgb, var(--c) 18%, transparent); border-color: var(--c); color: var(--text); }
 .chip.cor.on { font-weight: 600; }
