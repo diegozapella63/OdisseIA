@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.32.0
+
+- Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao **Agora**.
+- As escolhas em botões (o Tipo, o Capas ou Lista, o Agrupar por, o Tema) têm a borda, como as outras escolhas; a marcada fica cheia na cor do app.
+
 ## 0.31.1
 
 - Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.

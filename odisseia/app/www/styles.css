@@ -63,6 +63,10 @@ img { display: block; }
 .eyebrow { margin: 0; font: 600 12px/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .brand { font: 600 21px/1 var(--font-d); letter-spacing: 0; text-transform: none; color: var(--text); }
 .brand span, .wm span { color: var(--accent-text); }
+/* 0.32.0 (o dono: "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"): o ícone e o nome do app,
+   no alto e na barra lateral, são o botão que leva ao Agora */
+button.marca { text-align: left; -webkit-tap-highlight-color: transparent; }
+button.side-brand.marca { display: block; width: 100%; }
 .app-ic { display: inline-block; width: 1.15em; height: 1.15em; margin-right: .28em; vertical-align: -.2em; overflow: visible; }
 .voltar { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin-left: -6px; padding: 6px 10px 6px 4px; color: var(--text-2); font: 500 16px var(--font); border-radius: 10px; }
 .voltar:active { background: var(--card-2); }
@@ -154,10 +158,9 @@ button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; c
 ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* escolhas em botões do mesmo tamanho (como nos outros apps) */
-.seg { display: flex; background: var(--card-2); border-radius: 14px; padding: 4px; gap: 4px; }
-.seg button { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 42px; padding: 8px 10px; border-radius: 11px; color: var(--muted); font: 500 15px/1.2 var(--font); white-space: nowrap; }
-.seg button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
-:root[data-theme="dark"] .seg button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
+.seg { display: flex; gap: 8px; }
+.seg button { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1.5px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap; }
+.seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .escolhas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .escolhas.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .escolha { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--altura); min-width: 0; padding: 8px 10px; border-radius: 12px; border: 1.5px solid var(--line-2); color: var(--text-2); font: 500 15px/1.2 var(--font); text-align: center; }
@@ -338,13 +341,12 @@ textarea.inp.umalinha::placeholder { white-space: nowrap; overflow: hidden; text
 .sb-github { width: 100%; margin: 0 0 8px; }
 
 /* ---------- Configurações › Aparência (o tema e a cor, como nos outros apps) */
-.temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 14px; background: var(--card-2); }
-.temas button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: calc(var(--altura) - 8px); border-radius: 10px; color: var(--muted); font: 500 15px/1.1 var(--font); }
+.temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.temas button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--altura); border: 1.5px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 15px/1.1 var(--font); }
 /* o PADROES.md (o Tema): o ícone ao lado do nome; em 380 px ou menos, sem o ícone */
 @media (max-width: 380px) { .temas button .ic { display: none; } }
-.temas button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
-.temas button.on .ic { color: var(--accent-text); }
-:root[data-theme="dark"] .temas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
+.temas button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.temas button.on .ic { color: inherit; }
 .cores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 16px -6px 0; }
 .tsw { --sw-bg: var(--card); position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px; border-radius: 10px; background: var(--sw-bg); min-width: 0; }
 .tsw svg { width: 48px; height: 36px; overflow: visible; }
@@ -423,10 +425,9 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .ssum.sel .sel-n { flex: 1; min-width: 0; font-weight: 600; }
 @media (max-width: 380px) { .modo button > span { display: none; } .modo button { padding: 0 10px; } }
 .ssum.sel .fechar { width: 36px; height: 36px; margin-left: -8px; }
-.modo { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--card-2); }
-.modo button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 11px; border-radius: 9px; color: var(--muted); font: 500 14px/1 var(--font); }
-.modo button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
-:root[data-theme="dark"] .modo button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
+.modo { display: inline-flex; gap: 6px; }
+.modo button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 11px; border: 1.5px solid var(--line-2); border-radius: 10px; color: var(--text-2); font: 500 14px/1 var(--font); }
+.modo button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.fino { min-height: 36px; padding: 6px 10px; border-color: transparent; background: transparent; color: var(--accent-text); font-size: 14px; font-weight: 600; }
 .marca { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line-2); display: grid; place-items: center; }
 .marca .ic-s { width: 15px; height: 15px; stroke-width: 3; opacity: 0; }
