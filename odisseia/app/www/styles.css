@@ -404,7 +404,8 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
   body { padding-left: var(--side-w); }
   #nav { display: none; }
   #lado { display: flex; flex-direction: column; position: fixed; left: 0; top: 0; bottom: 0; width: var(--side-w); padding: 26px 16px 22px; border-right: 1px solid var(--line); background: var(--bg); overflow-y: auto; z-index: 20; }
-  #app { max-width: 760px; padding-bottom: 60px; }
+  /* 0.36.0 (o dono: "quero que a tela inteira se adeque a tela do notebook, igual o correria faz"; "os outros ficam presos e sobram os lados"): a tela na largura toda, como a Conversa do CorrerIA */
+  #app { max-width: none; padding: 28px 40px 60px; }
   #toast { bottom: 28px; left: calc(50% + var(--side-w) / 2); }
 }
 
