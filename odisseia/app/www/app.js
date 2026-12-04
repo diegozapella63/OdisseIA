@@ -511,8 +511,14 @@
   // para séries e outra para jogos"); 0.4.0 (o dono: "colocar cor, fazer no mesmo padrão dos outros apps"): uma lista por
   // tipo ligado, como no MemorIA: cada categoria com o ícone na cor dela; o toque abre o nome e a cor
   const EXEMPLO_CAT = { filme: 'Ex.: Para ver em família', serie: 'Ex.: Para ver a dois', jogo: 'Ex.: Para jogar junto', livro: 'Ex.: Para ler nas férias' };
+  // 0.37.0 (o dono: "dentro da tela de config, opção de procurar e de abrir tudo e fechar tudo, dentro da tela categorias
+  // tbm"): o Procurar no alto, com o Abrir tudo e o Fechar tudo dos cartões de cada tipo à direita do campo
+  // 0.37.0 (o dono: "odisseia, botão de apagar no mesmo padrão dos outros"): no pé de uma janela, o Apagar é só a lixeira
+  // (vermelha, o nome no aria-label), um botão pequeno; o Salvar (ou o Atualizar) fica com o resto da largura
+  const apagarPe = v => `<button class="btn perigo so-ic" data-a="conf" data-v="${esc(v)}" aria-label="Apagar" title="Apagar">${ic('trash', 'ic-s')}</button>`;
+  const DOBRAR_CATS = '<button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" hidden></button>';
   function telaCategorias() {
-    let h = topo('Categorias', 'Mais');
+    let h = topo('Categorias', 'Mais') + campoBusca('cat', 'Procurar nas categorias', 'Nenhuma categoria com isso.', DOBRAR_CATS);
     // 0.23.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): a Nova categoria só com a lista vazia
     if (unicas()) {  // uma lista só, de todos os tipos
       const k = ligados()[0], cs = S.e.categorias[k] || [];
@@ -549,7 +555,7 @@
       <div class="campo">${lbl('palette', 'Cor')}<div class="cores" role="radiogroup" aria-label="Cor da categoria">${PALETA.map(x => `<button class="tsw${x.id === F.cor ? ' on' : ''}" role="radio" aria-checked="${x.id === F.cor}" style="--a:${x.fill}" data-a="cat-cor" data-v="${x.id}">
         <svg viewBox="-5 -5 40 30" aria-hidden="true"><path class="sw-ring" d="${TAG}"/><path class="sw-gap" d="${TAG}"/><path class="sw-fill" d="${TAG + FURO}"/><path class="sw-check" d="m14.6 10.3 3.2 3.2 6.5-6.9"/></svg><span>${x.nome}</span></button>`).join('')}</div></div>`;
     const pe = c && S.conf === 'cat:' + c.id ? `<p class="conf">Apagar «${esc(c.nome)}»?${n ? ` ${n === 1 ? 'O título dela fica' : `Os ${n} títulos dela ficam`} sem categoria.` : ''}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="cat-apagar" data-id="${c.id}">${ic('trash', 'ic-s')}Apagar</button>`
-      : c ? `<button class="btn perigo" data-a="conf" data-v="cat:${c.id}">${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="cat-salvar">${ic('check', 'ic-s')}Salvar</button>`
+      : c ? `${apagarPe('cat:' + c.id)}<button class="btn pri" data-a="cat-salvar">${ic('check', 'ic-s')}Salvar</button>`
         : `<button class="btn out" data-a="fechar">${ic('x', 'ic-s')}Cancelar</button><button class="btn pri" data-a="cat-salvar">${ic('plus', 'ic-s')}Criar categoria</button>`;
     return { titulo: c ? 'Categoria' : 'Nova categoria', icone: 'tag', corpo, pe };
   }
@@ -694,6 +700,22 @@
     };
     if (document.getElementById('bq-config')) vale('config', document.querySelectorAll('#app > section.card'));
     if (document.getElementById('bq-mem')) vale('mem', document.querySelectorAll('.mem-lista > li'));
+    if (document.getElementById('bq-cat')) buscaCategorias();
+  }
+  // 0.37.0: nas Categorias, as linhas que casam (o nome ou «N títulos»); o cartão do tipo que casa (Filmes, Séries…) fica
+  // inteiro; o que fica sem nada sai
+  function buscaCategorias() {
+    const q = semAcento(bq('cat'));
+    let algum = false;
+    document.querySelectorAll('#app > section.card').forEach(c => {
+      const h = c.querySelector(':scope > .rot h2'), todo = !q || semAcento(h && h.firstChild ? h.firstChild.textContent : '').includes(q);
+      let n = 0;
+      c.querySelectorAll('.cat-linha').forEach(l => { const v = todo || semAcento(l.textContent).includes(q); l.hidden = !v; if (v) n++; });
+      c.hidden = !todo && !n;
+      if (!c.hidden) algum = true;
+    });
+    document.querySelectorAll('[data-bq-vazio="cat"]').forEach(v => { v.hidden = !q || algum; });
+    document.querySelectorAll('[data-a="bq-limpar"][data-v="cat"]').forEach(x => { x.hidden = !bq('cat'); });
   }
   function telaConfig() {
     const abas = `<div class="abas" role="tablist">${ABAS.map(([k, n, i]) => `<button role="tab" aria-selected="${S.aba === k}" class="${S.aba === k ? 'on' : ''}" data-a="aba" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>`;
@@ -706,9 +728,9 @@
     if (semAcento(bq('config')) || S.cfgTodas) {  // 0.23.0: procurando, os cartões de todas as abas (0.26.0: e no Abrir tudo e no Fechar tudo)
       const tudo = cardCorrerIA() + cardIA() + (S.e.ajustes.ia ? cardMemoria() + cardFalar() + cardUso() : '') + (l.some(ehTV) ? cardTMDB() : '')
         + (l.includes('jogo') ? cardIGDB() : '') + cardSensores() + abaDados() + abaAparencia() + abaOpcoes();
-      return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + tudo;
+      return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + tudo;
     }
-    return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + abas + corpo;
+    return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + abas + corpo;
   }
   const GITHUB = 'https://github.com/diegozapella63';
   const PRODUTOS = [
@@ -852,7 +874,7 @@
     if (t.sinopse) h += `<div class="campo">${lbl('texto', 'Sinopse')}<p class="sinopse">${esc(t.sinopse)}</p></div>`;
     h += `<div class="campo">${lbl('nota', 'Notas', 'f-notas')}<textarea class="inp" id="f-notas" rows="3" placeholder="${jg || lv ? 'Onde parou, o que achou…' : 'O que a casa achou, quem indicou…'}">${esc(t.notas)}</textarea></div>`;
     const pe = S.conf === 'apagar:' + t.id ? `<p class="conf">Apagar «${esc(t.nome)}» da lista?</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="apagar" data-id="${t.id}">${ic('trash', 'ic-s')}Apagar</button>`
-      : `<button class="btn perigo" data-a="conf" data-v="apagar:${t.id}">${ic('trash', 'ic-s')}Apagar</button><button class="btn out" data-a="atualizar" data-id="${t.id}"${ref(t) ? '' : ' disabled'}>${ic('refresh', 'ic-s')}Atualizar</button>`;
+      : `${apagarPe('apagar:' + t.id)}<button class="btn out" data-a="atualizar" data-id="${t.id}"${ref(t) ? '' : ' disabled'}>${ic('refresh', 'ic-s')}Atualizar</button>`;
     return { titulo: t.nome, icone: TIPO[t.tipo][1], corpo: h, pe };
   }
   function folhaColecao(f) {

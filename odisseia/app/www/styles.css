@@ -220,6 +220,9 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .folha-pe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line); padding: 12px max(20px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
 .folha-pe .btn { min-width: 0; padding: 12px 10px; }
 .folha-pe .conf { grid-column: 1 / -1; margin: 0 0 2px; color: var(--text-2); }
+/* 0.37.0 (o dono: "botão de apagar no mesmo padrão dos outros"): o Apagar do pé é só a lixeira, pequeno; o outro botão fica com o resto */
+.folha-pe:has(> .btn.so-ic) { grid-template-columns: 58px 1fr; }
+.folha-pe .btn.so-ic { padding: 0; }
 @media (min-width: 1000px) { .folha { top: 50%; bottom: auto; left: calc(50% + var(--side-w) / 2); right: auto; width: 600px; transform: translate(-50%, -50%); border-radius: 24px; max-height: 88vh; animation: none; } }
 
 /* o título aberto */
@@ -634,6 +637,10 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .busca-rapida .busca-x[hidden] { display: none; }
 .card .busca-rapida { margin-top: 12px; }
 .bq-vazio { margin: 0 0 14px; }
+/* 0.37.0: o Procurar das Categorias esconde as linhas que não casam; a linha fina só entre as que ficam */
+.cat-linha[hidden] { display: none; }
+.cats-lista > .cat-linha { border-top: 0; }
+.cats-lista > .cat-linha:not([hidden]) ~ .cat-linha:not([hidden]) { border-top: 1px solid var(--line); }
 /* a Nova categoria no fim da lista (o modelo é a Nova lista do ResolvIA): um botão com contorno, na largura do cartão */
 .nova-fim { margin-top: 12px; }
 .nova-fim .btn { width: 100%; }

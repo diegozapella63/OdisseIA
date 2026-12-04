@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.37.0
+
+- Em **Mais › Categorias**, o **Procurar** no alto acha uma categoria pelo nome, sem ligar para acento nem maiúscula. Ao lado dele, **Fechar tudo** e **Abrir tudo** fecham ou abrem as listas de todos os tipos de uma vez.
+- Nas janelas de uma categoria e de um título, o **Apagar** do pé virou só a lixeira vermelha, como nos outros apps; o **Salvar** (ou o **Atualizar**) fica com o resto da largura. A confirmação continua igual.
+
 ## 0.36.0
 
 - No computador, as telas usam a largura toda da janela, como no CorrerIA: os lados não sobram mais vazios. As janelas continuam do tamanho delas.

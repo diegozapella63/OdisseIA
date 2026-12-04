@@ -594,6 +594,88 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector("#tema.fechada")
         pg.click(".busca-linha .dobrar-tudo")
         pg.wait_for_selector("#tema:not(.fechada)")
+        # 0.37.0 (o PADROES.md, «Toda busca igual»): só «Procurar» dentro; o nome diz onde; o Abrir tudo fora do Tab
+        self.assertEqual(pg.get_attribute("#bq-config", "placeholder"), "Procurar")
+        self.assertEqual(pg.get_attribute("#bq-config", "aria-label"), "Procurar nas configurações")
+        self.assertEqual(pg.get_attribute(".busca-linha .dobrar-tudo", "tabindex"), "-1")
+
+    def test_categorias_procurar_e_abrir_tudo(self):
+        """0.37.0 (o dono: "dentro da tela de config, opção de procurar e de abrir tudo e fechar tudo, dentro da tela
+        categorias tbm"): em Mais › Categorias, o Procurar no alto (sem acento nem maiúscula; o tipo que casa fica inteiro;
+        nada, o aviso; o X limpa) e, à direita do campo, o Fechar tudo e o Abrir tudo dos cartões de cada tipo."""
+        d = S.ler()
+        for tipo, nome in (("filme", "Sessão da tarde"), ("filme", "Comédias"), ("serie", "Para ver a dois")):
+            S.R.mudar_categorias(d, {"acao": "nova", "tipo": tipo, "nome": nome})
+        S.salvar(d)
+        pg = self.abrir()
+        pg.click("#nav [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.wait_for_selector(".busca-linha #bq-cat")
+        self.assertEqual(pg.get_attribute("#bq-cat", "placeholder"), "Procurar")
+        self.assertEqual(pg.get_attribute("#bq-cat", "aria-label"), "Procurar nas categorias")
+        b = ".busca-linha > .dobrar-tudo"
+        pg.wait_for_selector(b + ":not([hidden])")
+        self.assertEqual(pg.get_attribute(b, "tabindex"), "-1", "o Tab não para nele")
+        self.assertEqual(pg.inner_text(b).strip(), "Fechar tudo")
+        T.TestTela.padrao(self, pg, "Categorias com o Procurar")
+        vis = """[...document.querySelectorAll('#app > section.card')].filter(c => !c.hidden)
+            .map(c => [c.id, [...c.querySelectorAll('.cat-linha')].filter(l => !l.hidden).map(l => l.querySelector('b').textContent)])"""
+        pg.fill("#bq-cat", "COMEDIA")
+        self.assertEqual(pg.evaluate(vis), [["cat-filme", ["Comédias"]]], "sem acento nem maiúscula; o resto sai")
+        self.assertTrue(pg.is_visible("[data-a=bq-limpar][data-v=cat]"), "o X no fim, com algo escrito")
+        self.assertEqual(pg.evaluate("getComputedStyle(document.querySelector('#cat-filme .cat-linha:not([hidden])')).borderTopStyle"),
+                         "none", "a linha fina só entre as que ficam")
+        pg.fill("#bq-cat", "series")
+        self.assertEqual(pg.evaluate(vis), [["cat-serie", ["Para ver a dois"]]], "o tipo que casa fica inteiro")
+        pg.fill("#bq-cat", "zzzz")
+        pg.wait_for_selector("[data-bq-vazio=cat]:not([hidden])")
+        self.assertEqual(pg.inner_text("[data-bq-vazio=cat]"), "Nenhuma categoria com isso.")
+        pg.click("[data-a=bq-limpar][data-v=cat]")
+        self.assertEqual(pg.input_value("#bq-cat"), "")
+        self.assertEqual(len(pg.evaluate(vis)), pg.locator("#app > section.card").count(), "a lista volta inteira")
+        self.assertTrue(pg.is_hidden("[data-a=bq-limpar][data-v=cat]"))
+        pg.click(b)
+        pg.wait_for_function("![...document.querySelectorAll('#app > section.card')].some(c => !c.classList.contains('fechada'))")
+        self.assertEqual(pg.inner_text(b).strip(), "Abrir tudo")
+        pg.click(b)
+        pg.wait_for_function("![...document.querySelectorAll('#app > section.card')].some(c => c.classList.contains('fechada'))")
+        self.assertEqual(pg.inner_text(b).strip(), "Fechar tudo")
+
+    def test_apagar_do_pe_so_a_lixeira(self):
+        """0.37.0 (o dono: "odisseia, botão de apagar no mesmo padrão dos outros"): no pé da janela da categoria e da do título,
+        o Apagar é só a lixeira vermelha (o nome no aria-label), pequeno, e o outro botão fica com o resto da largura; a
+        confirmação continua com o «Apagar» escrito."""
+        S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "quero"})
+        d = S.ler()
+        S.R.mudar_categorias(d, {"acao": "nova", "tipo": "filme", "nome": "Favoritos"})
+        S.salvar(d)
+        pg = self.abrir()
+
+        def confere(outro):
+            a = pg.locator(".folha-pe [data-a=conf]")
+            self.assertEqual(a.inner_text().strip(), "", "só o ícone")
+            self.assertEqual(a.get_attribute("aria-label"), "Apagar")
+            self.assertIn("perigo", a.get_attribute("class"), "vermelho")
+            self.assertEqual(a.locator("svg").count(), 1, "a lixeira")
+            la, lo = a.bounding_box()["width"], pg.locator(f".folha-pe [data-a={outro}]").bounding_box()["width"]
+            self.assertLess(la, 70, "pequeno")
+            self.assertGreater(lo, 3 * la, outro + " com o resto da largura")
+            self.assertEqual(pg.evaluate("getComputedStyle(document.querySelector('.folha-pe [data-a=conf]')).color"),
+                             pg.evaluate("getComputedStyle(document.querySelector('.folha-pe [data-a=conf] svg')).color"))
+            a.click()
+            self.assertEqual(pg.inner_text(".folha-pe .btn.perigo").strip(), "Apagar", "a confirmação diz o que faz")
+            pg.click(".folha-pe [data-a=conf-nao]")
+            pg.wait_for_selector(".folha-pe [data-a=conf]")
+            pg.keyboard.press("Escape")
+            pg.wait_for_selector(".folha", state="detached")
+
+        pg.click("#nav [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.click("[data-a=cat-abrir][data-id]")
+        confere("cat-salvar")
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit:has-text('A Grande Viagem')")
+        confere("atualizar")
 
     def test_a_lista_confere_a_revisao(self):
         """A cada 20 s a tela confere a revisão: o que mudou em outro aparelho (ou pelo CorrerIA) aparece sozinho."""

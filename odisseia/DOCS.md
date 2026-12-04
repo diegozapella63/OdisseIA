@@ -45,7 +45,7 @@ O que já está na lista mostra a situação no canto da capa.
 
 ## Categorias
 
-Em **Mais › Categorias** ficam as categorias da casa, uma lista para cada tipo (até 40 em cada), cada uma com uma cor. O **+** da barra de baixo, nessa tela, cria uma: pergunta o tipo (Séries, Filmes, Jogos, Livros) e abre o nome e a cor (começa numa cor que nenhuma usa); uma lista vazia tem a **Nova categoria** no fim; tocar numa categoria muda o nome e a cor, ou apaga (os títulos ficam sem categoria). No título, a categoria aparece na cor dela; **Nova** cria uma ali mesmo. O Buscar e o Vistos filtram pela categoria.
+Em **Mais › Categorias** ficam as categorias da casa, uma lista para cada tipo (até 40 em cada), cada uma com uma cor. O **+** da barra de baixo, nessa tela, cria uma: pergunta o tipo (Séries, Filmes, Jogos, Livros) e abre o nome e a cor (começa numa cor que nenhuma usa); uma lista vazia tem a **Nova categoria** no fim; tocar numa categoria muda o nome e a cor, ou apaga pela lixeira do pé (os títulos ficam sem categoria). O **Procurar** no alto mostra só as categorias com o que você escreveu (sem ligar para acento nem maiúscula; o nome do tipo, como Filmes, mostra a lista toda dele); o X limpa. Ao lado, **Fechar tudo** e **Abrir tudo** fecham ou abrem as listas de todos os tipos. No título, a categoria aparece na cor dela; **Nova** cria uma ali mesmo. O Buscar e o Vistos filtram pela categoria.
 
 ### Categorias únicas
 
@@ -134,6 +134,6 @@ Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Ond
 
 **Campo obrigatório**: o nome de uma categoria tem a borda na cor do app. Tocar em **Salvar** com ele vazio deixa a borda vermelha até você escrever; no computador, o cursor vai para ele; no celular, o teclado não abre sozinho.
 
-**Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos, de todas as abas (**Fechar tudo**), ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas janelas com dois campos que fecham ou mais, o mesmo fica logo abaixo do título, à direita.
+**Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações (e das Categorias), à direita, um toque fecha todos os cartões abertos, de todas as abas (**Fechar tudo**), ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas janelas com dois campos que fecham ou mais, o mesmo fica logo abaixo do título, à direita.
 
 **Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.
