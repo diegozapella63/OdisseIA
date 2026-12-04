@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.37.1
+
+- No computador, os botões do alto (Conversar, Falar, Adicionar) têm todos a mesma altura e o nome com a mesma letra. Sem lugar para o nome, o botão redondo fica do mesmo tamanho.
+
 ## 0.37.0
 
 - Em **Mais › Categorias**, o **Procurar** no alto acha uma categoria pelo nome, sem ligar para acento nem maiúscula. Ao lado dele, **Fechar tudo** e **Abrir tudo** fecham ou abrem as listas de todos os tipos de uma vez.

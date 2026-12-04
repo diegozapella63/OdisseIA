@@ -14,6 +14,12 @@ class TestLarguraToda(unittest.TestCase):
         self.assertIn("#app { max-width: none; padding: 28px 40px 60px; }", CSS)
         self.assertNotIn("#app { max-width: 760px;", CSS)
 
+    def test_os_botoes_do_alto_com_a_mesma_altura(self):
+        """0.37.1 (o dono: "os botoes tem tamanhos diferentes (altura diferente)"): 50 px, também redondos."""
+        regra = "@media (min-width: 1000px) { .mh-row .top-acts > .add-top, .mh-row .top-acts > .chat-top, .mh-row .top-acts > .mic-top { height: 50px; min-height: 50px; min-width: 50px; } }"
+        i = CSS.rindex(regra)
+        self.assertNotRegex(CSS[i + len(regra):], r"\.top-acts > \.(add|mic|chat)-top[^{]*\{[^}]*height: 4\d")
+
 
 if __name__ == "__main__":
     unittest.main()

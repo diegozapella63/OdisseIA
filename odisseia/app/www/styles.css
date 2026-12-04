@@ -676,6 +676,11 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
   .mh-row .top-acts > .chat-top, .mh-row .top-acts > .mic-top { width: 44px; padding: 0; border-radius: 50%; justify-content: center; }
   .mh-row .top-acts > .chat-top .top-lbl, .mh-row .top-acts > .mic-top .top-lbl { display: none; }
 }
+/* 0.37.1 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, o Conversar, o Falar e o Adicionar
+   com 50 px (o PADROES.md, «uma altura só»); sem o nome, o círculo também com 50 */
+@media (min-width: 1000px) {
+  .mh-row .top-acts > .add-top, .mh-row .top-acts > .chat-top, .mh-row .top-acts > .mic-top { height: 50px; min-height: 50px; min-width: 50px; }
+}
 /* o foco do teclado nas janelas */
 .folha:focus { outline: none; }
 .folha button:focus-visible, .folha [role="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
