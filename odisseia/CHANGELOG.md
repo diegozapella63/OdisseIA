@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.39.0
+
+- Os espaços entre as partes de cada tela ficaram iguais: 18 px entre um bloco e outro (o título, a busca, o cartão dos Filtros e do Agrupar por, as abas, os cartões e os grupos), no celular e no computador.
+- A linha da contagem com o Selecionar e a do Abrir tudo ficam com o mesmo espaço em cima e embaixo.
+
 ## 0.38.0
 
 - Agrupado por Categoria ou Gênero, o **Abrir tudo** e o **Fechar tudo** abrem e fecham todos os grupos de uma vez: no **Buscar**, ao lado do **Procurar**; no **Concluídos**, ao lado do **Selecionar**.
