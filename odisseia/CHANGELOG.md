@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.40.0
+
+- Embaixo do título de toda tela, uma linha divisória, como nos outros apps.
+- O nome do app no alto voltou a ficar do tamanho certo: estava apertado, por cima do ícone.
+
 ## 0.39.1
 
 - Em Mais, a linha das Categorias diz para que serve a tela, como as outras linhas, e não os nomes das categorias.

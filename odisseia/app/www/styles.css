@@ -65,8 +65,10 @@ img { display: block; }
 .brand span, .wm span { color: var(--accent-text); }
 /* 0.32.0 (o dono: "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"): o ícone e o nome do app,
    no alto e na barra lateral, são o botão que leva ao Agora */
-button.marca { text-align: left; -webkit-tap-highlight-color: transparent; }
-button.side-brand.marca { display: block; width: 100%; }
+/* 0.40.0: a marca do alto é o .ir-inicio; o .marca é a bolinha do Selecionar (24 px, redonda), e o ícone e o nome ficavam
+   espremidos nela, um por cima do outro */
+button.ir-inicio { text-align: left; -webkit-tap-highlight-color: transparent; }
+button.side-brand.ir-inicio { display: block; width: 100%; }
 .app-ic { display: inline-block; width: 1.15em; height: 1.15em; margin-right: .28em; vertical-align: -.2em; overflow: visible; }
 .voltar { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin-left: -6px; padding: 6px 10px 6px 4px; color: var(--text-2); font: 500 16px var(--font); border-radius: 10px; }
 .voltar:active { background: var(--card-2); }
@@ -757,3 +759,17 @@ html.janela #toast { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 .busca-linha > .busca-rapida { margin-bottom: 0; }
 #app > .dobrar-linha { margin: -10px 0 8px; }
 .ssum { min-height: 40px; margin: -6px 0 8px; }
+
+/* 0.40.0 (o dono, com o print da tela de uma lista do ResolvIA: "Gostei dessa linha abaixo do título principal lá em cima…
+   coloca esse divisor do título em todos os apps"; o PADROES.md, «O alto das telas»): embaixo do título, a linha de 6 px,
+   com os cantos redondos, no cinza dos campos, na largura toda. */
+.cab-tela::after {
+  content: "";
+  display: block;
+  align-self: stretch;
+  grid-column: 1 / -1;
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 3px;
+  background: var(--line);
+}
