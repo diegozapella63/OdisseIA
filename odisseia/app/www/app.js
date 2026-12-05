@@ -561,7 +561,7 @@
         <svg viewBox="-5 -5 40 30" aria-hidden="true"><path class="sw-ring" d="${TAG}"/><path class="sw-gap" d="${TAG}"/><path class="sw-fill" d="${TAG + FURO}"/><path class="sw-check" d="m14.6 10.3 3.2 3.2 6.5-6.9"/></svg><span>${x.nome}</span></button>`).join('')}</div></div>`;
     const pe = c && S.conf === 'cat:' + c.id ? `<p class="conf">Apagar «${esc(c.nome)}»?${n ? ` ${n === 1 ? 'O título dela fica' : `Os ${n} títulos dela ficam`} sem categoria.` : ''}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="cat-apagar" data-id="${c.id}">${ic('trash', 'ic-s')}Apagar</button>`
       : c ? `${apagarPe('cat:' + c.id)}<button class="btn pri" data-a="cat-salvar">${ic('check', 'ic-s')}Salvar</button>`
-        : `<button class="btn out" data-a="fechar">${ic('x', 'ic-s')}Cancelar</button><button class="btn pri" data-a="cat-salvar">${ic('plus', 'ic-s')}Criar categoria</button>`;
+        : `<button class="btn pri" data-a="cat-salvar">${ic('plus', 'ic-s')}Criar categoria</button>`;
     return { titulo: c ? 'Categoria' : 'Nova categoria', icone: 'tag', corpo, pe };
   }
   // Alterar N títulos (o Selecionar): cada campo começa em Manter, como no InventarIA e no ResolvIA
@@ -579,7 +579,7 @@
         ${e.pessoas.length > 1 ? esc_('lote-quem', '__todos__', 'Todos', ic('users', 'ic-s'), todos) : ''}${e.pessoas.map(p => esc_('lote-quem', p.id, p.nome.split(' ')[0], ic('user', 'ic-s'), !!q && q.includes(p.id))).join('')}</div></div>`;
     }
     const muda = L.cat !== MANTER || L.quem;
-    const pe = `<button class="btn out" data-a="fechar">${ic('x', 'ic-s')}Cancelar</button><button class="btn pri" data-a="lote-aplicar"${muda ? '' : ' disabled'}>${ic('check', 'ic-s')}Aplicar</button>`;
+    const pe = `<button class="btn pri" data-a="lote-aplicar"${muda ? '' : ' disabled'}>${ic('check', 'ic-s')}Aplicar</button>`;
     return { titulo: 'Alterar ' + plural(ts.length, 'título', 'títulos'), icone: 'nota', corpo: h, pe };
   }
   async function categorias(corpo) {

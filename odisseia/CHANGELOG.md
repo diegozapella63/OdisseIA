@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.40.2
+
+- As janelas **Nova categoria** e **Alterar** não têm mais o **Cancelar** embaixo: o X, o toque fora e o Voltar do celular fecham, e o botão fica na largura da janela. As confirmações continuam com ele.
+- No Buscar e nos Concluídos, o **Agrupar por** fechado fica com o mesmo vão do **Filtros** antes do escolhido.
+
 ## 0.40.1
 
 - Nas Configurações, o **Abrir tudo** e o **Fechar tudo** ficam à vista também numa aba com um cartão só: eles valem para os cartões de todas as abas.

@@ -227,6 +227,7 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 /* 0.37.0 (o dono: "botão de apagar no mesmo padrão dos outros"): o Apagar do pé é só a lixeira, pequeno; o outro botão fica com o resto */
 .folha-pe:has(> .btn.so-ic) { grid-template-columns: 58px 1fr; }
 .folha-pe .btn.so-ic { padding: 0; }
+.folha-pe > .btn:only-child { grid-column: 1 / -1; } /* 0.40.2: o Salvar sozinho na largura da janela (sem o Cancelar) */
 @media (min-width: 1000px) { .folha { top: 50%; bottom: auto; left: calc(50% + var(--side-w) / 2); right: auto; width: 600px; transform: translate(-50%, -50%); border-radius: 24px; max-height: 88vh; animation: none; } }
 
 /* o título aberto */
@@ -482,7 +483,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .agrupar-l { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 2px; color: var(--text); font: 500 15px/1.2 var(--font); text-align: left; -webkit-tap-highlight-color: transparent; }
 .agrupar-l > .seta { margin-left: auto; color: var(--muted); transition: transform .2s; transform: rotate(90deg); }
 .agrupar.fechado > .agrupar-l > .seta { transform: none; }
-.agrupar-l > .agrupar-val { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-weight: 500; }
+.agrupar-l > .agrupar-val { margin-left: -4px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-weight: 500; }
 .modo.agrupar-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .modo.agrupar-seg[hidden] { display: none; }
 .modo.agrupar-seg button { justify-content: center; min-width: 0; min-height: 40px; padding: 0 6px; }
