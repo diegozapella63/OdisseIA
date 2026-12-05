@@ -252,3 +252,5 @@ Assistant no Android: pense no Voltar do celular, no teclado e na câmera.
 0.37.1 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no `www/styles.css`, o `.add-top`, o `.chat-top` e o `.mic-top` do `.top-acts` com 50 px (`height`, `min-height`, `min-width`: redondos também) a partir de 1000 px. Teste: `tests/test_largura_toda.py`.
 
 0.37.2 (o dono: "Padronizar em todos os apps da tela de config o padrão ali do correria"; o PADROES.md, «Abas»): o `.abas` com a borda `--line`, 50 px, `gap: 2px`, preso no alto (`position: sticky`, `box-shadow: 0 0 0 8px var(--bg)`) e o botão com `flex: 1 0 auto` e `0 10px`, como o do CorrerIA.
+
+0.38.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"): o `DOBRAR_GRUPOS` (os `.grupo > .grupo-h`, `data-min="1"`) no Buscar, na `.busca-linha` com o `label.busca` (o `.sbar > .busca-linha`), e no Concluídos, na `.ssum` antes do Selecionar (`listaSel(ts, {dobrar: true})`; o `.ssum > .dobrar-tudo` com `margin-left: auto`; com ele, até 480 px o Capas e o Lista só com o ícone e, até 375 px, o Fechar tudo também).

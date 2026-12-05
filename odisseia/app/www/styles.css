@@ -282,6 +282,8 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
    entre os cartões; o último de dentro sem a margem de baixo (o respiro do cartão basta) */
 .sbar { margin-bottom: 18px; }
 .sbar .busca { margin-bottom: 8px; }
+.sbar > .busca-linha { margin: 0 0 8px; }
+.busca-linha > .busca { flex: 1; min-width: 0; margin: 0; }
 .sbar > .alto-card { margin-bottom: 0; }
 .filtros-h { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 2px; color: var(--text); font: 500 15px/1.2 var(--font); text-align: left; -webkit-tap-highlight-color: transparent; }
 .filtros-h > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -445,6 +447,12 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .chips.filtro-cat { margin: 0 0 14px; padding: 0; }
 /* 0.12.0: a contagem fica no título do cartão; à esquerda, Capas ou Lista, e o Selecionar à direita, em 15 px */
 .ssum > .btn.fino { font-size: 15px; }
+.ssum > .dobrar-tudo { margin-left: auto; white-space: nowrap; }
+.ssum > .dobrar-tudo + .btn.fino { margin-left: -4px; }
+@media (max-width: 375px) { .ssum > .dobrar-tudo .dt-l { display: none; } }
+.ssum:has(> .dobrar-tudo:not([hidden])) { gap: 8px; }
+.ssum:has(> .dobrar-tudo:not([hidden])) > .btn.fino { padding-left: 2px; padding-right: 2px; }
+@media (max-width: 480px) { .ssum:has(> .dobrar-tudo:not([hidden])) .modo button > span { display: none; } .ssum:has(> .dobrar-tudo:not([hidden])) .modo button { padding: 0 10px; } }
 .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .chip.cor.on, .escolha.cor.on { background: color-mix(in srgb, var(--c) 18%, transparent); border-color: var(--c); color: var(--text); }
 .chip.cor.on { font-weight: 600; }

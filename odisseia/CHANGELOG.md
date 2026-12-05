@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.38.0
+
+- Agrupado por Categoria ou Gênero, o **Abrir tudo** e o **Fechar tudo** abrem e fecham todos os grupos de uma vez: no **Buscar**, ao lado do **Procurar**; no **Concluídos**, ao lado do **Selecionar**.
+
 ## 0.37.2
 
 - As abas (Configurações e Concluídos) têm a barra das abas do CorrerIA: a borda fina, os mesmos espaços, e ficam presas no alto ao rolar.

@@ -338,6 +338,9 @@
     const ordem = ag === 'categoria' ? Object.values(S.e.categorias).flat().map(c => c.id) : [];
     return [...m.values()].sort((a, b) => (!a.k) - (!b.k) || (ag === 'categoria' ? ordem.indexOf(a.k) - ordem.indexOf(b.k) : a.nome.localeCompare(b.nome, 'pt-BR')));
   }
+  // 0.38.0: o Abrir tudo e o Fechar tudo dos grupos do Agrupar por; com o Procurar, ao lado dele (o Buscar); sem, na linha do
+  // Selecionar, à esquerda dele (o Concluídos); já com um grupo, e some sem nenhum
+  const DOBRAR_GRUPOS = '<button type="button" class="dobrar-tudo" data-cabecas=".grupo > .grupo-h" data-escopo="#app" data-min="1" hidden></button>';
   function listaSel(ts, opts = {}) {
     const modo = guardada('odisseia-modo') === 'lista' ? 'lista' : 'capas', sel = S.sel;
     if (sel) { const vis = new Set(ts.map(t => t.id)); for (const id of [...sel]) if (!vis.has(id)) sel.delete(id); }
@@ -348,7 +351,7 @@
     const barra = sel ? `<div class="ssum sel"><button class="fechar" data-a="sel-fim" aria-label="Cancelar seleção">${ic('x', 'ic-s')}</button><span class="sel-n">${n ? plural(n, 'selecionado', 'selecionados') : 'Selecionar'}</span>
         <button class="btn fino" data-a="sel-todos">${ic('list-checks', 'ic-s')}${todos ? 'Nenhum' : 'Todos'}</button></div>`
       : `<div class="ssum"><div class="modo" role="group" aria-label="Ver como">${[['capas', 'Capas', 'image'], ['lista', 'Lista', 'list']].map(([k, nome, i]) => `<button class="${modo === k ? 'on' : ''}" data-a="modo" data-v="${k}" aria-pressed="${modo === k}" aria-label="${nome}">${ic(i, 'ic-s')}<span>${nome}</span></button>`).join('')}</div>
-        <button class="btn fino" data-a="sel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button></div>`;
+        ${opts.dobrar ? DOBRAR_GRUPOS : ''}<button class="btn fino" data-a="sel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button></div>`;
     const o = { mais1: opts.mais1, sel, lado, curta: modo === 'lista', catToque: true };
     const ag = guardada('odisseia-agrupar') || '', ul = l => `<ul class="titulos${modo === 'lista' ? ' curtas' : ''}">${l.map(t => linhaTit(t, o)).join('')}</ul>`;
     return barra + (ag ? grupos(ts, ag).map(g => {
@@ -463,7 +466,9 @@
       : `<select class="inp select" id="f-cat" data-ic="tag" aria-label="Categoria: escolha o tipo antes" disabled><option>Categoria</option></select>`);
     if (e.ajustes.quem && e.pessoas.length > 1) sel.push(caixa('f-quem', 'users', 'Quem', opt('', 'Todas as pessoas', b.quem) + e.pessoas.map(p => opt(p.id, p.nome.split(' ')[0], b.quem)).join('')));
     const ts = filtrados();
-    let h = topo('Buscar') + `<section class="sbar"><label class="busca">${ic('search')}<input id="b-texto" type="search" placeholder="Procurar" aria-label="${procurarPor()}" value="${esc(b.texto)}" enterkeyhint="search" autocomplete="off">${b.texto ? `<button class="limpar" data-a="b-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
+    // 0.38.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"): o
+    // Abrir tudo e o Fechar tudo dos grupos (o Agrupar por), à direita do Procurar
+    let h = topo('Buscar') + `<section class="sbar"><div class="busca-linha"><label class="busca">${ic('search')}<input id="b-texto" type="search" placeholder="Procurar" aria-label="${procurarPor()}" value="${esc(b.texto)}" enterkeyhint="search" autocomplete="off">${b.texto ? `<button class="limpar" data-a="b-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>${DOBRAR_GRUPOS}</div>
       <div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosVal(sel)}</span>${ic('chev', 'ic-s seta')}</button>
       <div class="sfiltros n${sel.length}"${aberto ? '' : ' hidden'}>${sel.join('')}</div>${ts.length ? agruparBloco() : ''}</div></section>`;
     const corpo = ts.length ? listaSel(ts, { mais1: true }) : `<p class="vazio">${e.titulos.length ? 'Nenhum título com esses filtros.' : 'A lista está vazia.'}</p>`;
@@ -492,7 +497,7 @@
     h += `<section class="sbar"><div class="alto-card"><button class="filtros-h" id="vistos-filtros" tabindex="-1" data-a="vistos-filtros" aria-expanded="${!vf}">${ic('sliders', 'ic-s')}<span>Filtros${vf ? `<span class="filtros-val"> · ${esc(fNome)}</span>` : ''}</span>${ic('chev', 'ic-s seta')}</button>
       <div class="chips filtro-cat" role="group" aria-label="Categoria"${vf ? ' hidden' : ''}>${chip('', 'Todas', ic('layers', 'ic-s'))}${cats.map(chipCat).join('')}${cats.length && semCat ? chip('sem', 'Sem categoria', ic('x', 'ic-s')) : ''}
       ${cats.length ? '' : `<button class="chip" data-a="ir-categorias">${ic('plus', 'ic-s')}Criar categorias</button>`}</div>${ts.length ? agruparBloco() : ''}</div></section>`;
-    return h + card('vistos', icone, `${titulo} <span class="cont">${ts.length}</span>`, ts.length ? listaSel(ts) : '<p class="vazio">Nenhum com essa categoria.</p>', 'vistos-' + aba);
+    return h + card('vistos', icone, `${titulo} <span class="cont">${ts.length}</span>`, ts.length ? listaSel(ts, { dobrar: true }) : '<p class="vazio">Nenhum com essa categoria.</p>', 'vistos-' + aba);
   }
 
   /* ---------- Mais, Configurações e Sobre */
