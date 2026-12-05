@@ -260,3 +260,5 @@ Assistant no Android: pense no Voltar do celular, no teclado e na câmera.
 0.39.1 (o dono, com o print do Mais: "Categorias não está explicando o que é, igual os outros, revisa todos os apps"): no `MAIS`, as Categorias com «Para agrupar os títulos, cada uma com a sua cor.».
 
 0.40.0 (o dono, com o print da tela de uma lista do ResolvIA: "Gostei dessa linha abaixo do título principal lá em cima… coloca esse divisor do título em todos os apps"): o `.cab-tela::after` (6 px, `--line`, 10 px abaixo do título, na largura toda; o PADROES.md, «O alto das telas»). O botão da marca no alto e na barra lateral é o `button.brand.ir-inicio` e o `button.side-brand.ir-inicio` (era `.marca`, a mesma classe da marca redonda do Selecionar, de 24 px, que apertava o nome do app desde a 0.32.0). Teste a mudar no fechamento: o `tests/test_escolhas_marca.py` (o `button.marca`).
+
+0.40.1 (o dono, na aba MCP do CorrerIA, com um cartão só: "A opção de abrir tudo some quando estou na aba mcp"): o `dobrartudo.js` (igual em todos) mostra o botão com o `data-todas` já com um título na aba de agora (o `data-min` de início é 1 com ele, 2 sem ele).
