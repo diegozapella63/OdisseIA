@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.39.1
+
+- Em Mais, a linha das Categorias diz para que serve a tela, como as outras linhas, e não os nomes das categorias.
+
 ## 0.39.0
 
 - Os espaços entre as partes de cada tela ficaram iguais: 18 px entre um bloco e outro (o título, a busca, o cartão dos Filtros e do Agrupar por, as abas, os cartões e os grupos), no celular e no computador.
