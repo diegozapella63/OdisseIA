@@ -202,7 +202,9 @@ class Agente:
             partes.append("Para o que muda com o tempo e não está nas ferramentas (críticas, notícias, quando sai uma temporada nova "
                           "sem data), chame pesquisar e responda pelo que ela achar, não de memória.")
         if foto:
-            partes.append("A pessoa mandou uma foto com a última mensagem: você vê a foto. Ache nela os filmes, as séries e os jogos (um "
+            partes.append(("A pessoa mandou uma foto com a última mensagem: você vê a foto. Ache nela" if int(foto) == 1 else
+                           f"A pessoa mandou {int(foto)} fotos com a última mensagem: você vê as fotos. Ache nelas") +
+                          " os filmes, as séries e os jogos (um "
                           "pôster, um print de um streaming, a capa de um jogo, uma lista escrita). Para pôr na lista, proponha "
                           "adicionar para cada um, com o tipo e, se souber, o ano. Se a pessoa não disse o que fazer, diga o que achou "
                           "e pergunte.")
@@ -221,7 +223,7 @@ class Agente:
         return "\n\n".join(partes)
 
     def responder(self, historico, pessoa, agora=None, foto=None):
-        """historico termina com a mensagem da pessoa; foto: (bytes, tipo) que vai junto para a IA ver.
+        """historico termina com a mensagem da pessoa; foto: (bytes, tipo), ou uma lista delas, que vai junto para a IA ver.
         Devolve {resposta, pendente: [ações] ou []}."""
         agora = agora or datetime.now()
         lista = self.lista()
@@ -235,7 +237,8 @@ class Agente:
             if self.simulada:
                 bruto = simulado(pedido, lista, resultados, bool(foto))
             else:
-                bruto = self.chamar_ia(self.instrucoes(lista, historico, pessoa, resultados, agora, ultima, foto=bool(foto)), foto)
+                bruto = self.chamar_ia(self.instrucoes(lista, historico, pessoa, resultados, agora, ultima,
+                                                       foto=len(foto) if isinstance(foto, list) else bool(foto)), foto)
             r = extrair_json(bruto)
             texto = str(r.get("resposta") or r.get("texto") or "").strip()[:4000]
             chamadas = [c for c in r.get("chamar") if isinstance(c, dict)] if isinstance(r.get("chamar"), list) else []

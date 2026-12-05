@@ -121,7 +121,7 @@
     e: null, tela: 'agora', aba: guardada('odisseia-aba') || 'integracoes', tema: guardada('odisseia-tema') || 'auto',
     folha: null, folhas: [], col: null, hist: guardada('odisseia-vistos') || 'serie', vcat: lerJSON('odisseia-vistos-cat', {}), sel: null, lote: null, catf: null, busca: Object.assign({ texto: '', tipo: '', situacao: '', quem: '', categoria: '' }, lerJSON('odisseia-busca', {})),
     add: { q: '', tipo: '', res: null, erro: '', buscando: false, lista: 'alta', listas: {} }, aband: false, tempEsc: {}, conf: '', dados: null, trocarChave: false,
-    ia: null, conv: null, ch: { texto: '', anexo: null, enviando: false, fala: '', rolar: false, rapidas: false, editando: null }, mem: null, uso: null,
+    ia: null, conv: null, ch: { texto: '', anexos: [], enviando: false, fala: '', rolar: false, rapidas: false, editando: null }, mem: null, uso: null,
   };
   const api = {
     get: rota => fetch('api/' + rota, { cache: 'no-store' }).then(ok),
@@ -1361,11 +1361,15 @@
     if (history.state && history.state.painel) history.back();
     else { S.ch.rapidas = false; S.ch.editando = null; pintarJanela(); }
   }
+  const MAX_FOTOS = 6;
+  // o app do Home Assistant no Android perde o que se escolhe com multiple: lá, uma de cada vez (o Adicionar mais põe a próxima)
+  const haAndroid = () => /Home Assistant\//.test(navigator.userAgent) && /Android/.test(navigator.userAgent);
   function folhaConversa() {
     const c = S.conv || { mensagens: [], pendente: null }, ch = S.ch, msgs = c.mensagens;
     const bolha = (m, i) => {
       const ult = i === msgs.length - 1;
-      if (m.papel === 'eu') return `<div class="msg eu">${m.mini ? `<img class="msg-mini" src="${esc(m.mini)}" alt="Foto">` : m.foto ? `<span class="msg-foto">${ic('image', 'ic-s')}Foto</span>` : ''}${m.texto ? `<div class="msg-t">${esc(m.texto).replace(/\n/g, '<br>')}</div>` : ''}</div>`;
+      if (m.papel === 'eu') return `<div class="msg eu">${m.minis && m.minis.length > 1 ? `<div class="msg-minis">${m.minis.map(x => `<img class="msg-mini" src="${esc(x)}" alt="Foto">`).join('')}</div>`
+        : m.mini ? `<img class="msg-mini" src="${esc(m.mini)}" alt="Foto">` : m.foto ? `<span class="msg-foto">${ic('image', 'ic-s')}${m.fotos > 1 ? `${m.fotos} fotos` : 'Foto'}</span>` : ''}${m.texto ? `<div class="msg-t">${esc(m.texto).replace(/\n/g, '<br>')}</div>` : ''}</div>`;
       return `<div class="msg ia${m.erro ? ' erro' : ''}"><div class="msg-t">${md(m.texto)}</div>${m.sim && ult && c.pendente ? `<div class="acoes dois msg-sim">
           <button class="btn out" data-a="conv-sim" data-v="0">${ic('x', 'ic-s')}Não</button><button class="btn pri" data-a="conv-sim" data-v="1">${ic('check', 'ic-s')}Sim</button></div>`
         : m.decidido ? `<p class="msg-dec">${m.decidido === 'sim' ? 'Você confirmou.' : 'Você disse não.'}</p>` : ''}</div>`;
@@ -1376,16 +1380,22 @@
       : `<div class="conv-topo"><button class="btn fino" data-a="conv-nova"${ch.enviando ? ' disabled' : ''}>${ic('refresh', 'ic-s')}Nova conversa</button></div>
         <div class="msgs" aria-live="polite">${msgs.map(bolha).join('')}${ch.enviando ? `<div class="msg ia pensando"><span class="pontos"><i></i><i></i><i></i></span>Pensando…</div>` : ''}</div>`;
     const f = ch.fala, ouvindo = f === 'ouvindo' || f === 'abrindo';
-    const vazio = !ch.texto.trim() && !ch.anexo;
+    const vazio = !ch.texto.trim() && !ch.anexos.length;
+    // 0.41.0 (o dono: "se eu coloco uma foto mesmo assim puder mandar um áudio junto?"): com foto e a caixa vazia, o Falar ao
+    // lado do Enviar; o que se fala vai junto com as fotos
+    const junto = ch.anexos.length && !ch.texto.trim() && falaOn() && !ouvindo && f !== 'entendendo'
+      ? `<button class="conv-bt conv-falar2" data-a="conv-falar" aria-label="Falar: junto com as fotos"${ch.enviando ? ' disabled' : ''}>${ic('mic')}<span class="cb-n">Falar</span></button>` : '';
     const pri = f === 'entendendo' ? `<button class="conv-bt pri" disabled aria-label="Entendendo">${ic('hourglass')}<span class="cb-n">Entendendo</span></button>`
       : ouvindo ? `<button class="conv-bt pri gravando" id="conv-pri" data-a="conv-falar" aria-label="Pronto: enviar o que falei"${f === 'abrindo' ? ' disabled' : ''}>${ic('check')}<span class="cb-n">Pronto</span></button>`
       : vazio && falaOn() ? `<button class="conv-bt pri" id="conv-pri" data-a="conv-falar" aria-label="Falar"${ch.enviando ? ' disabled' : ''}>${ic('mic')}<span class="cb-n">Falar</span></button>`
       : `<button class="conv-bt pri" id="conv-pri" data-a="conv-enviar" aria-label="Enviar"${ch.enviando || vazio ? ' disabled' : ''}>${ic('send')}<span class="cb-n">Enviar</span></button>`;
-    const rap = msgs.length && (ch.rapidas || ch.editando);
-    const pe = `<div class="conv-pe">${rap ? `<div class="conv-rapidas">${blocoPerguntas()}</div>` : ''}${ch.anexo ? `<div class="conv-anexo"><img src="${esc(ch.anexo.mini)}" alt=""><span>${esc(ch.anexo.nome || 'Foto')}</span><button class="conv-bt" data-a="conv-tirar-foto" aria-label="Tirar a foto">${ic('x')}</button></div>` : ''}
+    const rap = msgs.length && !ch.anexos.length && (ch.rapidas || ch.editando);
+    // 0.41.0 (o dono: "Mesma coisa pode enviar vários arquivos de uma vez"): até 6 fotos; o Adicionar mais escolhe outras
+    const anexos = ch.anexos.length ? `<div class="conv-anexos">${ch.anexos.map((a, i) => `<div class="conv-anexo"><img src="${esc(a.mini)}" alt=""><span>${esc(a.nome || 'Foto')}</span><button class="conv-bt" data-a="conv-tirar-foto" data-v="${i}" aria-label="Tirar ${esc(a.nome || 'a foto')}" tabindex="-1">${ic('x')}</button></div>`).join('')}${ch.anexos.length < MAX_FOTOS && !ouvindo && !ch.enviando ? `<button class="conv-mais" data-a="conv-foto">${ic('plus', 'ic-s')}Adicionar mais</button>` : ''}</div>` : '';
+    const pe = `<div class="conv-pe">${rap ? `<div class="conv-rapidas">${blocoPerguntas()}</div>` : ''}${anexos}
       <div class="conv-linha">${ouvindo ? `<button class="conv-bt" data-a="conv-falar-x" aria-label="Cancelar">${ic('x')}<span class="cb-n">Cancelar</span></button>`
         : `<button class="conv-bt" data-a="conv-foto" aria-label="Escolher fotos"${ch.enviando ? ' disabled' : ''}>${ic('image')}<span class="cb-n">Escolher fotos</span></button>`}
-        <textarea id="conv-texto" class="inp" rows="1" data-size="off" maxlength="2000" enterkeyhint="${noCelular() ? 'enter' : 'send'}" placeholder="${ouvindo ? 'Ouvindo… toque em ✓ quando terminar' : f === 'entendendo' ? 'Entendendo…' : 'Pergunte ou peça'}" aria-label="Mensagem"${ouvindo || f ? ' disabled' : ''}>${esc(ch.texto)}</textarea>${msgs.length && !ouvindo ? `<button class="conv-bt${rap ? ' on' : ''}" data-a="perg-rapidas" aria-label="Perguntas prontas" title="Perguntas prontas" aria-expanded="${rap ? 'true' : 'false'}">${ic('sparkles')}<span class="cb-n">Perguntas prontas</span></button>` : ''}${pri}</div></div>`;
+        <textarea id="conv-texto" class="inp" rows="1" data-size="off" maxlength="2000" enterkeyhint="${noCelular() ? 'enter' : 'send'}" placeholder="${ouvindo ? 'Ouvindo… toque em ✓ quando terminar' : f === 'entendendo' ? 'Entendendo…' : 'Pergunte ou peça'}" aria-label="Mensagem"${ouvindo || f ? ' disabled' : ''}>${esc(ch.texto)}</textarea>${msgs.length && !ouvindo && !ch.anexos.length ? `<button class="conv-bt${rap ? ' on' : ''}" data-a="perg-rapidas" aria-label="Perguntas prontas" title="Perguntas prontas" aria-expanded="${rap ? 'true' : 'false'}">${ic('sparkles')}<span class="cb-n">Perguntas prontas</span></button>` : ''}${junto}${pri}</div></div>`;
     return { titulo: 'Conversa', icone: 'chat', alta: true, corpo, pe, conversa: true };
   }
   function abrirConversa(falar) {
@@ -1398,19 +1408,19 @@
     if (falar) setTimeout(falarConversa, 120);
   }
   async function enviarConversa(texto) {
-    const ch = S.ch, t = String(texto != null ? texto : ch.texto).trim(), anexo = ch.anexo;
-    if (ch.enviando || (!t && !anexo)) return;
+    const ch = S.ch, t = String(texto != null ? texto : ch.texto).trim(), anexos = ch.anexos.slice();
+    if (ch.enviando || (!t && !anexos.length)) return;
     S.conv = S.conv || { mensagens: [], pendente: null };
     S.conv.mensagens = S.conv.mensagens.map(m => Object.assign({}, m, { sim: false }));
-    S.conv.mensagens.push(Object.assign({ papel: 'eu', texto: t }, anexo ? { foto: true, mini: anexo.mini } : {}));
+    S.conv.mensagens.push(Object.assign({ papel: 'eu', texto: t }, anexos.length ? { foto: true, fotos: anexos.length, mini: anexos[0].mini, minis: anexos.map(a => a.mini) } : {}));
     S.conv.pendente = null;
-    ch.texto = ''; ch.anexo = null; ch.enviando = true; ch.rolar = true;
+    ch.texto = ''; ch.anexos = []; ch.enviando = true; ch.rolar = true;
     render();
     try {
-      S.conv = await api.post('conversa', Object.assign({ texto: t }, anexo ? { anexo: { tipo: anexo.tipo, b64: anexo.b64, mini: anexo.mini } } : {}));
+      S.conv = await api.post('conversa', Object.assign({ texto: t }, anexos.length ? { anexos: anexos.map(a => ({ tipo: a.tipo, b64: a.b64, mini: a.mini })) } : {}));
     } catch (err) {
       S.conv.mensagens.pop();
-      ch.texto = t; ch.anexo = anexo;
+      ch.texto = t; ch.anexos = anexos;
       toast(err.message);
     }
     ch.enviando = false; ch.rolar = true;
@@ -1426,16 +1436,21 @@
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
     return cv.toDataURL('image/jpeg', q);
   }
-  function lerFoto(arquivo) {
-    if (!/^image\//.test(arquivo.type)) return toast('Escolha uma foto.');
+  // 0.41.0: várias de uma vez, até MAX_FOTOS, uma depois da outra
+  function lerFotos(arquivos) {
+    const arquivo = arquivos.shift();
+    if (!arquivo) return;
+    if (S.ch.anexos.length >= MAX_FOTOS) { toast(`Até ${MAX_FOTOS} fotos por mensagem.`); return render(); }
+    if (!/^image\//.test(arquivo.type)) { toast('Escolha uma foto.'); return lerFotos(arquivos); }
     const url = URL.createObjectURL(arquivo), img = new Image();
     img.onload = () => {
       const grande = encolher(img, 1600, 0.85), mini = encolher(img, 96, 0.7);
       URL.revokeObjectURL(url);
-      S.ch.anexo = { tipo: 'image/jpeg', b64: grande.split(',')[1], mini, nome: arquivo.name };
+      S.ch.anexos.push({ tipo: 'image/jpeg', b64: grande.split(',')[1], mini, nome: arquivo.name });
       render();
+      lerFotos(arquivos);
     };
-    img.onerror = () => { URL.revokeObjectURL(url); toast('Não consegui abrir a foto.'); };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('Não consegui abrir a foto.'); lerFotos(arquivos); };
     img.src = url;
   }
   /* o Falar: o microfone em PCM de 16 kHz, 16 bits, mono (o que a fala para texto do Home Assistant recebe, como o Assist;
@@ -1712,9 +1727,9 @@
     'conv-enviar': () => enviarConversa(),
     'conv-falar': () => falarConversa(),
     'conv-falar-x': () => { pararFala(); render(); },
-    'conv-foto': () => $('#conv-foto-arquivo').click(),
-    'conv-tirar-foto': () => { S.ch.anexo = null; render(); },
-    'conv-nova': async () => { try { S.conv = await api.post('conversa/nova', {}); S.ch.texto = ''; S.ch.anexo = null; render(); } catch (err) { toast(err.message); } },
+    'conv-foto': () => { const i = $('#conv-foto-arquivo'); i.multiple = !haAndroid(); i.click(); },
+    'conv-tirar-foto': el => { S.ch.anexos.splice(+el.dataset.v || 0, 1); render(); },
+    'conv-nova': async () => { try { S.conv = await api.post('conversa/nova', {}); S.ch.texto = ''; S.ch.anexos = []; render(); } catch (err) { toast(err.message); } },
     'conv-sim': async el => {
       try { S.conv = await api.post('conversa/sim', { sim: el.dataset.v === '1' }); S.ch.rolar = true; render(); } catch (err) { toast(err.message); return; }
       if (el.dataset.v === '1') { try { const r = await api.get('rev'); if (r.rev !== S.e.rev) await carregar(); } catch (e) { /* depois */ } }
@@ -2076,7 +2091,7 @@
         render();
       }).catch(err => toast(err.message));
     }
-    if (id === 'conv-foto-arquivo' && ev.target.files[0]) { lerFoto(ev.target.files[0]); ev.target.value = ''; }
+    if (id === 'conv-foto-arquivo' && ev.target.files[0]) { lerFotos(Array.from(ev.target.files)); ev.target.value = ''; }
     if (id === 'dados-arquivo' && ev.target.files[0]) {
       const f = ev.target.files[0], r = new FileReader();
       r.onload = () => { S.importar = { nome: f.name, b64: String(r.result).split(',')[1] || '' }; render(); };

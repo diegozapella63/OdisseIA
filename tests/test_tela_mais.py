@@ -285,6 +285,51 @@ class Mais(unittest.TestCase):
         if (window.__mic !== 'ok') throw new DOMException('não deu', window.__mic);
         const ac = new AudioContext(), o = ac.createOscillator(), d = ac.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; };"""
 
+    def test_varias_fotos_e_falar_junto(self):
+        """0.41.0 (o dono: "Não tem como no chat mandar várias fotos de uma vez? E tem como no chat se eu coloco uma foto
+        mesmo assim puder mandar um áudio junto?"): Escolher fotos pede várias; o Adicionar mais põe outras, até 6; com foto
+        e a caixa vazia, o Falar ao lado do Enviar, e o que se fala vai junto com as fotos."""
+        pg = self.abrir(antes=lambda p: p.add_init_script(self.MIC))
+        pg.click("#app .chat-top")
+        pg.wait_for_selector(".folha [data-a=conv-falar]")
+        foto = lambda n: {"name": n, "mimeType": "image/jpeg", "buffer": apoio.CAPAS["/viagem.jpg"]}
+        with pg.expect_file_chooser() as fc:
+            pg.click(".folha [data-a=conv-foto]")
+        self.assertTrue(fc.value.is_multiple(), "Escolher fotos: várias de uma vez")
+        fc.value.set_files(files=[foto("a.jpg"), foto("b.jpg")])
+        pg.wait_for_function("document.querySelectorAll('.folha .conv-anexo').length === 2")
+        self.assertEqual(pg.locator(".folha .conv-falar2").count(), 1, "com foto e a caixa vazia: o Falar ao lado do Enviar")
+        self.assertEqual(pg.locator(".folha [data-a=conv-enviar]").count(), 1)
+        self.assertEqual(pg.get_attribute(".folha .conv-falar2", "aria-label"), "Falar: junto com as fotos")
+        self.assertEqual(pg.get_attribute(".folha [data-a=conv-tirar-foto] >> nth=0", "tabindex"), "-1")
+        # o Adicionar mais escolhe outras; passando de 6, o aviso
+        with pg.expect_file_chooser() as fc:
+            pg.click(".folha .conv-mais")
+        fc.value.set_files(files=[foto(f"{c}.jpg") for c in "cdefg"])
+        pg.wait_for_function("document.querySelectorAll('.folha .conv-anexo').length === 6")
+        self.viu(pg, "Até 6 fotos por mensagem.")
+        self.assertEqual(pg.locator(".folha .conv-mais").count(), 0, "com 6, sem o Adicionar mais")
+        for _ in range(4):
+            pg.click(".folha [data-a=conv-tirar-foto] >> nth=1")
+        pg.wait_for_function("document.querySelectorAll('.folha .conv-anexo').length === 2")
+        self.assertEqual(pg.inner_text(".folha .conv-anexo >> nth=1"), "f.jpg", "a g não coube")
+        # escrevendo, só o Enviar
+        pg.fill("#conv-texto", "o que é isto?")
+        pg.wait_for_selector(".folha .conv-falar2", state="detached")
+        pg.fill("#conv-texto", "")
+        pg.wait_for_selector(".folha .conv-falar2")
+        # o Falar junto: o que se fala vai com as fotos
+        pg.click(".folha .conv-falar2")
+        pg.wait_for_selector(".folha .conv-bt.gravando:not([disabled])")
+        pg.wait_for_timeout(700)
+        with pg.expect_request(lambda q: q.url.endswith("/api/conversa") and q.method == "POST") as pedido:
+            pg.click(".folha .conv-bt.gravando")
+        corpo = pedido.value.post_data_json
+        self.assertEqual((corpo["texto"], len(corpo["anexos"])), ("Quais séries estão em andamento?", 2))
+        pg.wait_for_selector(".folha .msg.ia.pensando", state="detached")
+        self.assertEqual(pg.locator(".folha .msg.eu .msg-minis .msg-mini").count(), 2, "as duas miniaturas na pergunta")
+        self.assertEqual(pg.locator(".folha .conv-anexo").count(), 0)
+
     def test_microfone_cada_erro_e_o_cancelar(self):
         """O Falar da Conversa e o do alto: cada erro do microfone vira o aviso dele (bloqueado, sem microfone, em uso por outro
         app, outro erro); ouvindo, o Cancelar e o Voltar do celular param sem sair; o Pronto manda o que ouviu (ou avisa que
@@ -841,7 +886,7 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector(".folha .conv-anexo img")
         with pg.expect_request(lambda q: q.url.endswith("/api/conversa") and q.method == "POST") as pedido:
             pg.click(".folha [data-a=conv-enviar]")
-        self.assertIn("anexo", pedido.value.post_data_json)
+        self.assertEqual(len(pedido.value.post_data_json["anexos"]), 1)
         pg.wait_for_selector(".folha .msg.ia.pensando", state="detached")
         self.assertNotIn("Mar de Estrelas", pg.inner_text(".folha .msgs"), "a conversa é a que o servidor devolveu")
 

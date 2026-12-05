@@ -103,8 +103,9 @@ class TestTela(unittest.TestCase):
         self.assertFalse(pg.is_visible(".sfiltros"))
         pg.click("[data-a=filtros]")
         # 0.27.0 (o PADROES.md, «O alto das listas»): a busca em cima e, embaixo, um cartão só com o Filtros, as caixas e o
-        # Agrupar por, sem vão entre eles
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar').children].map(c => c.className)"), ["busca", "alto-card"])
+        # Agrupar por, sem vão entre eles; 0.38.0: a busca na .busca-linha, com o Abrir tudo ao lado
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar').children].map(c => c.className)"), ["busca-linha", "alto-card"])
+        self.assertEqual(pg.locator(".sbar > .busca-linha > .busca #b-texto").count(), 1)
         self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.split(' ')[0])"), ["filtros-h", "sfiltros", "agrupar"])
         pg.fill("#b-texto", "zzz")
         self.assertIn("Nenhum título", pg.inner_text("#resultado"))

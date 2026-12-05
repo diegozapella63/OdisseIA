@@ -549,6 +549,11 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .conv-anexo { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border: 1px solid var(--line-2); border-radius: 14px; }
 .conv-anexo img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; }
 .conv-anexo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text-2); }
+/* 0.41.0: várias fotos de uma vez e o Adicionar mais (o mesmo das fotos) */
+.conv-anexos { display: grid; gap: 6px; }
+.conv-mais { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1.5px dashed var(--line-2); border-radius: 14px; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.msg-minis { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.msg-minis .msg-mini { width: 72px; margin: 0; }
 .conv-linha { display: flex; align-items: flex-end; gap: 8px; }
 /* 0.28.0 (PADROES.md; o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos botões, isso
    vale para todos os apps"): com a barra larga (600 px ou mais), cada botão com o nome ao lado do ícone; estreita (o celular,

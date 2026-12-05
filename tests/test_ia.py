@@ -86,6 +86,14 @@ class TestConversa(Base):
             self.assertEqual(st, 400)
             self.assertIn(parte, e["erro"])
         self.assertIn("Escreva", self.pedir("POST", "/api/conversa", {"texto": "  "})[1]["erro"])
+        # 0.41.0 (o dono: "Não tem como no chat mandar várias fotos de uma vez?"): até 6, em anexos
+        st, e = self.pedir("POST", "/api/conversa", {"anexos": [{"tipo": "image/jpeg", "b64": foto}] * 7})
+        self.assertEqual((st, e["erro"]), (400, "No máximo 6 fotos por mensagem."))
+        self.assertIn("numa lista", self.pedir("POST", "/api/conversa", {"anexos": {"tipo": "image/jpeg"}})[1]["erro"])
+        mini = "data:image/jpeg;base64,BBBB"
+        r = self.falar("e estas?", anexos=[{"tipo": "image/jpeg", "b64": foto, "mini": mini}, {"tipo": "image/png", "b64": foto, "mini": mini}])
+        eu = r["mensagens"][-2]
+        self.assertEqual((eu["foto"], eu["fotos"], eu["mini"], eu["minis"]), (True, 2, mini, [mini, mini]))
 
     def test_lembrar_vai_para_a_memoria_de_todos_os_apps_depois_do_sim(self):
         self.falar("lembre que a Ana não gosta de terror")
@@ -175,6 +183,14 @@ class TestIADeVerdade(Base):
         self.assertEqual(os.listdir(os.path.join(self.media, "odisseia", "ia-temp")), [], "a foto sai depois")
         self.assertTrue(r["mensagens"][-1]["texto"].startswith("É um pôster"))
         self.assertEqual(self.pedir("GET", "/api/uso")[1]["hoje"]["tipos"], {"foto": 1})
+        # 0.41.0: várias fotos vão juntas, e a IA sabe quantas
+        self.pedidos.clear()
+        with self.ha([{"resposta": "São dois pôsteres."}]):
+            self.falar("e estas?", anexos=[{"tipo": "image/jpeg", "b64": foto}, {"tipo": "image/png", "b64": foto}])
+        p = self.pedidos[0][1]
+        self.assertEqual([a["media_content_type"] for a in p["attachments"]], ["image/jpeg", "image/png"])
+        self.assertIn("A pessoa mandou 2 fotos com a última mensagem: você vê as fotos.", p["instructions"])
+        self.assertEqual(os.listdir(os.path.join(self.media, "odisseia", "ia-temp")), [], "as fotos saem depois")
 
     def test_as_guardas_antes_do_sim(self):
         """A mudança com argumento errado volta para a IA; dizer que fez sem chamar volta; apagar de uma foto sem pedir volta."""

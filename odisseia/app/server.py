@@ -1292,6 +1292,7 @@ CONVERSA_TRAVA = threading.Lock()
 MAX_MENSAGENS = 60
 FOTO_TIPOS = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 MAX_FOTO = 8 * 1024 * 1024
+MAX_FOTOS_CONVERSA = 6  # 0.41.0 (o dono: "Não tem como no chat mandar várias fotos de uma vez?"): até 6 numa mensagem
 USO = USO_M.Uso(os.path.join(DATA_DIR, "uso_ia.json"))
 FALA = FALA_M.Fala(HA_API, TOKEN or "", log, simulada=IA_MOCK, exemplo="Quais séries estão em andamento?")
 MEMORIA_ARQ = os.environ.get("MEMORIA_IA_ARQ") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")) or "/share", "familia", "memoria_ia.json")
@@ -1334,24 +1335,27 @@ def ia_ent(d, uso="conversa"):
 
 def ia_chamar(tipo, instrucoes, uso="conversa", foto=None):
     """A ação ai_task.generate_data do Home Assistant, com a Memória da IA na frente e a guarda no fim; registra no Uso da
-    IA. foto: (bytes, tipo), que vai como anexo (pela pasta media)."""
+    IA. foto: (bytes, tipo) ou uma lista delas, que vão como anexo (pela pasta media)."""
     ent = ia_ent(ler(), uso)
     lemb = memoria_ia.para_a_ia(MEMORIA_ARQ)
     payload = {"task_name": "OdisseIA", "instructions": (lemb + "\n\n" if lemb else "") + instrucoes + "\n\n" + IA_SO_MATERIAL}
     if ent:
         payload["entity_id"] = ent
-    t0, saida, erro, tmp = time.time(), 0, None, None
+    t0, saida, erro, tmps = time.time(), 0, None, []
+    fotos = [foto] if isinstance(foto, tuple) else list(foto or [])
     try:
-        if foto:
+        if fotos:
             pasta = os.path.join(MEDIA_ROOT, IA_TMP_REL)
             if not os.path.isdir(MEDIA_ROOT):
                 raise IA.ErroIA("A pasta media do Home Assistant não está disponível para o app.")
             os.makedirs(pasta, exist_ok=True)
-            nome = f"{secrets.token_hex(8)}.{FOTO_TIPOS[foto[1]]}"
-            tmp = os.path.join(pasta, nome)
-            with open(tmp, "wb") as f:
-                f.write(foto[0])
-            payload["attachments"] = [{"media_content_id": f"media-source://media_source/local/{IA_TMP_REL}/{nome}", "media_content_type": foto[1]}]
+            payload["attachments"] = []
+            for b, mime in fotos:
+                nome = f"{secrets.token_hex(8)}.{FOTO_TIPOS[mime]}"
+                tmps.append(os.path.join(pasta, nome))
+                with open(tmps[-1], "wb") as f:
+                    f.write(b)
+                payload["attachments"].append({"media_content_id": f"media-source://media_source/local/{IA_TMP_REL}/{nome}", "media_content_type": mime})
         res = ha_post("/services/ai_task/generate_data?return_response", payload, timeout=240)
         dados = ((res or {}).get("service_response") or {}).get("data")
         if dados is None:
@@ -1366,7 +1370,7 @@ def ia_chamar(tipo, instrucoes, uso="conversa", foto=None):
             raise IA.ErroIA(IA_FORA) from None
         raise
     finally:
-        if tmp:
+        for tmp in tmps:
             try:
                 os.unlink(tmp)
             except OSError:
@@ -1463,35 +1467,47 @@ def quem_conversa(usuario):
     return pid, next((p["nome"] for p in pessoas() if p["id"] == pid), "")
 
 
+def _foto_da_conversa(an):
+    """Uma foto mandada na Conversa: ((bytes, tipo), a miniatura ou None)."""
+    if not isinstance(an, dict) or an.get("tipo") not in FOTO_TIPOS:
+        raise ValueError("Mande uma foto (JPG, PNG ou WebP).")
+    try:
+        b = base64.b64decode(str(an.get("b64") or ""), validate=True)
+    except ValueError as e:
+        raise ValueError("Não consegui ler a foto.") from e
+    if not b or len(b) > MAX_FOTO:
+        raise ValueError("A foto não veio ou é grande demais.")
+    m = an.get("mini")
+    return (b, an["tipo"]), (m if isinstance(m, str) and m.startswith("data:image/") and len(m) <= 16000 else None)
+
+
 def conversar(corpo, usuario):
-    """Uma mensagem da Conversa (o texto e, se houver, uma foto) e a resposta da IA; uma mudança espera o Sim."""
+    """Uma mensagem da Conversa (o texto e, se houver, as fotos) e a resposta da IA; uma mudança espera o Sim.
+    0.41.0: as fotos em anexos (até 6); o anexo de uma foto só continua valendo."""
     precisa_ia()
     texto = str(corpo.get("texto") or "").strip()[:2000]
-    foto, mini = None, None
-    an = corpo.get("anexo")
-    if isinstance(an, dict):
-        if an.get("tipo") not in FOTO_TIPOS:
-            raise ValueError("Mande uma foto (JPG, PNG ou WebP).")
-        try:
-            b = base64.b64decode(str(an.get("b64") or ""), validate=True)
-        except ValueError as e:
-            raise ValueError("Não consegui ler a foto.") from e
-        if not b or len(b) > MAX_FOTO:
-            raise ValueError("A foto não veio ou é grande demais.")
-        foto = (b, an["tipo"])
-        m = an.get("mini")
-        mini = m if isinstance(m, str) and m.startswith("data:image/") and len(m) <= 16000 else None
-    if not texto and not foto:
+    lista = corpo.get("anexos")
+    if lista is None:
+        lista = [corpo["anexo"]] if isinstance(corpo.get("anexo"), dict) else []
+    if not isinstance(lista, list):
+        raise ValueError("Mande as fotos numa lista.")
+    if len(lista) > MAX_FOTOS_CONVERSA:
+        raise ValueError(f"No máximo {MAX_FOTOS_CONVERSA} fotos por mensagem.")
+    lidas = [_foto_da_conversa(an) for an in lista]
+    fotos, minis = [f for f, _ in lidas], [m for _, m in lidas if m]
+    if not texto and not fotos:
         raise ValueError("Escreva o que quer perguntar.")
     pid, nome = quem_conversa(usuario)
     with CONVERSA_TRAVA:
         c = ler_conversa()
-        c["mensagens"].append({"papel": "eu", "texto": texto, "em": agora_iso(), **({"foto": True} if foto else {}), **({"mini": mini} if mini else {})})
+        c["mensagens"].append({"papel": "eu", "texto": texto, "em": agora_iso(), **({"foto": True} if fotos else {}),
+                               **({"fotos": len(fotos)} if len(fotos) > 1 else {}), **({"mini": minis[0]} if minis else {}),
+                               **({"minis": minis} if len(minis) > 1 else {})})
         for m in c["mensagens"]:
             m.pop("sim", None)  # o Sim de antes não vale mais: outra mensagem descarta a mudança que esperava
         c["pendente"] = None
         try:
-            r = agente(pid).responder(c["mensagens"][-20:], {"id": pid, "nome": nome}, datetime.now(), foto)
+            r = agente(pid).responder(c["mensagens"][-20:], {"id": pid, "nome": nome}, datetime.now(), fotos or None)
             c["mensagens"].append({"papel": "ia", "texto": r["resposta"], "em": agora_iso(), **({"sim": True} if r["pendente"] else {})})
             c["pendente"] = r["pendente"] or None
         except IA.ErroIA as e:
@@ -1791,7 +1807,7 @@ class Handler(BaseHTTPRequestHandler):
                 except FALA_M.ErroFala as e:
                     return self.enviar(400, {"erro": str(e)})
             if c == "/api/conversa":
-                return self.enviar(200, conversar(self.corpo_json(MAX_FOTO * 2), self.usuario()))
+                return self.enviar(200, conversar(self.corpo_json(MAX_FOTO * 3), self.usuario()))
             if c == "/api/dados/importar":
                 corpo = self.corpo_json(MAX_IMPORTAR)
                 try:

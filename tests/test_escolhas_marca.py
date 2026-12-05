@@ -50,7 +50,8 @@ class Escolhas(unittest.TestCase):
 
 class Marca(unittest.TestCase):
     def test_o_alto_e_a_barra_lateral_levam_ao_agora(self):
-        botao = ('<button type="button" class="{} marca" data-a="ir" data-v="agora" tabindex="-1" '
+        # 0.40.0: a classe é ir-inicio (a .marca é a marca redonda do Selecionar)
+        botao = ('<button type="button" class="{} ir-inicio" data-a="ir" data-v="agora" tabindex="-1" '
                  'aria-label="Ir para o Agora" title="Agora">${{ICONE_APP}}Odisse<span>IA</span></button>')
         self.assertIn(botao.format("brand"), APP)
         self.assertIn(botao.format("side-brand"), APP)
@@ -60,9 +61,9 @@ class Marca(unittest.TestCase):
         self.assertIn("tela: 'agora'", APP)
 
     def test_o_botao_nao_muda_o_desenho(self):
-        r = regra("button.marca")
+        r = regra("button.ir-inicio")
         self.assertNotIn("font", r)
-        self.assertIn("display: block; width: 100%", regra("button.side-brand.marca"))
+        self.assertIn("display: block; width: 100%", regra("button.side-brand.ir-inicio"))
 
 
 if __name__ == "__main__":

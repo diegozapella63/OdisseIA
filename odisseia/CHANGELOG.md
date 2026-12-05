@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.41.0
+
+- **Conversa: várias fotos de uma vez**: o **Escolher fotos** pega até 6 de uma vez, e **Adicionar mais**, embaixo das fotos, escolhe outras. A IA vê todas.
+- **Falar junto com a foto**: com foto e a caixa vazia, o **Falar** fica ao lado do **Enviar**, e o que você fala vai junto com as fotos.
+- No app do Home Assistant no Android, a galeria entrega uma foto por vez: escolha uma e toque em **Adicionar mais**.
+
 ## 0.40.3
 
 - O botão verde da **Nova categoria** (também a nova feita dentro do título) diz **Adicionar**; numa categoria que já existe, **Salvar**.
