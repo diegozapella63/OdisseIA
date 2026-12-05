@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.37.2
+
+- As abas (Configurações e Concluídos) têm a barra das abas do CorrerIA: a borda fina, os mesmos espaços, e ficam presas no alto ao rolar.
+
 ## 0.37.1
 
 - No computador, os botões do alto (Conversar, Falar, Adicionar) têm todos a mesma altura e o nome com a mesma letra. Sem lugar para o nome, o botão redondo fica do mesmo tamanho.

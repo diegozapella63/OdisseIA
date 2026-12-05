@@ -74,9 +74,11 @@ button.side-brand.marca { display: block; width: 100%; }
 .tela-ic .ic { width: 23px; height: 23px; }
 
 /* ---------- abas (Configurações) */
-.abas { display: flex; gap: 4px; padding: 4px; margin: 0 0 18px; border-radius: 14px; background: var(--card-2); overflow-x: auto; scrollbar-width: none; }
+/* 0.37.2 (o dono: "Padronizar em todos os apps da tela de config o padrão ali do correria"): a barra do CorrerIA, presa no
+   alto ao rolar, com a borda fina, os mesmos espaços e as abas sem encolher */
+.abas { position: sticky; top: 0; z-index: 15; display: flex; gap: 2px; padding: 4px; margin: 0 0 18px; min-height: 50px; align-items: center; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); box-shadow: 0 0 0 8px var(--bg); overflow-x: auto; scrollbar-width: none; }
 .abas::-webkit-scrollbar { display: none; }
-.abas button { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 8px; border-radius: 10px; color: var(--muted); font: 500 15px/1 var(--font); white-space: nowrap; }
+.abas button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 10px; border-radius: 10px; color: var(--muted); font: 500 15px/1 var(--font); white-space: nowrap; }
 .abas button .ic-s { display: none; }
 .abas button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 :root[data-theme="dark"] .abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
