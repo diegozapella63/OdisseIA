@@ -2074,7 +2074,9 @@
       delete S.tempEsc[t.id];
       mudar(t.id, { temp, ep: +ev.target.value });
     }
-    if (id === 'f-notas' && t && ev.target.value !== t.notas) mudar(t.id, { notas: ev.target.value });
+    // as notas ficam na hora (antes da resposta do servidor): um toque no título de um campo desenha a janela de novo, e o
+    // texto escrito sumia até a resposta chegar
+    if (id === 'f-notas' && t && ev.target.value !== t.notas) { t.notas = ev.target.value; mudar(t.id, { notas: ev.target.value }); }
     const filtro = { 'f-tipo': 'tipo', 'f-sit': 'situacao', 'f-cat': 'categoria', 'f-quem': 'quem' }[id];
     if (id === 'f-cat' && ev.target.value === '__criar') { ev.target.value = S.busca.categoria; ir('categorias'); return; }
     if (filtro) {

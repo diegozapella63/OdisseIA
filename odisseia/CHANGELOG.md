@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.41.1
+
+- No título, as **Notas** que você escreve não somem mais por um instante ao tocar no título de outro campo antes de o servidor responder.
+
 ## 0.41.0
 
 - **Conversa: várias fotos de uma vez**: o **Escolher fotos** pega até 6 de uma vez, e **Adicionar mais**, embaixo das fotos, escolhe outras. A IA vê todas.

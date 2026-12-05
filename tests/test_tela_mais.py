@@ -1550,12 +1550,22 @@ class Mais(unittest.TestCase):
         pg.wait_for_timeout(300)
         self.assertTrue(any(t.get("temp") == 2 and t.get("ep") == 1 for t in S.ler()["titulos"]), "parou em T2 E1")
         notas = "Ana quer ver de novo com o Beto no feriado, depois do almoço de domingo na casa da praia"
+        # o servidor demorando (como no GitHub): a resposta das notas só chega depois de fechar os campos
+        presas = []
+        pg.route("**/api/titulo", lambda r: presas.append(r))
         pg.fill("#f-notas", notas)
         pg.click(".folha .dobra-campo:has-text('Categoria')")
         pg.wait_for_selector(".folha .campo.fechado .fl-val:has-text('Sem categoria')")
         pg.click(".folha .dobra-campo:has-text('Notas')")
         v = pg.inner_text(".folha .campo.fechado:has(#f-notas) .fl-val")
         self.assertTrue(v.rstrip().endswith("…"), v)
+        self.assertEqual(len(presas), 1, "as notas foram para o servidor")
+        for r in presas:
+            r.continue_()
+        pg.unroute("**/api/titulo")
+        pg.wait_for_function("document.querySelector('#f-notas') !== null")
+        pg.wait_for_timeout(300)
+        self.assertTrue(any(t.get("notas") == notas for t in S.ler()["titulos"]), "as notas gravadas")
         pg.click(".folha .dobra-campo:has-text('Categoria')")
         pg.click(".folha .dobra-campo:has-text('Notas')")
         pg.keyboard.press("Escape")
