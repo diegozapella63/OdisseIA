@@ -235,6 +235,7 @@ class TestTela(unittest.TestCase):
         pg.wait_for_selector(".folha #cat-nome")
         pg.fill("#cat-nome", "Em família")
         pg.click(".folha .tsw[data-v=verde]")
+        self.assertEqual(pg.inner_text(".folha [data-a=cat-salvar]").strip(), "Salvar", "a que já existe: Salvar")
         pg.click(".folha [data-a=cat-salvar]")
         pg.wait_for_selector(".folha", state="detached")
         self.assertEqual([(c["nome"], c["cor"]) for c in S.ler()["categorias"]["filme"]], [("Em família", "verde")])
@@ -246,6 +247,8 @@ class TestTela(unittest.TestCase):
         self.assertEqual(pg.inner_text(".folha-tt"), "Nova categoria")
         self.assertGreater(pg.locator(".folha [data-a=cat-tipo]").count(), 1, "o tipo da categoria nova")
         pg.click(".folha [data-a=cat-tipo][data-v=filme]")
+        # 0.40.3 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando"): a nova, Adicionar
+        self.assertEqual(pg.inner_text(".folha [data-a=cat-salvar]").strip(), "Adicionar")
         pg.fill("#cat-nome", "Comédias")
         pg.click(".folha [data-a=cat-salvar]")
         pg.wait_for_selector(".folha", state="detached")

@@ -561,7 +561,7 @@
         <svg viewBox="-5 -5 40 30" aria-hidden="true"><path class="sw-ring" d="${TAG}"/><path class="sw-gap" d="${TAG}"/><path class="sw-fill" d="${TAG + FURO}"/><path class="sw-check" d="m14.6 10.3 3.2 3.2 6.5-6.9"/></svg><span>${x.nome}</span></button>`).join('')}</div></div>`;
     const pe = c && S.conf === 'cat:' + c.id ? `<p class="conf">Apagar «${esc(c.nome)}»?${n ? ` ${n === 1 ? 'O título dela fica' : `Os ${n} títulos dela ficam`} sem categoria.` : ''}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="cat-apagar" data-id="${c.id}">${ic('trash', 'ic-s')}Apagar</button>`
       : c ? `${apagarPe('cat:' + c.id)}<button class="btn pri" data-a="cat-salvar">${ic('check', 'ic-s')}Salvar</button>`
-        : `<button class="btn pri" data-a="cat-salvar">${ic('plus', 'ic-s')}Criar categoria</button>`;
+        : `<button class="btn pri" data-a="cat-salvar">${ic('plus', 'ic-s')}Adicionar</button>`;
     return { titulo: c ? 'Categoria' : 'Nova categoria', icone: 'tag', corpo, pe };
   }
   // Alterar N títulos (o Selecionar): cada campo começa em Manter, como no InventarIA e no ResolvIA
@@ -829,7 +829,7 @@
     return `<div class="campo">${lbl('tag', 'Categoria')}<div class="escolhas"><button class="escolha${semC && S.novaCat == null ? ' on' : ''}" data-a="cat" data-v="">${ic('x', 'ic-s')}Sem categoria</button>
       ${cats.map(c => pickCat('cat', c, t.categoria === c.id && S.novaCat == null)).join('')}<button class="escolha${S.novaCat != null ? ' on' : ''}" data-a="cat-nova-t">${ic('plus', 'ic-s')}Nova</button></div>
       ${S.novaCat != null ? `<div class="nova-cat"><textarea class="inp umalinha" rows="1" id="cat-nova-t" maxlength="40" aria-required="true" placeholder="Nome da nova categoria" aria-label="Nome da nova categoria" enterkeyhint="done">${esc(S.novaCat)}</textarea>
-        <button class="btn pri" data-a="cat-nova-criar">${ic('check', 'ic-s')}Criar</button></div>` : ''}</div>`;
+        <button class="btn pri" data-a="cat-nova-criar">${ic('plus', 'ic-s')}Adicionar</button></div>` : ''}</div>`;
   }
   // 0.5.0 (o dono: "colocar a categoria em cada linha ali"): o toque na categoria de uma linha (ou no Sem categoria) abre só a
   // escolha dela; escolhida, a janela fecha

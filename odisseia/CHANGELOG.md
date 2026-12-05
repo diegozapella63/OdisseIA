@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.40.3
+
+- O botão verde da **Nova categoria** (também a nova feita dentro do título) diz **Adicionar**; numa categoria que já existe, **Salvar**.
+
 ## 0.40.2
 
 - As janelas **Nova categoria** e **Alterar** não têm mais o **Cancelar** embaixo: o X, o toque fora e o Voltar do celular fecham, e o botão fica na largura da janela. As confirmações continuam com ele.

@@ -715,6 +715,7 @@ class Mais(unittest.TestCase):
         self.viu(pg, "Recusado: titulo mudar.")
         pg.click(".folha [data-a=cat-nova-t]")
         pg.fill("#cat-nova-t", "Ficção")
+        self.assertEqual(pg.inner_text(".folha [data-a=cat-nova-criar]").strip(), "Adicionar")
         pg.click(".folha [data-a=cat-nova-criar]")
         self.viu(pg, "Recusado: categorias nova.")
         pg.click(".folha [data-a=conf][data-v^='apagar:']")
