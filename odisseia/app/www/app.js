@@ -1453,6 +1453,16 @@
     img.onerror = () => { URL.revokeObjectURL(url); toast('Não consegui abrir a foto.'); lerFotos(arquivos); };
     img.src = url;
   }
+  // 0.43.0 (o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"): com a caixa da Conversa à
+  // vista e livre, as fotos coladas vão junto da próxima mensagem (como o Escolher fotos); o texto colado vai para a caixa
+  document.addEventListener('paste', ev => {
+    const t = $('#conv-texto');
+    if (!t || t.disabled || S.ch.enviando) return;
+    const fotos = Array.from((ev.clipboardData && ev.clipboardData.files) || []).filter(f => /^image\//.test(f.type));
+    if (!fotos.length) return;
+    ev.preventDefault();
+    lerFotos(fotos);
+  });
   /* o Falar: o microfone em PCM de 16 kHz, 16 bits, mono (o que a fala para texto do Home Assistant recebe, como o Assist;
      o mesmo dos outros apps). Pronto: vira texto no servidor (/api/fala) e vai como a pergunta. Até 2 minutos. */
   const TAXA = 16000, MAX_FALA = 120;

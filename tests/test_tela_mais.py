@@ -285,6 +285,38 @@ class Mais(unittest.TestCase):
         if (window.__mic !== 'ok') throw new DOMException('não deu', window.__mic);
         const ac = new AudioContext(), o = ac.createOscillator(), d = ac.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; };"""
 
+    def test_0_43_colar_a_foto(self):
+        """0.43.0 (o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"): o Ctrl+V com uma foto
+        na área de transferência anexa como o Escolher fotos; o texto colado continua indo para a caixa."""
+        pg = self.abrir()
+        pg.click("#app .chat-top")
+        pg.wait_for_selector("#conv-texto")
+        colar = """async tipos => {
+          const c = document.createElement('canvas'); c.width = c.height = 8; c.getContext('2d').fillRect(0, 0, 8, 8);
+          const png = await new Promise(r => c.toBlob(r, 'image/png'));
+          const dt = new DataTransfer();
+          for (const t of tipos) {
+            if (t === 'texto') dt.setData('text/plain', 'oi');
+            else if (t === 'pdf') dt.items.add(new File(['%PDF-1.4 x'], 'a.pdf', {type: 'application/pdf'}));
+            else dt.items.add(new File([png], 'image.png', {type: 'image/png'}));
+          }
+          const ev = new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true});
+          document.querySelector('#conv-texto').dispatchEvent(ev);
+          return ev.defaultPrevented;
+        }"""
+        self.assertFalse(pg.evaluate(colar, ["texto"]), "só texto: a caixa recebe")
+        self.assertFalse(pg.evaluate(colar, ["pdf"]), "aqui a Conversa lê só fotos")
+        self.assertEqual(pg.locator(".folha .conv-anexo").count(), 0)
+        self.assertTrue(pg.evaluate(colar, ["foto", "foto"]))
+        pg.wait_for_function("document.querySelectorAll('.folha .conv-anexo').length === 2")
+        self.assertEqual(pg.locator(".folha .conv-mais").count(), 1, "o Adicionar mais continua")
+        with pg.expect_request(lambda q: q.url.endswith("/api/conversa") and q.method == "POST") as pedido:
+            pg.fill("#conv-texto", "o que é isto?")
+            pg.click(".folha [data-a=conv-enviar]")
+        corpo = pedido.value.post_data_json
+        self.assertEqual(len(corpo["anexos"]), 2)
+        self.assertEqual(corpo["anexos"][0]["tipo"], "image/jpeg", "a foto colada vai em JPEG")
+
     def test_varias_fotos_e_falar_junto(self):
         """0.41.0 (o dono: "Não tem como no chat mandar várias fotos de uma vez? E tem como no chat se eu coloco uma foto
         mesmo assim puder mandar um áudio junto?"): Escolher fotos pede várias; o Adicionar mais põe outras, até 6; com foto
