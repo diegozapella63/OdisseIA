@@ -792,7 +792,9 @@
     const a = S.add, l = ligados();
     if (a.tipo && !l.includes(a.tipo)) a.tipo = '';
     const semChave = !temFonte(a.tipo), busca = a.q.trim().length >= 2;
-    const seg = l.length > 1 ? `<div class="seg n${l.length + 1}">${[['', 'Tudo'], ...l.map(k => [k, NOMES[k]])].map(([v, n]) => `<button class="${a.tipo === v ? 'on' : ''}" data-a="add-tipo" data-v="${v}">${n}</button>`).join('')}</div>` : '';
+    // 0.44.0 (o dono, com o print do Caixa do GerencIA: "são abas, deveria estar no padrão de abas igual das configs. Vale
+    // para todos os apps"): o tipo do Adicionar em abas, as mesmas das Configurações e do Concluídos
+    const seg = l.length > 1 ? `<div class="abas add-abas" role="tablist" aria-label="O que adicionar">${[['', 'Tudo'], ...l.map(k => [k, NOMES[k]])].map(([v, n]) => `<button role="tab" aria-selected="${a.tipo === v}" class="${a.tipo === v ? 'on' : ''}" data-a="add-tipo" data-v="${v}">${n}</button>`).join('')}</div>` : '';
     let res = '';
     const faltaJogo = a.tipo === 'jogo' || (!a.tipo && !l.some(ehTV));
     const soLivro = a.tipo === 'livro' || (l.length === 1 && l[0] === 'livro');
@@ -2134,6 +2136,9 @@
      (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova (o abanova.js, o mesmo em todos os apps), pelo
      painel do Home Assistant (/app/<slug>/<caminho>), que passa o resto do endereço por mensagem (home-assistant/properties) */
   if (window.abaNova) window.abaNova.ligar(document);
+  // 0.44.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra
+  // menor (o semcorte.js, o mesmo em todos os apps)
+  if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .modo > button, .btn, .escolha, .chip' });
   // 0.31.0: a ordem da página em volta (o CorrerIA), só dela e da mesma origem: fechar é o mesmo que tocar no X (o + daqui
   // não tem Salvar: nunca pergunta)
   if (JANELA) {

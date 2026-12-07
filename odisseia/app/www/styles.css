@@ -87,6 +87,8 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 @media (min-width: 600px) { .abas button .ic-s { display: block; } }
 @media (max-width: 400px) { .abas button { padding: 0 6px; font-size: 14.5px; } }
 @media (max-width: 360px) { .abas { gap: 0; padding: 3px; } .abas button { padding: 0 4px; font-size: 13.5px; } }
+/* 0.44.0: as abas do Adicionar, dentro da janela: sem ficar presas no alto */
+.folha .abas.add-abas { position: static; box-shadow: none; margin: 0 0 14px; }
 
 /* ---------- cartões (cada seção é um cartão; o cabeçalho fecha e abre) */
 /* 0.27.0 (o PADROES.md, «O alto das listas»): o cartão do Filtros e do Agrupar por (.alto-card) tem o mesmo fundo, a borda,
@@ -713,6 +715,8 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .dobrar-linha:has(> .dobrar-tudo[hidden]) { display: none; }
 /* 0.26.0: nas janelas, no alto (o dobrartudo.js põe) */
 .folha-corpo > .dobrar-linha.dt-janela { margin: 0 0 8px; }
+/* 0.44.0 (o dono: "E essas linhas duplicadas no topo da tela?"): logo embaixo do título, a borda dele já separa */
+.folha-corpo > .dobrar-linha.dt-janela:first-child::before { background: transparent; }
 .dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--accent-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dobrar-tudo[hidden] { display: none; }
 /* PADROES.md (o dono: "Deixa o abrir e o fechar ao lado da busca"): o Abrir tudo e o Fechar tudo na linha da busca, à direita */
