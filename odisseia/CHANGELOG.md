@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.44.1
+
+- **Janelas**: linha fina divisora separando os campos fixos (como **Nome** e **Título**) dos campos dobráveis, seguindo o padrão do GerencIA.
+
 ## 0.44.0
 
 - **O texto dos botões nunca é cortado**: com a letra do celular maior ou a tela estreita, os botões da fileira perdem o ícone; se o nome ainda não cabe, ele vai para a linha de baixo e, se preciso, a letra diminui um pouco.

@@ -508,6 +508,9 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .dobra-campo > .fl-val { display: none; }
 .campo.fechado > .dobra-campo > .fl-val { display: block; flex: 0 1 auto; min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 500; }
 .campo.fechado > :not(.dobra-campo) { display: none !important; }
+/* 0.44.1 (padrão do GerencIA): linha fina separando campos fixos (como Nome/Título) dos campos dobráveis */
+.campo:not(:has(> .dobra-campo)):has(+ .campo:has(> .dobra-campo)) { border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+.campo:has(> .dobra-campo) + .campo:not(:has(> .dobra-campo)) { border-top: 1px solid var(--line); padding-top: 16px; }
 @media (prefers-reduced-motion: reduce) { .grupo-h .seta, .dobra-campo .seta { transition: none; } }
 @media (max-width: 380px) { .modo.agrupar-seg button .ic-s { display: none; } }
 
