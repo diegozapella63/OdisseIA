@@ -38,6 +38,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { scrollbar-gutter: stable; }
 html, body { background: var(--bg); }
 body { margin: 0; color: var(--text); font: 400 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
 body.com-folha { overflow: hidden; }
@@ -210,7 +211,7 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .filtros .campo { margin-bottom: 14px; }
 
 /* ---------- a janela (folha de baixo) */
-.veu { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; }
+.veu { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; overflow: hidden; overscroll-behavior: contain; }
 .folha { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 94vh; max-height: 94dvh; display: flex; flex-direction: column; background: var(--card); border-radius: 24px 24px 0 0; box-shadow: var(--shadow); max-width: 640px; margin: 0 auto; animation: sobe .24s cubic-bezier(.2,.8,.2,1); }
 @keyframes sobe { from { transform: translateY(100%); } }
 .folha.alta { height: 88vh; height: 88dvh; }
@@ -262,6 +263,7 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cartazes { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
 @media (min-width: 560px) { .cartazes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .cz { min-width: 0; display: grid; gap: 3px; align-content: start; }
+.cz:nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 220px; }
 .cz-quadro { position: relative; }
 .cz-capa { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--card-2); }
 .cz-capa img { width: 100%; height: 100%; object-fit: cover; transition: opacity .15s; }
@@ -330,6 +332,7 @@ textarea.inp.umalinha::placeholder { white-space: nowrap; overflow: hidden; text
 .mais-ver small { font-size: 13px; text-align: center; }
 .linha { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; text-align: left; color: inherit; }
 .linha + .linha { border-top: 1px solid var(--line); }
+.linha:nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 74px; }
 .linha-t { flex: 1; min-width: 0; }
 .linha-t b { display: block; font: 600 19px/1.2 var(--font-d); }
 .linha-t small { color: var(--muted); font-size: 14px; }

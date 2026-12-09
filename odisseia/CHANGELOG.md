@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.44.2
+
+- Grade de pôsteres e listas mais leves ao rolar, abertura sem clarão no tema escuro e barra de rolagem estável no computador.
+- Caixas de seleção e janelas mais seguras no teclado do celular e sem rolar o fundo.
+
 ## 0.44.1
 
 - **Janelas**: linha fina divisora separando os campos fixos (como **Nome** e **Título**) dos campos dobráveis, seguindo o padrão do GerencIA.
