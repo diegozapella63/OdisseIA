@@ -6,6 +6,7 @@ automáticas em /data/versoes. Os filmes e as séries vêm do TMDB (tmdb.py), os
 títulos são as do regras.py e as ferramentas do CorrerIA, as do ferramentas.py. A IA (0.7.0): a Conversa (ia.py), o Falar
 (fala.py), o Uso da IA (uso.py) e a Memória da IA de todos os apps (memoria_ia.py)."""
 import base64
+import gzip
 import hmac
 import io
 import json
@@ -19,6 +20,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from itertools import zip_longest
 from datetime import datetime, timedelta
@@ -1676,13 +1678,20 @@ class Handler(BaseHTTPRequestHandler):
             tipo = "application/json; charset=utf-8"
         elif isinstance(corpo, str):
             corpo = corpo.encode("utf-8")
+        cab = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
+               "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
+               "Cross-Origin-Resource-Policy": "same-origin", **(extra or {})}
+        if tipo.startswith("text/html") and "Content-Security-Policy" not in cab:
+            cab["Content-Security-Policy"] = "frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+        if (len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+                and tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
+            corpo = gzip.compress(corpo, compresslevel=6)
+            cab["Content-Encoding"] = "gzip"
+            cab["Vary"] = "Accept-Encoding"
         self.send_response(status)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        if not (extra or {}).get("Cache-Control"):
-            self.send_header("Cache-Control", "no-store")
-        for k, v in (extra or {}).items():
+        for k, v in cab.items():
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
@@ -1784,8 +1793,12 @@ class Handler(BaseHTTPRequestHandler):
         with open(caminho, "rb") as f:
             dado = f.read()
         ext = os.path.splitext(caminho)[1]
-        cache = {"Cache-Control": "public, max-age=604800"} if ext in (".woff", ".woff2") else None
-        return self.enviar(200, dado, MIME.get(ext, "application/octet-stream"), cache)
+        tipo = MIME.get(ext, "application/octet-stream")
+        etag = f'W/"{len(dado):x}-{zlib.crc32(dado):x}"'
+        cache = "public, max-age=604800" if ext in (".woff", ".woff2") else "no-cache"
+        if self.headers.get("If-None-Match") == etag:
+            return self.enviar(304, b"", tipo, {"Cache-Control": cache, "ETag": etag})
+        return self.enviar(200, dado, tipo, {"Cache-Control": cache, "ETag": etag})
 
     def do_POST(self):
         if not self.permitido():

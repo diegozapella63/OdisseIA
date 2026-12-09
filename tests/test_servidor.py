@@ -203,6 +203,24 @@ class TestServidor(unittest.TestCase):
         st, css = self.get("/styles.css")
         self.assertEqual(st, 200)
         self.assertEqual(pedir(self.base, "HEAD", "/")[0], 200)
+        import gzip as _gzip, http.client, urllib.parse
+        u = urllib.parse.urlparse(self.base)
+        c = http.client.HTTPConnection(u.hostname, u.port, timeout=5)
+        c.request("GET", "/", headers={"Accept-Encoding": "gzip"})
+        r = c.getresponse()
+        raw = r.read()
+        self.assertEqual((r.status, r.getheader("Content-Encoding"), r.getheader("Vary")), (200, "gzip", "Accept-Encoding"))
+        self.assertEqual(r.getheader("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(r.getheader("Referrer-Policy"), "same-origin")
+        self.assertEqual(r.getheader("Cross-Origin-Resource-Policy"), "same-origin")
+        self.assertIn("frame-ancestors 'self'", r.getheader("Content-Security-Policy") or "")
+        self.assertIn("geolocation=()", r.getheader("Permissions-Policy") or "")
+        self.assertIn(b"OdisseIA", _gzip.decompress(raw))
+        c.request("GET", "/", headers={"If-None-Match": r.getheader("ETag")})
+        r304 = c.getresponse()
+        r304.read()
+        self.assertEqual(r304.status, 304)
+        c.close()
 
     def test_fora_do_ingress(self):
         with mock.patch.object(S, "DEV", False), mock.patch.object(S, "PERMITIDOS", set()):

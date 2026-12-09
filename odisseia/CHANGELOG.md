@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.44.3
+
+- Respostas do servidor mais rápidas e seguras (compressão gzip, cache com ETag/304 e cabeçalhos de segurança).
+- Capas e miniaturas com dimensões fixas para evitar pulos na tela, conferência de origem nas mensagens, transições suaves e suporte a alto contraste.
+
 ## 0.44.2
 
 - Grade de pôsteres e listas mais leves ao rolar, abertura sem clarão no tema escuro e barra de rolagem estável no computador.

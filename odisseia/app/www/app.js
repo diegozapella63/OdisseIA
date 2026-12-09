@@ -278,7 +278,7 @@
   // (o mesmo em todos os apps), à direita, embaixo da busca
   const DOBRAR_TUDO = '<button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-todas hidden></button>';
   const topo = (titulo, volta) => `<header class="cab-tela">${barraTopo()}${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1><span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>${titulo}</h1></header>`;
-  const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="api/capa/${esc(t.capa)}" alt="" ${g ? 'decoding="async" fetchpriority="high"' : 'loading="lazy" decoding="async"'}>` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
+  const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="api/capa/${esc(t.capa)}" alt="" width="${g ? 108 : 46}" height="${g ? 162 : 69}" ${g ? 'decoding="async" fetchpriority="high"' : 'loading="lazy" decoding="async"'}>` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
   const avs = ids => ids && ids.length && S.e.ajustes.quem ? `<span class="pessoas-mini">${ids.map(i => `<span class="av" title="${esc((pessoa(i) || {}).nome || i)}">${esc(inicial(i))}</span>`).join('')}</span>` : '';
 
   const emAndamento = t => t.tipo === 'serie' && t.situacao === 'quero' && !!t.temp;
@@ -775,7 +775,7 @@
     // o que ainda não saiu (um filme da coleção, uma estreia futura) não tem o Já vi
     const col = r.tipo === 'colecao' || r.tipo === 'colecao_jogos', sit = r.situacao && [sitN(r.tipo, r.situacao), SIT[r.situacao][1]], saiu = r.saiu !== false && !(r.data && r.data > hojeISO());
     const jg = ehJogo(r), lv = r.tipo === 'livro', quer = lv ? 'Quero ler' : jg ? 'Quero jogar' : 'Quero ver', vi = lv ? 'Já li' : jg ? 'Já joguei' : 'Já vi';
-    const img = r.capa ? `<img src="api/img/${lv ? `ol_M/${esc(r.capa)}.jpg` : jg ? `t_cover_big/${esc(r.capa)}.jpg` : 'w185' + esc(r.capa)}" alt="" loading="lazy" decoding="async">` : `<span class="cz-sem">${ic(TIPO[r.tipo][1])}</span>`;
+    const img = r.capa ? `<img src="api/img/${lv ? `ol_M/${esc(r.capa)}.jpg` : jg ? `t_cover_big/${esc(r.capa)}.jpg` : 'w185' + esc(r.capa)}" alt="" width="120" height="180" loading="lazy" decoding="async">` : `<span class="cz-sem">${ic(TIPO[r.tipo][1])}</span>`;
     const meta = [r.ano, col ? 'Coleção' : lv && (r.autores || []).length ? r.autores[0] : TIPO[r.tipo][0], saiu ? '' : (r.data ? 'sai em ' + new Date(r.data + 'T12:00:00').toLocaleDateString('pt-BR') : 'sem data')].filter(Boolean).join(' · ');
     return `<li class="cz${r.situacao === 'visto' ? ' feito' : ''}"><div class="cz-quadro"><button class="cz-capa" data-a="cz-abrir" data-o="${o}" data-i="${i}" aria-label="${esc(r.nome)}">${img}
         ${sit ? `<span class="cz-sit">${ic(sit[1], 'ic-s')}${sit[0]}</span>` : col ? `<span class="cz-sit">${ic('layers', 'ic-s')}Coleção</span>` : ''}</button>
@@ -1370,8 +1370,8 @@
     const c = S.conv || { mensagens: [], pendente: null }, ch = S.ch, msgs = c.mensagens;
     const bolha = (m, i) => {
       const ult = i === msgs.length - 1;
-      if (m.papel === 'eu') return `<div class="msg eu">${m.minis && m.minis.length > 1 ? `<div class="msg-minis">${m.minis.map(x => `<img class="msg-mini" src="${esc(x)}" alt="Foto" loading="lazy" decoding="async">`).join('')}</div>`
-        : m.mini ? `<img class="msg-mini" src="${esc(m.mini)}" alt="Foto" loading="lazy" decoding="async">` : m.foto ? `<span class="msg-foto">${ic('image', 'ic-s')}${m.fotos > 1 ? `${m.fotos} fotos` : 'Foto'}</span>` : ''}${m.texto ? `<div class="msg-t">${esc(m.texto).replace(/\n/g, '<br>')}</div>` : ''}</div>`;
+      if (m.papel === 'eu') return `<div class="msg eu">${m.minis && m.minis.length > 1 ? `<div class="msg-minis">${m.minis.map(x => `<img class="msg-mini" src="${esc(x)}" alt="Foto" width="72" height="72" loading="lazy" decoding="async">`).join('')}</div>`
+        : m.mini ? `<img class="msg-mini" src="${esc(m.mini)}" alt="Foto" width="96" height="96" loading="lazy" decoding="async">` : m.foto ? `<span class="msg-foto">${ic('image', 'ic-s')}${m.fotos > 1 ? `${m.fotos} fotos` : 'Foto'}</span>` : ''}${m.texto ? `<div class="msg-t">${esc(m.texto).replace(/\n/g, '<br>')}</div>` : ''}</div>`;
       return `<div class="msg ia${m.erro ? ' erro' : ''}"><div class="msg-t">${md(m.texto)}</div>${m.sim && ult && c.pendente ? `<div class="acoes dois msg-sim">
           <button class="btn out" data-a="conv-sim" data-v="0">${ic('x', 'ic-s')}Não</button><button class="btn pri" data-a="conv-sim" data-v="1">${ic('check', 'ic-s')}Sim</button></div>`
         : m.decidido ? `<p class="msg-dec">${m.decidido === 'sim' ? 'Você confirmou.' : 'Você disse não.'}</p>` : ''}</div>`;
@@ -1393,7 +1393,7 @@
       : `<button class="conv-bt pri" id="conv-pri" data-a="conv-enviar" aria-label="Enviar"${ch.enviando || vazio ? ' disabled' : ''}>${ic('send')}<span class="cb-n">Enviar</span></button>`;
     const rap = msgs.length && !ch.anexos.length && (ch.rapidas || ch.editando);
     // 0.41.0 (o dono: "Mesma coisa pode enviar vários arquivos de uma vez"): até 6 fotos; o Adicionar mais escolhe outras
-    const anexos = ch.anexos.length ? `<div class="conv-anexos">${ch.anexos.map((a, i) => `<div class="conv-anexo"><img src="${esc(a.mini)}" alt=""><span>${esc(a.nome || 'Foto')}</span><button class="conv-bt" data-a="conv-tirar-foto" data-v="${i}" aria-label="Tirar ${esc(a.nome || 'a foto')}" tabindex="-1">${ic('x')}</button></div>`).join('')}${ch.anexos.length < MAX_FOTOS && !ouvindo && !ch.enviando ? `<button class="conv-mais" data-a="conv-foto">${ic('plus', 'ic-s')}Adicionar mais</button>` : ''}</div>` : '';
+    const anexos = ch.anexos.length ? `<div class="conv-anexos">${ch.anexos.map((a, i) => `<div class="conv-anexo"><img src="${esc(a.mini)}" alt="" width="36" height="36" decoding="async"><span>${esc(a.nome || 'Foto')}</span><button class="conv-bt" data-a="conv-tirar-foto" data-v="${i}" aria-label="Tirar ${esc(a.nome || 'a foto')}" tabindex="-1">${ic('x')}</button></div>`).join('')}${ch.anexos.length < MAX_FOTOS && !ouvindo && !ch.enviando ? `<button class="conv-mais" data-a="conv-foto">${ic('plus', 'ic-s')}Adicionar mais</button>` : ''}</div>` : '';
     const pe = `<div class="conv-pe">${rap ? `<div class="conv-rapidas">${blocoPerguntas()}</div>` : ''}${anexos}
       <div class="conv-linha">${ouvindo ? `<button class="conv-bt" data-a="conv-falar-x" aria-label="Cancelar">${ic('x')}<span class="cb-n">Cancelar</span></button>`
         : `<button class="conv-bt" data-a="conv-foto" aria-label="Escolher fotos"${ch.enviando ? ' disabled' : ''}>${ic('image')}<span class="cb-n">Escolher fotos</span></button>`}
@@ -2150,7 +2150,7 @@
   } else if (window.parent !== window) {
     let visto = null;
     window.addEventListener('message', e => {
-      if (e.source !== window.parent || !e.data || e.data.type !== 'home-assistant/properties') return;
+      if (e.source !== window.parent || (e.origin && e.origin !== location.origin) || !e.data || e.data.type !== 'home-assistant/properties') return;
       const p = String((e.data.route && e.data.route.path) || '').replace(/\/+$/, '');
       if (p === visto) return;
       visto = p;
