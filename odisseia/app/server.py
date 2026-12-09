@@ -24,6 +24,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from itertools import zip_longest
 from datetime import datetime, timedelta
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -1650,8 +1651,12 @@ def salvar_igdb(corpo):
     return estado_igdb()
 
 
+_gzip = lru_cache(maxsize=64)(lambda corpo: gzip.compress(corpo, compresslevel=6))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "OdisseIA/" + VERSAO
+    timeout = 15
 
     def log_message(self, fmt, *args):
         if DEV:
@@ -1682,10 +1687,12 @@ class Handler(BaseHTTPRequestHandler):
                "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
                "Cross-Origin-Resource-Policy": "same-origin", **(extra or {})}
         if tipo.startswith("text/html") and "Content-Security-Policy" not in cab:
-            cab["Content-Security-Policy"] = "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+            cab["Content-Security-Policy"] = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                              "img-src 'self' blob: data: https:; font-src 'self' data:; media-src 'self' blob:; "
+                                              "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'")
         if (len(corpo) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
                 and tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
-            corpo = gzip.compress(corpo, compresslevel=6)
+            corpo = _gzip(corpo) if "ETag" in cab else gzip.compress(corpo, compresslevel=6)
             cab["Content-Encoding"] = "gzip"
             cab["Vary"] = "Accept-Encoding"
         self.send_response(status)
@@ -1698,7 +1705,12 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(corpo)
 
     def corpo(self, limite=MAX_CORPO):
-        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0:
+            raise ValueError("Pedido inválido.")
         if n > limite:
             # 0.8.0: lê e joga fora o que veio (até 4 vezes o limite) antes de responder: sem isso, quem ainda está
             # mandando recebe a conexão fechada no meio (no GitHub, um "Broken pipe" no lugar do 400)
@@ -1797,7 +1809,7 @@ class Handler(BaseHTTPRequestHandler):
         etag = f'W/"{len(dado):x}-{zlib.crc32(dado):x}"'
         cache = "public, max-age=604800" if ext in (".woff", ".woff2") else "no-cache"
         if self.headers.get("If-None-Match") == etag:
-            return self.enviar(304, b"", tipo, {"Cache-Control": cache, "ETag": etag})
+            return self.enviar(304, b"", tipo, {"Cache-Control": cache, "ETag": etag, "Vary": "Accept-Encoding"})
         return self.enviar(200, dado, tipo, {"Cache-Control": cache, "ETag": etag})
 
     def do_POST(self):
@@ -1873,12 +1885,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(400, {"erro": str(e)})
 
 
+class _Servidor(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 128
+
+
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
     publicar_correria()
     threading.Thread(target=laco, daemon=True).start()
     threading.Thread(target=laco_sensores, daemon=True).start()
-    srv = ThreadingHTTPServer(("0.0.0.0", PORTA), Handler)
+    srv = _Servidor(("0.0.0.0", PORTA), Handler)
     log(f"OdisseIA {VERSAO} na porta {PORTA}")
     srv.serve_forever()
 
