@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.44.6
+
+- Sincroniza aria-invalid, aria-describedby e região aria-live com :user-invalid em formulários.
+- Pausa animações fora da tela (contentvisibilityautostatechange) e realça buscas com CSS Custom Highlight API.
+- Adiciona transições isoladas por componente e fade suave ao rolar.
+
 ## 0.44.5
 
 - Padrões web modernos (Modern Web Guidance): suporte a escala de fonte do sistema (text-scale), prioridade baixa em requisições de segundo plano, validação de origem (Origin API), formatação de durações (Intl.DurationFormat) e proteção IME no teclado.
