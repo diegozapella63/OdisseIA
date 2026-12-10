@@ -185,7 +185,8 @@ def ler():
 
 
 # 0.20.0 (PADROES.md: "uma cópia… a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3
-# mais recentes"): antes, uma por dia e as 5 últimas
+# mais recentes"): antes, uma por dia e as 5 últimas. 0.44.14 (a revisão completa de 9/12): as 3 automáticas e, à parte, as 3
+# de antes de uma mudança (uma automática nunca tira a de antes)
 VERSAO_A_CADA = 600
 MAX_VERSOES = 3
 _versao_auto = {"em": 0.0}
@@ -225,7 +226,7 @@ def versoes():
 
 
 def guardar_versao(motivo):
-    """Uma cópia do arquivo de agora (as 3 últimas ficam)."""
+    """Uma cópia do arquivo de agora (ficam as 3 últimas automáticas e as 3 últimas de antes de uma mudança)."""
     try:
         with open(DADOS_ARQ, "rb") as f:
             dado = f.read()
@@ -233,7 +234,8 @@ def guardar_versao(motivo):
         return
     nome = f"odisseia-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{re.sub(r'[^a-z]+', '-', motivo)}.json"
     _gravar(os.path.join(VERSOES, nome), dado, 0o600)
-    for v in versoes()[MAX_VERSOES:]:
+    automatica = MOTIVOS.get(motivo) == "automática"
+    for v in [v for v in versoes() if (v["motivo"] == "automática") == automatica][MAX_VERSOES:]:
         try:
             os.remove(os.path.join(VERSOES, v["nome"]))
         except OSError:
@@ -878,8 +880,9 @@ def estados_sensores(d, hoje=None):
     ts = [t for t in d["titulos"] if t["tipo"] in lig]
     quero = [t for t in ts if t["situacao"] == "quero"]
     vendo = [t for t in ts if R.em_andamento(t)]
-    eps = sorted((t for t in ts if t["tipo"] == "serie" and t["situacao"] == "quero" and t.get("proximo") and t["proximo"]["data"] >= hoje),
-                 key=lambda t: t["proximo"]["data"])
+    # 0.44.14 (a revisão completa de 9/12): as séries em Visto também, como os Novos episódios do Agora e a ferramenta agora
+    eps = sorted((t for t in ts if t["tipo"] == "serie" and t.get("proximo") and t["proximo"]["data"] >= hoje),
+                 key=lambda t: (t["proximo"]["data"], t["nome"]))
     jogos = sorted((t for t in ts if t["tipo"] == "jogo" and t["situacao"] == "quero" and t.get("data") and t["data"] >= hoje), key=lambda t: t["data"])
     mes = [t for t in ts if t["situacao"] == "visto" and (t.get("visto_em") or "")[:7] == hoje[:7]]
     por_tipo = lambda xs: {R.PLURAIS[k]: sum(1 for t in xs if t["tipo"] == k) for k in R.TIPOS if k in lig}  # noqa: E731

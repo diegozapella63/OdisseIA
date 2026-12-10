@@ -164,9 +164,14 @@ class TestServidor(unittest.TestCase):
             for _ in range(12):
                 S.fazer_backup()
         self.assertEqual(len(S.backups()), 10)
-        for _ in range(7):
-            S.guardar_versao("teste")
-        self.assertEqual(len(S.versoes()), 3, "0.20.0: ficam as 3 mais recentes")
+        for v in S.versoes():
+            os.remove(os.path.join(S.VERSOES, v["nome"]))
+        # 0.44.14 (a revisão completa de 9/12): as 3 automáticas e, à parte, as 3 de antes; uma automática não tira a de antes
+        with mock.patch.object(S, "datetime", wraps=S.datetime) as dt:
+            for i, motivo in enumerate(["antes de importar"] * 4 + ["automatica"] * 5):
+                dt.now.return_value = S.datetime(2030, 1, 1, 12, 0, i)
+                S.guardar_versao(motivo)
+        self.assertEqual([v["em"][-2:] for v in S.versoes()], ["08", "07", "06", "03", "02", "01"])
 
     def test_versao_automatica_a_cada_10_minutos(self):
         """0.20.0 (PADROES.md): uma cópia a cada 10 minutos de uso (antes, uma por dia)."""
@@ -973,6 +978,13 @@ class TestNovidades090(unittest.TestCase):
                          ("2026-12-02", "Mar de Estrelas", "T1 E5", "date"))
         jg = e["sensor.odisseia_proximo_jogo"]
         self.assertEqual((jg["state"], jg["attributes"]["jogo"], len(jg["attributes"]["proximos"])), ("2026-12-10", "Corrida no Vale", 2))
+        # 0.44.14 (a revisão completa de 9/12): a série em Visto com episódio novo entra, como nos Novos episódios do Agora
+        d2 = json.loads(json.dumps(d))
+        d2["titulos"].append(S.R.limpar_titulo({"id": "t00000006", "tipo": "serie", "nome": "Vale Quieto", "situacao": "visto", "temp": 1, "ep": 6,
+                                                  "temporadas": [{"n": 1, "episodios": 6}], "proximo": {"data": "2026-11-30", "temp": 2, "ep": 1}}))
+        ep = S.estados_sensores(d2, date(2026, 11, 24))["sensor.odisseia_proximo_episodio"]
+        self.assertEqual((ep["state"], ep["attributes"]["serie"], [x["serie"] for x in ep["attributes"]["proximos"]]),
+                         ("2026-11-30", "Vale Quieto", ["Vale Quieto", "Mar de Estrelas"]))
         self.assertEqual((e["sensor.odisseia_concluidos_no_mes"]["state"], e["sensor.odisseia_concluidos_no_mes"]["attributes"]["titulos"]), (1, ["Farol Distante"]))
         d["ajustes"]["tipos"]["jogo"] = False
         e = S.estados_sensores(d, date(2026, 11, 24))

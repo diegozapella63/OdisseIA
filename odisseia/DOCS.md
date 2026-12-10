@@ -105,7 +105,7 @@ Em **Mais › Configurações › Integrações**:
 - **Memória da IA**: uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.
 - **Falar**: quem transforma a fala em texto. Em **Fala para texto**, **Automático** (o do Home Assistant Cloud, senão o primeiro que entende o microfone) ou um dos motores do Home Assistant; se o escolhido sumir, o app usa o automático e avisa. Sem nenhum, como configurar.
 - **Uso da IA**: as chamadas do app para a IA (hoje, 7 dias e este mês) e as últimas, com o motivo de cada erro. Os tokens são estimados. No fim, o site onde ver o consumo de cada IA em uso.
-- **Sensores no Home Assistant** (desligados de início; não dependem da IA): para usar em painéis e automações. `sensor.odisseia_quero_ver` (quantos em Quero ver, por tipo), `sensor.odisseia_em_andamento` (as séries em andamento e onde cada uma parou), `sensor.odisseia_proximo_episodio` (a data do próximo episódio, com a série e o episódio), `sensor.odisseia_proximo_jogo` (a data do próximo jogo em Quero jogar) e `sensor.odisseia_concluidos_no_mes` (quantos foram vistos ou jogados neste mês). Mudam a cada gravação; desligar tira os sensores do Home Assistant.
+- **Sensores no Home Assistant** (desligados de início; não dependem da IA): para usar em painéis e automações. `sensor.odisseia_quero_ver` (quantos em Quero ver, por tipo), `sensor.odisseia_em_andamento` (as séries em andamento e onde cada uma parou), `sensor.odisseia_proximo_episodio` (a data do próximo episódio de uma série da lista, também das que estão em Concluídos, com a série e o episódio), `sensor.odisseia_proximo_jogo` (a data do próximo jogo em Quero jogar) e `sensor.odisseia_concluidos_no_mes` (quantos foram vistos ou jogados neste mês). Mudam a cada gravação; desligar tira os sensores do Home Assistant.
 
 ## Pelo CorrerIA
 
@@ -122,7 +122,7 @@ Em **Configurações › Dados**, nesta ordem:
 - **Exportar**: **Baixar ZIP**, com a lista, as categorias e as capas. As chaves do TMDB e do IGDB não vão junto.
 - **Backup na pasta share**: **Criar backup** grava em `share/odisseia/backups` (ficam os 10 últimos). **Ver backups** abre a lista deles, cada um com **Restaurar**.
 - **Importar**: o arquivo de um Exportar ou de um backup. Troca tudo o que há agora.
-- **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero; ficam as 3 mais recentes. **Ver versões** abre a lista, cada uma com **Restaurar**.
+- **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero; ficam as 3 automáticas e as 3 de antes mais recentes (uma cópia automática nunca tira a de antes de uma mudança). **Ver versões** abre a lista, cada uma com **Restaurar**.
 - **Onde ficam os dados**.
 - **Começar do zero**: **Apagar tudo** apaga tudo, menos as configurações: os títulos, as capas e a Conversa. Ficam as categorias, as chaves e as opções. Antes, uma confirmação; uma cópia fica em **Versões anteriores**, e restaurar põe os títulos de volta (as capas são baixadas de novo).
 

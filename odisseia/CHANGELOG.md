@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.44.14
+
+- As cópias automáticas das Versões anteriores não apagam mais a cópia de antes de importar, restaurar ou começar do zero: ficam as 3 automáticas e as 3 de antes mais recentes.
+- O sensor do próximo episódio conta também as séries em Concluídos, como os Novos episódios do Agora.
+
 ## 0.44.13
 
 - Se o arquivo dos dados não abrir (um erro no cartão, por exemplo), o app guarda uma cópia ao lado e não grava a lista vazia por cima. Para voltar, restaure uma versão anterior ou um backup.
