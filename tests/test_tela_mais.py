@@ -417,6 +417,8 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector(".folha", state="detached")
         pg.click("#app .mic-top")
         pg.wait_for_selector(".folha #add-pri:not([disabled])")
+        # o som já chegando (o nível no botão): no Windows carregado ele demorava
+        pg.wait_for_function("() => (document.querySelector('#add-pri') || {style: {getPropertyValue: () => ''}}).style.getPropertyValue('--nivel') !== ''")
         pg.wait_for_timeout(700)
         pg.click(".folha #add-pri")
         pg.wait_for_function("() => !document.querySelector('.folha [data-a=add-falar-x]')")

@@ -822,6 +822,8 @@ class TestTela(unittest.TestCase):
         self.assertEqual(pg.locator(".folha.conversa").count(), 0, "não abre a Conversa")
         self.assertTrue(pg.is_disabled("#add-q"), "o campo espera a fala")
         self.padrao(pg, "Adicionar ouvindo")
+        # o som já chegando (o nível no botão) e só então os 0,7 s: o app pede 0,4 s gravados, e no Windows carregado o som demorava
+        pg.wait_for_function("() => (document.querySelector('#add-pri') || {style: {getPropertyValue: () => ''}}).style.getPropertyValue('--nivel') !== ''")
         pg.wait_for_timeout(700)
         pg.click("#add-pri")
         pg.wait_for_function("() => document.querySelector('#add-q').value === 'Farol Distante'")

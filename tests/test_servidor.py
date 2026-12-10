@@ -51,7 +51,8 @@ class TestServidor(unittest.TestCase):
         self.assertEqual(st, 400)
         r = self.chave()
         self.assertEqual(r["tmdb"], {"chave": True, "fim": "••••aaaa", "erro": ""})
-        self.assertEqual(oct(os.stat(S.SEGREDOS_ARQ).st_mode & 0o777), "0o600")
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(oct(os.stat(S.SEGREDOS_ARQ).st_mode & 0o777), "0o600")
         _, e = self.get("/api/estado")
         self.assertNotIn(apoio.CHAVE, json.dumps(e), "a chave nunca volta para a tela")
         self.assertEqual(self.post("/api/tmdb", {"chave": ""})[1]["tmdb"]["chave"], False)
@@ -280,7 +281,8 @@ class TestCorrerIA(unittest.TestCase):
         arq = os.path.join(S.SHARE_DIR, "correria.json")
         c = json.load(open(arq, encoding="utf-8"))
         self.assertEqual((c["app"], c["nome"], c["url"], c["ferramentas"], c["chave"]), ("odisseia", "OdisseIA", "http://odisseia-teste:8099", "/api/integracao/ferramentas", S.CORRERIA.chave()))
-        self.assertEqual(oct(os.stat(arq).st_mode & 0o777), "0o600")
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(oct(os.stat(arq).st_mode & 0o777), "0o600")
         self.assertEqual(self.ferr("GET", chave="errada")[0], 401)
         st, r = self.ferr("GET")
         self.assertEqual([f["nome"] for f in r["ferramentas"]], ["resumo", "agora", "buscar", "ver", "lista_pronta", "adicionar", "adicionar_colecao", "sugerir", "marcar", "marcar_varios", "proximo_episodio", "categoria", "apagar_varios", "apagar", "opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup"])

@@ -41,7 +41,8 @@ class TestAdicionarCorrerIA(unittest.TestCase):
         self.assertEqual(self.correria()["tela"], "/api/hassio_ingress/AbC123_-xyz", "sem a barra do fim")
         with open(S.TELA_ARQ, encoding="utf-8") as f:
             self.assertEqual(f.read(), "/api/hassio_ingress/AbC123_-xyz", "guardado para as reinicializações")
-        self.assertEqual(oct(os.stat(S.TELA_ARQ).st_mode & 0o777), "0o600")
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(oct(os.stat(S.TELA_ARQ).st_mode & 0o777), "0o600")
         # o mesmo endereço a cada pedido não grava o correria.json de novo
         with mock.patch.object(S, "publicar_correria") as pub:
             self.tela("/api/hassio_ingress/AbC123_-xyz")
