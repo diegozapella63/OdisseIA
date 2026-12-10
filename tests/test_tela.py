@@ -132,6 +132,8 @@ class TestTela(unittest.TestCase):
             self.padrao(pg, aba)
         pg.click("[data-a=aba][data-v=aparencia]")
         pg.click(".tsw[data-v=azul]")
+        # a resposta do servidor desliga a Cor do dia (no dia em que a cor do dia é o azul, a cor já estava certa antes)
+        pg.wait_for_selector("[data-a=aj][data-k=cor_dia][aria-checked=false]")
         pg.wait_for_function("() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase() === '#62B5FF'")
         self.assertEqual(S.ler()["ajustes"]["cor"], "azul")
         pg.go_back()
