@@ -6,6 +6,7 @@ import io
 import json
 import unittest
 import zipfile
+from unittest import mock
 
 from tests import apoio, test_tela as T
 from tests.apoio import S
@@ -761,6 +762,41 @@ class Mais(unittest.TestCase):
         S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.beto")
         pg.clock.fast_forward("00:21")
         pg.wait_for_function("() => document.querySelector('#app').innerText.includes('Farol Distante')")
+
+    def test_a_propria_gravacao_nao_esconde_a_dos_outros(self):
+        """A revisão: o Beto põe um filme pelo CorrerIA e a Ana, com a tela aberta, muda outro título. A revisão que volta
+        da gravação dela já conta a do Beto: antes, a tela ficava com ela e a conferida a cada 20 s nunca lia de novo."""
+        S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "quero"}, "person.ana")
+        pg = self.abrir(antes=lambda p: p.clock.install())
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.beto")
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit")
+        pg.wait_for_selector(".folha .topo-tit")
+        pg.click(".folha [data-a=sit][data-v=visto]")
+        pg.wait_for_selector(".folha [data-a=sit][data-v=visto].on")
+        self.assertNotIn("Farol Distante", pg.inner_text("#app"))
+        pg.clock.fast_forward("00:21")
+        pg.wait_for_function("() => document.querySelector('#app').innerText.includes('Farol Distante')")
+
+    def test_o_dia_vira_com_a_tela_aberta(self):
+        """A revisão: a tela aberta de um dia para o outro lia o «hoje» só ao abrir; o episódio de hoje aparecia como «amanhã»
+        até alguém gravar. O /api/rev leva o hoje do servidor, e a tela lê de novo quando ele muda. No dia em que o
+        próximo episódio sai, o «Vi o T2 E3» já aparece (antes, só depois de o laço ler o TMDB de novo)."""
+        S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "person.ana")
+        d = S.ler()
+        t = d["titulos"][0]
+        t.update(temp=2, ep=2, proximo=dict(t["proximo"], data="2026-11-25"))  # o próximo sai amanhã (hoje é 24/11/2026)
+        S.salvar(d)
+        pg = self.abrir(antes=lambda p: p.clock.install())
+        self.assertIn("T2 E3 · amanhã", pg.inner_text("#episodios"))
+        self.assertEqual(pg.locator("#vendo [data-a=proximo]").count(), 0, "ainda não saiu")
+        with mock.patch.object(S, "agora_iso", return_value="2026-11-25T00:00:05"):
+            pg.clock.fast_forward("00:21")
+            pg.wait_for_function("() => document.querySelector('#episodios').innerText.includes('T2 E3 · hoje')")
+            pg.click("#vendo [data-a=proximo]")
+            self.viu(pg, "Mar de Estrelas: T2 E3 visto.")
+        self.assertEqual((S.ler()["titulos"][0]["temp"], S.ler()["titulos"][0]["ep"]), (2, 3))
+        self.assertEqual(pg.locator("#vendo [data-a=proximo]").count(), 0, "o T2 E4 ainda não tem data")
 
     @staticmethod
     def recusa(r, so=None):

@@ -405,6 +405,9 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
             if "categoria" in a:
                 campos["categoria"] = R.achar_categoria(d, t["tipo"], a["categoria"])
             if "temporada" in a or "episodio" in a:
+                # a revisão: outra temporada sem o episódio ficava com o episódio da temporada de antes (T3 E7 de quem viu T2 E7)
+                if t["tipo"] == "serie" and "episodio" not in a and a["temporada"] and a["temporada"] != t.get("temp"):
+                    raise ErroFerramenta(f"Diga também o episódio da temporada {a['temporada']} (o último visto).")
                 campos["temp"], campos["ep"] = a.get("temporada", t.get("temp", 0)), a.get("episodio", t.get("ep", 0))
             if "quem" in a:
                 campos["quem"] = ids_de(a["quem"], pessoas)

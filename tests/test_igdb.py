@@ -1,5 +1,6 @@
 """O igdb.py contra o IGDB de mentira (jogos inventados): o acesso pela Twitch, a busca, as listas, as coleções, os
 detalhes, as capas e os erros, sempre em português."""
+import re
 import time
 import unittest
 from unittest import mock
@@ -98,6 +99,24 @@ class TestIGDB(unittest.TestCase):
         for nome in ("colecoes", "nada"):
             with self.assertRaisesRegex(G.ErroIGDB, "Lista desconhecida"):
                 c.lista(nome)
+
+    def test_lista_pela_popularidade_nao_perde_jogos(self):
+        """A revisão: a página pede 30 à popularidade (alguns saem: DLC, edições) e a seguinte começa no 31º; cortar a
+        página em 20 perdia até 10 jogos no Mostrar mais."""
+        n = G.POR_PAGINA + 10
+
+        def pedir(rota, consulta):
+            if rota == "popularity_primitives":
+                ini = int(re.search(r"offset (\d+)", consulta)[1])
+                return [{"game_id": 1000 + i} for i in range(ini, ini + n)]
+            ids = [int(x) for x in re.search(r"where id = \(([\d,]+)\)", consulta)[1].split(",")]
+            return [{"id": i, "name": f"Jogo Inventado {i}", "game_type": 0} for i in ids]
+        c = cliente()
+        with mock.patch.object(c, "_pedir", side_effect=pedir):
+            p1, mais = c.lista("alta", 1)
+            p2, _ = c.lista("alta", 2)
+        self.assertTrue(mais)
+        self.assertEqual([j["igdb"] for j in p1 + p2], list(range(1000, 1000 + 2 * n)), "nenhum jogo fica entre uma página e a outra")
 
     def test_colecao_detalhes_e_capas(self):
         c = cliente()

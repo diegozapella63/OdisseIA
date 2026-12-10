@@ -13,10 +13,12 @@ import json
 import os
 import re
 import secrets
+import shutil
 import socket
 import sys
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.request
 import zipfile
@@ -88,6 +90,7 @@ TELA_ARQ = os.path.join(DATA_DIR, "tela.txt")
 MAX_CORPO = 1024 * 1024
 MAX_IMPORTAR = 120 * 1024 * 1024
 TRAVA = threading.RLock()
+ERRO_INTERNO = "O OdisseIA falhou ao fazer isso. Tente de novo; se repetir, veja o Registro do app."
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
         ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".txt": "text/plain; charset=utf-8"}
 
@@ -137,18 +140,48 @@ def _firmar_pasta(pasta):
 
 # ---------------------------------------------------------------- os dados
 
+class ErroDados(ValueError):
+    """O odisseia.json existe e não abriu: nada é gravado por cima dele."""
+
+
+class _NaoAbriu(dict):
+    """A revisão: o que o ler() devolve quando o odisseia.json existe e não abre (um erro do cartão, o arquivo cortado): a
+    casa vazia, que o salvar não grava por cima dele. Antes, a gravação seguinte punha a lista vazia no lugar de tudo. Os
+    dados que vêm de outro lugar (o Importar, o Restaurar) e o Começar do zero gravam: a cópia do ruim ficou ao lado."""
+
+
+_COPIA_RUIM = {"de": None}  # o arquivo ruim que já tem a cópia ao lado: (mtime, tamanho)
+
+
+def _guardar_ruim(e):
+    """Uma cópia do odisseia.json que não abriu, ao lado (odisseia.json.ruim-<quando>), uma vez para cada arquivo ruim."""
+    try:
+        st = os.stat(DADOS_ARQ)
+        if _COPIA_RUIM["de"] != (st.st_mtime, st.st_size):
+            destino = f"{DADOS_ARQ}.ruim-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+            shutil.copy2(DADOS_ARQ, destino)
+            _COPIA_RUIM["de"] = (st.st_mtime, st.st_size)
+            log("Erro lendo os dados:", e, "· a cópia ficou em", destino, "· nada é gravado por cima até ele abrir")
+    except OSError as e2:
+        log("Erro lendo os dados:", e, "· sem a cópia:", e2)
+
+
 def ler():
     try:
         with open(DADOS_ARQ, encoding="utf-8") as f:
-            return R.limpar_dados(json.load(f))
+            bruto = json.load(f)
+        if not isinstance(bruto, dict):
+            raise ValueError("o arquivo não tem os dados do OdisseIA")
+        return R.limpar_dados(bruto)
     except FileNotFoundError:
         # 0.22.0 (o PADROES.md: "De início, o básico"): numa casa nova, o Marcar quem vê começa desligado (como o De quem é
         # do ResolvIA); uma casa que já usava, sem a chave gravada, fica como estava (ligado)
         d = R.limpar_dados({})
         d["ajustes"]["quem"] = False
         return d
-    except (OSError, ValueError):
-        return R.limpar_dados({})
+    except (OSError, ValueError) as e:
+        _guardar_ruim(e)
+        return _NaoAbriu(R.limpar_dados({}))
 
 
 # 0.20.0 (PADROES.md: "uma cópia… a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3
@@ -162,6 +195,9 @@ MOTIVOS = {"automatica": "automática", "do dia": "automática", "antes de comec
 
 def salvar(d, motivo=""):
     """Grava com a revisão nova. A cada 10 minutos de uso, a versão de antes vai para as Versões anteriores."""
+    if isinstance(d, _NaoAbriu) and os.path.exists(DADOS_ARQ):
+        raise ErroDados("Não consegui abrir os dados guardados, e nada foi gravado. Restaure uma versão anterior ou um backup "
+                        "em Mais › Configurações › Dados.")
     d["rev"] = d.get("rev", 0) + 1
     if os.path.exists(DADOS_ARQ) and time.time() - _versao_auto["em"] >= VERSAO_A_CADA:
         _versao_auto["em"] = time.time()
@@ -355,6 +391,7 @@ def apagar_capa(nome):
 
 
 IMGS = {}  # as capas da busca (o Adicionar), na memória: {tamanho+caminho: bytes}, até 300
+IMGS_TRAVA = threading.Lock()  # a revisão: a tela pede as capas ao mesmo tempo; sem ela, tirar a mais velha dava KeyError
 
 
 def baixar_capa(tipo, capa):
@@ -368,28 +405,32 @@ def baixar_capa(tipo, capa):
 
 def capa_da_busca(tamanho, caminho):
     k = tamanho + caminho
-    if k not in IMGS:
+    with IMGS_TRAVA:
+        dado = IMGS.get(k)
+    if dado is None:
         if tamanho.startswith("ol_"):
             dado = cliente_livros().imagem(caminho, tamanho)
         else:
             dado = cliente_igdb().imagem(caminho, tamanho) if tamanho.startswith("t_") else cliente().imagem(caminho, tamanho)
         if not dado:
             return None
-        if len(IMGS) >= 300:
-            IMGS.pop(next(iter(IMGS)))
-        IMGS[k] = dado
-    return IMGS[k]
+        with IMGS_TRAVA:
+            while len(IMGS) >= 300:
+                IMGS.pop(next(iter(IMGS)))
+            IMGS[k] = dado
+    return dado
 
 
 # ---------------------------------------------------------------- os títulos
 
 def adicionar(corpo, quem_usa=""):
     tipo = corpo.get("tipo")
+    tipo = tipo if isinstance(tipo, str) else ""  # a revisão: uma lista aqui dava TypeError, e a conexão caía sem resposta
     n = corpo.get(R.fonte(tipo))
     if tipo not in R.TIPOS or not isinstance(n, int) or isinstance(n, bool):
         raise ValueError("Escolha um filme, uma série, um jogo ou um livro da busca.")
     situacao = corpo.get("situacao") or "quero"
-    if situacao not in R.SITUACOES:
+    if not isinstance(situacao, str) or situacao not in R.SITUACOES:
         raise ValueError("A situação vale quero ou visto.")
     R.conferir_tipo(ler(), tipo)
     with TRAVA:
@@ -737,7 +778,17 @@ def restaurar_titulos(corpo):
     with TRAVA:
         d = ler()
         tem = {t["id"] for t in d["titulos"]}
-        voltam = [t for t in (R.limpar_titulo(x) for x in lista) if t and t["id"] not in tem]
+        # a revisão: o título que já voltou por outro caminho (adicionado de novo, com outro id, pelo mesmo número do
+        # TMDB, do IGDB ou da Open Library) não entra duas vezes
+        de_fonte = {(t["tipo"], t.get(R.fonte(t["tipo"]))) for t in d["titulos"] if t.get(R.fonte(t["tipo"]))}
+        voltam = []
+        for t in (R.limpar_titulo(x) for x in lista):
+            k = (t["tipo"], t.get(R.fonte(t["tipo"]))) if t else None
+            if t and t["id"] not in tem and k not in de_fonte:
+                voltam.append(t)
+                tem.add(t["id"])
+                if k[1]:
+                    de_fonte.add(k)
         if len(d["titulos"]) + len(voltam) > R.MAX_TITULOS:
             raise ValueError("A lista está cheia.")
         for t in voltam:
@@ -806,6 +857,8 @@ def uma_volta(agora=None):
             log("Atualizar", tid, e)
             if any(p in str(e) for p in ("chave", "internet", "Client", "acesso", "esperar")):
                 parou.add(f)
+        except Exception as e:  # noqa: BLE001 (a revisão: um título com um erro inesperado não para os outros da volta)
+            log("Atualizar", tid, f"{type(e).__name__}: {e}")
         time.sleep(0.5)
 
 
@@ -960,18 +1013,25 @@ def fazer_backup():
 
 def ler_pacote(dado):
     """O que vem num arquivo do Exportar (um .zip com o odisseia.json e as capas) ou só o odisseia.json: (dados, capas)."""
-    capas = {}
+    capas, soma = {}, 0
     if dado[:2] == b"PK":
         try:
             with zipfile.ZipFile(io.BytesIO(dado)) as z:
                 nomes = set(z.namelist())
                 if "odisseia.json" not in nomes:
                     raise ValueError("Esse arquivo não é um backup do OdisseIA.")
+                # a revisão: um .zip pequeno que abre em gigas enchia a memória. Aberto, o odisseia.json e as capas somadas
+                # ficam cada um no tamanho de um arquivo que dá para importar (a capa que passa fica de fora: o laço baixa
+                # de novo); o zipfile nunca lê além do tamanho dito, e o que diz menos falha no CRC
+                if z.getinfo("odisseia.json").file_size > MAX_IMPORTAR:
+                    raise ValueError("Arquivo grande demais.")
                 bruto = json.loads(z.read("odisseia.json").decode("utf-8"))
-                for n in nomes:
+                for n in sorted(nomes):
                     m = re.match(r"^capas/(t[0-9a-f]{8}\.(?:jpg|png))$", n)
-                    if m and z.getinfo(n).file_size <= T.MAX_IMG:
+                    tam = z.getinfo(n).file_size
+                    if m and tam <= T.MAX_IMG and soma + tam <= MAX_IMPORTAR:
                         capas[m.group(1)] = z.read(n)
+                        soma += tam
         except (zipfile.BadZipFile, KeyError, UnicodeDecodeError) as e:
             raise ValueError("Não consegui abrir esse arquivo.") from e
     else:
@@ -1004,6 +1064,7 @@ def trocar_tudo(novos, capas, motivo):
         except OSError:
             pass
         salvar(novos)
+        APAGADOS.update(em=0.0, titulos=[])  # a revisão: os apagados pela conversa eram dos dados de antes
     publicar_correria()
     return novos
 
@@ -1030,7 +1091,7 @@ def zerar():
     títulos de volta, e o laço baixa as capas de novo)."""
     with TRAVA:
         guardar_versao("antes de comecar do zero")
-        d = ler()
+        d = dict(ler())  # o dict: um odisseia.json que não abre também sai (a cópia dele ficou ao lado), ou nada gravaria mais
         for t in d["titulos"]:
             apagar_capa(t.get("capa"))
         d["titulos"] = []
@@ -1317,6 +1378,7 @@ IA_TMP_REL = "odisseia/ia-temp"  # relativo a /media (a fonte de mídia "local" 
 IA_MOCK = os.environ.get("ODISSEIA_IA_MOCK") == "1" or (DEV and not TOKEN)
 CONVERSA_ARQ = os.path.join(DATA_DIR, "conversa.json")
 CONVERSA_TRAVA = threading.Lock()
+CONVERSA_VEZ = {"n": 0}  # cada Nova conversa soma 1: a resposta que a IA dá depois dela fica de fora da conversa nova
 MAX_MENSAGENS = 60
 FOTO_TIPOS = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 MAX_FOTO = 8 * 1024 * 1024
@@ -1526,20 +1588,26 @@ def conversar(corpo, usuario):
     if not texto and not fotos:
         raise ValueError("Escreva o que quer perguntar.")
     pid, nome = quem_conversa(usuario)
+    eu_msg = {"papel": "eu", "texto": texto, "em": agora_iso(), **({"foto": True} if fotos else {}),
+              **({"fotos": len(fotos)} if len(fotos) > 1 else {}), **({"mini": minis[0]} if minis else {}),
+              **({"minis": minis} if len(minis) > 1 else {})}
+    with CONVERSA_TRAVA:
+        historico = ler_conversa()["mensagens"] + [eu_msg]
+        vez = CONVERSA_VEZ["n"]
+    # a revisão: a IA responde fora da trava (leva minutos); antes, a Nova conversa, o Sim e o Não e o Apagar tudo esperavam
+    try:
+        r = agente(pid).responder(historico[-20:], {"id": pid, "nome": nome}, datetime.now(), fotos or None)
+        ia_msg, pend = {"papel": "ia", "texto": r["resposta"], "em": agora_iso(), **({"sim": True} if r["pendente"] else {})}, r["pendente"] or None
+    except IA.ErroIA as e:
+        ia_msg, pend = {"papel": "ia", "texto": f"Não consegui responder agora: {e}", "em": agora_iso(), "erro": True}, None
     with CONVERSA_TRAVA:
         c = ler_conversa()
-        c["mensagens"].append({"papel": "eu", "texto": texto, "em": agora_iso(), **({"foto": True} if fotos else {}),
-                               **({"fotos": len(fotos)} if len(fotos) > 1 else {}), **({"mini": minis[0]} if minis else {}),
-                               **({"minis": minis} if len(minis) > 1 else {})})
+        if CONVERSA_VEZ["n"] != vez:  # a Nova conversa (ou o Apagar tudo) no meio: a resposta não volta para a conversa nova
+            return c
         for m in c["mensagens"]:
             m.pop("sim", None)  # o Sim de antes não vale mais: outra mensagem descarta a mudança que esperava
-        c["pendente"] = None
-        try:
-            r = agente(pid).responder(c["mensagens"][-20:], {"id": pid, "nome": nome}, datetime.now(), fotos or None)
-            c["mensagens"].append({"papel": "ia", "texto": r["resposta"], "em": agora_iso(), **({"sim": True} if r["pendente"] else {})})
-            c["pendente"] = r["pendente"] or None
-        except IA.ErroIA as e:
-            c["mensagens"].append({"papel": "ia", "texto": f"Não consegui responder agora: {e}", "em": agora_iso(), "erro": True})
+        c["mensagens"] += [eu_msg, ia_msg]
+        c["pendente"] = pend
         return gravar_conversa(c)
 
 
@@ -1580,6 +1648,7 @@ def confirmar(sim, usuario):
 
 def nova_conversa():
     with CONVERSA_TRAVA:
+        CONVERSA_VEZ["n"] += 1
         return gravar_conversa({"mensagens": [], "pendente": None})
 
 
@@ -1786,7 +1855,8 @@ class Handler(BaseHTTPRequestHandler):
             if c == "/api/estado":
                 return self.enviar(200, estado(self.usuario()))
             if c == "/api/rev":
-                return self.enviar(200, {"rev": ler()["rev"]})
+                # a revisão: o hoje também, para a tela aberta de um dia para o outro ver que o dia virou
+                return self.enviar(200, {"rev": ler()["rev"], "hoje": agora_iso()[:10]})
             if c == "/api/busca":
                 return self.enviar(200, {"resultados": buscar((q.get("q") or [""])[0], (q.get("tipo") or [""])[0])})
             if c == "/api/lista":
@@ -1835,6 +1905,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(getattr(e, "status", 502), {"erro": str(e)})
         except (ValueError, R.ErroRegra) as e:
             return self.enviar(400, {"erro": str(e)})
+        except Exception as e:  # noqa: BLE001
+            return self.erro_interno(c, e)
+
+    def erro_interno(self, c, e):
+        """A revisão: um erro inesperado (um TypeError, o cartão cheio) responde 500 com o aviso; antes, a conexão caía sem
+        resposta. O detalhe fica no Registro do app. Quem pediu e já fechou a conexão não tem a quem responder."""
+        if isinstance(e, ConnectionError):
+            self.close_connection = True
+            return None
+        log("Erro em", c, "".join(traceback.format_exception(e)).strip())
+        return self.enviar(500, {"erro": ERRO_INTERNO})
 
     def arquivo(self, c):
         nome = "index.html" if c in ("/", "/index.html") or "." not in c.rsplit("/", 1)[-1] else c.lstrip("/")
@@ -1924,6 +2005,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.enviar(getattr(e, "status", 502), {"erro": str(e)})
         except (ValueError, R.ErroRegra) as e:
             return self.enviar(400, {"erro": str(e)})
+        except Exception as e:  # noqa: BLE001
+            return self.erro_interno(c, e)
 
 
 class _Servidor(ThreadingHTTPServer):

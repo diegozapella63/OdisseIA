@@ -148,6 +148,23 @@ class TestRegras(unittest.TestCase):
         self.assertIsNone(R.seguinte(dict(fora, temp=9)))
         self.assertTrue(R.ja_saiu(dict(c, ultimo=None), 9, 9))
 
+    def test_o_proximo_de_hoje_ja_saiu(self):
+        """A revisão: no dia em que o próximo episódio sai, ele já vale. O laço só lê o TMDB de novo em até 20 horas, e o
+        Próximo episódio recusava o de hoje («o próximo sai em» hoje)."""
+        t, _ = R.criar(self.dados(), serie(), "quero", [], AGORA)
+        R.mudar(t, {"temp": 2, "ep": 2}, None, AGORA)  # o último que saiu é o T2 E2; o próximo, o T2 E3 em 27/11/2026
+        with self.assertRaisesRegex(R.ErroRegra, "o próximo sai em 27/11/2026"):
+            R.proximo_ep(t, AGORA)
+        self.assertFalse(R.ja_saiu(t, 2, 3))
+        self.assertTrue(R.ja_saiu(t, 2, 3, "2026-11-27"))
+        R.proximo_ep(t, "2026-11-27T21:00:00")
+        self.assertEqual((t["temp"], t["ep"]), (2, 3))
+        with self.assertRaisesRegex(R.ErroRegra, "todos os episódios que saíram"):
+            R.proximo_ep(t, "2026-11-28T08:00:00")  # o T2 E4 ainda não tem data
+        self.assertFalse(R.ja_saiu(dict(t, proximo=dict(t["proximo"], data="")), 2, 3, "2026-11-27"), "sem a data, não saiu")
+        with self.assertRaisesRegex(R.ErroRegra, "A situação vale quero ou visto"):
+            R.mudar(t, {"situacao": ["visto"]}, None, AGORA)
+
     def test_categorias_unicas(self):
         """0.17.0: uma lista só para todos os tipos: ao ligar, as de mesmo nome viram uma e os títulos vão junto; o que muda
         vale em todos; ao desligar, cada tipo fica com a sua cópia."""

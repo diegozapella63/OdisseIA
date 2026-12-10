@@ -10,6 +10,8 @@ jobs:
   testes:
     name: Servidor e tela
     runs-on: ubuntu-latest
+    # um teste que trava (o test_main subia o servidor de verdade) para em 30 minutos, não nas 6 horas do GitHub
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

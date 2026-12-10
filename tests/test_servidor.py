@@ -3,6 +3,9 @@ import base64
 import io
 import json
 import os
+import struct
+import sys
+import threading
 import time
 import unittest
 import zipfile
@@ -324,7 +327,9 @@ class TestCorrerIA(unittest.TestCase):
                            ({"titulo": "mar", "temporada": "2"}, "inteiro"), ({"titulo": "mar", "temporada": -1}, "temporada é 0 ou mais"),
                            ({"titulo": "mar", "categoria": "Terror"}, "não é uma categoria"), ({"titulo": "mar", "nota": 4}, "Argumento desconhecido: nota"),
                            ({"titulo": "mar", "situacao": "x"}, "situacao vale"), ({"titulo": "mar", "quem": "ana"}, "lista de nomes"),
-                           ({"titulo": "mar", "quem": ["Zeca"]}, "não é uma pessoa"), ({"titulo": "mar"}, "Diga o que mudar"), ({"titulo": "nada"}, "Nenhum título")):
+                           ({"titulo": "mar", "quem": ["Zeca"]}, "não é uma pessoa"), ({"titulo": "mar"}, "Diga o que mudar"), ({"titulo": "nada"}, "Nenhum título"),
+                           # a revisão: outra temporada sem o episódio ficava com o episódio da de antes
+                           ({"titulo": "mar", "temporada": 1}, "Diga também o episódio da temporada 1")):
             st, r = self.usar("marcar", args)
             self.assertEqual(st, 400, args)
             self.assertIn(erro, r["erro"], args)
@@ -421,7 +426,9 @@ class TestBordas(unittest.TestCase):
 
     def test_main(self):
         srv = mock.MagicMock()
-        with mock.patch.object(S, "ThreadingHTTPServer", return_value=srv) as cls, mock.patch.object(S.threading, "Thread") as th:
+        # o _Servidor (0.44.11), não o ThreadingHTTPServer: com o de antes, o main subia o servidor de verdade na 8099 e
+        # o serve_forever parava a bateria ali
+        with mock.patch.object(S, "_Servidor", return_value=srv) as cls, mock.patch.object(S.threading, "Thread") as th:
             S.main()
         cls.assert_called_once()
         self.assertEqual(th.return_value.start.call_count, 2, "o laço dos títulos e o dos sensores")
@@ -1139,3 +1146,206 @@ class TestSugerir(unittest.TestCase):
         self.assertEqual(len(F.texto_sugestoes(d, {"tipo": "filme", "quem": ["ana"]}, ps, "2026-11-27T20:00:00").splitlines()), 3, "os de todos, sem o que é só do Beto")
         self.assertEqual(F.texto_sugestoes(d, {"tipo": "jogo", "servico": "x"}, ps, "2026-11-27"), "Nada na lista para sugerir com esses filtros.")
         self.assertEqual(F.chamar("sugerir", {"quantos": 1}, d, ps, None, None, "2026-11-27T20:00:00")[1], False)
+
+
+class TestRevisaoCompleta(unittest.TestCase):
+    """A revisão completa de 10/12: o arquivo que não abre, a conexão que caía sem resposta, o desfazer que duplicava, o .zip
+    que abre grande demais, as capas da busca ao mesmo tempo, a Conversa fora da trava e o dia que virou."""
+    setUp, get, post, chave, add = TestServidor.setUp, TestServidor.get, TestServidor.post, TestServidor.chave, TestServidor.add
+
+    def ruins(self):
+        return sorted(f for f in os.listdir(S.DATA_DIR) if f.startswith("odisseia.json.ruim-"))
+
+    def quebrar(self, conteudo):
+        with open(S.DADOS_ARQ, "w", encoding="utf-8") as f:
+            f.write(conteudo)
+
+    def test_arquivo_que_nao_abre_nao_e_apagado(self):
+        """O odisseia.json que existe e não abre (o arquivo cortado, um erro do cartão) dava a casa vazia, e a gravação
+        seguinte punha a lista vazia por cima de tudo. Agora a cópia fica ao lado e nada grava por cima; o Restaurar, o
+        Importar e o Começar do zero continuam valendo."""
+        self.chave()
+        self.add("filme", 101)
+        backup = self.post("/api/dados/backup")[1]["nome"]
+        z = self.get("/api/dados/exportar")[1]
+        for conteudo in ('{"titulos": [{"id": "t0000000a", "tipo": "filme", "nome": "Corta', "[1, 2]"):
+            with self.subTest(conteudo=conteudo):
+                self.quebrar(conteudo)
+                self.assertEqual(self.get("/api/estado")[1]["titulos"], [])
+                st, r = self.post("/api/ajustes", {"quem": False})
+                self.assertEqual(st, 400)
+                self.assertIn("nada foi gravado", r["erro"])
+                self.assertEqual(self.post("/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "Ação"})[0], 400)
+                with open(S.DADOS_ARQ, encoding="utf-8") as f:
+                    self.assertEqual(f.read(), conteudo, "o arquivo fica como estava")
+                self.assertEqual(len(self.ruins()), 1, "uma cópia só do mesmo arquivo ruim")
+                with open(os.path.join(S.DATA_DIR, self.ruins()[0]), encoding="utf-8") as f:
+                    self.assertEqual(f.read(), conteudo, "a cópia ao lado")
+                os.remove(os.path.join(S.DATA_DIR, self.ruins()[0]))
+        st, r = self.post("/api/dados/restaurar", {"origem": "backup", "nome": backup})
+        self.assertEqual(st, 200, r)
+        self.assertEqual([t["nome"] for t in S.ler()["titulos"]], ["A Grande Viagem"], "o Restaurar grava por cima")
+        self.assertEqual(self.post("/api/ajustes", {"quem": False})[0], 200, "abriu de novo: grava como sempre")
+        self.quebrar("{")
+        self.assertEqual(self.post("/api/dados/importar", {"arquivo": base64.b64encode(z).decode()})[0], 200, "o Importar também")
+        self.assertEqual(len(S.ler()["titulos"]), 1)
+        self.quebrar("{")
+        self.assertEqual(self.post("/api/dados/zerar", {"confirmar": True})[0], 200, "e o Começar do zero")
+        self.assertEqual(S.ler()["titulos"], [])
+        self.assertEqual(self.post("/api/ajustes", {"quem": True})[0], 200)
+        self.quebrar("{")
+        with mock.patch.object(S.shutil, "copy2", side_effect=OSError("cheio")):
+            self.assertEqual(S.ler()["titulos"], [], "sem a cópia, a casa vazia na tela")
+        os.remove(S.DADOS_ARQ)
+        self.assertEqual(len(S.salvar(S.ler())["titulos"]), 0, "sem o arquivo, grava (a casa nova)")
+
+    def test_erro_inesperado_responde(self):
+        """Um erro fora dos esperados (um TypeError de um pedido torto) derrubava a conexão sem resposta; agora é 400 onde o
+        pedido é que está errado e 500, com o aviso, no resto. No laço, um título com erro não para os outros."""
+        self.chave()
+        t = self.add("filme", 101)
+        st, r = self.post("/api/titulo", {"acao": "adicionar", "tipo": [], "tmdb": 101})
+        self.assertEqual((st, r["erro"]), (400, "Escolha um filme, uma série, um jogo ou um livro da busca."))
+        self.assertEqual(self.post("/api/titulo", {"acao": "adicionar", "tipo": "filme", "tmdb": 101, "situacao": ["visto"]})[0], 400)
+        st, r = self.post("/api/titulo", {"acao": "mudar", "id": t["id"], "campos": {"situacao": []}})
+        self.assertEqual((st, r["erro"]), (400, "A situação vale quero ou visto."))
+        with mock.patch.object(S, "estado", side_effect=TypeError("x")):
+            self.assertEqual(self.get("/api/estado"), (500, {"erro": S.ERRO_INTERNO}))
+        with mock.patch.object(S, "mudar_ajustes", side_effect=KeyError("x")):
+            self.assertEqual(self.post("/api/ajustes", {"quem": False}), (500, {"erro": S.ERRO_INTERNO}))
+        h = mock.MagicMock()
+        self.assertIsNone(S.Handler.erro_interno(h, "/api/estado", BrokenPipeError()))
+        self.assertTrue(h.close_connection)
+        h.enviar.assert_not_called()
+        # o laço: o primeiro título dá um erro inesperado, e o segundo é atualizado do mesmo jeito
+        d = S.ler()
+        d["titulos"].append(S.R.limpar_titulo(dict(d["titulos"][0], id="t0000000b", tmdb=103)))
+        for x in d["titulos"]:
+            x["tmdb_em"] = "2000-01-01T00:00:00"
+        S.salvar(d)
+        vistos = []
+
+        def atualizar(tid):
+            vistos.append(tid)
+            if len(vistos) == 1:
+                raise TypeError("quebrou")
+        with mock.patch.object(S, "atualizar", side_effect=atualizar), mock.patch.object(S.time, "sleep"):
+            S.uma_volta()
+        self.assertEqual(vistos, [t["id"], "t0000000b"])
+
+    def test_desfazer_nao_duplica(self):
+        """O Desfazer (e o desfazer_apagar da conversa) conferia só o id: o título apagado e adicionado de novo (outro id,
+        o mesmo número do TMDB) voltava duas vezes. E o Importar e o Restaurar esquecem os apagados pela conversa."""
+        self.chave()
+        t = self.add("filme", 101)
+        r = self.post("/api/titulo", {"acao": "apagar_varios", "ids": [t["id"]]})[1]
+        de_novo = self.add("filme", 101)
+        self.assertNotEqual(de_novo["id"], t["id"])
+        st, v = self.post("/api/titulo", {"acao": "restaurar", "titulos": r["apagados"] * 2})
+        self.assertEqual((st, v["titulos"]), (200, []))
+        self.assertEqual([x["id"] for x in S.ler()["titulos"]], [de_novo["id"]])
+        sem_fonte = S.R.limpar_titulo({"id": "t0000000c", "tipo": "filme", "nome": "Feito à Mão"})
+        outro = dict(sem_fonte, id="t0000000d")
+        self.assertEqual(len(self.post("/api/titulo", {"acao": "restaurar", "titulos": [sem_fonte, outro, sem_fonte]})[1]["titulos"]), 2,
+                         "sem o número da fonte, só o id conta")
+        S.APAGADOS.update(em=time.time(), titulos=[dict(t)])
+        z = self.get("/api/dados/exportar")[1]
+        self.assertEqual(self.post("/api/dados/importar", {"arquivo": base64.b64encode(z).decode()})[0], 200)
+        self.assertEqual(S.APAGADOS["titulos"], [])
+
+    def zip_(self, arquivos):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as arq:
+            for nome, dado in arquivos.items():
+                arq.writestr(nome, dado)
+        return buf.getvalue()
+
+    def test_zip_que_abre_grande_demais(self):
+        """O Importar lia o odisseia.json do .zip inteiro na memória: um .zip pequeno que abre em gigas derrubava o app.
+        Agora o odisseia.json e as capas somadas ficam no tamanho de um arquivo que dá para importar."""
+        dados = json.dumps({"titulos": [], "notas": "x" * 5000})
+        with mock.patch.object(S, "MAX_IMPORTAR", 4000):
+            with self.assertRaisesRegex(ValueError, "Arquivo grande demais"):
+                S.ler_pacote(self.zip_({"odisseia.json": dados}))
+            capas = {f"capas/t0000000{i}.jpg": b"\xff\xd8" + bytes(1500) for i in range(1, 4)}
+            _, lidas = S.ler_pacote(self.zip_(dict(capas, **{"odisseia.json": '{"titulos": []}'})))
+        self.assertEqual(sorted(lidas), ["t00000001.jpg", "t00000002.jpg"], "a capa que passa da soma fica de fora")
+        # o .zip que diz um tamanho e abre maior: o zipfile para no tamanho dito e o CRC não bate
+        z = bytearray(self.zip_({"odisseia.json": dados}))
+        struct.pack_into("<I", z, z.find(b"PK\x03\x04") + 22, 10)
+        struct.pack_into("<I", z, z.find(b"PK\x01\x02") + 24, 10)
+        with self.assertRaisesRegex(ValueError, "Não consegui abrir esse arquivo"):
+            S.ler_pacote(bytes(z))
+
+    def test_capas_da_busca_ao_mesmo_tempo(self):
+        """As capas da busca na memória (até 300): a tela pede várias ao mesmo tempo, e tirar a mais velha sem a trava dava
+        KeyError (a capa não vinha)."""
+        falhas, prontas = [], []
+
+        class Fonte:
+            def imagem(self, caminho, tamanho):
+                return caminho.encode()
+
+        def pedir_varias(k):
+            try:
+                for i in range(150):
+                    c = f"/c{k}-{i % 60}.jpg"
+                    if S.capa_da_busca("w92", c) != c.encode():
+                        falhas.append(c)
+                prontas.append(k)
+            except Exception as e:  # noqa: BLE001
+                falhas.append(repr(e))
+        antes = sys.getswitchinterval()
+        sys.setswitchinterval(1e-6)
+        self.addCleanup(sys.setswitchinterval, antes)
+        with mock.patch.object(S, "cliente", return_value=Fonte()):
+            ths = [threading.Thread(target=pedir_varias, args=(k,)) for k in range(8)]
+            for th in ths:
+                th.start()
+            for th in ths:
+                th.join(30)
+        self.assertEqual((falhas, len(prontas)), ([], 8))
+        self.assertLessEqual(len(S.IMGS), 300)
+
+    def test_a_conversa_nao_trava_enquanto_a_ia_pensa(self):
+        """A Conversa segurava a trava enquanto a IA pensava (minutos): a Nova conversa, o Sim e o Não e o Apagar tudo
+        esperavam. Agora a IA responde fora da trava; depois de uma Nova conversa, a resposta fica de fora."""
+        pensando, solta, res = threading.Event(), threading.Event(), []
+
+        class Lenta:
+            def responder(self, historico, pessoa, agora, fotos):
+                pensando.set()
+                solta.wait(10)
+                return {"resposta": f"Sobre «{historico[-1]['texto']}».", "pendente": []}
+
+        def falar(texto):
+            th = threading.Thread(target=lambda: res.append(S.conversar({"texto": texto}, "")))
+            th.start()
+            self.assertTrue(pensando.wait(10))
+            return th
+        S.gravar_conversa({"mensagens": [{"papel": "ia", "texto": "Vou pôr na lista. Toque em Sim.", "sim": True}],
+                           "pendente": [{"ferramenta": "lembrar", "argumentos": {"fato": "x"}, "resumo": "Lembrar"}]})
+        with mock.patch.object(S, "agente", return_value=Lenta()):
+            th = falar("Oi")
+            inicio = time.time()
+            c = S.confirmar(False, "")
+            self.assertLess(time.time() - inicio, 2, "o Não não espera a IA")
+            self.assertEqual(c["mensagens"][-1]["texto"], "Tudo bem, não mudei nada.")
+            solta.set()
+            th.join(10)
+            self.assertEqual([m["texto"] for m in res[-1]["mensagens"]][-2:], ["Oi", "Sobre «Oi»."], "a resposta vai para o fim")
+            pensando.clear()
+            solta.clear()
+            th = falar("Ainda aí?")
+            self.assertEqual(S.nova_conversa(), {"mensagens": [], "pendente": None})
+            solta.set()
+            th.join(10)
+        self.assertEqual(res[-1], {"mensagens": [], "pendente": None}, "depois da Nova conversa, a resposta fica de fora")
+        self.assertEqual(S.ler_conversa()["mensagens"], [])
+
+    def test_a_revisao_leva_o_hoje(self):
+        """A tela aberta de um dia para o outro: o /api/rev leva o hoje, e a tela lê de novo quando o dia vira."""
+        with mock.patch.object(S, "agora_iso", return_value="2026-11-24T23:59:59"):
+            self.assertEqual(self.get("/api/rev")[1]["hoje"], "2026-11-24")
+        with mock.patch.object(S, "agora_iso", return_value="2026-11-25T00:00:01"):
+            self.assertEqual(self.get("/api/rev")[1]["hoje"], "2026-11-25")

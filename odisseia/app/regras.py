@@ -363,9 +363,12 @@ def seguinte(t):
     return (depois[0]["n"], 1) if depois else None
 
 
-def ja_saiu(t, temp, ep):
-    """O episódio já saiu? (pelo último que saiu; sem essa informação, vale)"""
-    u = t.get("ultimo")
+def ja_saiu(t, temp, ep, hoje=None):
+    """O episódio já saiu? (pelo último que saiu; sem essa informação, vale). A revisão: o próximo com a data de hoje (ou
+    de antes) também já saiu: o laço só lê o TMDB de novo em até 20 horas, e o Próximo episódio recusava o de hoje."""
+    u, p = t.get("ultimo"), t.get("proximo")
+    if p and hoje and str(p.get("data") or "9")[:10] <= hoje and (temp, ep) <= (p["temp"], p["ep"]):
+        return True
     return not u or (temp, ep) <= (u["temp"], u["ep"])
 
 
@@ -409,7 +412,7 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
             t["temp"], t["ep"] = temp, ep
     if "situacao" in campos:
         s = campos["situacao"]
-        if s not in SITUACOES:
+        if not isinstance(s, str) or s not in SITUACOES:  # a revisão: uma lista dava TypeError (a conexão caía sem resposta)
             raise ErroRegra("A situação vale quero ou visto.")
         antes = t["situacao"]
         t["situacao"] = s
@@ -448,7 +451,7 @@ def proximo_ep(t, agora=None):
     if t["tipo"] != "serie":
         raise ErroRegra("Episódio só numa série.")
     s = seguinte(t)
-    if not s or not ja_saiu(t, *s):
+    if not s or not ja_saiu(t, *s, (agora or datetime.now().isoformat())[:10]):
         raise ErroRegra("Você já viu todos os episódios que saíram" + (f" (o próximo sai em {data_br(t['proximo']['data'])})." if t.get("proximo") else "."))
     mudar(t, {"temp": s[0], "ep": s[1]}, None, agora)
     if t.get("fim") and not seguinte(t) or t.get("fim") and t.get("ultimo") and (t["temp"], t["ep"]) >= (t["ultimo"]["temp"], t["ultimo"]["ep"]):

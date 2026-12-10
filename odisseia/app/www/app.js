@@ -237,7 +237,9 @@
     const d = ts.find(s => s.n > t.temp);
     return d ? [d.n, 1] : null;
   }
-  const jaSaiu = (t, s) => !t.ultimo || s[0] < t.ultimo.temp || (s[0] === t.ultimo.temp && s[1] <= t.ultimo.ep);
+  const ateEp = (s, e) => s[0] < e.temp || (s[0] === e.temp && s[1] <= e.ep);
+  // a revisão: o próximo com a data de hoje (ou de antes) também já saiu (o laço lê o TMDB de novo em até 20 horas)
+  const jaSaiu = (t, s) => (!!t.proximo && (t.proximo.data || '9') <= hojeISO() && ateEp(s, t.proximo)) || !t.ultimo || ateEp(s, t.ultimo);
   // os tipos que a casa controla (Opções › O que controlar)
   const ligados = () => Object.keys(NOMES).filter(k => S.e.ajustes.tipos[k]);
   // a fonte do tipo tem a conta posta (o TMDB nos filmes e nas séries, o IGDB nos jogos)? sem tipo: alguma dos ligados
@@ -583,7 +585,7 @@
     return { titulo: 'Alterar ' + plural(ts.length, 'título', 'títulos'), icone: 'nota', corpo: h, pe };
   }
   async function categorias(corpo) {
-    try { const r = await api.post('categorias', corpo); S.e.categorias = r.categorias; S.e.rev = r.rev; S.conf = ''; render(); return true; } catch (err) { toast(err.message); return false; }
+    try { const r = await api.post('categorias', corpo); S.e.categorias = r.categorias; novaRev(r.rev); S.conf = ''; render(); return true; } catch (err) { toast(err.message); return false; }
   }
   function cardTMDB() {
     const t = S.e.tmdb, mostrar = !t.chave || S.trocarChave;
@@ -1204,11 +1206,19 @@
     const i = S.e.titulos.findIndex(x => x.id === t.id);
     if (i >= 0) S.e.titulos[i] = t; else S.e.titulos.unshift(t);
   }
+  // a revisão: depois de gravar daqui, a revisão nova só vale se é a seguinte à que a tela tinha; senão, outro aparelho (ou o
+  // CorrerIA) gravou no meio, e a revisão nova já conta a dele: a próxima conferida traz a lista de novo
+  const novaRev = rev => { if (rev === S.e.rev + 1) S.e.rev = rev; };
+  // a lista mudou no servidor (a revisão) ou o dia virou (o hoje do servidor): a tela lê de novo
+  async function conferirRev() {
+    const r = await api.get('rev');
+    if (r.rev !== S.e.rev || (r.hoje && r.hoje !== S.e.hoje)) await carregar();
+  }
   async function mudar(id, campos) {
     try {
       const r = await api.post('titulo', { acao: 'mudar', id, campos });
       trocar(r.titulo);
-      S.e.rev = r.rev;
+      novaRev(r.rev);
       render();
     } catch (err) { toast(err.message); }
   }
@@ -1428,7 +1438,7 @@
     ch.enviando = false; ch.rolar = true;
     render();
     // uma mudança feita pela Conversa: a lista da tela vem de novo
-    try { const r = await api.get('rev'); if (r.rev !== S.e.rev) await carregar(); } catch (e) { /* depois, pela revisão */ }
+    try { await conferirRev(); } catch (e) { /* depois, pela revisão */ }
   }
   // a foto: diminuída para 1600 px em JPEG (o que a IA lê bem), e a miniatura de 96 px para a conversa
   function encolher(img, max, q) {
@@ -1744,7 +1754,7 @@
     'conv-nova': async () => { try { S.conv = await api.post('conversa/nova', {}); S.ch.texto = ''; S.ch.anexos = []; render(); } catch (err) { toast(err.message); } },
     'conv-sim': async el => {
       try { S.conv = await api.post('conversa/sim', { sim: el.dataset.v === '1' }); S.ch.rolar = true; render(); } catch (err) { toast(err.message); return; }
-      if (el.dataset.v === '1') { try { const r = await api.get('rev'); if (r.rev !== S.e.rev) await carregar(); } catch (e) { /* depois */ } }
+      if (el.dataset.v === '1') { try { await conferirRev(); } catch (e) { /* depois */ } }
     },
     'ia-verificar': () => { S.ia = null; render(); carregarIA(true); },
     'mem-add': async () => {
@@ -1802,7 +1812,7 @@
         let t;
         if (r.ja) {
           const x = await api.post('titulo', { acao: 'mudar', id: r.ja, campos: { situacao: 'visto' } });
-          trocar(x.titulo); S.e.rev = x.rev; t = x.titulo; r.situacao = 'visto';
+          trocar(x.titulo); novaRev(x.rev); t = x.titulo; r.situacao = 'visto';
         } else t = (await adicionarUm(r, 'visto')).titulo;
         toast(`${t.nome}: ${sitN(t.tipo, 'visto')}` + (t.tipo === 'serie' && t.temp ? `, até ${ep(t.temp, t.ep)}.` : '.'));
         render();
@@ -1863,7 +1873,7 @@
         const r = await api.post('titulo', { acao: 'proximo', id: el.dataset.id });
         trocar(r.titulo);
         delete S.tempEsc[r.titulo.id];
-        S.e.rev = r.rev;
+        novaRev(r.rev);
         toast(`${r.titulo.nome}: ${ep(r.titulo.temp, r.titulo.ep)} visto.` + (r.titulo.situacao === 'visto' ? ' A série acabou.' : ''));
         render();
       } catch (err) { toast(err.message); }
@@ -1905,10 +1915,10 @@
       try {
         const r = await api.post('titulo', { acao: 'apagar_varios', ids });
         S.e.titulos = S.e.titulos.filter(t => !ids.includes(t.id));
-        S.e.rev = r.rev;
+        novaRev(r.rev);
         if (history.state && history.state.sel) history.back(); else { S.sel = null; render(); }
         toast(plural(r.apagados.length, 'título apagado', 'títulos apagados'), { rotulo: 'Desfazer', fazer: async () => {
-          try { const v = await api.post('titulo', { acao: 'restaurar', titulos: r.apagados }); v.titulos.forEach(trocar); S.e.rev = v.rev; render(); toast('Desfeito.'); } catch (err) { toast(err.message); }
+          try { const v = await api.post('titulo', { acao: 'restaurar', titulos: r.apagados }); v.titulos.forEach(trocar); novaRev(v.rev); render(); toast('Desfeito.'); } catch (err) { toast(err.message); }
         } });
       } catch (err) { el.disabled = false; toast(err.message); }
     },
@@ -1934,11 +1944,11 @@
       try {
         const r = await api.post('titulo', { acao: 'lote', itens });
         r.titulos.forEach(trocar);
-        S.e.rev = r.rev;
+        novaRev(r.rev);
         S.sel = new Set();
         fecharFolha();
         toast(plural(r.titulos.length, 'título alterado', 'títulos alterados'), { rotulo: 'Desfazer', fazer: async () => {
-          try { const v = await api.post('titulo', { acao: 'lote', itens: antes }); v.titulos.forEach(trocar); S.e.rev = v.rev; render(); toast('Desfeito.'); } catch (err) { toast(err.message); }
+          try { const v = await api.post('titulo', { acao: 'lote', itens: antes }); v.titulos.forEach(trocar); novaRev(v.rev); render(); toast('Desfeito.'); } catch (err) { toast(err.message); }
         } });
       } catch (err) { el.disabled = false; toast(err.message); }
     },
@@ -2117,7 +2127,7 @@
   // a lista muda pelo CorrerIA ou em outro aparelho: a tela vê pela revisão (a cada 20 s, com a tela à vista)
   setInterval(async () => {
     if (!S.e || document.visibilityState !== 'visible' || document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
-    try { const r = await api.get('rev'); if (r.rev !== S.e.rev) await carregar(); } catch (e) { /* sem conexão agora */ }
+    try { await conferirRev(); } catch (e) { /* sem conexão agora */ }
   }, 20000);
 
   // 0.27.0: a barra lateral aparece ou some com a largura (o styles.css); o Mais desenha de novo junto
