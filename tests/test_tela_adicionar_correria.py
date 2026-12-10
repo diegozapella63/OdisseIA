@@ -45,7 +45,7 @@ class AdicionarPeloCorrerIA(unittest.TestCase):
 
     def app_rodou(self, pg):
         """O app.js do quadro rodou até o fim (o __tecladoCalmo é a última coisa dele): as mensagens já são ouvidas."""
-        pg.wait_for_function("(document.querySelector('#q').contentWindow || {}).__tecladoCalmo === true", timeout=20000)
+        pg.wait_for_function("() => (document.querySelector('#q').contentWindow || {}).__tecladoCalmo === true", timeout=20000)
 
     def avisos(self, pg):
         return pg.evaluate("avisos")
@@ -115,7 +115,7 @@ class AdicionarPeloCorrerIA(unittest.TestCase):
         q.click("#f-temp", force=True)  # a caixa deixa o toque passar (pointer-events: none) e o selectsheet.js abre a dele
         q.click(".ss-opt:has-text('Temporada 2')")
         q.wait_for_selector(".ss-wrap", state="detached")
-        q.wait_for_function("document.querySelector('#f-temp').value === '2'")
+        q.wait_for_function("() => document.querySelector('#f-temp').value === '2'")
         self.assertEqual(q.inner_text(".folha-tt"), "Mar de Estrelas", "a caixa fechou e a ficha ficou")
         self.sem_historico(pg, q)
         self.assertEqual([a["novo"] for a in self.avisos(pg)], ["pronto"], "a ficha aberta ainda não é o fim")
@@ -193,7 +193,7 @@ class AdicionarPeloCorrerIA(unittest.TestCase):
         while not presos:
             pg.wait_for_timeout(50)
         presos[0].continue_()
-        q.wait_for_function("document.body.dataset.tela === 'agora'")
+        q.wait_for_function("() => document.body.dataset.tela === 'agora'")
         self.assertEqual(q.locator(".folha").count(), 0)
         self.assertEqual([a["novo"] for a in self.avisos(pg)], ["fechou"])
 
@@ -219,7 +219,7 @@ class AdicionarPeloCorrerIA(unittest.TestCase):
         q.wait_for_selector(".folha #add-q")
         self.assertEqual(q.get_attribute("[data-a=add-tipo].on", "data-v"), "", "os livros desligados: Tudo")
         mandar("/novo/filme/")
-        q.wait_for_function("document.querySelector('[data-a=add-tipo].on').dataset.v === 'filme'")
+        q.wait_for_function("() => document.querySelector('[data-a=add-tipo].on').dataset.v === 'filme'")
         self.assertEqual(q.locator(".folha").count(), 1, "com o app já aberto, a mesma janela, no tipo novo")
 
 

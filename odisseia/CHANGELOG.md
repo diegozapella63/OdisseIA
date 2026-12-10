@@ -1,5 +1,19 @@
 # Mudanças
 
+## 0.44.13
+
+- Se o arquivo dos dados não abrir (um erro no cartão, por exemplo), o app guarda uma cópia ao lado e não grava a lista vazia por cima. Para voltar, restaure uma versão anterior ou um backup.
+- Uma gravação feita em outro aparelho ao mesmo tempo aparece na tela, em vez de sumir.
+- Com a tela aberta de um dia para o outro, os episódios de hoje aparecem como já lançados.
+- O episódio com a data de hoje conta como já lançado.
+- As listas de jogos pela popularidade não pulam mais jogos entre uma página e outra.
+- Enquanto a IA pensa, a Nova conversa, o Sim e o Não respondem na hora.
+- Um erro inesperado mostra o aviso, em vez de a tela ficar esperando.
+- O Desfazer de um título apagado não o põe duas vezes na lista.
+- Marcar uma temporada nova pela conversa pede o episódio.
+- As capas da busca não dão mais erro quando chegam várias juntas.
+- Um backup que abre grande demais é recusado.
+
 ## 0.44.12
 
 - O botão de voltar ao começo agora se chama **Ir para o começo**. Ficou um pouco maior e sem transparência, como a barra fina do alto. Ele some com uma janela, a Conversa ou uma confirmação aberta. O toque leva ao começo e põe o foco no título da tela.

@@ -156,7 +156,7 @@ class Mais(unittest.TestCase):
         self.assertEqual(pg.locator(".folha .perg-txt").count(), n, "vazia, nada entra")
         pg.fill("#perg-nova", "O que tem de bom hoje?")
         pg.click(".folha [data-a=perg-add]")
-        pg.wait_for_function(f"document.querySelectorAll('.folha .perg-txt').length === {n + 1}")
+        pg.wait_for_function(f"() => document.querySelectorAll('.folha .perg-txt').length === {n + 1}")
         pg.click(".folha [data-a=perg-pronto]")
         pg.wait_for_selector(".folha [data-a=conv-ideia]:has-text('O que tem de bom hoje?')")
         pg.keyboard.press("Escape")
@@ -209,7 +209,7 @@ class Mais(unittest.TestCase):
         # o Buscar: o X limpa o que foi escrito
         pg.fill("#b-texto", "viagem")
         pg.click("[data-a=b-limpar]")
-        pg.wait_for_function("document.querySelector('#b-texto').value === ''")
+        pg.wait_for_function("() => document.querySelector('#b-texto').value === ''")
 
     def test_computador_na_lista_e_voltar(self):
         """No computador, a barra lateral leva ao Buscar de cada situação (Na lista); o ‹ do alto volta."""
@@ -220,12 +220,12 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector("#b-texto")
         self.assertEqual(pg.input_value("#f-sit"), "visto")
         pg.click("#lado [data-a=lado-sit][data-v=quero]")
-        pg.wait_for_function("document.querySelector('#f-sit').value === 'quero'")
+        pg.wait_for_function("() => document.querySelector('#f-sit').value === 'quero'")
         pg.click("#lado [data-a=ir][data-v=mais]") if pg.locator("#lado [data-a=ir][data-v=mais]").count() else pg.click("#lado [data-v=mais]")
         pg.click("[data-a=sobre]")
-        pg.wait_for_function("document.querySelector('#app h1').textContent.includes('Sobre')")
+        pg.wait_for_function("() => document.querySelector('#app h1').textContent.includes('Sobre')")
         pg.click("[data-a=voltar]")
-        pg.wait_for_function("!document.querySelector('#app h1').textContent.includes('Sobre')")
+        pg.wait_for_function("() => !document.querySelector('#app h1').textContent.includes('Sobre')")
 
     def test_conversa_com_foto_e_uso_da_ia(self):
         """A Conversa: Escolher fotos põe a foto (encolhida) embaixo, o X tira. O Uso da IA com chamadas sem cota e com erro e
@@ -309,7 +309,7 @@ class Mais(unittest.TestCase):
         self.assertFalse(pg.evaluate(colar, ["pdf"]), "aqui a Conversa lê só fotos")
         self.assertEqual(pg.locator(".folha .conv-anexo").count(), 0)
         self.assertTrue(pg.evaluate(colar, ["foto", "foto"]))
-        pg.wait_for_function("document.querySelectorAll('.folha .conv-anexo').length === 2")
+        pg.wait_for_function("() => document.querySelectorAll('.folha .conv-anexo').length === 2")
         self.assertEqual(pg.locator(".folha .conv-mais").count(), 1, "o Adicionar mais continua")
         with pg.expect_request(lambda q: q.url.endswith("/api/conversa") and q.method == "POST") as pedido:
             pg.fill("#conv-texto", "o que é isto?")
@@ -330,7 +330,7 @@ class Mais(unittest.TestCase):
             pg.click(".folha [data-a=conv-foto]")
         self.assertTrue(fc.value.is_multiple(), "Escolher fotos: várias de uma vez")
         fc.value.set_files(files=[foto("a.jpg"), foto("b.jpg")])
-        pg.wait_for_function("document.querySelectorAll('.folha .conv-anexo').length === 2")
+        pg.wait_for_function("() => document.querySelectorAll('.folha .conv-anexo').length === 2")
         self.assertEqual(pg.locator(".folha .conv-falar2").count(), 1, "com foto e a caixa vazia: o Falar ao lado do Enviar")
         self.assertEqual(pg.locator(".folha [data-a=conv-enviar]").count(), 1)
         self.assertEqual(pg.get_attribute(".folha .conv-falar2", "aria-label"), "Falar: junto com as fotos")
@@ -339,12 +339,12 @@ class Mais(unittest.TestCase):
         with pg.expect_file_chooser() as fc:
             pg.click(".folha .conv-mais")
         fc.value.set_files(files=[foto(f"{c}.jpg") for c in "cdefg"])
-        pg.wait_for_function("document.querySelectorAll('.folha .conv-anexo').length === 6")
+        pg.wait_for_function("() => document.querySelectorAll('.folha .conv-anexo').length === 6")
         self.viu(pg, "Até 6 fotos por mensagem.")
         self.assertEqual(pg.locator(".folha .conv-mais").count(), 0, "com 6, sem o Adicionar mais")
         for _ in range(4):
             pg.click(".folha [data-a=conv-tirar-foto] >> nth=1")
-        pg.wait_for_function("document.querySelectorAll('.folha .conv-anexo').length === 2")
+        pg.wait_for_function("() => document.querySelectorAll('.folha .conv-anexo').length === 2")
         self.assertEqual(pg.inner_text(".folha .conv-anexo >> nth=1"), "f.jpg", "a g não coube")
         # escrevendo, só o Enviar
         pg.fill("#conv-texto", "o que é isto?")
@@ -713,10 +713,10 @@ class Mais(unittest.TestCase):
         self.assertEqual(len(pg.evaluate(vis)), pg.locator("#app > section.card").count(), "a lista volta inteira")
         self.assertTrue(pg.is_hidden("[data-a=bq-limpar][data-v=cat]"))
         pg.click(b)
-        pg.wait_for_function("![...document.querySelectorAll('#app > section.card')].some(c => !c.classList.contains('fechada'))")
+        pg.wait_for_function("() => ![...document.querySelectorAll('#app > section.card')].some(c => !c.classList.contains('fechada'))")
         self.assertEqual(pg.inner_text(b).strip(), "Abrir tudo")
         pg.click(b)
-        pg.wait_for_function("![...document.querySelectorAll('#app > section.card')].some(c => c.classList.contains('fechada'))")
+        pg.wait_for_function("() => ![...document.querySelectorAll('#app > section.card')].some(c => c.classList.contains('fechada'))")
         self.assertEqual(pg.inner_text(b).strip(), "Fechar tudo")
 
     def test_apagar_do_pe_so_a_lixeira(self):
@@ -1141,7 +1141,7 @@ class Mais(unittest.TestCase):
         n = pg.locator(".folha .perg-txt").count()
         pg.fill("#perg-nova", "O que estreia amanhã?")
         pg.press("#perg-nova", "Enter")
-        pg.wait_for_function(f"document.querySelectorAll('.folha .perg-txt').length === {n + 1}")
+        pg.wait_for_function(f"() => document.querySelectorAll('.folha .perg-txt').length === {n + 1}")
         pg.focus(".folha .perg-txt >> nth=0")
         pg.keyboard.press("Enter")
         self.assertNotEqual(pg.evaluate("document.activeElement.className"), "perg-txt")
@@ -1631,7 +1631,7 @@ class Mais(unittest.TestCase):
         for r in presas:
             r.continue_()
         pg.unroute("**/api/titulo")
-        pg.wait_for_function("document.querySelector('#f-notas') !== null")
+        pg.wait_for_function("() => document.querySelector('#f-notas') !== null")
         pg.wait_for_timeout(300)
         self.assertTrue(any(t.get("notas") == notas for t in S.ler()["titulos"]), "as notas gravadas")
         pg.click(".folha .dobra-campo:has-text('Categoria')")
@@ -1844,7 +1844,7 @@ class Mais(unittest.TestCase):
         pg.keyboard.press("Escape")
         pg.click("[data-a=sair-salvar]")
         # o servidor de teste não tem esses títulos: recusa, e a janela fica com o aviso
-        pg.wait_for_function("(window.__avisos || []).length > 0")
+        pg.wait_for_function("() => (window.__avisos || []).length > 0")
         pg.keyboard.press("Escape")
         pg.click("[data-a=sair-descartar]")
         pg.wait_for_selector(".folha", state="detached")
