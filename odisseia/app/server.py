@@ -1781,7 +1781,8 @@ class Handler(BaseHTTPRequestHandler):
         elif isinstance(corpo, str):
             corpo = corpo.encode("utf-8")
         cab = {"Cache-Control": "no-store", **seguranca.CABECALHOS, **(extra or {})}
-        if tipo.startswith("text/html") and "Content-Security-Policy" not in cab:
+        # o 304 vem sem corpo: a CSP dele seria sem os hashes, e o navegador troca a guardada por ela (os scripts da página paravam)
+        if tipo.startswith("text/html") and status != 304 and "Content-Security-Policy" not in cab:
             cab["Content-Security-Policy"] = seguranca.csp(corpo, img="https:")
         if tipo.startswith(("text/", "application/javascript", "application/json", "image/svg+xml")):
             cab.setdefault("Vary", "Accept-Encoding")  # a resposta muda com o Accept-Encoding, comprimida ou não
@@ -1934,7 +1935,10 @@ class Handler(BaseHTTPRequestHandler):
         etag = f'W/"{len(dado):x}-{zlib.crc32(dado):x}"'
         cache = "public, max-age=604800" if ext in (".woff", ".woff2") else "no-cache"
         if self.headers.get("If-None-Match") == etag:
-            return self.enviar(304, b"", tipo, {"Cache-Control": cache, "ETag": etag, "Vary": "Accept-Encoding"})
+            extra = {"Cache-Control": cache, "ETag": etag, "Vary": "Accept-Encoding"}
+            if tipo.startswith("text/html"):  # a mesma CSP da página, com os hashes dos scripts dela
+                extra["Content-Security-Policy"] = seguranca.csp(dado, img="https:")
+            return self.enviar(304, b"", tipo, extra)
         return self.enviar(200, dado, tipo, {"Cache-Control": cache, "ETag": etag})
 
     def do_POST(self):

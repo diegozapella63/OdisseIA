@@ -228,6 +228,8 @@ class TestServidor(unittest.TestCase):
         r304 = c.getresponse()
         r304.read()
         self.assertEqual(r304.status, 304)
+        # o 304 leva a mesma CSP: o navegador troca a guardada pela do 304, e sem os hashes os scripts da página não rodavam
+        self.assertEqual(r304.getheader("Content-Security-Policy"), r.getheader("Content-Security-Policy"))
         c.close()
 
     def test_fora_do_ingress(self):

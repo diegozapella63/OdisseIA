@@ -54,7 +54,7 @@ class TestTela(unittest.TestCase):
         self.padrao(pg, "Agora vazio")
         pg.click("#nav .add")
         pg.wait_for_selector(".cartazes .cz")
-        self.assertEqual(pg.inner_text(".chip.on"), "Em alta", "abre nas listas prontas")
+        self.assertEqual(pg.inner_text(".listas-prontas .on"), "Em alta", "abre nas listas prontas")
         self.assertFalse(pg.evaluate("document.activeElement.id === 'add-q'"), "sem o foco no campo: o teclado não sobe")
         self.padrao(pg, "Adicionar")
         pg.fill("#add-q", "estrelas")

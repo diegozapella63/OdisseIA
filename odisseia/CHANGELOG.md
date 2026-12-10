@@ -1,5 +1,16 @@
 # Mudanças
 
+## 0.44.15
+
+- As **Listas prontas** viraram botões de escolha com a borda, como os temas.
+- No escuro, as etiquetas das categorias leem melhor.
+- No celular, os botões lado a lado (como **Criar backup** e **Ver backups**) tiram o ícone antes de quebrar o nome em duas linhas.
+- As escolhas do alto das listas e o **+1** têm a altura dos outros botões.
+- Os botões verdes (como o **Criar backup**) e os laranja (como o **Adicionar**) ficaram um pouco mais escuros: o texto branco lê melhor.
+- O contorno que mostra onde está o teclado (Tab) aparece bem em qualquer fundo, e os textos pequenos em cinza e a versão no pé das Configurações ficaram mais escuros.
+- No computador, o título de cada tela ficou menor.
+- Integrações: o Google AI Studio avisa que o site é em inglês.
+
 ## 0.44.14
 
 - As cópias automáticas das Versões anteriores não apagam mais a cópia de antes de importar, restaurar ou começar do zero: ficam as 3 automáticas e as 3 de antes mais recentes.

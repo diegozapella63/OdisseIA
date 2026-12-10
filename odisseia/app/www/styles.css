@@ -31,7 +31,7 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
-  --text: #121820; --text-2: #3d4754; --muted: #667180;
+  --text: #121820; --text-2: #3d4754; --muted: #5f6977;
   --terc: #a85f00; --danger: #c63d2f; --good: #0f8a5f;
   --accent-text: var(--accent-ink, color-mix(in srgb, var(--accent) 50%, #000));
   --shadow: 0 -8px 40px rgba(0, 0, 0, .18);
@@ -47,7 +47,7 @@ button:disabled { opacity: .45; cursor: default; }
 a { color: var(--accent-text); }
 svg { display: block; }
 img { display: block; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .ic { width: 22px; height: 22px; flex: none; }
 .ic-s { width: 17px; height: 17px; flex: none; }
 .boot { color: var(--muted); text-align: center; margin-top: 30vh; }
@@ -103,7 +103,7 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 .card.fechada > .rot .dobra-ic { transform: none; }
 .card.fechada > :not(.rot) { display: none !important; }
 .card.fechada > .rot { margin-bottom: 0; }
-.rot[data-dobra]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
+.rot[data-dobra]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 12px; }
 .lead { color: var(--muted); margin: -4px 0 16px; font-size: 15px; }
 .lead:last-child { margin-bottom: 0; }
 .vazio { color: var(--muted); font-size: 15px; margin: 4px 0; }
@@ -129,12 +129,13 @@ textarea.inp { resize: vertical; min-height: 96px; display: block; }
 .select { appearance: none; -webkit-appearance: none; padding-right: 40px; background-image: var(--sel-arrow); background-repeat: no-repeat; background-position: right 14px center; background-size: 14px; }
 :root { --sel-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a94a2' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 :root[data-theme="light"] { --sel-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667180' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: var(--altura); padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font); border: 1.5px solid var(--line-2); background: var(--card-2); color: var(--text); text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: var(--altura); padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font); border: 1.5px solid var(--line-2); background: var(--card-2); color: var(--text); text-decoration: none; white-space: nowrap; }
+/* a auditoria UX de 9/12: o nome numa linha só; sem lugar, o semcorte.js tira o ícone da fileira e só depois quebra o nome */
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
-.btn.pri { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
+.btn.pri { background: var(--acao, #1a7f37); border-color: transparent; color: #fff; font-weight: 600; }
 /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não temos em
-   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
-button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; color: #fff; font-weight: 600; }
+   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #c83c0a, fora da paleta */
+button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; color: #fff; font-weight: 600; }
 /* PADROES.md ("a cor só no que importa"): um botão cheio por cartão ou janela; os outros com contorno, o texto na cor do texto */
 .btn.out { background: transparent; border: 1.5px solid var(--line-2); color: var(--text); }
 /* Apagar sempre em vermelho: o contorno e o texto, com a lixeira (também na confirmação, onde é o único vermelho) */
@@ -187,7 +188,7 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .capa .ic { width: 20px; height: 20px; }
 .linha-tit { display: flex; align-items: center; gap: 8px; }
 .linha-tit .tit { flex: 1; }
-.mais1 { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 600 14px/1 var(--font); }
+.mais1 { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 50px; padding: 0 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 600 14px/1 var(--font); }
 .mais1:active { transform: scale(.96); }
 .pessoas-mini { display: inline-flex; gap: 3px; vertical-align: middle; }
 .av { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--card-2); color: var(--text-2); font: 600 11px/1 var(--font); }
@@ -361,6 +362,10 @@ textarea.inp.umalinha::placeholder { white-space: nowrap; overflow: hidden; text
 @media (max-width: 380px) { .temas button .ic { display: none; } }
 .temas button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .temas button.on .ic { color: inherit; }
+.listas-prontas { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 14px; }
+.listas-prontas button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: var(--altura); padding: 6px 10px; border: 1.5px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 14px/1.2 var(--font); text-align: center; }
+.listas-prontas button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.listas-prontas button.on .ic-s { color: inherit; }
 .cores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 16px -6px 0; }
 .tsw { --sw-bg: var(--card); position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px; border-radius: 10px; background: var(--sw-bg); min-width: 0; }
 .tsw svg { width: 48px; height: 36px; overflow: visible; }
@@ -430,18 +435,18 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .t-l1 .pessoas-mini { flex: none; }
 .t-l1 .ano { flex: none; color: var(--muted); font-size: 13px; }
 .cat-tag { display: inline-flex; align-items: center; max-width: 100%; margin-left: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
-  background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); font: 600 12.5px/1.5 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 78%, #fff); font: 600 12.5px/1.5 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root[data-theme="light"] .cat-tag { color: var(--ci); }
 .t-l1 .cat-tag { flex: none; max-width: 40%; margin-left: 0; }
 .titulos.curtas .tit { padding: 11px 0; min-height: 48px; }
 .titulos.curtas .tit b { font-size: 17px; -webkit-line-clamp: 1; }
-.titulos.curtas .mais1 { min-height: 34px; }
+.titulos.curtas .mais1 { min-height: 50px; }
 .ssum { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -2px 0 6px; }
 .ssum.sel .sel-n { flex: 1; min-width: 0; font-weight: 600; }
 @media (max-width: 380px) { .modo button > span { display: none; } .modo button { padding: 0 10px; } }
 .ssum.sel .fechar { width: 36px; height: 36px; margin-left: -8px; }
 .modo { display: inline-flex; gap: 6px; }
-.modo button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 11px; border: 1.5px solid var(--line-2); border-radius: 10px; color: var(--text-2); font: 500 14px/1 var(--font); }
+.modo button { display: inline-flex; align-items: center; gap: 6px; min-height: 50px; padding: 0 11px; border: 1.5px solid var(--line-2); border-radius: 10px; color: var(--text-2); font: 500 14px/1 var(--font); }
 .modo button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.fino { min-height: 36px; padding: 6px 10px; border-color: transparent; background: transparent; color: var(--accent-text); font-size: 14px; font-weight: 600; }
 .marca { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line-2); display: grid; place-items: center; }
@@ -490,7 +495,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .agrupar-l > .agrupar-val { margin-left: -4px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-weight: 500; }
 .modo.agrupar-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .modo.agrupar-seg[hidden] { display: none; }
-.modo.agrupar-seg button { justify-content: center; min-width: 0; min-height: 40px; padding: 0 6px; }
+.modo.agrupar-seg button { justify-content: center; min-width: 0; min-height: 50px; padding: 0 6px; }
 .modo.agrupar-seg button > span { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grupo { margin-top: 18px; }
 .grupo-h { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 2px 8px; border-bottom: 1px solid var(--line); color: var(--text); text-align: left; }
@@ -708,7 +713,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 }
 /* o foco do teclado nas janelas */
 .folha:focus { outline: none; }
-.folha button:focus-visible, .folha [role="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.folha button:focus-visible, .folha [role="radio"]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
 
 /* PADROES.md (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o Abrir tudo e o

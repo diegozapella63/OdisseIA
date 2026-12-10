@@ -813,7 +813,9 @@
     } else {
       const L = a.listas[a.lista + ':' + a.tipo];
       if (!listas().some(([k]) => k === a.lista)) a.lista = 'alta';
-      res = `<div class="chips" role="tablist" aria-label="Listas prontas">${listas().map(([k, n, i]) => `<button class="chip${a.lista === k ? ' on' : ''}" role="tab" aria-selected="${a.lista === k}" data-a="add-lista" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>`;
+      // a auditoria UX de 9/12 (o PADROES.md, «Escolhas em botões»): as listas prontas são uma escolha, botões com a borda de
+      // 50 px numa grade que quebra a linha (eram pílulas pretas de 40 px cortadas na borda), a marcada na cor do app
+      res = `<div class="listas-prontas" role="radiogroup" aria-label="Listas prontas">${listas().map(([k, n, i]) => `<button class="${a.lista === k ? 'on' : ''}" role="radio" aria-checked="${a.lista === k}" data-a="add-lista" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`;
       if (!L || (!L.itens.length && L.carregando)) res += '<p class="vazio" style="margin-top:14px">Abrindo…</p>';
       else if (L.erro && !L.itens.length) res += `<p class="status erro" style="margin-top:14px">${esc(L.erro)}</p>`;
       else res += grade(L.itens, 'lista') + (L.mais ? `<div class="acoes" style="margin-top:16px"><button class="btn out" data-a="add-mais"${L.carregando ? ' disabled' : ''}>${ic('plus', 'ic-s')}Mostrar mais</button></div>` : '');
@@ -1687,7 +1689,7 @@
   const milTokens = n => n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.', ',')} mil` : String(Math.round(n || 0));
   // 0.10.0 (o padrão da família): onde ver o consumo e o saldo de cada IA em uso, uma linha por provedor, com o site
   const PROVEDORES_IA = [
-    [/google|gemini/, () => `Gemini: consumo e cota no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage; o saldo dos créditos, em Billing.`],
+    [/google|gemini/, () => `Gemini: consumo e cota no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.`],
     [/openai|chatgpt|gpt/, () => `OpenAI: consumo e custo em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
     [/anthropic|claude/, () => `Claude: consumo e custo no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo dos créditos, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
   ];
