@@ -170,6 +170,19 @@ class TestTela(unittest.TestCase):
         self.assertEqual(pg.locator(".cz.feito [data-a=cz-visto]").count(), 0, "vista: sem o Já vi")
         pg.click(".cz:has-text('Casa no Morro') [data-a=cz-quero]")
         pg.wait_for_selector(".cz:has-text('Casa no Morro') .cz-sit >> text=Quero ver")
+        # 0.45.0 (o PADROES.md, «O botão que põe também tira»): no Quero ver, o marcador fica marcado e o mesmo toque tira,
+        # com o Desfazer
+        bt = ".cz:has-text('Casa no Morro') [data-a=cz-quero]"
+        self.assertEqual(pg.get_attribute(bt, "aria-pressed"), "true", "na lista, o marcador marcado")
+        self.assertTrue(pg.get_attribute(bt, "aria-label").startswith("Tirar do Quero ver"))
+        pg.click(bt)
+        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('fora da lista')")
+        self.assertFalse(any(t["nome"] == "Casa no Morro" for t in S.ler()["titulos"]), "o mesmo toque tira da lista")
+        self.assertEqual(pg.get_attribute(bt, "aria-pressed"), "false", "fora da lista, o marcador de novo")
+        self.assertEqual(pg.locator(".cz:has-text('Casa no Morro') .cz-sit").count(), 0)
+        pg.click("#toast .toast-a")
+        pg.wait_for_selector(".cz:has-text('Casa no Morro') .cz-sit >> text=Quero ver")
+        self.assertTrue(any(t["nome"] == "Casa no Morro" and t["situacao"] == "quero" for t in S.ler()["titulos"]), "o Desfazer põe de volta")
         pg.click("[data-a=add-mais]")
         pg.wait_for_function("() => document.querySelectorAll('.cartazes .cz').length === 2 && !document.querySelector('[data-a=add-mais]')")  # a página 2 só tem um item estragado
         pg.click("[data-a=add-tipo][data-v='']")

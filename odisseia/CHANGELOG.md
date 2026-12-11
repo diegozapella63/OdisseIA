@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.45.0
+
+- Nos pôsteres (Adicionar, as listas, as coleções), o marcador do **Quero ver** fica marcado depois do toque, e o mesmo toque tira da lista, com o **Desfazer**.
+- No computador: o **F1** põe o cursor no **Procurar**, o **F3** abre a Conversa, o **Ctrl+>** abre tudo, o **Ctrl+<** fecha tudo e o **F6** faz o que o botão diz. O clique numa aba já põe o cursor no **Procurar** dela.
+
 ## 0.44.15
 
 - As **Listas prontas** viraram botões de escolha com a borda, como os temas.

@@ -783,7 +783,7 @@
         ${sit ? `<span class="cz-sit">${ic(sit[1], 'ic-s')}${sit[0]}</span>` : col ? `<span class="cz-sit">${ic('layers', 'ic-s')}Coleção</span>` : ''}</button>
       ${col ? `<span class="cz-acoes">${r.situacao ? '' : `<button class="cz-bt" data-a="cz-col-todos" data-v="quero" data-o="${o}" data-i="${i}" aria-label="${quer} todos de ${esc(r.nome)}">${ic('bookmark', 'ic-s')}</button>`}
         ${r.situacao === 'visto' ? '' : `<button class="cz-bt vi" data-a="cz-col-todos" data-v="visto" data-o="${o}" data-i="${i}" aria-label="${vi} todos de ${esc(r.nome)}">${ic('check', 'ic-s')}</button>`}</span>`
-      : `<span class="cz-acoes">${r.ja ? '' : `<button class="cz-bt" data-a="cz-quero" data-o="${o}" data-i="${i}" aria-label="${quer} ${esc(r.nome)}">${ic('bookmark', 'ic-s')}</button>`}
+      : `<span class="cz-acoes">${r.ja && r.situacao !== 'quero' ? '' : `<button class="cz-bt" data-a="cz-quero" data-o="${o}" data-i="${i}" aria-pressed="${!!r.ja}" aria-label="${r.ja ? `Tirar do ${quer}: ${esc(r.nome)}` : `${quer} ${esc(r.nome)}`}">${ic('bookmark', 'ic-s')}</button>`}
         ${r.situacao === 'visto' || !saiu ? '' : `<button class="cz-bt vi" data-a="cz-visto" data-o="${o}" data-i="${i}" aria-label="${vi} ${esc(r.nome)}">${ic('check', 'ic-s')}</button>`}</span>`}</div>
       <b class="cz-nome">${esc(r.nome)}</b><small>${esc(meta)}</small>
       ${(r.tipo === 'filme' || r.tipo === 'jogo') && r.colecao && o !== 'col' ? `<button class="cz-col" data-a="cz-colecao" data-id="${r.colecao.id}"${jg ? ' data-j="1"' : ''}>${ic('layers', 'ic-s')}Coleção</button>` : ''}
@@ -1804,6 +1804,22 @@
     'cz-quero': async el => {
       const r = itemDe(el);
       el.disabled = true;
+      // 0.45.0 (o PADROES.md, «O botão que põe também tira»; o dono: "botao de adicionar na lista de compras top, mas dai não
+      // deixa tirar pelo mesmo botão"): no Quero ver, o marcador fica marcado e o mesmo toque tira da lista, com o Desfazer
+      if (r.ja && r.situacao === 'quero') {
+        const id = r.ja;
+        try {
+          const x = await api.post('titulo', { acao: 'apagar_varios', ids: [id] });
+          S.e.titulos = S.e.titulos.filter(t => t.id !== id);
+          novaRev(x.rev);
+          r.ja = null; r.situacao = null;
+          render();
+          toast(`${r.nome}: fora da lista.`, { rotulo: 'Desfazer', fazer: async () => {
+            try { const v = await api.post('titulo', { acao: 'restaurar', titulos: x.apagados }); v.titulos.forEach(trocar); novaRev(v.rev); r.ja = id; r.situacao = 'quero'; render(); toast('Desfeito.'); } catch (err) { toast(err.message); }
+          } });
+        } catch (err) { el.disabled = false; toast(err.message); }
+        return;
+      }
       try { const x = await adicionarUm(r, 'quero'); toast(`${x.titulo.nome}: ${sitN(x.titulo.tipo, 'quero')}.`); render(); salvoNaJanela(x.titulo.nome); } catch (err) { el.disabled = false; toast(err.message); }
     },
     // uma série inteira (até o último episódio que saiu) ou um filme, já como Visto, sem sair da janela
