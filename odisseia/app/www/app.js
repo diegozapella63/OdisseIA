@@ -705,9 +705,10 @@
       document.querySelectorAll(`[data-bq-vazio="${k}"]`).forEach(v => { v.hidden = !q || algum; });
       document.querySelectorAll(`[data-a="bq-limpar"][data-v="${k}"]`).forEach(x => { x.hidden = !bq(k); });
     };
-    if (document.getElementById('bq-config')) vale('config', document.querySelectorAll('#app > section.card'));
+    if (document.getElementById('bq-config')) vale('config', document.querySelectorAll('#app > .cfg-grade > section.card'));
     if (document.getElementById('bq-mem')) vale('mem', document.querySelectorAll('.mem-lista > li'));
     if (document.getElementById('bq-cat')) buscaCategorias();
+    if (document.querySelector('#app .cfg-grade')) mosaico();  // 0.47.0: as Configurações em duas colunas (também depois da busca)
   }
   // 0.37.0: nas Categorias, as linhas que casam (o nome ou «N títulos»); o cartão do tipo que casa (Filmes, Séries…) fica
   // inteiro; o que fica sem nada sai
@@ -735,10 +736,48 @@
     if (semAcento(bq('config')) || S.cfgTodas) {  // 0.23.0: procurando, os cartões de todas as abas (0.26.0: e no Abrir tudo e no Fechar tudo)
       const tudo = cardCorrerIA() + cardIA() + (S.e.ajustes.ia ? cardMemoria() + cardFalar() + cardUso() : '') + (l.some(ehTV) ? cardTMDB() : '')
         + (l.includes('jogo') ? cardIGDB() : '') + cardSensores() + abaDados() + abaAparencia() + abaOpcoes();
-      return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + tudo;
+      return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + `<div class="cfg-grade">${tudo}</div>`;
     }
-    return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + abas + corpo;
+    return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + abas + `<div class="cfg-grade">${corpo}</div>`;
   }
+  /* 0.47.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."): no computador, os cartões de
+     cada aba das Configurações em duas colunas, em mosaico (o mosaico() do InventarIA e do CorrerIA): cada um entra na coluna
+     mais curta, sem buraco embaixo de um baixo; no fim, o último de cada coluna estica até o mais comprido (o fechado não).
+     As linhas da grade têm 2 px e cada cartão ocupa as linhas da altura dele. O que a busca escondeu fica de fora; um cartão
+     só usa a largura toda (.mos-um). No celular, um embaixo do outro. */
+  const MOSAICO_LINHA = 2;
+  function mosaico() {
+    document.querySelectorAll('#app .cfg-grade').forEach(g => {
+      const cards = [...g.children].filter(c => !c.hidden);
+      [...g.children].forEach(c => c.style.removeProperty('--mos'));
+      g.classList.remove('mos-on');
+      g.classList.toggle('mos-um', cards.length < 2);
+      if (cards.length < 2 || getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
+      g.classList.add('mos-on', 'medindo');  // as alturas sem esticar
+      const vao = parseFloat(getComputedStyle(g).getPropertyValue('--mos-vao')) || 0;
+      const span = cards.map(c => Math.max(1, Math.ceil((c.getBoundingClientRect().height + vao) / MOSAICO_LINHA)));
+      g.classList.remove('medindo');
+      cards.forEach((c, i) => c.style.setProperty('--mos', span[i]));
+      const ult = new Map();  // o último de cada coluna
+      cards.forEach((c, i) => {
+        const r = c.getBoundingClientRect(), x = Math.round(r.left);
+        if (!ult.has(x) || r.bottom > ult.get(x).b) ult.set(x, { i, b: r.bottom });
+      });
+      const max = Math.max(...[...ult.values()].map(u => u.b));
+      ult.forEach(({ i, b }) => {
+        const n = Math.round((max - b) / MOSAICO_LINHA);
+        if (n > 0 && !cards[i].classList.contains('fechada')) cards[i].style.setProperty('--mos', span[i] + n);
+      });
+    });
+  }
+  let mosaicoAgendado = false;
+  const mosaicoDepois = () => {
+    if (mosaicoAgendado) return;
+    mosaicoAgendado = true;
+    requestAnimationFrame(() => { mosaicoAgendado = false; mosaico(); });
+  };
+  window.addEventListener('resize', mosaicoDepois);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(mosaicoDepois);
   const GITHUB = 'https://github.com/diegozapella63';
   const PRODUTOS = [
     ['CronologIA', 'cronologia-ha', 'calendar-days', 'Agenda da família, remédios, rotinas e placar.'],

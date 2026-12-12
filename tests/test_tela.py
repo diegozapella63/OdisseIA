@@ -710,7 +710,7 @@ class TestTela(unittest.TestCase):
         pg.click("[data-a=ir-config]")
         pg.fill("#bq-config", "tema")
         pg.wait_for_function("() => !!document.querySelector('#tema') && !document.querySelector('[data-a=aba]')")
-        vis = pg.evaluate("[...document.querySelectorAll('#app > section.card')].filter(c => !c.hidden).map(c => c.id)")
+        vis = pg.evaluate("[...document.querySelectorAll('#app > .cfg-grade > section.card')].filter(c => !c.hidden).map(c => c.id)")
         self.assertEqual(vis, ["tema"], "procurando, os cartões de todas as abas, só o que casa")
         pg.fill("#bq-config", "zzzz")
         pg.wait_for_selector("[data-bq-vazio=config]:not([hidden])")
@@ -966,4 +966,38 @@ class TestTela(unittest.TestCase):
         self.assertEqual(pg.locator("#app .chat-top").count(), 0, "Usar IA desligado: a Conversa some")
         self.assertEqual(pg.locator("#sensores").count(), 1, "os sensores não dependem da IA")
         self.assertFalse(S.ler()["ajustes"]["ia"])
+        self.assertEqual(self.erros, [])
+
+    def test_0_47_configuracoes_em_duas_colunas(self):
+        """0.47.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."): no computador, os
+        cartões de cada aba das Configurações em duas colunas, em mosaico: o primeiro de cada coluna no alto e as bordas de
+        baixo alinhadas no fim; a busca com um cartão só usa a largura toda; no celular, um embaixo do outro."""
+        import os
+        pc = self.abrir(largura=1280)
+        pc.click("#lado [data-v=mais]")
+        pc.click("[data-a=ir-config]")
+        pc.click("[data-a=aba][data-v=dados]")
+        mede = """() => { const g = document.querySelector('#app .cfg-grade'), cs = [...g.children].filter(c => !c.hidden).map(c => c.getBoundingClientRect());
+          const xs = [...new Set(cs.map(r => Math.round(r.left)))], fim = xs.map(x => Math.max(...cs.filter(r => Math.round(r.left) === x).map(r => Math.round(r.bottom))));
+          return [xs.length, cs.length > 1 && Math.round(cs[0].top) === Math.round(cs[1].top), xs.length < 2 || Math.abs(fim[0] - fim[1]) <= 2, g.classList.contains('mos-on')]; }"""
+        # nenhum botão sai do cartão dele (o cartão tem meia largura)
+        fora = """() => { const f = []; for (const p of document.querySelectorAll('#app .cfg-grade > section.card')) { const r = p.getBoundingClientRect(); if (!r.width) continue;
+          for (const b of p.querySelectorAll('.btn, button.pri, button.sec')) { const q = b.getBoundingClientRect(); if (q.width && (q.left < r.left - 1 || q.right > r.right + 1)) f.push((b.textContent || '').trim()); } } return f; }"""
+        pc.wait_for_function("() => !!document.querySelector('#app .cfg-grade.mos-on')")
+        self.assertEqual(pc.evaluate(mede), [2, True, True, True], "Dados: duas colunas, em mosaico")
+        self.assertEqual(pc.evaluate(fora), [], "Dados: os botões dentro dos cartões")
+        for aba in ("integracoes", "aparencia", "opcoes", "dados"):
+            pc.click(f"[data-a=aba][data-v={aba}]")
+            pc.wait_for_timeout(500)
+            self.assertEqual(pc.evaluate(fora), [], f"{aba}: os botões dentro dos cartões")
+            if os.environ.get("ODISSEIA_SHOTS"):
+                pc.screenshot(path=os.path.join(os.environ["ODISSEIA_SHOTS"], f"cfg-{aba}.png"), full_page=True)
+        pc.fill("#bq-config", "tema")
+        pc.wait_for_function("() => !!document.querySelector('#app .cfg-grade.mos-um')")
+        larg = pc.evaluate("[document.querySelector('#app .cfg-grade > section.card:not([hidden])').getBoundingClientRect().width, document.querySelector('#app .cfg-grade').getBoundingClientRect().width]")
+        self.assertAlmostEqual(larg[0], larg[1], delta=1, msg="um cartão só, na largura toda")
+        pc.click("[data-a=bq-limpar][data-v=config]")
+        pc.set_viewport_size({"width": 390, "height": 800})
+        pc.wait_for_function("() => !document.querySelector('#app .cfg-grade.mos-on')")
+        self.assertEqual(pc.evaluate(mede)[0], 1, "no celular, uma coluna")
         self.assertEqual(self.erros, [])
