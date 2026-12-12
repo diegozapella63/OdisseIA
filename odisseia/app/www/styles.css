@@ -232,6 +232,9 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .folha-pe .btn.so-ic { padding: 0; }
 .folha-pe > .btn:only-child { grid-column: 1 / -1; } /* 0.40.2: o Salvar sozinho na largura da janela (sem o Cancelar) */
 @media (min-width: 1000px) { .folha { top: 50%; bottom: auto; left: calc(50% + var(--side-w) / 2); right: auto; width: 600px; transform: translate(-50%, -50%); border-radius: 24px; max-height: 88vh; animation: none; } }
+/* 0.45.0 (o PADROES.md, «Janelas largas»): no computador, a janela de adicionar ou de editar (o .larga do pintarJanela)
+   até 1280 px, sem passar da tela ao lado da barra lateral */
+@media (min-width: 1000px) { .folha.larga { width: min(1280px, calc(100vw - var(--side-w) - 48px)); max-width: none; } }
 
 /* o título aberto */
 .topo-tit { display: flex; gap: 16px; margin-bottom: 18px; }

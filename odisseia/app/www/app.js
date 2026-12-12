@@ -935,6 +935,10 @@
     return t;
   }
 
+  /** 0.45.0: as janelas com campos (o Adicionar, a ficha do título, a categoria, o Alterar); a Conversa, os Backups, as
+   *  Versões e a coleção ficam com os 600 px. */
+  const FOLHAS_LARGAS = ['adicionar', 'titulo', 'cat-titulo', 'categoria', 'lote'];
+
   function pintarJanela() {
     const el = $('#janela');
     const f = S.folha;
@@ -953,7 +957,10 @@
     const focoBt = !foco ? focoDe(el) : null;  // 0.23.0: um botão com o foco do teclado continua com ele
     // a mesma janela pintada de novo (um toque, a lista que chegou) não sobe outra vez
     const fixa = corpoAntes && corpoAntes.dataset.k === (f.tipo + (f.id || ''));
-    el.innerHTML = `<div class="veu" data-a="fechar"></div><div class="folha${j.alta ? ' alta' : ''}${j.conversa ? ' conversa' : ''}${fixa ? ' fixa' : ''}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(j.titulo)}">
+    // 0.45.0 (o dono: "essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro maior"; o
+    // PADROES.md, «Janelas largas»): as de adicionar e de editar vão até 1280 px no computador (FOLHAS_LARGAS)
+    const larga = FOLHAS_LARGAS.includes(f.tipo);
+    el.innerHTML = `<div class="veu" data-a="fechar"></div><div class="folha${j.alta ? ' alta' : ''}${j.conversa ? ' conversa' : ''}${fixa ? ' fixa' : ''}${larga ? ' larga' : ''}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(j.titulo)}">
       <div class="folha-cab"><h2><span class="folha-ic">${ic(j.icone)}</span><span class="folha-tt">${esc(j.titulo)}</span></h2><button class="fechar" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
       <div class="folha-corpo" data-k="${f.tipo + (f.id || '')}">${j.corpo}</div>${j.pe ? `<div class="folha-pe">${j.pe}</div>` : ''}</div>
       ${S.sair && mudouFolha() ? `<div class="sair-fundo" data-a="sair-ficar"><div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t" data-a="sair-nada">

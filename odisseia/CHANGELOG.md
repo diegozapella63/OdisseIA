@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.46.0
+
+- No computador, as janelas de adicionar e de editar (o Adicionar, a ficha do título, a categoria, o Alterar) ficam bem mais largas, até 1280 px, com mais espaço para os campos e os botões.
+- No computador, os botões de uma escolha ficam numa linha só quando todos cabem inteiros, do mesmo tamanho.
+
 ## 0.45.0
 
 - Nos pôsteres (Adicionar, as listas, as coleções), o marcador do **Quero ver** fica marcado depois do toque, e o mesmo toque tira da lista, com o **Desfazer**.
