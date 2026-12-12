@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.46.3
+
+- O **Abrir tudo** e o **Fechar tudo** aparecem sempre que a tela ou a janela tem algo que fecha, também com um cartão, grupo ou campo só. Antes, com um só, o botão ficava escondido.
+
 ## 0.46.2
 
 - Nas janelas, o **Abrir tudo** e o **Fechar tudo** ficam no alto, ao lado do título e antes do X, sem a linha a mais embaixo do título. No celular, só o ícone.
