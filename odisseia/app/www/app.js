@@ -2163,7 +2163,7 @@
   // 0.23.0: o Tab preso na janela de cima e as setas nas escolhas, no computador (o teclas.js, o mesmo em todos os apps)
   // 0.24.0: o Abrir tudo e o Fechar tudo; 0.26.0, nas janelas também, numa linha no alto (o dono: "faltou o abrir tudo e
   // fechar tudo dentro das telas de cadastro")
-  if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: '.folha-corpo', cabeca: '', cabecas: '.campo > .dobra-campo[aria-expanded]' }] });
+  if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: '.folha-corpo', topo: '.folha-cab', cabecas: '.campo > .dobra-campo[aria-expanded]' }] });  // o botão no .folha-cab, antes do X
   // 0.26.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
   // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
   document.addEventListener('dobrartudo-todas', (e) => { S.cfgTodas = !!e.detail.liga; render(); });

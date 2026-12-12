@@ -679,6 +679,30 @@ class Mais(unittest.TestCase):
         self.assertEqual(pg.get_attribute("#bq-config", "aria-label"), "Procurar nas configurações")
         self.assertEqual(pg.get_attribute(".busca-linha .dobrar-tudo", "tabindex"), "-1")
 
+    def test_0_46_2_abrir_tudo_no_cabecalho_da_janela(self):
+        """0.46.2 (o dono, com as duas linhas no alto de uma janela: "gostei da ideia 1, pode seguir"): o Fechar tudo e o
+        Abrir tudo da janela ficam no cabeçalho, logo antes do X, sem a linha fina embaixo do título."""
+        S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "quero"}, "person.ana")
+        pg = self.abrir()
+        pg.click("#nav [data-v=buscar]")
+        pg.click("#resultado .tit")
+        pg.wait_for_selector(".folha .campo > .dobra-campo", state="attached")
+        b = ".folha-cab > .dobrar-tudo.dt-cab"
+        pg.wait_for_selector(b + ":not([hidden])")
+        self.assertEqual(pg.evaluate(f"document.querySelector({b!r}).nextElementSibling.dataset.a"), "fechar", "antes do X")
+        self.assertEqual(pg.locator(".folha .dt-janela").count(), 0, "sem a linha fina embaixo do cabeçalho")
+        self.assertEqual(pg.get_attribute(b, "tabindex"), "-1")
+        self.assertEqual(pg.get_attribute(b, "aria-label"), "Fechar tudo")
+        dl = f"getComputedStyle(document.querySelector({(b + ' .dt-l')!r})).display"
+        self.assertEqual(pg.evaluate(dl), "none", "no celular, só o ícone")
+        pg.click(b)
+        pg.wait_for_function("() => !document.querySelector('.folha .campo > .dobra-campo[aria-expanded=\"true\"]')")
+        self.assertEqual(pg.get_attribute(b, "aria-label"), "Abrir tudo")
+        pg.click(b)
+        pg.wait_for_function("() => !document.querySelector('.folha .campo > .dobra-campo[aria-expanded=\"false\"]')")
+        pg.set_viewport_size({"width": 1280, "height": 800})
+        pg.wait_for_function(f"() => {dl} !== 'none'")
+
     def test_categorias_procurar_e_abrir_tudo(self):
         """0.37.0 (o dono: "dentro da tela de config, opção de procurar e de abrir tudo e fechar tudo, dentro da tela
         categorias tbm"): em Mais › Categorias, o Procurar no alto (sem acento nem maiúscula; o tipo que casa fica inteiro;
