@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.46.1
+
+- No computador, o Tab para uma vez só em cada campo de escolhas (também nas cores) e vai para o que vem depois; as setas andam entre as opções. O Tab também não para mais no ‹ Voltar de uma janela nem no **Ver mais**.
+
 ## 0.46.0
 
 - No computador, as janelas de adicionar e de editar (o Adicionar, a ficha do título, a categoria, o Alterar) ficam bem mais largas, até 1280 px, com mais espaço para os campos e os botões.
