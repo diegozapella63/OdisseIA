@@ -741,43 +741,14 @@
     return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + abas + `<div class="cfg-grade">${corpo}</div>`;
   }
   /* 0.47.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."): no computador, os cartões de
-     cada aba das Configurações em duas colunas, em mosaico (o mosaico() do InventarIA e do CorrerIA): cada um entra na coluna
-     mais curta, sem buraco embaixo de um baixo; no fim, o último de cada coluna estica até o mais comprido (o fechado não).
-     As linhas da grade têm 2 px e cada cartão ocupa as linhas da altura dele. O que a busca escondeu fica de fora; um cartão
-     só usa a largura toda (.mos-um). No celular, um embaixo do outro. */
-  const MOSAICO_LINHA = 2;
+     cada aba das Configurações em duas colunas. 0.47.1 (o dono: "deixar os cards sempre alinhados igual fizemos no ronda…
+     eles sempre 'encerram' junto"): sem o mosaico, em linhas de dois (o CSS: os dois de uma linha com a altura do maior);
+     aqui só o .mos-um: o cartão que a busca deixou sozinho usa a largura toda. No celular, um embaixo do outro. */
   function mosaico() {
     document.querySelectorAll('#app .cfg-grade').forEach(g => {
-      const cards = [...g.children].filter(c => !c.hidden);
-      [...g.children].forEach(c => c.style.removeProperty('--mos'));
-      g.classList.remove('mos-on');
-      g.classList.toggle('mos-um', cards.length < 2);
-      if (cards.length < 2 || getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
-      g.classList.add('mos-on', 'medindo');  // as alturas sem esticar
-      const vao = parseFloat(getComputedStyle(g).getPropertyValue('--mos-vao')) || 0;
-      const span = cards.map(c => Math.max(1, Math.ceil((c.getBoundingClientRect().height + vao) / MOSAICO_LINHA)));
-      g.classList.remove('medindo');
-      cards.forEach((c, i) => c.style.setProperty('--mos', span[i]));
-      const ult = new Map();  // o último de cada coluna
-      cards.forEach((c, i) => {
-        const r = c.getBoundingClientRect(), x = Math.round(r.left);
-        if (!ult.has(x) || r.bottom > ult.get(x).b) ult.set(x, { i, b: r.bottom });
-      });
-      const max = Math.max(...[...ult.values()].map(u => u.b));
-      ult.forEach(({ i, b }) => {
-        const n = Math.round((max - b) / MOSAICO_LINHA);
-        if (n > 0 && !cards[i].classList.contains('fechada')) cards[i].style.setProperty('--mos', span[i] + n);
-      });
+      g.classList.toggle('mos-um', [...g.children].filter(c => !c.hidden).length < 2);
     });
   }
-  let mosaicoAgendado = false;
-  const mosaicoDepois = () => {
-    if (mosaicoAgendado) return;
-    mosaicoAgendado = true;
-    requestAnimationFrame(() => { mosaicoAgendado = false; mosaico(); });
-  };
-  window.addEventListener('resize', mosaicoDepois);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(mosaicoDepois);
   const GITHUB = 'https://github.com/diegozapella63';
   const PRODUTOS = [
     ['CronologIA', 'cronologia-ha', 'calendar-days', 'Agenda da família, remédios, rotinas e placar.'],

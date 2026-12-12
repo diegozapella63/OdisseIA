@@ -849,15 +849,14 @@ p, .lead, .help, .hint { text-wrap: pretty; }
 dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 /* 0.47.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."): no computador, os cartões de
-   cada aba das Configurações em duas colunas, no mosaico (o mosaico() do app.js); um só usa a largura toda */
+   cada aba das Configurações em duas colunas; um só usa a largura toda (o .mos-um do app.js). 0.47.1 (o dono: "deixar os
+   cards sempre alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): em linhas de dois, como as Rondas do
+   CorrerIA: os dois de uma linha com a altura do maior; um fechado fica só com o título */
 @media (min-width: 1000px) {
-  .cfg-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; align-items: start; align-content: start; --mos-vao: 18px; }
-  .cfg-grade > .card { margin: 0 0 18px; }
+  .cfg-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+  .cfg-grade > .card { margin: 0; }
+  .cfg-grade > .card.fechada { align-self: start; }
   .cfg-grade.mos-um > * { grid-column: 1 / -1; }
-  .cfg-grade.mos-on { grid-auto-rows: 2px; row-gap: 0; align-items: stretch; }
-  .cfg-grade.mos-on > * { grid-row-end: span var(--mos, 1); }
-  .cfg-grade.mos-on.medindo > * { align-self: start; }
-  .cfg-grade, .cfg-grade > * { transition: none !important; }
   /* no cartão de meia largura, os botões de ação até 280 px cada, sem sair dele, e o Baixar à direita da linha */
   .cfg-grade .card .acoes { grid-template-columns: minmax(0, 280px); }
   .cfg-grade .card .acoes.dois { grid-template-columns: repeat(2, minmax(0, 280px)); }
