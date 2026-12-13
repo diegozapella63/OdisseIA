@@ -106,7 +106,7 @@ class TestTela(unittest.TestCase):
         # Agrupar por, sem vão entre eles; 0.38.0: a busca na .busca-linha, com o Abrir tudo ao lado
         self.assertEqual(pg.evaluate("[...document.querySelector('.sbar').children].map(c => c.className)"), ["busca-linha", "alto-card"])
         self.assertEqual(pg.locator(".sbar > .busca-linha > .busca #b-texto").count(), 1)
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.split(' ')[0])"), ["filtros-h", "sfiltros", "agrupar"])
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.replace(/ n\\d+$/, ''))"), ["filtros-h", "sfiltros", "agrupar", "agrupar vercomo"], "0.50.0: o Ver como embaixo do Agrupar por")
         pg.fill("#b-texto", "zzz")
         self.assertIn("Nenhum título", pg.inner_text("#resultado"))
         self.padrao(pg, "Buscar")
@@ -355,12 +355,13 @@ class TestTela(unittest.TestCase):
         pg.wait_for_selector("#app .card")
         pg.click("#nav [data-v=vistos]")
         self.assertEqual(pg.locator("#vistos .curta").count(), 3, "o aparelho lembra a Lista e a aba")
-        pg.click(f".filtro-cat [data-v={c['id']}]")
+        # 0.50.0 (o dono: "padroniza os botões"): a categoria numa caixa, como nos Filtros do Buscar
+        pg.select_option("#v-cat", c["id"])
         self.assertEqual(pg.locator("#vistos .linha-tit").count(), 1)
-        pg.click(".filtro-cat [data-v=sem]")
+        pg.select_option("#v-cat", "sem")
         self.assertEqual(pg.locator("#vistos .linha-tit").count(), 2)
         self.padrao(pg, "Vistos filtrados")
-        pg.click(".filtro-cat [data-v='']")
+        pg.select_option("#v-cat", "")
         pg.click("#vistos .tit >> nth=0", button="right")  # segurar o dedo começa o Selecionar com ele marcado
         self.assertEqual(pg.inner_text(".sel-n"), "1 selecionado")
         pg.click("[data-a=sel-todos]")
@@ -397,14 +398,18 @@ class TestTela(unittest.TestCase):
         pg.click("#nav [data-v=vistos]")
         self.assertIn("Concluídos", pg.inner_text("#app h1"), "0.5.0: o nome que serve também para os jogos")
         pg.click("[data-a=hist][data-v=filme]")
-        pg.click("#vistos .linha-tit:has-text('Farol Distante') .cat-tag.vazia")
+        # 0.50.0: sem categoria, nada na linha (o «+ Categoria» tracejado saiu); escolhe-se na janela do título
+        self.assertEqual(pg.locator("#vistos .linha-tit:has-text('Farol Distante') .cat-tag").count(), 0)
+        pg.click("#vistos .tit:has-text('Farol Distante')")
         pg.wait_for_selector(".folha [data-a=cat]")
         self.assertEqual(pg.inner_text(".folha-tt"), "Farol Distante")
         pg.click(".folha [data-a=cat] >> text=Favoritos")
+        pg.wait_for_selector(".folha [data-a=cat].on >> text=Favoritos")
+        pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
         self.assertEqual(next(t for t in S.ler()["titulos"] if t["nome"] == "Farol Distante")["categoria"], c["id"])
         self.assertIn("Favoritos", pg.inner_text("#vistos .linha-tit:has-text('Farol Distante') .cat-tag"))
-        self.assertEqual([t.strip() for t in pg.locator(".agrupar-seg button").all_inner_texts()], ["Categoria", "Gênero", "Nenhum"], "0.12.0: Categoria, Gênero e o Nenhum por último")
+        self.assertEqual([t.strip() for t in pg.locator(".agrupar:not(.vercomo) .agrupar-seg button").all_inner_texts()], ["Categoria", "Gênero", "Nenhum"], "0.12.0: Categoria, Gênero e o Nenhum por último")
         # 0.12.0 (PADROES.md, "O alto das listas"): fora do cartão, logo embaixo do Filtros, as duas linhas do mesmo tamanho
         # 0.12.1: o Filtros fechado sempre diz o que vale (sem nada escolhido, a primeira caixa)
         aberto = pg.get_attribute(".sbar .filtros-h", "aria-expanded") == "true"
@@ -413,41 +418,48 @@ class TestTela(unittest.TestCase):
         self.assertRegex(" ".join(pg.inner_text(".sbar .filtros-h").split()), r"^Filtros · .+", "fechado, o que vale ao lado")
         if aberto:
             pg.click(".sbar .filtros-h")
-        fh, ah = pg.locator(".sbar .filtros-h").bounding_box(), pg.locator(".sbar .agrupar-l").bounding_box()
+        fh, ah = pg.locator(".sbar .filtros-h").bounding_box(), pg.locator(".sbar .agrupar-l >> nth=0").bounding_box()
         self.assertTrue(abs(fh["height"] - ah["height"]) < 1 and pg.evaluate("getComputedStyle(document.querySelector('.agrupar-l')).fontSize") == "15px", f"Filtros e Agrupar por iguais ({fh}, {ah})")
+        vh = pg.locator(".sbar #vercomo-l").bounding_box()
+        self.assertLess(abs(vh["height"] - ah["height"]), 1, "o Ver como do tamanho do Agrupar por")
         # 0.27.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"):
         # um cartão só, com o fundo, a borda, os cantos e o respiro dos cartões do app; as categorias abertas dentro dele
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.split(' ')[0])"), ["filtros-h", "chips", "agrupar"])
-        estilo = "(s => [s.backgroundColor, s.borderTopWidth, s.borderTopColor, s.borderTopLeftRadius, s.paddingTop, s.paddingLeft])(getComputedStyle(document.querySelector(%r)))"
-        self.assertEqual(pg.evaluate(estilo % ".sbar > .alto-card"), pg.evaluate(estilo % "#vistos"), "o cartão com o visual dos outros")
+        # 0.50.0: embaixo do Agrupar por, o Ver como (as Capas e a Lista), uma linha como ele
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className)"), ["filtros-h", "sfiltros n1", "agrupar", "agrupar vercomo"])
+        estilo = "(s => [s.backgroundColor, s.borderTopWidth, s.borderTopColor, s.borderTopLeftRadius])(getComputedStyle(document.querySelector(%r)))"
+        self.assertEqual(pg.evaluate(estilo % ".sbar > .alto-card"), pg.evaluate(estilo % "#vistos .gcard"), "o cartão com o visual dos outros")
+        self.assertEqual(pg.evaluate("(s => [s.paddingTop, s.paddingBottom, s.paddingLeft])(getComputedStyle(document.querySelector('.sbar > .alto-card')))"),
+                         ["4px", "4px", "14px"], "0.50.0: o respiro do .alto-lista dos outros apps")
         if aberto:
             pg.click(".sbar .filtros-h")
-        fh, ah = pg.locator(".sbar .filtros-h").bounding_box(), pg.locator(".sbar .agrupar-l").bounding_box()
+        fh, ah = pg.locator(".sbar .filtros-h").bounding_box(), pg.locator(".sbar .agrupar-l >> nth=0").bounding_box()
         self.assertLess(abs(fh["y"] + fh["height"] - ah["y"]), 1, "fechado o Filtros, o Agrupar por logo embaixo, sem vão")
         if aberto:
             pg.click(".sbar .filtros-h")
-        larg = pg.evaluate("[...document.querySelectorAll('.agrupar-seg button')].map(b => Math.round(b.getBoundingClientRect().width))")
+        larg = pg.evaluate("[...document.querySelectorAll('.agrupar:not(.vercomo) .agrupar-seg button')].map(b => Math.round(b.getBoundingClientRect().width))")
         self.assertEqual(len(set(larg)), 1, f"as escolhas do mesmo tamanho ({larg})")
         pg.click("[data-a=agrupar][data-v=categoria]")
-        self.assertEqual(pg.locator("#vistos .grupo-h b").all_inner_texts(), ["Favoritos", "Sem categoria"])
-        self.assertEqual(pg.locator("#vistos .grupo-h .cont").all_inner_texts(), ["1 título", "1 título"], "0.11.0: quantos títulos em cada grupo")
-        self.assertEqual(pg.locator("#vistos .grupo-h .grupo-ic.cor").count(), 1, "a categoria com o ícone na cor dela")
+        # 0.50.0 (o dono: "Deleta o «Filmes vistos»… daí os cards de dentro viram os principais"): cada grupo é um cartão
+        self.assertEqual(pg.locator("#app .card h2").all_inner_texts(), ["Favoritos 1", "Sem categoria 1"])
+        self.assertEqual(pg.locator("#vistos .gcard > .rot .rot-ic.cor").count(), 1, "a categoria com o ícone na cor dela")
+        self.assertEqual(" ".join(pg.inner_text("#vistos > .ssum").split()), "2 filmes Fechar tudo Selecionar", "a contagem, o Fechar tudo e o Selecionar")
         pg.click(".agrupar-l")
         self.assertTrue(pg.is_hidden(".agrupar-seg") and pg.inner_text(".agrupar-val").strip() == "· Categoria", "o título fecha o bloco, com o escolhido ao lado")
         pg.click(".agrupar-l")
         pg.click("[data-a=agrupar][data-v=genero]")
-        self.assertEqual(pg.locator("#vistos .grupo-h b").all_inner_texts(), ["Aventura", "Suspense"], "o primeiro gênero de cada um")
-        pg.click("#vistos .grupo-h >> text=Aventura")
-        self.assertEqual(pg.locator("#vistos .linha-tit").count(), 1, "o grupo fecha")
+        self.assertEqual(pg.locator("#vistos .gcard h2").all_inner_texts(), ["Aventura 1", "Suspense 1"], "o primeiro gênero de cada um")
+        pg.click("#vistos .gcard > .rot >> text=Aventura")
+        pg.wait_for_selector("#vistos .gcard.fechada")
+        self.assertEqual(pg.locator("#vistos .linha-tit:visible").count(), 1, "o grupo fecha")
         self.padrao(pg, "Concluídos agrupados")
         pg.reload()
         pg.wait_for_selector("#app .card")
         pg.click("#nav [data-v=vistos]")
-        self.assertEqual((pg.locator("#vistos .grupo").count(), pg.locator("#vistos .grupo.fechado").count()), (2, 1), "o aparelho lembra")
+        self.assertEqual((pg.locator("#vistos .gcard").count(), pg.locator("#vistos .gcard.fechada").count()), (2, 1), "o aparelho lembra")
         pg.click("[data-a=agrupar][data-v='']")
         # 0.48.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): o Nenhum num grupo só
-        pg.wait_for_selector("#vistos .grupo-h >> text=Títulos")
-        self.assertEqual(pg.locator("#vistos .grupo-h b").all_inner_texts(), ["Títulos"], "Nenhum: um grupo só, Títulos")
+        pg.wait_for_selector("#vistos .gcard h2 >> text=Filmes")
+        self.assertEqual(pg.locator("#vistos .gcard h2").all_inner_texts(), ["Filmes 2"], "Nenhum: um cartão só, com o nome da aba")
         pg.wait_for_selector("#vistos .dobrar-tudo:not([hidden])")
         self.assertEqual(pg.locator("#vistos .dobrar-tudo:not([hidden])").count(), 1, "Nenhum: o Abrir tudo à vista")
         # a categoria de todos numa coleção; os campos das janelas fecham pelo título
@@ -517,7 +529,8 @@ class TestTela(unittest.TestCase):
         pg.click(".cz:has-text('Ilha dos Ventos') .cz-capa")
         pg.wait_for_selector(".folha .topo-tit")
         self.assertIn("Quero jogar", pg.inner_text(".folha [data-a=sit][data-v=quero]"))
-        self.assertIn("Nintendo Switch, Navegador", pg.inner_text(".folha .onde"))
+        # 0.50.0: as plataformas em português, para tocar em onde a casa joga
+        self.assertEqual(pg.locator(".folha [data-a=plataforma]").all_inner_texts(), ["Switch", "Navegador"])
         self.padrao(pg, "o jogo")
         pg.click(".folha [data-a=atualizar]")
         pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('IGDB')")
@@ -541,7 +554,7 @@ class TestTela(unittest.TestCase):
         # uma câmera e um leitor de código de barras de mentira (o ISBN inventado de A Torre de Vidro)
         pg.add_init_script("""
             navigator.mediaDevices.getUserMedia = async () => document.createElement('canvas').captureStream();
-            window.BarcodeDetector = class { async detect() { return [{ rawValue: '123' }, { rawValue: '9786500000024' }]; } };
+            window.BarcodeDetector = class { async detect() { return [{ rawValue: '123' }, { rawValue: '9786500000023' }]; } };
         """)
         pg.goto(self.base + "/")
         pg.wait_for_selector("#app .card")
@@ -569,7 +582,7 @@ class TestTela(unittest.TestCase):
         pg.click(".cz .cz-capa")
         pg.wait_for_selector(".folha .topo-tit")
         folha = pg.inner_text(".folha:last-of-type")
-        for txt in ("Quero ler", "Lido", "Autor", "Ana Autora", "320 páginas", "ISBN 9786500000017", "Open Library", "Uma faroleira"):
+        for txt in ("Quero ler", "Lido", "Autor", "Ana Autora", "320 páginas", "ISBN 9786500000016", "Open Library", "Uma faroleira"):
             self.assertIn(txt, folha)
         self.assertNotIn("Onde assistir", folha)
         self.padrao(pg, "o livro")
@@ -581,7 +594,7 @@ class TestTela(unittest.TestCase):
         pg.click("[data-a=add-limpar]")
         pg.click("[data-a=add-codigo]")
         pg.wait_for_selector(".cz:has-text('A Torre de Vidro')")
-        self.assertEqual(pg.input_value("#add-q"), "9786500000024")
+        self.assertEqual(pg.input_value("#add-q"), "9786500000023")
         self.assertEqual(pg.locator(".cod-cam").count(), 0)
         pg.click(".cz [data-a=cz-quero]")
         pg.wait_for_selector(".cz .cz-sit >> text=Quero ler")
@@ -828,8 +841,10 @@ class TestTela(unittest.TestCase):
         self.assertEqual(self.erros, [])
 
     def test_falar_adiciona_titulos(self):
-        """0.22.0 (o PADROES.md: "o Falar abre o «adicionar falando» do app, não a Conversa"): o microfone do alto abre o
-        Adicionar ouvindo; o ✓ manda a fala e o nome falado vira a busca; o X cancela. Um microfone e a fala de mentira."""
+        """0.22.0 (o PADROES.md: "o Falar abre o «adicionar falando» do app, não a Conversa"); 0.50.0 (o dono: "O falar do
+        odisseia está fora do padrão"; o EconomIA 1.107.0): o microfone do alto abre a janela Falar, ouvindo: o microfone
+        com o nível, o tempo e só o Pronto embaixo (sem Cancelar); o Pronto manda a fala e o nome falado abre no
+        Adicionar, na busca, para conferir; o X fecha. Um microfone e a fala de mentira."""
         pg = self.nav.new_page(viewport={"width": 390, "height": 800})
         pg.set_default_timeout(8000)
         self.addCleanup(pg.close)
@@ -843,35 +858,36 @@ class TestTela(unittest.TestCase):
         pg.route("**/api/fala", lambda r: r.fulfill(status=200, content_type="application/json", body='{"texto": "Farol Distante."}'))
         pg.goto(self.base + "/")
         pg.wait_for_selector("#app .mic-top")
-        self.assertEqual(pg.get_attribute("#app .mic-top", "aria-label"), "Falar: adicionar títulos falando")
+        self.assertEqual(pg.get_attribute("#app .mic-top", "aria-label"), "Falar: adicionar título falando")
         pg.click("#app .mic-top")
-        pg.wait_for_selector(".folha .add-fala >> text=Ouvindo")
-        self.assertEqual(pg.inner_text(".folha .folha-tt"), "Adicionar")
+        pg.wait_for_selector(".folha .voz-estado >> text=Ouvindo")
+        self.assertEqual(pg.inner_text(".folha .folha-tt"), "Falar")
         self.assertEqual(pg.locator(".folha.conversa").count(), 0, "não abre a Conversa")
-        self.assertTrue(pg.is_disabled("#add-q"), "o campo espera a fala")
-        self.padrao(pg, "Adicionar ouvindo")
-        # o som já chegando (o nível no botão) e só então os 0,7 s: o app pede 0,4 s gravados, e no Windows carregado o som demorava
-        pg.wait_for_function("() => (document.querySelector('#add-pri') || {style: {getPropertyValue: () => ''}}).style.getPropertyValue('--nivel') !== ''")
-        pg.wait_for_timeout(700)
-        pg.click("#add-pri")
-        pg.wait_for_function("() => document.querySelector('#add-q').value === 'Farol Distante'")
+        self.assertEqual([b.strip() for b in pg.locator(".folha .acoes .btn").all_inner_texts()], ["Pronto"], "só o Pronto embaixo")
+        self.assertEqual(pg.locator(".folha .folha-cab .folha-ic svg").count(), 1, "o título com o ícone do microfone")
+        self.padrao(pg, "Falar ouvindo")
+        # o som já chegando (o nível no microfone) e o tempo andando; só então os 0,7 s: o app pede 0,4 s gravados
+        pg.wait_for_function("() => (document.querySelector('#voz-mic') || {style: {getPropertyValue: () => ''}}).style.getPropertyValue('--nivel') !== ''")
+        pg.wait_for_function("() => /^0:0[1-9]$/.test(document.querySelector('#voz-tempo').textContent)")
+        pg.wait_for_timeout(300)
+        pg.click("#voz-pronto")
+        pg.wait_for_function("() => (document.querySelector('#add-q') || {}).value === 'Farol Distante'")
+        self.assertEqual(pg.inner_text(".folha .folha-tt"), "Adicionar", "o que se falou abre no Adicionar, para conferir")
         pg.wait_for_selector(".cz:has-text('Farol Distante')")
-        self.assertEqual(pg.locator(".folha .add-fala").count(), 0)
-        # o X cancela: o campo volta
+        # o X fecha a janela e o microfone para
         pg.go_back()
         pg.wait_for_selector(".folha", state="detached")
         pg.click("#app .mic-top")
-        pg.wait_for_selector(".folha .add-fala")
-        pg.click(".folha [data-a=add-falar-x]")
-        pg.wait_for_function("() => !document.querySelector('.folha .add-fala') && !document.querySelector('#add-q').disabled")
+        pg.wait_for_selector(".folha .voz-estado >> text=Ouvindo")
+        pg.click(".folha [data-a=fechar]")
+        pg.wait_for_selector(".folha", state="detached")
         # 0.22.1 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar")
-        pg.go_back()
-        pg.wait_for_selector(".folha", state="detached")
         pg.click("#app .mic-top")
-        pg.wait_for_selector(".folha .add-fala >> text=Ouvindo")
+        pg.wait_for_selector(".folha .voz-estado >> text=Ouvindo")
         pg.go_back()
-        pg.wait_for_function("() => !document.querySelector('.folha .add-fala')")
-        self.assertEqual((pg.locator(".folha").count(), pg.inner_text(".folha .folha-tt")), (1, "Adicionar"), "o Voltar só para o microfone; o Adicionar fica")
+        pg.wait_for_selector(".folha .voz-estado >> text=Toque no microfone e fale")
+        self.assertEqual((pg.locator(".folha").count(), pg.inner_text(".folha .folha-tt")), (1, "Falar"), "o Voltar só para o microfone; a janela fica")
+        self.assertTrue(pg.is_disabled("#voz-pronto"), "parado, o Pronto espera")
         pg.go_back()
         pg.wait_for_selector(".folha", state="detached")
         self.assertEqual(self.erros, [])

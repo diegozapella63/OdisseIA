@@ -69,21 +69,28 @@ Cada campo da janela (Situação, Categoria, Quem, Onde assistir, Sinopse…) fe
 
 ## Buscar e Concluídos
 
-**Buscar** filtra a lista pelo nome e, em **Filtros** (que fecha e abre), pelo tipo, pela situação, pela categoria (também **Sem categoria**; ativa depois de escolher Filmes, Séries ou Jogos, porque as categorias são de cada tipo) e pela pessoa. **Concluídos** mostra o que está salvo como visto (e jogado), o mais recente primeiro, numa aba para cada tipo, com a categoria em **Filtros** (que fecha e abre). Fechado, o **Filtros** mostra ao lado o que está escolhido. O **Filtros** e o **Agrupar por** ficam num cartão só, embaixo da busca, um embaixo do outro.
+**Buscar** filtra a lista pelo nome e, em **Filtros** (que fecha e abre), pelo tipo, pela situação, pela categoria (também **Sem categoria**; ativa depois de escolher Filmes, Séries ou Jogos, porque as categorias são de cada tipo) e pela pessoa. **Concluídos** mostra o que está salvo como visto (e jogado), o mais recente primeiro, numa aba para cada tipo, com a categoria em **Filtros** (que fecha e abre; em **Criar categorias…**, a tela das categorias). Fechado, o **Filtros** mostra ao lado o que está escolhido. O **Filtros** e o **Agrupar por** ficam num cartão só, embaixo da busca, um embaixo do outro.
 
-Nos dois, em cima da lista:
-- **Capas** ou **Lista**: a lista menor, sem as capas, um título por linha. O aparelho lembra.
-- **Agrupar por** (logo embaixo do Filtros, no mesmo cartão): **Categoria** (na ordem das categorias; Sem categoria no fim), **Gênero** (o primeiro gênero de cada título) ou **Nenhum** (de início; a lista num grupo só, **Títulos**). Cada grupo mostra quantos títulos tem e fecha num toque; o **Abrir tudo** e o **Fechar tudo** abrem e fecham todos (no Buscar, ao lado do Procurar; no Concluídos, ao lado do **Selecionar**); o título Agrupar por fecha o bloco (com o escolhido ao lado). O aparelho lembra.
-- **A categoria em cada linha**, na cor dela, ou **+ Categoria**: o toque abre só a escolha da categoria daquele título.
+Nos dois, no cartão do alto, um embaixo do outro:
+- **Agrupar por** (logo embaixo do Filtros): **Categoria** (na ordem das categorias; Sem categoria no fim), **Gênero** (o primeiro gênero de cada título) ou **Nenhum** (de início; a lista num cartão só, **Títulos** no Buscar e o nome do tipo no Concluídos). Cada grupo é um cartão, com o ícone (a categoria na cor dela), quantos títulos tem, e fecha num toque. O **Abrir tudo** e o **Fechar tudo** abrem e fecham todos (no Buscar, ao lado do Procurar; no Concluídos, na linha de quantos são, com o **Selecionar** à direita); o título Agrupar por fecha o bloco (com o escolhido ao lado). O aparelho lembra.
+- **Ver como**: **Capas** ou **Lista** (a lista menor, sem as capas, um título por linha). Fecha como o Agrupar por, com o escolhido ao lado. O aparelho lembra.
+
+Na lista:
+- **A categoria em cada linha**, na cor dela: o toque abre só a escolha da categoria daquele título. Sem categoria, a linha não mostra nada; a categoria se escolhe na janela do título ou no **Selecionar**.
+- **Quem**: a bolinha de cada pessoa, na cor dela (a mesma do placar dos Gráficos).
 - **Selecionar**: toque nos títulos (ou segure o dedo num) e **Alterar** muda de uma vez a **Categoria** e **Quem**; cada campo começa em **Manter**. **Apagar** tira os títulos marcados da lista. Depois, o aviso tem o **Desfazer**. Uma seleção é de um tipo só (as categorias são de cada tipo). O Voltar do celular sai do Selecionar.
 
 ## Os livros
 
-Ligue em **Configurações › Opções › O que controlar › Livros**. Os livros vêm da [Open Library](https://openlibrary.org), de graça e sem conta.
+Ligue em **Configurações › Opções › O que controlar › Livros**. Os livros vêm do [Google Books](https://books.google.com) (pelo nome e pelo autor, com os em português na frente) e da [BrasilAPI](https://brasilapi.com.br) (pelo código de barras, nas editoras do Brasil), com a [Open Library](https://openlibrary.org) de reserva. Tudo de graça e sem conta.
 
-No **+**, em **Livros**, escreva o nome, o autor ou o ISBN (o número embaixo do código de barras), ou toque em **Ler código de barras** e aponte a câmera para o código. Vêm a capa, o autor, o ano e as páginas; quando a Open Library tem a edição em português, o nome vem dela. As situações são **Quero ler** e **Lido**.
+No **+**, em **Livros**, escreva o nome, o autor ou o ISBN (o número embaixo do código de barras), toque em **Ler código de barras** e aponte a câmera para o código, ou em **Foto do código** e tire uma foto dele (ou escolha uma da galeria). Vêm a capa, a sinopse, o autor, o ano, as páginas e a editora.
 
-A câmera só abre em https. Sem ela (ou num aparelho que não lê códigos), escreva o número. Um livro que a Open Library não tem não aparece na busca. Os livros não têm listas prontas nem coleções.
+A câmera ao vivo só abre em https. Sem https, o **+** mostra só a **Foto do código** (a câmera do celular abre do mesmo jeito) e a busca pelo número. Um livro que nenhuma das fontes tem não aparece na busca. Os livros não têm listas prontas nem coleções.
+
+As situações são **Quero ler**, **Lendo** e **Lido**. Em **Lendo**, marque na ficha a página em que parou: ela mostra «página 120 de 240», quantas faltam e o anel com o quanto já foi lido; o **Agora** mostra o cartão **Continuar lendo**. O que a página anda conta nas **Páginas lidas por mês** dos Gráficos (passar a Lido conta o que faltava; voltar a página desconta).
+
+**A chave do Google Books** é opcional, em **Configurações › Integrações › Livros (Google Books)**. Sem ela, vale a cota grátis do Google dividida com todo mundo, que costuma acabar cedo; aí a busca pelo nome vai à Open Library. Com a chave da casa (crie um projeto no [Google Cloud](https://console.cloud.google.com/apis/library/books.googleapis.com), ligue a Books API e crie uma chave de API), a cota é só da casa. A chave fica em /data, com acesso só do app; a tela só mostra o fim (••••1234).
 
 ## O que controlar
 
@@ -93,12 +100,13 @@ Em **Configurações › Opções › O que controlar**, ligue as séries, os fi
 
 Em **Configurações › Opções › Concluídos** (ligado de início). Ligado, o que a casa viu, jogou ou leu fica no **Concluídos**, nos gráficos e no relatório. Desligado, o OdisseIA serve só para o que está acontecendo agora: concluir um título (o **Já vi**, o último episódio de uma série que acabou) tira ele da lista, com **Desfazer**; o **Concluídos** sai da barra de baixo e da lateral, a **Situação** sai dos filtros e o **Já vi** sai do **+**. Os gráficos, o relatório, a Conversa, o CorrerIA e os sensores também deixam de lado o que foi concluído. O que já estava concluído não é apagado: fica guardado e volta ao ligar de novo.
 
-## Gráficos e Relatório do OdisseIA
+## Gráficos e Relatório da jornada
 
 No **Mais** (no computador, na barra lateral):
 
-- **Gráficos**: o **Resumo** (na lista, em Quero ver, concluídos, com o anel de quantos de quantos, e as séries em andamento) e os gráficos **Por tipo**, **Concluídos por mês**, **Gêneros**, **Plataformas** (os serviços de streaming e as plataformas dos jogos), **Categorias** e **Quem vê**. Em **Filtros**, o período (um título entra pela data em que foi concluído; no Quero ver, pela data em que entrou na lista) e o tipo. No computador, em duas colunas.
-- **Relatório do OdisseIA**: o mesmo, com o cabeçalho dos relatórios dos apps e a marca da CorrerIA Code. **Mostrar itens** (desligado de início; o aparelho lembra) lista os títulos de cada tipo, com a situação e a data. **Baixar PDF** baixa o relatório igual ao da tela.
+- **Gráficos**: o **Resumo** (na lista, em Quero ver, concluídos, com o anel de quantos de quantos, e as séries e os livros em andamento) e os gráficos **Por tipo**, **Concluídos por mês**, **Páginas lidas por mês** (os livros em Lendo), um cartão de cada tipo para os **Gêneros** («Gêneros dos filmes», «Gêneros dos jogos»…), para **onde a casa assiste ou joga** («Onde assisto os filmes», «Plataformas dos jogos»; sem os livros) e para **quem vê** («Quem vê mais filmes», «Quem joga mais», «Quem lê mais»: o placar, com a bolinha de cada pessoa na cor dela e quem está na frente; com uma pessoa só, só ela e o número), e as **Categorias**. Os gêneros e as plataformas vêm em português, e os iguais viram um (Adventure e Aventura; PC e Windows; PS5 e PlayStation 5). Em **Filtros** (que fecha e abre), o período (um título entra pela data em que foi concluído; no Quero ver, pela data em que entrou na lista) e o tipo; com um tipo escolhido, só os cartões dele. No computador, em duas colunas.
+- **Onde a casa joga ou assiste**: na janela do jogo, toque na plataforma em que a casa joga (num filme ou série, no serviço em que assiste; tocar de novo tira). Os Gráficos contam por ela, nunca por todas as plataformas em que o jogo saiu; com uma só, vale ela. Sem nenhuma, o título conta em **Sem plataforma** (jogos) ou **Sem serviço** (filmes e séries).
+- **Relatório da jornada**: o mesmo, com o cabeçalho dos relatórios dos apps e a marca da CorrerIA Code. No alto, um cartão com o período, o tipo, **Mostrar itens** (desligado de início; o aparelho lembra: lista os títulos de cada tipo, com a situação e a data) e **Baixar PDF** (o relatório igual ao da tela, `relatorio-da-jornada-<data>.pdf`).
 
 ## A IA: Conversa e Falar
 
@@ -108,7 +116,7 @@ Com uma IA no Home Assistant (uma tarefa de IA, como Google Gemini ou OpenAI, em
 
 - **No celular**: o teclado só abre quando você toca num campo. Ouvindo (no **Falar** do alto ou na Conversa), o Voltar do celular só para de ouvir.
 - **Escolher fotos** (o botão da foto, na Conversa): a foto de um pôster, de um print de um streaming, da capa de um jogo ou de uma lista escrita; a IA vê as fotos e propõe pôr os títulos na lista. Vão até 6 de uma vez; **Adicionar mais**, embaixo das fotos, escolhe outras. No computador, o **Ctrl+V** com uma foto copiada também anexa (o texto colado vai para a caixa, como sempre). No app do Home Assistant no Android, a galeria entrega uma foto por vez: escolha uma e toque em **Adicionar mais**. Com foto e a caixa vazia, o **Falar** fica ao lado do **Enviar**: o que você fala vai junto com as fotos.
-- **Falar** (o microfone): abre o **Adicionar** já ouvindo. Fale o nome do filme, da série, do jogo ou do livro e toque em ✓. O que você falou vira texto pela fala para texto do Home Assistant e vai para a busca. Precisa do Home Assistant aberto por um endereço seguro (https). Na **Conversa**, o microfone dela manda o que você falou para a IA.
+- **Falar** (o microfone): abre a janela **Falar**, já ouvindo, com o microfone, o tempo e o nível do som. Fale o nome do filme, da série, do jogo ou do livro e toque em **Pronto** (ou no microfone). O que você falou vira texto pela fala para texto do Home Assistant e abre no **Adicionar**, na busca, para conferir. O X, o toque fora e o Voltar fecham; ouvindo, o Voltar só para de ouvir. Precisa do Home Assistant aberto por um endereço seguro (https). Na **Conversa**, o microfone dela manda o que você falou para a IA.
 
 Em **Mais › Configurações › Integrações**:
 
@@ -123,6 +131,8 @@ Em **Mais › Configurações › Integrações**:
 Com **Configurações › Integrações › CorrerIA** ligado, o CorrerIA (o WhatsApp e qualquer IA com MCP) pode perguntar o que a casa está vendo e jogando, adicionar um filme, uma série ou um jogo pelo nome (também uma série inteira já vista), uma coleção inteira (de filmes ou de jogos), marcar o próximo episódio, a categoria, a situação e quem vê (também de vários de uma vez), dizer onde assistir e em que plataformas jogar, achar o que a lista tem num serviço (Netflix, Max…) e contar quantos títulos de cada assinatura, mostrar as listas prontas, dizer os episódios e os jogos que vão sair e criar, renomear e apagar as categorias.
 
 No CorrerIA, o **Adicionar** (ao lado do **Tela cheia**) abre por cima da Conversa a janela do **+** daqui, já no tipo escolhido (Filme, Série, Jogo ou Livro). O título entra com **Quero ver** ou **Já vi** na capa, ou tocando na capa: ela entra em Quero ver e a ficha abre; fechar a ficha termina. A lista mostra só os tipos ligados em **O que controlar** que têm de onde vir: os filmes e as séries com a chave do TMDB, os jogos com a conta do IGDB e os livros. Para abrir a janela, o CorrerIA precisa do endereço da tela daqui, que ele aprende quando alguém abre o OdisseIA pelo Home Assistant; antes disso, o Adicionar leva ao OdisseIA com o **+** aberto.
+
+Nos livros: procurar um livro sem pôr na lista (pelo nome ou pelo ISBN), adicionar pelo ISBN, marcar a página em que parou e perguntar o que a casa está lendo.
 
 Também dá para ver os números dos **Gráficos**, ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, a cor do app e a Cor do dia), mudar a cor de uma categoria, **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
 
@@ -139,7 +149,7 @@ Em **Configurações › Dados**, nesta ordem:
 
 ## Créditos
 
-Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Onde assistir: dados da [JustWatch](https://www.justwatch.com/br). Os jogos: dados do [IGDB](https://www.igdb.com/). Os livros: dados da [Open Library](https://openlibrary.org).
+Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Onde assistir: dados da [JustWatch](https://www.justwatch.com/br). Os jogos: dados do [IGDB](https://www.igdb.com/). Os livros: dados do [Google Books](https://books.google.com), da [BrasilAPI](https://brasilapi.com.br) e da [Open Library](https://openlibrary.org).
 
 **Atalhos no computador**: o **F2** abre o Adicionar; o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla. O **F1** põe o cursor no **Procurar** da janela aberta ou da tela; o **F3** abre a Conversa; o **Ctrl+>** é o **Abrir tudo**, o **Ctrl+<** é o **Fechar tudo** e o **F6** faz o que o botão diz. No computador, o clique numa aba já põe o cursor no **Procurar** dela. O Tab passa pelos campos e botões, mas não pelo **Abrir tudo**, pelo **Fechar tudo**, pelo X das janelas (o **Esc** fecha) nem pela lixeira de uma linha.
 

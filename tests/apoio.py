@@ -101,14 +101,38 @@ POPULARES = {1: [705, 707, 701, 702, 999], 3: [701]}
 # a Open Library de mentira: livros, autores e ISBN inventados
 LIVROS = {
     901: {"key": "/works/OL901W", "title": "O Farol das Marés", "author_name": ["Ana Autora"], "first_publish_year": 2001, "cover_i": 5001,
-          "number_of_pages_median": 320, "isbn": ["9786500000017", "6500000013"], "subject": ["Aventura", "Mar"]},
+          "number_of_pages_median": 320, "isbn": ["9786500000016", "6500000013"], "subject": ["Aventura", "Mar"]},
     902: {"key": "/works/OL902W", "title": "A Torre de Vidro", "author_name": ["Beto Escritor", "Ana Autora"], "first_publish_year": 1998,
-          "isbn": ["9786500000024"], "subject": ["Mistério"]},
+          "isbn": ["9786500000023"], "subject": ["Mistério"]},
     903: {"key": "/works/OL903W", "title": "The Glass Lighthouse", "author_name": ["Carla Writer"], "first_publish_year": 2015, "cover_i": 5003,
-          "number_of_pages_median": 210, "isbn": ["9786500000031"], "editions": {"docs": [{"title": "O Farol de Vidro", "language": ["por"]}]}},
+          "number_of_pages_median": 210, "isbn": ["9786500000030"], "editions": {"docs": [{"title": "O Farol de Vidro", "language": ["por"]}]}},
 }
 SINOPSES_LIVROS = {901: {"description": {"type": "/type/text", "value": "Uma faroleira e o mar que não devolve nada."}}, 902: {"description": "Um mistério numa torre."}, 903: {}}
 CAPAS_LIVROS = {"5001": "/viagem.jpg", "5003": "/estrelas.jpg"}
+# 0.50.0: o Google Books e a BrasilAPI de mentira (livros e ISBN inventados, com o dígito do fim certo)
+GB_CHAVE = "AIzaChaveDeMentiraDoGoogleBooks0001"
+GB_VOLUMES = {
+    "gbRioLua01": {"id": "gbRioLua01", "volumeInfo": {
+        "title": "Rio Lua", "authors": ["Ana Autora"], "publisher": "Editora Sol", "publishedDate": "2019-03-01", "language": "pt",
+        "description": "<p>Uma travessia de <b>canoa</b> sob a lua &amp; as estrelas.</p>", "pageCount": 240, "categories": ["Fiction / General"],
+        "industryIdentifiers": [{"type": "ISBN_10", "identifier": "6500000048"}, {"type": "ISBN_13", "identifier": "9786500000047"}],
+        "imageLinks": {"thumbnail": "http://books.google.com/x"}, "canonicalVolumeLink": "https://books.google.com/books/about/Rio_Lua.html?id=gbRioLua01"}},
+    "gbCidadeSol": {"id": "gbCidadeSol", "volumeInfo": {
+        "title": "Cidade Sol", "authors": ["Beto Escritor"], "publishedDate": "2021", "language": "pt", "pageCount": 180,
+        "industryIdentifiers": [{"type": "ISBN_13", "identifier": "9786500000054"}]}},
+    "gbSunCity01": {"id": "gbSunCity01", "volumeInfo": {
+        "title": "Sun City Lua", "authors": ["Carla Writer"], "publishedDate": "2015-01-01", "language": "en", "pageCount": 300,
+        "industryIdentifiers": [{"type": "ISBN_13", "identifier": "9786500000061"}], "imageLinks": {"smallThumbnail": "http://x"}}},
+}
+BRASILAPI_LIVROS = {
+    "9786500000078": {"isbn": "9786500000078", "title": "Jogo Coral", "subtitle": None, "authors": ["Ana Autora"], "publisher": "Editora Mar",
+                      "synopsis": "Um jogo de tabuleiro no fundo do mar.", "year": 2022, "page_count": 128, "subjects": ["Literatura", "literatura"],
+                      "cover_url": None, "provider": "cbl"},
+    "9786500000047": {"isbn": "9786500000047", "title": "Rio Lua", "authors": ["Ana Autora"], "publisher": "Editora Sol", "synopsis": "",
+                      "year": 2019, "page_count": 240, "subjects": [], "cover_url": None, "provider": "cbl"},
+}
+CAPAS_GB = {"gbRioLua01": "/viagem.jpg", "gbSunCity01": "/estrelas.jpg", "ISBN9786500000078": "/farol.jpg"}
+CAPAS_ISBN_OL = {"9786500000047": "/estrelas.jpg"}
 
 
 class TMDBFalso:
@@ -120,6 +144,8 @@ class TMDBFalso:
         self.n_token = 0
         self.falha_igdb = 0
         self.falha_ol = 0  # o código que a Open Library de mentira responde (0: funciona)
+        self.falha_gb = 0  # 0.50.0: o do Google Books (429: a cota sem chave acabou) e o da BrasilAPI
+        self.falha_brasilapi = 0
         dono = self
 
         class H(BaseHTTPRequestHandler):
@@ -132,6 +158,32 @@ class TMDBFalso:
                 dono.pedidos.append((u.path, q, self.headers.get("Authorization")))
                 if u.path.startswith("/igdb/image/upload/"):
                     dado = CAPAS.get({"co1torre": "/viagem.jpg", "co2torre": "/estrelas.jpg", "co5ilha": "/farol.jpg", "co4torre": "/texto.jpg"}.get(u.path.rsplit("/", 1)[-1][:-4], ""))
+                    return self.resp(200, dado, "image/jpeg") if dado else self.resp(404, b"{}")
+                if u.path.startswith("/gb/books/v1/"):
+                    chave = self.headers.get("X-Goog-Api-Key")
+                    if chave and chave != GB_CHAVE:
+                        return self.resp(400, {"error": {"code": 400, "message": "API key not valid."}})
+                    if dono.falha_gb and not (chave and dono.falha_gb == 429):
+                        return self.resp(dono.falha_gb, {"error": {"code": dono.falha_gb}})
+                    if u.path == "/gb/books/v1/volumes":
+                        alvo = q.get("q", "").lower()
+                        vs = [v for v in GB_VOLUMES.values() if (alvo[5:] in [i["identifier"] for i in v["volumeInfo"]["industryIdentifiers"]]
+                              if alvo.startswith("isbn:") else alvo in v["volumeInfo"]["title"].lower() or any(alvo in a.lower() for a in v["volumeInfo"]["authors"]))]
+                        if q.get("langRestrict"):
+                            vs = [v for v in vs if v["volumeInfo"]["language"] == q["langRestrict"]]
+                        return self.resp(200, {"kind": "books#volumes", "totalItems": len(vs), **({"items": vs + (["x"] if alvo == "lua" else [])} if vs else {})})
+                    v = GB_VOLUMES.get(u.path.rsplit("/", 1)[-1])
+                    return self.resp(200, v) if v else self.resp(404, {"error": {"code": 404}})
+                if u.path == "/gbimg":
+                    dado = CAPAS.get(CAPAS_GB.get(q.get("id") or q.get("vid") or "", ""))
+                    return self.resp(200, dado, "image/jpeg") if dado else self.resp(200, b"\x89PNG" + b"0" * 200, "image/png")
+                if u.path.startswith("/brasilapi/api/isbn/v1/"):
+                    if dono.falha_brasilapi:
+                        return self.resp(dono.falha_brasilapi, {})
+                    v = BRASILAPI_LIVROS.get(u.path.rsplit("/", 1)[-1])
+                    return self.resp(200, v) if v else self.resp(404, {"message": "ISBN não encontrado", "type": "not_found"})
+                if u.path.startswith("/olimg/b/isbn/"):
+                    dado = CAPAS.get(CAPAS_ISBN_OL.get(u.path.rsplit("/", 1)[-1].split("-")[0], ""))
                     return self.resp(200, dado, "image/jpeg") if dado else self.resp(404, b"{}")
                 if u.path.startswith("/olimg/b/id/"):
                     dado = CAPAS.get(CAPAS_LIVROS.get(u.path.rsplit("/", 1)[-1].split("-")[0], ""))
@@ -283,7 +335,9 @@ os.environ.update(ODISSEIA_DEV="1", ODISSEIA_DATA=os.path.join(PASTA, "data"), O
                   ODISSEIA_TMDB=f"http://127.0.0.1:{TMDB.porta}/3", ODISSEIA_TMDB_IMG=f"http://127.0.0.1:{TMDB.porta}/t/p",
                   ODISSEIA_URL_INTERNA="http://odisseia-teste:8099", ODISSEIA_IGDB=f"http://127.0.0.1:{TMDB.porta}/v4",
                   ODISSEIA_TWITCH=f"http://127.0.0.1:{TMDB.porta}/oauth2/token", ODISSEIA_IGDB_IMG=f"http://127.0.0.1:{TMDB.porta}/igdb/image/upload",
-                  ODISSEIA_OL=f"http://127.0.0.1:{TMDB.porta}/ol", ODISSEIA_OL_IMG=f"http://127.0.0.1:{TMDB.porta}/olimg", ODISSEIA_OL_INTERVALO="0")
+                  ODISSEIA_OL=f"http://127.0.0.1:{TMDB.porta}/ol", ODISSEIA_OL_IMG=f"http://127.0.0.1:{TMDB.porta}/olimg", ODISSEIA_OL_INTERVALO="0",
+                  ODISSEIA_GB=f"http://127.0.0.1:{TMDB.porta}/gb/books/v1", ODISSEIA_GB_IMG=f"http://127.0.0.1:{TMDB.porta}/gbimg",
+                  ODISSEIA_BRASILAPI=f"http://127.0.0.1:{TMDB.porta}/brasilapi/api")
 os.environ.pop("SUPERVISOR_TOKEN", None)
 import server as S  # noqa: E402
 
@@ -324,6 +378,10 @@ def limpar():
     S.G._TOKENS.clear()
     TMDB.falha_igdb = 0
     TMDB.falha_ol = 0
+    TMDB.falha_gb = TMDB.falha_brasilapi = 0
+    S.ESTADO_GB.update(erro="", em="")
+    S.LIVROS_VISTOS.clear()
+    S.GB_PAUSA["ate"] = 0.0
     S.IMGS.clear()
     S.DETALHES.clear()
     S.CORRERIA._chave = None

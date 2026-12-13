@@ -13,10 +13,10 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 
 - **Agora**: o que a casa está vendo, o episódio em que cada um parou, os episódios e os jogos que vão sair e o que quer ver, jogar ou ler.
 - **Adicionar** pelo nome ou pelas listas prontas (em alta, mais populares, mais bem avaliados, estreias e coleções), com a capa: filmes e séries em português (TMDB), jogos (IGDB); uma série ou uma coleção inteira de uma vez. O **Falar** do alto adiciona pela voz.
-- **Livros** (opcional): pelo nome, pelo autor ou pelo código de barras (ISBN), com a capa e o autor, da Open Library; Quero ler e Lido.
+- **Livros** (opcional): pelo nome ou pelo autor no Google Books, pelo código de barras (a câmera ou uma foto) na BrasilAPI, com a capa, a sinopse e o autor; Quero ler, Lendo (com a página e o anel) e Lido.
 - **Situação, episódio, categoria (com cor), quem vê, onde assistir no Brasil** (dados da JustWatch) e **onde jogar**.
 - **Categorias** com cor, uma lista para cada tipo ou uma só para tudo (**Categorias únicas**).
-- **Gráficos** e **Relatório do OdisseIA** (com o PDF): o resumo, os tipos, os concluídos por mês, os gêneros, as plataformas, as categorias e quem vê.
+- **Gráficos** e **Relatório da jornada** (com o PDF): o resumo, os tipos, os concluídos por mês, os gêneros, as plataformas, as categorias e quem vê.
 - **Buscar** e **Concluídos**, em capas ou em lista, agrupados por categoria ou gênero, com o Selecionar para mudar ou apagar vários de uma vez.
 - **O que controlar**: ligue só o que a casa usa (séries, filmes, jogos, livros). O resto some da tela, sem apagar nada.
 - **IA**: a **Conversa** no alto de toda tela, com a IA do Home Assistant. Pergunte o que ver ou peça para pôr um título; a mudança espera o **Sim**. Mande a foto de um pôster ou de um print e a IA acha os títulos. Ela também pesquisa na internet e usa a Memória da IA da casa. O Uso da IA mostra as chamadas.
@@ -46,4 +46,4 @@ python3 tools/prints_readme.py  # refaz as capturas deste README (docs/*.png)
 
 As instruções para quem mexe no código (pessoas ou IAs) estão em [AGENTS.md](AGENTS.md).
 
-Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Os jogos: dados do IGDB. Os livros: dados da Open Library.
+Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Os jogos: dados do IGDB. Os livros: dados do Google Books, da BrasilAPI e da Open Library.

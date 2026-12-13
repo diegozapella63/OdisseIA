@@ -1,9 +1,11 @@
 """Os livros, pela Open Library (openlibrary.org, do Internet Archive): a busca pelo nome ou pelo ISBN (o número do código
-de barras), os detalhes de uma obra e as capas. Só biblioteca padrão, sem conta nem chave.
+de barras), os detalhes de uma obra e as capas. Só biblioteca padrão, sem conta nem chave. 0.50.0: também pelo Google Books
+(a busca pelo nome, em português na frente; a chave é opcional) e pela BrasilAPI (o ISBN, pelas editoras do Brasil).
 
 A Open Library pede que os apps se identifiquem no User-Agent e não passem de um pedido por segundo (a página dos
 desenvolvedores dela): o app se identifica pelo nome e pelo repositório, e os pedidos saem um de cada vez, com um
 intervalo. Uma obra é a OL<número>W: o número é o que o app guarda (ol). Nada aqui grava: o server.py guarda o que vier."""
+import html
 import json
 import re
 import threading
@@ -20,6 +22,11 @@ TAMANHOS = ("ol_S", "ol_M", "ol_L")
 MAX_IMG = 3 * 1024 * 1024
 INTERVALO = 1.0  # segundos entre dois pedidos (o limite de quem não tem cadastro)
 ISBN_RE = re.compile(r"^(?:\d{9}[\dXx]|\d{13})$")
+GB_API = "https://www.googleapis.com/books/v1"
+GB_IMG = "https://books.google.com/books/content"
+BRASILAPI = "https://brasilapi.com.br/api"
+GB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")  # o id de um volume do Google Books
+CAPA_RE = re.compile(r"^(?:\d{1,12}|gb-[A-Za-z0-9_-]{6,20}|isbn-\d{13})$")  # a capa de um livro: Open Library, Google Books ou pelo ISBN
 _TRAVA = threading.Lock()
 _ULTIMO = [0.0]
 
@@ -32,6 +39,21 @@ def isbn_de(texto):
     """O ISBN (10 ou 13 dígitos) de um texto que é só ele, com ou sem traços e espaços; "" se não é um."""
     t = re.sub(r"[\s-]", "", str(texto or ""))
     return t.upper() if ISBN_RE.match(t) else ""
+
+
+def _digito13(doze):
+    return str((10 - sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(doze)) % 10) % 10)
+
+
+def isbn13(texto):
+    """O ISBN-13 de um ISBN (o de 10 dígitos vira o de 13), se o dígito do fim confere; "" se não é um ISBN."""
+    t = isbn_de(texto)
+    if len(t) == 10:
+        soma = sum((10 - i) * (10 if c == "X" else int(c)) for i, c in enumerate(t))
+        if "X" in t[:9] or soma % 11:
+            return ""
+        return "978" + t[:9] + _digito13("978" + t[:9])
+    return t if len(t) == 13 and t.isdigit() and _digito13(t[:12]) == t[12] else ""
 
 
 def numero(chave):
@@ -132,13 +154,146 @@ class Livros:
         return r
 
     def imagem(self, capa, tamanho="ol_M"):
-        """Os bytes da capa (JPEG), ou None."""
-        if tamanho not in TAMANHOS or not re.match(r"^\d{1,12}$", str(capa or "")):
+        """Os bytes da capa (JPEG), ou None. A capa é o número da Open Library ou, 0.50.0, isbn-<ISBN-13> (a do ISBN)."""
+        capa = str(capa or "")
+        if tamanho not in TAMANHOS or not re.match(r"^(?:\d{1,12}|isbn-\d{13})$", capa):
             return None
+        return _jpeg(f"{self.img}/b/{'isbn/' + capa[5:] if capa.startswith('isbn-') else 'id/' + capa}-{tamanho[3:]}.jpg?default=false", self.timeout)
+
+
+# ---------------------------------------------------------------- 0.50.0: o Google Books e a BrasilAPI
+
+def _sem_html(v, n):
+    return _texto(html.unescape(re.sub(r"<[^>]+>", " ", str(v or ""))), n)
+
+
+def _ano(v):
+    m = re.match(r"^(\d{4})", str(v or ""))
+    return int(m.group(1)) if m and 0 < int(m.group(1)) < 3000 else None
+
+
+def _paginas(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 < v < 20000 else None
+
+
+def do_volume(it):
+    """Um volume do Google Books como o app usa (ou None)."""
+    v = it.get("volumeInfo") if isinstance(it, dict) and isinstance(it.get("volumeInfo"), dict) else {}
+    vid = str(it.get("id") or "") if isinstance(it, dict) else ""
+    nome = _texto(v.get("title"), 160)
+    if not GB_ID_RE.match(vid) or not nome:
+        return None
+    ids = {x.get("type"): x.get("identifier") for x in v.get("industryIdentifiers") or [] if isinstance(x, dict)} if isinstance(v.get("industryIdentifiers"), list) else {}
+    capas = v.get("imageLinks") if isinstance(v.get("imageLinks"), dict) else {}
+    cats = [str(c).split(" / ")[0] for c in v.get("categories")] if isinstance(v.get("categories"), list) else []
+    link = str(v.get("canonicalVolumeLink") or "")
+    return {"tipo": "livro", "gb": vid, "nome": nome, "original": "", "ano": _ano(v.get("publishedDate")),
+            "capa": "gb-" + vid if capas.get("thumbnail") or capas.get("smallThumbnail") else "", "autores": _nomes(v.get("authors"), 4),
+            "paginas": _paginas(v.get("pageCount")), "generos": _nomes(cats, 6), "isbn": isbn13(ids.get("ISBN_13")) or isbn13(ids.get("ISBN_10")),
+            "editora": _texto(v.get("publisher"), 80), "sinopse": _sem_html(v.get("description"), 1200), "idioma": _texto(v.get("language"), 8),
+            "link": link[:300] if link.startswith("https://") else "https://books.google.com/books?id=" + vid, "saiu": True}
+
+
+def do_isbn(d, isbn):
+    """O livro que a BrasilAPI achou pelo ISBN como o app usa (ou None). A capa é a do ISBN (Open Library ou Google Books)."""
+    nome = _texto(d.get("title"), 160) if isinstance(d, dict) else ""
+    if not nome:
+        return None
+    return {"tipo": "livro", "isbn": isbn, "nome": nome, "original": "", "ano": _ano(d.get("year")), "capa": "isbn-" + isbn,
+            "autores": _nomes(d.get("authors"), 4), "paginas": _paginas(d.get("page_count")), "generos": _nomes(d.get("subjects"), 6),
+            "editora": _texto(d.get("publisher"), 80), "sinopse": _texto(d.get("synopsis"), 1200), "link": "", "saiu": True}
+
+
+def _jpeg(url, timeout):
+    """Os bytes de uma capa JPEG, ou None (a imagem de «sem capa» do Google é PNG: fica de fora)."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=timeout) as r:
+            dado = r.read(MAX_IMG + 1)
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+    return dado if 100 < len(dado) <= MAX_IMG and dado[:2] == b"\xff\xd8" else None
+
+
+class GoogleBooks:
+    """A busca pelo nome (em português na frente), os detalhes de um volume e as capas. A chave da casa é opcional: sem
+    ela vale a cota sem chave, dividida com todo mundo (e que acaba cedo)."""
+
+    def __init__(self, chave="", api=GB_API, img=GB_IMG, timeout=12):
+        self.chave, self.api, self.img, self.timeout = chave, api.rstrip("/"), img.rstrip("/"), timeout
+
+    def _pedir(self, caminho, params):
+        cab = {"User-Agent": UA, "Accept": "application/json"}
+        if self.chave:
+            cab["X-Goog-Api-Key"] = self.chave  # no cabeçalho, não no endereço
         try:
-            req = urllib.request.Request(f"{self.img}/b/id/{capa}-{tamanho[3:]}.jpg?default=false", headers={"User-Agent": UA})
+            req = urllib.request.Request(self.api + caminho + "?" + urllib.parse.urlencode(params), headers=cab)
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                dado = r.read(MAX_IMG + 1)
+                return json.loads(r.read(4 * 1024 * 1024).decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                raise ErroLivros("O Google Books não tem esse livro.") from None
+            if e.code == 429:
+                raise ErroLivros("A cota do Google Books acabou por hoje" + (
+                    "." if self.chave else ": sem a chave, ela é dividida com todo mundo. Ponha uma chave grátis em Configurações › Integrações.")) from None
+            if e.code in (400, 401, 403) and self.chave:
+                raise ErroLivros("O Google Books recusou a chave: confira em Configurações › Integrações.") from None
+            raise ErroLivros(f"O Google Books respondeu com erro ({e.code}).") from None
         except (urllib.error.URLError, OSError, ValueError):
-            return None
-        return dado if 100 < len(dado) <= MAX_IMG and dado[:2] == b"\xff\xd8" else None
+            raise ErroLivros("Sem resposta do Google Books: confira a internet.") from None
+
+    def buscar(self, q, limite=20):
+        """Os livros com esse nome (ou autor): primeiro os em português; poucos, os de outras línguas depois. Ou o do ISBN."""
+        q = " ".join(str(q or "").split())[:120]
+        if not q:
+            return []
+        isbn = isbn13(q)
+        base = {"q": "isbn:" + isbn if isbn else q, "printType": "books", "maxResults": limite, "country": "BR"}
+        out, vistos = [], set()
+        for extra in [{}] if isbn else [{"langRestrict": "pt"}, {}]:
+            d = self._pedir("/volumes", dict(base, **extra))
+            for it in d.get("items") if isinstance(d, dict) and isinstance(d.get("items"), list) else []:
+                r = do_volume(it)
+                if r and r["gb"] not in vistos:
+                    vistos.add(r["gb"])
+                    out.append(r)
+            if len(out) >= 5:
+                break
+        return out[:limite]
+
+    def detalhes(self, vid):
+        if not GB_ID_RE.match(str(vid or "")):
+            raise ErroLivros("Esse livro não veio do Google Books.")
+        r = do_volume(self._pedir("/volumes/" + vid, {"country": "BR"}))
+        if not r:
+            raise ErroLivros("O Google Books não tem esse livro.")
+        return r
+
+    def testar(self):
+        self._pedir("/volumes", {"q": "livro", "maxResults": 1})
+
+    def imagem(self, vid):
+        return _jpeg(f"{self.img}?id={vid}&printsec=frontcover&img=1&zoom=1", self.timeout) if GB_ID_RE.match(str(vid or "")) else None
+
+    def imagem_isbn(self, isbn):
+        return _jpeg(f"{self.img}?vid=ISBN{isbn}&printsec=frontcover&img=1&zoom=1", self.timeout) if isbn13(isbn) == isbn else None
+
+
+class BrasilAPI:
+    """O livro de um ISBN pela BrasilAPI (brasilapi.com.br: a CBL e o Mercado Editorial, que conhecem as editoras do Brasil)."""
+
+    def __init__(self, api=BRASILAPI, timeout=12):
+        self.api, self.timeout = api.rstrip("/"), timeout
+
+    def isbn(self, isbn):
+        """O livro desse ISBN-13, ou None (a BrasilAPI não conhece)."""
+        try:
+            req = urllib.request.Request(f"{self.api}/isbn/v1/{isbn}", headers={"User-Agent": UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                d = json.loads(r.read(1024 * 1024).decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 404):
+                return None
+            raise ErroLivros(f"A BrasilAPI respondeu com erro ({e.code}).") from None
+        except (urllib.error.URLError, OSError, ValueError):
+            raise ErroLivros("Sem resposta da BrasilAPI: confira a internet.") from None
+        return do_isbn(d, isbn)

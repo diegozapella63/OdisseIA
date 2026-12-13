@@ -76,6 +76,9 @@ IGDB_IMG = os.environ.get("ODISSEIA_IGDB_IMG", G.IMG)
 OL_API = os.environ.get("ODISSEIA_OL", L.API)
 OL_IMG = os.environ.get("ODISSEIA_OL_IMG", L.IMG)
 OL_INTERVALO = float(os.environ.get("ODISSEIA_OL_INTERVALO", L.INTERVALO))
+GB_API = os.environ.get("ODISSEIA_GB", L.GB_API)  # 0.50.0: o Google Books e a BrasilAPI
+GB_IMG = os.environ.get("ODISSEIA_GB_IMG", L.GB_IMG)
+BRASILAPI = os.environ.get("ODISSEIA_BRASILAPI", L.BRASILAPI)
 DADOS_ARQ = os.path.join(DATA_DIR, "odisseia.json")
 SEGREDOS_ARQ = os.path.join(DATA_DIR, "segredos.json")
 CAPAS = os.path.join(DATA_DIR, "capas")
@@ -332,6 +335,134 @@ def cliente_livros():
     return L.Livros(OL_API, OL_IMG, intervalo=OL_INTERVALO)
 
 
+# 0.50.0 (o dono: «Google Books» e «brasilapi ISBN também»): a chave do Google Books é opcional (sem ela, a cota sem
+# chave, dividida com todo mundo); fica em /data, como a do TMDB, e a tela só vê o fim
+def chave_gb():
+    return str(segredos().get("google_books") or "")
+
+
+def guardar_gb(chave):
+    s = segredos()
+    if chave:
+        s["google_books"] = chave
+    else:
+        s.pop("google_books", None)
+    _gravar(SEGREDOS_ARQ, json.dumps(s), 0o600)
+
+
+def cliente_gb():
+    return L.GoogleBooks(chave_gb(), GB_API, GB_IMG)
+
+
+ESTADO_GB = {"erro": "", "em": ""}
+GB_PAUSA = {"ate": 0.0}  # a cota sem chave acabou: a busca pelo nome vai direto à Open Library por meia hora
+
+
+def gb_fez(fn, *args):
+    try:
+        r = fn(*args)
+        ESTADO_GB.update(erro="", em=agora_iso())
+        return r
+    except L.ErroLivros as e:
+        ESTADO_GB.update(erro=str(e), em=agora_iso())
+        raise
+
+
+def estado_gb():
+    c = chave_gb()
+    return {"chave": bool(c), "fim": ("••••" + c[-4:]) if c else "", "erro": ESTADO_GB["erro"]}
+
+
+def salvar_gb(corpo):
+    """A chave do Google Books (testada antes de guardar); vazia, apaga (volta a cota sem chave)."""
+    chave = " ".join(str(corpo.get("chave") or "").split())
+    if not chave:
+        guardar_gb("")
+        ESTADO_GB.update(erro="", em="")
+        return estado_gb()
+    if not re.match(r"^[A-Za-z0-9_-]{20,80}$", chave):
+        raise ValueError("Essa chave não parece do Google: copie a «Chave de API» do Google Cloud (começa com AIza).")
+    L.GoogleBooks(chave, GB_API, GB_IMG).testar()
+    guardar_gb(chave)
+    ESTADO_GB.update(erro="", em=agora_iso())
+    GB_PAUSA["ate"] = 0.0
+    return estado_gb()
+
+
+LIVROS_VISTOS = {}  # o ref → o livro que a busca trouxe: sem resposta da fonte no Adicionar (a cota), vale o da busca
+
+
+def vi_livros(rs):
+    for r in rs:
+        if len(LIVROS_VISTOS) > 500:
+            LIVROS_VISTOS.clear()
+        LIVROS_VISTOS[R.ref(r)] = dict(r)
+    return rs
+
+
+def livro_do_isbn(isbn):
+    """O livro de um ISBN: a BrasilAPI (as editoras do Brasil); se ela não conhece, o Google Books; depois a Open Library."""
+    i13 = L.isbn13(isbn)
+    if not i13:
+        raise L.ErroLivros("Esse número não é um ISBN: confira os dígitos.")
+    erro = None
+    try:
+        r = L.BrasilAPI(BRASILAPI).isbn(i13)
+        if r:
+            return r
+    except L.ErroLivros as e:
+        erro = e
+    for fn in (lambda: gb_fez(cliente_gb().buscar, i13), lambda: cliente_livros().buscar(i13)):
+        try:
+            rs = fn()
+            if rs:
+                return rs[0]
+        except L.ErroLivros as e:
+            erro = erro or e
+    if erro:
+        raise erro
+    raise L.ErroLivros("Nenhuma fonte conhece esse ISBN: procure pelo nome.")
+
+
+def buscar_livros(q):
+    """A busca dos livros: pelo ISBN (o código de barras), a BrasilAPI na frente; pelo nome, o Google Books, com os em
+    português primeiro. Sem o Google Books (a cota, a internet) ou sem nada lá, a Open Library."""
+    if L.isbn_de(q):
+        r = livro_do_isbn(q)
+        if str(r.get("capa") or "").startswith("isbn-") and not capa_da_busca("ol_M", r["capa"]):
+            r["capa"] = ""  # nenhuma fonte tem a capa desse ISBN: a busca mostra sem
+        return vi_livros([r])
+    rs = []
+    if chave_gb() or time.time() >= GB_PAUSA["ate"]:
+        try:
+            rs = gb_fez(cliente_gb().buscar, q)
+        except L.ErroLivros as e:
+            if "cota" in str(e) and not chave_gb():
+                GB_PAUSA["ate"] = time.time() + 1800
+    return vi_livros(rs or cliente_livros().buscar(q))
+
+
+def detalhes_livro(n):
+    try:
+        if isinstance(n, int):
+            return cliente_livros().detalhes(n)
+        k, _, v = n.partition(":")
+        return gb_fez(cliente_gb().detalhes, v) if k == "gb" else livro_do_isbn(v)
+    except L.ErroLivros:
+        if n in LIVROS_VISTOS:
+            return dict(LIVROS_VISTOS[n])
+        raise
+
+
+def imagem_livro(capa, tamanho="ol_M"):
+    """A capa de um livro: a da Open Library (o número), a do Google Books (gb-<id>) ou a do ISBN (isbn-<n>: a Open Library
+    e, sem ela, o Google Books)."""
+    if capa.startswith("gb-"):
+        return cliente_gb().imagem(capa[3:])
+    dado = cliente_livros().imagem(capa, tamanho)
+    return dado or (cliente_gb().imagem_isbn(capa[5:]) if capa.startswith("isbn-") else None)
+
+
 ERROS = (T.ErroTMDB, G.ErroIGDB, L.ErroLivros)
 CAPA_DE = {"jogo": "capa_igdb", "livro": "capa_ol"}  # onde cada tipo guarda a capa da fonte (os outros, capa_tmdb)
 EM_DE = {"jogo": "igdb_em", "livro": "ol_em"}  # e quando os detalhes foram lidos (os outros, tmdb_em)
@@ -402,7 +533,7 @@ def baixar_capa(tipo, capa):
     if not capa:
         return None
     if tipo == "livro":
-        return cliente_livros().imagem(capa, "ol_L") or cliente_livros().imagem(capa, "ol_M")
+        return imagem_livro(capa, "ol_L") or (None if capa.startswith("gb-") else imagem_livro(capa, "ol_M"))
     return cliente_igdb().imagem(capa, "t_cover_big") if tipo == "jogo" else cliente().imagem(capa, "w342")
 
 
@@ -412,7 +543,7 @@ def capa_da_busca(tamanho, caminho):
         dado = IMGS.get(k)
     if dado is None:
         if tamanho.startswith("ol_"):
-            dado = cliente_livros().imagem(caminho, tamanho)
+            dado = imagem_livro(caminho, tamanho)
         else:
             dado = cliente_igdb().imagem(caminho, tamanho) if tamanho.startswith("t_") else cliente().imagem(caminho, tamanho)
         if not dado:
@@ -429,8 +560,8 @@ def capa_da_busca(tamanho, caminho):
 def adicionar(corpo, quem_usa=""):
     tipo = corpo.get("tipo")
     tipo = tipo if isinstance(tipo, str) else ""  # a revisão: uma lista aqui dava TypeError, e a conexão caía sem resposta
-    n = corpo.get(R.fonte(tipo))
-    if tipo not in R.TIPOS or not isinstance(n, int) or isinstance(n, bool):
+    n = R.ref_livro(R.ref(corpo)) if tipo == "livro" else corpo.get(R.fonte(tipo))  # 0.50.0: o livro, de qualquer fonte
+    if tipo not in R.TIPOS or not n or (tipo != "livro" and (not isinstance(n, int) or isinstance(n, bool))):
         raise ValueError("Escolha um filme, uma série, um jogo ou um livro da busca.")
     situacao = corpo.get("situacao") or "quero"
     if not isinstance(situacao, str) or situacao not in R.SITUACOES:
@@ -471,7 +602,7 @@ def marcar_ja(rs, d=None):
     d = d or ler()
     d = dict(d, titulos=R.visiveis(d))
     for r in rs:
-        ja = R.de_fonte(d, r["tipo"], r.get(R.fonte(r["tipo"]))) if r["tipo"] in R.TIPOS else None
+        ja = R.ja_na_lista(d, r) if r["tipo"] in R.TIPOS else None
         r.update(ja=ja["id"] if ja else None, situacao=ja["situacao"] if ja else None)
     return rs
 
@@ -523,7 +654,7 @@ def juntar(chamadas):
 def buscar(q, tipo):
     tipo = tipo_de_busca(tipo)
     tm, ig, ol = fontes(tipo)
-    if ol and L.isbn_de(q):  # o número do código de barras de um livro: só a Open Library sabe
+    if ol and L.isbn_de(q):  # o número do código de barras de um livro: só as fontes dos livros sabem
         tm = ig = False
     chamadas = []
     if tm:
@@ -531,14 +662,17 @@ def buscar(q, tipo):
     if ig:
         chamadas.append(lambda: (so_ligados(igdb_fez(cliente_igdb().buscar, q)), False))
     if ol:
-        chamadas.append(lambda: (cliente_livros().buscar(q), False))
+        chamadas.append(lambda: (buscar_livros(q), False))
     return marcar_ja(juntar(chamadas)[0])
 
 
 def detalhes_da_fonte(tipo, n):
-    if tipo == "livro":
-        return cliente_livros().detalhes(n)
-    return igdb_fez(cliente_igdb().detalhes, n) if tipo == "jogo" else tmdb_fez(cliente().detalhes, tipo, n)
+    det = detalhes_livro(n) if tipo == "livro" else igdb_fez(cliente_igdb().detalhes, n) if tipo == "jogo" else tmdb_fez(cliente().detalhes, tipo, n)
+    # 0.50.0 (nada em inglês na tela): os gêneros e as plataformas em português, um nome só para cada, já ao ver da fonte
+    det["generos"] = R.generos_pt(det.get("generos"))
+    if "plataformas" in det:
+        det["plataformas"] = R.plataformas_pt(det["plataformas"])
+    return det
 
 
 DETALHES = {}  # (tipo, número) → (quando, detalhes): os detalhes lidos valem 12 horas (a coleção de cada filme da lista)
@@ -721,9 +855,9 @@ def atualizar(tid):
     """Os detalhes de novo pelo TMDB ou pelo IGDB (o próximo episódio, onde assistir, as plataformas, a capa)."""
     with TRAVA:
         t = R.achar(ler(), tid)
-    tipo, n = t["tipo"], t.get(R.fonte(t["tipo"]))
+    tipo, n = t["tipo"], R.ref(t)
     if not n:
-        raise ValueError("Esse título não veio " + {"igdb": "do IGDB.", "ol": "da Open Library."}.get(R.fonte(tipo), "do TMDB."))
+        raise ValueError("Esse título não veio " + {"igdb": "do IGDB.", "ol": "de uma fonte de livros."}.get(R.fonte(tipo), "do TMDB."))
     det = detalhes_da_fonte(tipo, n)
     antes = t.get(CAPA_DE.get(tipo, "capa_tmdb"))
     capa = None
@@ -831,10 +965,10 @@ def restaurar_titulos(corpo):
         tem = {t["id"] for t in d["titulos"]}
         # a revisão: o título que já voltou por outro caminho (adicionado de novo, com outro id, pelo mesmo número do
         # TMDB, do IGDB ou da Open Library) não entra duas vezes
-        de_fonte = {(t["tipo"], t.get(R.fonte(t["tipo"]))) for t in d["titulos"] if t.get(R.fonte(t["tipo"]))}
+        de_fonte = {(t["tipo"], R.ref(t)) for t in d["titulos"] if R.ref(t)}
         voltam = []
         for t in (R.limpar_titulo(x) for x in lista):
-            k = (t["tipo"], t.get(R.fonte(t["tipo"]))) if t else None
+            k = (t["tipo"], R.ref(t)) if t else None
             if t and t["id"] not in tem and k not in de_fonte:
                 voltam.append(t)
                 tem.add(t["id"])
@@ -884,7 +1018,7 @@ def mudar_titulo(corpo):
 def precisa_atualizar(t, agora):
     """No laço: as séries que a casa vê ou quer ver e os jogos que ainda vão sair, de dia em dia (o próximo episódio, a
     data); o resto, de semana em semana."""
-    if not t.get(R.fonte(t["tipo"])):
+    if not R.ref(t):
         return False
     try:
         idade = agora - datetime.fromisoformat(t.get(EM_DE.get(t["tipo"], "tmdb_em")) or "2000-01-01T00:00:00")
@@ -908,7 +1042,7 @@ def uma_volta(agora=None):
             atualizar(tid)
         except (ValueError, *ERROS) as e:
             log("Atualizar", tid, e)
-            if any(p in str(e) for p in ("chave", "internet", "Client", "acesso", "esperar")):
+            if any(p in str(e) for p in ("chave", "internet", "Client", "acesso", "esperar", "cota")):
                 parou.add(f)
         except Exception as e:  # noqa: BLE001 (a revisão: um título com um erro inesperado não para os outros da volta)
             log("Atualizar", tid, f"{type(e).__name__}: {e}")
@@ -1285,6 +1419,12 @@ APAGADOS_SEG = 30 * 60
 def ferramenta_do_servidor(nome, args):
     """0.18.0: as ferramentas que rodam aqui (as opções, o Atualizar, o desfazer o apagar e o backup)."""
     a = ferramentas.conferir(nome, args)
+    if nome == "buscar_livro":  # 0.50.0: procurar um livro sem pôr na lista
+        try:
+            R.conferir_tipo(ler(), "livro")
+            return ferramentas.texto_livros(marcar_ja(buscar_livros(a["nome"])))
+        except (*ERROS, ValueError) as e:
+            raise ferramentas.ErroFerramenta(str(e)) from e
     if nome == "graficos":  # 0.49.0: a tela Gráficos (e o Relatório) para o CorrerIA
         return relatorio.texto(graficos({"periodo": [a.get("periodo") or ""], "tipo": [a.get("tipo") or ""]}))
     if nome == "opcoes":
@@ -1409,21 +1549,20 @@ def usar_ferramenta(corpo):
             # sem tipo, procura nos dois (os filmes e as séries no TMDB, os jogos no IGDB): o nome igual decide
             achou = ferramentas.melhor([r for r in buscar(args["nome"], tipo or "") if r["tipo"] in R.TIPOS], args["nome"], tipo, args.get("ano"))
             if achou:
-                k = R.fonte(achou["tipo"])
                 with TRAVA:
-                    ja = R.de_fonte(ler(), achou["tipo"], achou[k])
+                    ja = R.ja_na_lista(ler(), achou)
                 if not ja:
-                    det = detalhes(achou["tipo"], achou[k])
+                    det = detalhes(achou["tipo"], R.ref(achou))
                     capa = baixar_capa(achou["tipo"], det.get("capa"))
                 else:
-                    det = {"tipo": ja["tipo"], k: ja[k]}
+                    det = dict({k: ja.get(k) for k in ("ol", "gb", "isbn") if ja.get(k)} if ja["tipo"] == "livro" else {R.fonte(ja["tipo"]): R.ref(ja)}, tipo=ja["tipo"])
         except ERROS as e:
             raise ferramentas.ErroFerramenta(str(e)) from e
     with TRAVA:
         d = ler()
         voltou = False
         if nome == "adicionar" and det and not R.guarda_concluidos(d):
-            ja = R.de_fonte(d, det["tipo"], det.get(R.fonte(det["tipo"])))
+            ja = R.ja_na_lista(d, det)
             if ja and ja["situacao"] == "visto" and args.get("situacao") != "visto":
                 R.mudar(ja, {"situacao": "quero"}, None, agora_iso())  # 0.49.0: o concluído escondido volta para o Quero ver (como na tela)
                 voltou = True
@@ -1761,7 +1900,7 @@ def graficos(q):
 def estado(usuario=""):
     d = ler()
     return {"versao": VERSAO, "rev": d["rev"], "titulos": R.visiveis(d), "categorias": d["categorias"], "ajustes": d["ajustes"], "hoje": agora_iso()[:10],
-            "pessoas": [{"id": p["id"], "nome": p["nome"]} for p in pessoas()], "eu": eu(usuario), "tmdb": estado_tmdb(), "igdb": estado_igdb(),
+            "pessoas": [{"id": p["id"], "nome": p["nome"]} for p in pessoas()], "eu": eu(usuario), "tmdb": estado_tmdb(), "igdb": estado_igdb(), "gb": estado_gb(),
             "correria": {"ligado": d["ajustes"]["correria"], "ultimo": CORRERIA.ultimo}}
 
 
@@ -1974,7 +2113,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.enviar(404, {"erro": "Sem capa."})
                 return self.enviar(200, dado, MIME[os.path.splitext(m.group(1))[1]] if m.group(1).endswith(".png") else "image/jpeg",
                                    {"Cache-Control": "private, max-age=604800"})
-            m = re.match(r"^/api/img/(w92|w185|w342)(/[A-Za-z0-9_-]{1,80}\.(?:jpg|png))$", c) or re.match(r"^/api/img/(t_cover_big)/([a-z0-9]{2,40})\.jpg$", c) or re.match(r"^/api/img/(ol_M)/(\d{1,12})\.jpg$", c)
+            m = re.match(r"^/api/img/(w92|w185|w342)(/[A-Za-z0-9_-]{1,80}\.(?:jpg|png))$", c) or re.match(r"^/api/img/(t_cover_big)/([a-z0-9]{2,40})\.jpg$", c) or re.match(r"^/api/img/(ol_M)/(\d{1,12}|gb-[A-Za-z0-9_-]{6,20}|isbn-\d{13})\.jpg$", c)
             if m:
                 dado = capa_da_busca(m.group(1), m.group(2))
                 if not dado:
@@ -2091,6 +2230,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, {"tmdb": salvar_chave(corpo)})
             if c == "/api/igdb":
                 return self.enviar(200, {"igdb": salvar_igdb(corpo)})
+            if c == "/api/googlebooks":
+                return self.enviar(200, {"gb": salvar_gb(corpo)})
             if c == "/api/conversa/sim":
                 return self.enviar(200, confirmar(corpo.get("sim") is True, self.usuario()))
             if c == "/api/conversa/nova":

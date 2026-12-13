@@ -15,10 +15,11 @@ INSTRUCOES = ("OdisseIA: os filmes, as séries, os jogos e os livros da casa: o 
               "onde assistir no Brasil (dados da JustWatch) e as plataformas de um jogo. Os ids dos títulos "
               "começam com t. Para marcar o episódio seguinte ao último visto, use proximo_episodio; para um episódio "
               "certo, marcar com temporada e episodio. Para pôr um título novo, adicionar procura pelo nome (filmes e "
-              "séries no TMDB, jogos no IGDB, livros na Open Library, também pelo autor ou pelo ISBN; diga o tipo; os livros "
-              "não têm listas prontas nem coleções); uma série inteira já vista é adicionar com situacao visto "
+              "séries no TMDB, jogos no IGDB, livros no Google Books, também pelo autor, ou pelo ISBN na BrasilAPI; diga o tipo; os livros "
+              "não têm listas prontas nem coleções; para só procurar um livro, buscar_livro); uma série inteira já vista é adicionar com situacao visto "
               "(marca até o último episódio que saiu). Uma coleção inteira de uma vez (uma saga de filmes ou uma série "
-              "de jogos): adicionar_colecao.")
+              "de jogos): adicionar_colecao. Num livro, Lendo é Quero ler com a página em que parou: marcar com pagina "
+              "(0 volta para Quero ler); o que a casa está lendo, lendo.")
 SIT = list(R.SITUACOES)
 # 0.49.0: com Opções › Guardar o que foi concluído desligado, o que vale também (no GET das ferramentas e na Conversa)
 SEM_HISTORICO = (" O Guardar o que foi concluído está desligado na casa: o app serve só para o que está acontecendo agora. "
@@ -59,8 +60,8 @@ FERRAMENTAS = [
        "(num jogo, os mais jogados), mais bem avaliados, coleções ou estreias (os filmes nos cinemas do Brasil, as séries "
        "no ar, os jogos lançados nos últimos 90 dias), com o que já está na lista da casa. Para sugerir o que ver ou jogar.",
        {"lista": {"type": "string", "enum": list(T.LISTAS)}, "tipo": {"type": "string", "enum": TIPOS}}, ["lista"]),
-    _f("adicionar", "Adicionar", "Procura o filme, a série (no TMDB), o jogo (no IGDB) ou o livro (na Open Library; com tipo livro, o nome pode ser o "
-       "título, o autor ou o ISBN, o número do código de barras) e põe na lista da casa (o que combina com o tipo e o ano). "
+    _f("adicionar", "Adicionar", "Procura o filme, a série (no TMDB), o jogo (no IGDB) ou o livro (no Google Books; com tipo livro, o nome pode ser o "
+       "título, o autor ou o ISBN, o número do código de barras, que vai na BrasilAPI) e põe na lista da casa (o que combina com o tipo e o ano). "
        "Se já está na lista, diz.",
        {"nome": {"type": "string"}, "tipo": {"type": "string", "enum": TIPOS},
         "ano": {"type": "integer", "minimum": 1880, "maximum": 2100}, "situacao": _SIT, "quem": _QUEM, "categoria": _CAT},
@@ -78,14 +79,24 @@ FERRAMENTAS = [
         "servico": {"type": "string", "description": "Só o que está nesse serviço (o nome ou parte dele)."},
         "quantos": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Padrão: 5."}}),
     _f("marcar", "Marcar", "Muda a situação (quero ou visto), a categoria, o episódio (temporada e episodio, numa série), "
-       "quem vê e as notas de um título.",
+       "a página (num livro: põe em Lendo), onde a casa joga ou assiste (plataforma), quem vê e as notas de um título.",
        {"titulo": _TIT, "situacao": _SIT, "categoria": _CAT,
-        "temporada": {"type": "integer", "minimum": 0}, "episodio": {"type": "integer", "minimum": 0}, "quem": _QUEM,
+        "temporada": {"type": "integer", "minimum": 0}, "episodio": {"type": "integer", "minimum": 0},
+        "pagina": {"type": "integer", "minimum": 0, "description": "Num livro, a página em que parou (Lendo); 0 volta para Quero ler."},
+        "plataforma": {"type": "string", "description": "Num jogo, a plataforma onde a casa joga; num filme ou série, o serviço onde assiste (uma das do título; vazio tira)."},
+        "quem": _QUEM,
         "notas": {"type": "string"}}, ["titulo"], grava=True),
     _f("marcar_varios", "Marcar vários", "Muda de uma vez a categoria, quem vê e a situação de vários títulos (os ids ou os "
        "nomes). A categoria vale para os títulos do tipo dela.",
        {"titulos": {"type": "array", "items": {"type": "string"}, "description": "Os ids (t…) ou os nomes."}, "situacao": _SIT,
         "categoria": _CAT, "quem": _QUEM}, ["titulos"], grava=True),
+    # 0.50.0 (o dono: «Google Books» e «brasilapi ISBN também»): os livros
+    _f("lendo", "O que estou lendo", "Os livros que a casa está lendo (Lendo: em Quero ler, com a página), com a página em que "
+       "parou, de quantas, e quem lê."),
+    _f("buscar_livro", "Buscar um livro", "Procura um livro pelo nome ou pelo autor (no Google Books, os em português primeiro) "
+       "ou pelo ISBN (o número do código de barras, na BrasilAPI), sem pôr na lista: o autor, as páginas, a editora e se já "
+       "está na lista. Para pôr, adicionar com tipo livro.",
+       {"nome": {"type": "string", "description": "O título, o autor ou o ISBN."}}, ["nome"]),
     _f("proximo_episodio", "Próximo episódio", "Marca como visto o episódio seguinte ao último visto de uma série.",
        {"titulo": _TIT}, ["titulo"], grava=True),
     # 0.6.0 (o dono: "todas", das que faltavam): as categorias, como em Mais › Categorias
@@ -113,9 +124,9 @@ FERRAMENTAS = [
                                             "cor_do_dia")},
         "cor": {"type": "string", "enum": list(R.CORES), "description": "A cor do app (Aparência), da paleta; desliga a Cor do dia."}}, grava=True),
     # 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): o que a tela Gráficos mostra
-    _f("graficos", "Gráficos", "Os números e os gráficos da tela Gráficos (e do Relatório): quantos na lista, em Quero ver, "
-       "concluídos e séries em andamento; por tipo, concluídos por mês, gêneros, plataformas (os serviços e as plataformas "
-       "dos jogos), categorias e quem vê. Num período (tudo, mes, 90d, ano ou 12m) e num tipo.",
+    _f("graficos", "Gráficos", "Os números e os gráficos da tela Gráficos (e do Relatório da jornada): quantos na lista, em Quero ver, "
+       "concluídos e séries em andamento; por tipo, concluídos por mês; de cada tipo, os gêneros, onde a casa assiste ou joga "
+       "(o serviço ou a plataforma escolhida, nunca todas onde saiu) e quem vê mais; as categorias e as páginas lidas por mês (os livros em Lendo). Num período (tudo, mes, 90d, ano ou 12m) e num tipo.",
        {"periodo": {"type": "string", "enum": ["tudo", "mes", "90d", "ano", "12m"]}, "tipo": {"type": "string", "enum": TIPOS}}),
     _f("atualizar_titulo", "Atualizar os dados de um título", "Busca de novo no TMDB, no IGDB ou na Open Library os dados de um "
        "título (o próximo episódio, onde assistir, as plataformas, a capa), como o Atualizar da ficha.", {"titulo": _TIT}, ["titulo"], grava=True),
@@ -124,7 +135,7 @@ FERRAMENTAS = [
     _f("fazer_backup", "Fazer backup", "Salva um backup do OdisseIA (os títulos, as categorias e as capas) na pasta share do Home "
        "Assistant (o Backup de Mais › Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.", grava=True),
 ]
-SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup", "graficos")  # 0.18.0: rodam no server.py
+SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup", "graficos", "buscar_livro")  # 0.18.0: rodam no server.py
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
 
@@ -182,9 +193,12 @@ def nomes_de(ids, pessoas):
 
 
 def linha(t, pessoas, d=None):
-    s = f"{t['id']} | {t['nome']}" + (f" ({t['ano']})" if t["ano"] else "") + f" · {R.TIPOS[t['tipo']].lower()} · {R.nome_sit(t['tipo'], t['situacao']).lower()}"
+    s = f"{t['id']} | {t['nome']}" + (f" ({t['ano']})" if t["ano"] else "") + f" · {R.TIPOS[t['tipo']].lower()} · " + (
+        "lendo" if R.lendo(t) else R.nome_sit(t['tipo'], t['situacao']).lower())
     if t["tipo"] == "livro" and t.get("autores"):
         s += " · " + t["autores"][0]
+    if R.lendo(t):
+        s += " · " + R.pagina_txt(t)
     if t["tipo"] == "serie" and t["temp"]:
         s += f" · parou em {R.ep_txt(t['temp'], t['ep'])}"
         f = R.faltam(t)
@@ -228,7 +242,7 @@ def texto_sugestoes(d, a, pessoas, agora):
                 gosto[g] = gosto.get(g, 0) + 1
 
     def nota(t):
-        vendo = R.em_andamento(t) and bool(R.faltam(t))
+        vendo = R.em_andamento(t) and bool(R.faltam(t)) or R.lendo(t)
         return (0 if vendo else 1, 0 if (onde(t) or t["tipo"] in ("jogo", "livro")) else 1, -sum(gosto.get(g, 0) for g in t.get("generos") or []), R.sem_acento(t["nome"]))
     ts.sort(key=nota)
     if not ts:
@@ -238,6 +252,8 @@ def texto_sugestoes(d, a, pessoas, agora):
         porque = []
         if R.em_andamento(t) and R.faltam(t):
             porque.append(f"em andamento, parou em {R.ep_txt(t['temp'], t['ep'])}")
+        if R.lendo(t):
+            porque.append("lendo, " + R.pagina_txt(t))
         if onde(t):
             porque.append("em " + ", ".join(dict.fromkeys(onde(t))))
         elif t["tipo"] in ("filme", "serie"):
@@ -284,6 +300,10 @@ def resumo(d, pessoas, hoje=None):
     if vendo:
         out.append("Séries em andamento:")
         out += ["- " + linha(t, pessoas, d) for t in vendo[:12]]
+    lendo = [t for t in ts if R.lendo(t)]
+    if lendo:
+        out.append("Livros que a casa está lendo:")
+        out += ["- " + linha(t, pessoas, d) for t in lendo[:12]]
     ate = (hoje + timedelta(days=14)).isoformat()
     prox = sorted((t for t in ts if t["tipo"] == "serie" and t.get("proximo")
                    and hoje.isoformat() <= t["proximo"]["data"] <= ate), key=lambda t: t["proximo"]["data"])
@@ -327,6 +347,8 @@ def texto_agora(d, hoje):
         n = R.faltam(t) if R.em_andamento(t) else None
         if n:
             itens.append((1, t.get("visto_em") or "", {"texto": t["nome"], "detalhe": f"{n} {'episódio' if n == 1 else 'episódios'} para ver", "tipo": "serie"}))
+        if R.lendo(t):  # 0.50.0: o Continuar lendo
+            itens.append((1, "", {"texto": t["nome"], "detalhe": "lendo: " + R.pagina_txt(t), "tipo": "livro"}))
     itens.sort(key=lambda x: (x[0], x[1]))
     return json.dumps({"linhas": [x[2] for x in itens[:AGORA_MAX]], "total": len(itens)}, ensure_ascii=False)
 
@@ -383,6 +405,10 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
                     out.append(("Autores: " if len(t["autores"]) > 1 else "Autor: ") + ", ".join(t["autores"]) + ".")
                 if t.get("paginas"):
                     out.append(f"Páginas: {t['paginas']}.")
+                if R.lendo(t):
+                    out.append("Lendo: " + R.pagina_txt(t) + ".")
+                if t.get("editora"):
+                    out.append(f"Editora: {t['editora']}.")
                 if t.get("isbn"):
                     out.append(f"ISBN: {t['isbn']}.")
             if t["tipo"] == "jogo":
@@ -390,6 +416,8 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
                     out.append("Plataformas: " + ", ".join(t["plataformas"]) + ".")
                 if t.get("data"):
                     out.append(("Sai em " if t["data"] > agora[:10] else "Saiu em ") + R.data_br(t["data"]) + ".")
+            if t.get("plataforma"):  # 0.50.0: onde a casa joga ou assiste
+                out.append(("Onde a casa joga: " if t["tipo"] == "jogo" else "Onde a casa assiste: ") + t["plataforma"] + ".")
             if t["tipo"] in ("filme", "jogo") and t.get("colecao"):
                 out.append(f"Coleção: {t['colecao']['nome']}.")
             if t["tipo"] == "serie":
@@ -408,11 +436,11 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
             return "\n".join(out), False
         if nome == "adicionar":
             if not det:
-                onde = "IGDB" if a.get("tipo") == "jogo" else "TMDB" if a.get("tipo") or "jogo" not in R.tipos_ligados(d) else "TMDB nem no IGDB"
+                onde = "IGDB" if a.get("tipo") == "jogo" else "Google Books nem na BrasilAPI" if a.get("tipo") == "livro" else "TMDB" if a.get("tipo") or "jogo" not in R.tipos_ligados(d) else "TMDB nem no IGDB"
                 raise ErroFerramenta(f"Não achei «{a['nome']}» no {onde}.")
             quem = ids_de(a["quem"], pessoas) if "quem" in a else ([pessoa] if pessoa and pessoa in {p["id"] for p in pessoas} else [])
             cat = R.achar_categoria(d, det["tipo"], a["categoria"]) if a.get("categoria") else ""
-            if a.get("situacao") == "visto" and not R.guarda_concluidos(d) and not R.de_fonte(d, det["tipo"], det.get(R.fonte(det["tipo"]))):
+            if a.get("situacao") == "visto" and not R.guarda_concluidos(d) and not R.ja_na_lista(d, det):
                 raise ErroFerramenta("O Guardar o que foi concluído está desligado: o que já foi visto não entra na lista.")
             novo, criou = R.criar(d, det, a.get("situacao") or "quero", quem, agora)
             if not criou:
@@ -421,7 +449,7 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
                 novo["categoria"] = cat
             return f"Adicionado: {linha(novo, pessoas, d)}", True
         if nome == "marcar":
-            campos = {k: a[k] for k in ("situacao", "notas") if k in a}
+            campos = {k: a[k] for k in ("situacao", "notas", "pagina", "plataforma") if k in a}
             if "categoria" in a:
                 campos["categoria"] = R.achar_categoria(d, t["tipo"], a["categoria"])
             if "temporada" in a or "episodio" in a:
@@ -432,7 +460,7 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
             if "quem" in a:
                 campos["quem"] = ids_de(a["quem"], pessoas)
             if not campos:
-                raise ErroFerramenta("Diga o que mudar: situacao, categoria, temporada e episodio, quem ou notas.")
+                raise ErroFerramenta("Diga o que mudar: situacao, categoria, temporada e episodio, pagina, quem ou notas.")
             R.mudar(t, campos, {p["id"] for p in pessoas}, agora)
             return f"Feito: {linha(t, pessoas, d)}", True
         if nome == "marcar_varios":
@@ -452,6 +480,8 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
                 itens.append({"id": t["id"], "campos": c})
             R.lote(d, itens, {p["id"] for p in pessoas}, agora)
             return "\n".join([f"Feito em {len(ts)} {'título' if len(ts) == 1 else 'títulos'}:"] + ["- " + linha(t, pessoas, d) for t in ts]), True
+        if nome == "lendo":
+            return texto_lendo(d, pessoas), False
         if nome == "proximo_episodio":
             R.proximo_ep(t, agora)
             return f"Feito: {t['nome']} {R.ep_txt(t['temp'], t['ep'])} visto." + (" A série acabou: ficou como Visto." if t["situacao"] == "visto" else ""), True
@@ -488,6 +518,36 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
             return f"Apagado: {t['nome']}.", True
     except R.ErroRegra as e:
         raise ErroFerramenta(str(e))
+
+
+def texto_lendo(d, pessoas):
+    """0.50.0: os livros em Lendo, o que andou por último primeiro."""
+    ts = sorted((t for t in d["titulos"] if R.lendo(t)), key=lambda t: t.get("atualizado") or "", reverse=True)
+    if not ts:
+        n = sum(1 for t in d["titulos"] if t["tipo"] == "livro" and t["situacao"] == "quero")
+        return "Nenhum livro em leitura agora" + (f" ({n} em Quero ler; marque a página com marcar e pagina)." if n else ".")
+    out = [f"{len(ts)} {'livro' if len(ts) == 1 else 'livros'} em leitura:"]
+    for t in ts:
+        pct = f" ({round(100 * t['pagina'] / t['paginas'])}%)" if t.get("paginas") else ""
+        out.append(f"- {t['id']} | {t['nome']}" + (" · " + t["autores"][0] if t.get("autores") else "") + " · " + R.pagina_txt(t) + pct
+                   + (" · " + ", ".join(nomes_de(t["quem"], pessoas)) if t["quem"] else ""))
+    return "\n".join(out)
+
+
+def texto_livros(rs):
+    """0.50.0: o que a busca de livros achou (o buscar_livro), com o que já está na lista."""
+    if not rs:
+        return "Nenhum livro com esse nome ou ISBN."
+    out = [f"{len(rs)} {'livro' if len(rs) == 1 else 'livros'}:"]
+    for r in rs[:10]:
+        partes = [r["nome"] + (f" ({r['ano']})" if r.get("ano") else "")]
+        partes += [", ".join(r["autores"][:2])] if r.get("autores") else []
+        partes += [f"{r['paginas']} páginas"] if r.get("paginas") else []
+        partes += [r["editora"]] if r.get("editora") else []
+        partes += [f"ISBN {r['isbn']}"] if r.get("isbn") else []
+        partes += [f"já na lista ({r['ja']}, {R.nome_sit('livro', r['situacao']).lower()})"] if r.get("ja") else []
+        out.append("- " + " · ".join(partes))
+    return "\n".join(out + ["Para pôr na lista: adicionar com tipo livro e o nome ou o ISBN."])
 
 
 def melhor(resultados, nome, tipo=None, ano=None):

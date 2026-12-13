@@ -33,7 +33,7 @@ odisseia/app/regras.py        as regras dos títulos (limpar, achar, criar, muda
 odisseia/app/tmdb.py          o TMDB: busca, detalhes em pt-BR, onde assistir no Brasil (JustWatch), capas; a chave v3 ou o token v4
 odisseia/app/igdb.py          o IGDB: o acesso pela Twitch (na memória), a busca (com as coleções), as listas (a popularidade do
                               IGDB), as coleções, os detalhes e as capas; consultas em Apicalypse (POST)
-odisseia/app/livros.py        a Open Library (os livros, sem conta): a busca pelo nome, pelo autor ou pelo ISBN, os detalhes e as capas
+odisseia/app/livros.py        os livros: a Open Library, o Google Books (a chave opcional) e a BrasilAPI (o ISBN); a busca, os detalhes e as capas
 odisseia/app/ferramentas.py   as ferramentas do CorrerIA (a lista em `lista()`: resumo, agora, buscar, ver, adicionar, marcar…)
 odisseia/app/ia.py            a Conversa: a IA do Home Assistant com as ferramentas daqui (lê na hora, muda depois do Sim)
 odisseia/app/fala.py          o Falar: a fala para texto do Home Assistant (o arquivo do CorrerIA)
@@ -54,8 +54,8 @@ Os dados ficam em `/data/odisseia.json` (`{versao, rev, titulos, categorias, aju
 tela confere `/api/rev` a cada 20 s), as capas em `/data/capas/<id>.jpg`, a chave do TMDB e a conta do IGDB em
 `/data/segredos.json` (600; nunca voltam para a tela, só o fim `••••abcd`), as versões em `/data/versoes` (a cada 10 minutos de uso e antes de
 importar, restaurar ou apagar tudo) e os backups em `share/odisseia/backups` (os 10 últimos). Um título:
-`{id: t + 8 hex, tipo: filme|serie|jogo|livro (o livro: `ol`, `autores`, `paginas`, `isbn`; sem `tmdb`), tmdb, nome, original, ano, capa, capa_tmdb, sinopse, generos, situacao:
-quero|visto, quem: [person.*], categoria (c + 6 hex ou ""), notas, visto_em, tmdb_em, onde: {assinatura, gratis, alugar,
+`{id: t + 8 hex, tipo: filme|serie|jogo|livro (o livro: `ol` ou `gb` ou só o `isbn`, `autores`, `paginas`, `editora`, `pagina` (Lendo), `paginas_mes`; sem `tmdb`), tmdb, nome, original, ano, capa, capa_tmdb, sinopse, generos, situacao:
+quero|visto, quem: [person.*], categoria (c + 6 hex ou ""), notas, plataforma (onde a casa joga ou assiste; "" nenhuma; sem ela no livro), visto_em, tmdb_em, onde: {assinatura, gratis, alugar,
 comprar, link}}`, no filme `colecao: {id, nome, capa}` e, na série, `temporadas: [{n, episodios}]` (sem a 0, dos especiais), `temp`/`ep` (o último visto; 0/0
 nenhum), `proximo` e `ultimo` (`{data, temp, ep, nome}`) e `fim`; no jogo, sem `onde`, `capa_tmdb` e `tmdb_em`, com
 `igdb`, `capa_igdb`, `igdb_em`, `data`, `plataformas`, `link` e `colecao`. O laço do servidor (`uma_volta`) atualiza as
@@ -127,7 +127,9 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - Na capa do **Adicionar**, o **Quero ver** de um título já na lista fica marcado e o mesmo toque tira (`apagar_varios`, com Desfazer); o **Já vi** continua sumindo depois do toque. (0.45.0)
 - Toda mudança nasce também como ferramenta da IA/CorrerIA; só ficam só na tela as chaves do TMDB e do IGDB, Usar IA e IA de cada uso, a opção CorrerIA, restaurar, importar e Começar do zero. (0.18.0)
 - A ferramenta `agora` é lida a cada minuto pelo CorrerIA e não conta como uso; a **Conversa** daqui também não (`de_fora`, cliente OdisseIA). (0.19.0, 0.7.0)
-- Livros na Open Library: um pedido por vez, 1 s entre eles, `UA` com o nome do app e o repositório (sem e-mail), nada em lote, sem listas prontas, laço de 30 em 30 dias; o ISBN na busca só vai à Open Library; o código de barras só aceita 978/979. (0.16.0)
+- Livros na Open Library: um pedido por vez, 1 s entre eles, `UA` com o nome do app e o repositório (sem e-mail), nada em lote, sem listas prontas, laço de 30 em 30 dias; o código de barras só aceita 978/979. (0.16.0)
+- Gêneros e plataformas sempre em português e sem repetir (`R.GENEROS_PT`, `R.PLATAFORMAS_PT`, `R.generos_pt`, `R.plataformas_pt`), já no `limpar_titulo` e nos detalhes da fonte: a tela, a IA e o CorrerIA nunca veem «Adventure» nem «PC (Microsoft Windows)». Os Gráficos contam a `plataforma` escolhida (`R.onde_vejo`: a escolhida, senão a única), nunca todas as do jogo; sem nenhuma, «Sem plataforma»/«Sem serviço». Gêneros, onde e quem vê são um gráfico por tipo (`generos_<tipo>`, `plataformas_<tipo>`, `quem_<tipo>` com `placar`). O `relatorio.dados()` é a fonte única dos Gráficos, do Relatório da jornada, do PDF e da ferramenta. (0.50.0)
+- Livros: o nome vai ao Google Books (`langRestrict=pt` e, com menos de 5, sem; a chave no cabeçalho `X-Goog-Api-Key`, em `segredos.json`, 600); o ISBN vai à BrasilAPI, depois ao Google Books e à Open Library; sem o Google, a Open Library. Um livro é o mesmo por qualquer número ou pelo ISBN (`R.mesmo_livro`); o ref é o número da Open Library, `gb:<id>` ou `isbn:<ISBN-13>` (`R.ref`). Lendo = Quero ler com `pagina` (`R.lendo`); o Lido zera a página. (0.50.0)
 - Categorias são por tipo; com **Categorias únicas** ligado todos os tipos têm a mesma lista (as de mesmo nome viram uma ao ligar), e o filtro de categoria do **Buscar** só vale com um tipo ou com as únicas. (0.17.0, 0.5.0)
 - Em **Mais › Categorias**, o **+** cria a categoria; o botão **Nova categoria** só aparece com a lista vazia; na nova, **Adicionar** e **Adicionar outra**. (0.21.0, 0.23.1, 0.48.0)
 - O **+** abre o Adicionar já no tipo da aba (o do **Buscar** ou o do **Concluídos**); o Falar do alto abre o Adicionar ouvindo e o nome falado vai para a busca. (0.27.0, 0.22.0)

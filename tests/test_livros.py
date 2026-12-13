@@ -20,7 +20,7 @@ class TestOpenLibrary(unittest.TestCase):
         apoio.limpar()
 
     def test_isbn_e_numero(self):
-        self.assertEqual(L.isbn_de("978-65-00000-01-7"), "9786500000017")
+        self.assertEqual(L.isbn_de("978-65-00000-01-6"), "9786500000016")
         self.assertEqual(L.isbn_de("650000001x"), "650000001X")
         self.assertEqual((L.isbn_de("farol"), L.isbn_de("12345"), L.isbn_de(None)), ("", "", ""))
         self.assertEqual((L.numero("/works/OL901W"), L.numero("/authors/OL1A"), L.numero(None)), (901, 0, 0))
@@ -29,11 +29,11 @@ class TestOpenLibrary(unittest.TestCase):
         c = cliente()
         r = c.buscar("farol das")
         self.assertEqual([(x["ol"], x["nome"], x["autores"], x["ano"], x["capa"], x["paginas"], x["isbn"]) for x in r],
-                         [(901, "O Farol das Marés", ["Ana Autora"], 2001, "5001", 320, "9786500000017")])
+                         [(901, "O Farol das Marés", ["Ana Autora"], 2001, "5001", 320, "9786500000016")])
         self.assertEqual({x["ol"] for x in c.buscar("ana autora")}, {901, 902})
-        self.assertEqual([x["ol"] for x in c.buscar("978-65-00000-02-4")], [902], "o número do código de barras")
+        self.assertEqual([x["ol"] for x in c.buscar("978-65-00000-02-3")], [902], "o número do código de barras")
         pedido = next(p for p in reversed(apoio.TMDB.pedidos) if p[0] == "/ol/search.json")
-        self.assertEqual(pedido[1]["q"], "isbn:9786500000024")
+        self.assertEqual(pedido[1]["q"], "isbn:9786500000023")
         self.assertIn("OdisseIA", apoio.TMDB.ua_ol, "o app se identifica, como a Open Library pede")
         self.assertNotIn("@", apoio.TMDB.ua_ol, "sem e-mail de ninguém")
         self.assertEqual(c.buscar("  "), [])
@@ -112,7 +112,7 @@ class TestLivrosNaCasa(unittest.TestCase):
         st, r = pedir(self.base, "GET", "/api/busca?q=farol%20das&tipo=livro")
         self.assertEqual((st, [(x["tipo"], x["ol"], x["ja"]) for x in r["resultados"]]), (200, [("livro", 901, None)]))
         # o ISBN, com os outros tipos ligados e sem conta nenhuma: só a Open Library responde
-        st, r = pedir(self.base, "GET", "/api/busca?q=9786500000017&tipo=")
+        st, r = pedir(self.base, "GET", "/api/busca?q=9786500000016&tipo=")
         self.assertEqual((st, [x["ol"] for x in r["resultados"]]), (200, [901]))
         st, cap = pedir(self.base, "GET", "/api/img/ol_M/5001.jpg")
         self.assertEqual((st, cap[:2]), (200, b"\xff\xd8"))
@@ -120,7 +120,7 @@ class TestLivrosNaCasa(unittest.TestCase):
         st, r = pedir(self.base, "POST", "/api/titulo", {"acao": "adicionar", "tipo": "livro", "ol": 901, "situacao": "quero"})
         t = r["titulo"]
         self.assertEqual((st, r["novo"], t["tipo"], t["ol"], t["nome"], t["autores"], t["paginas"], t["isbn"], t["capa_ol"], t["ano"]),
-                         (200, True, "livro", 901, "O Farol das Marés", ["Ana Autora"], 320, "9786500000017", "5001", 2001))
+                         (200, True, "livro", 901, "O Farol das Marés", ["Ana Autora"], 320, "9786500000016", "5001", 2001))
         self.assertEqual(t["sinopse"], "Uma faroleira e o mar que não devolve nada.")
         self.assertTrue(os.path.exists(S.caminho_capa(t["capa"])), "a capa fica guardada")
         for k in ("onde", "tmdb_em", "capa_tmdb"):
@@ -150,12 +150,18 @@ class TestLivrosNaCasa(unittest.TestCase):
             st, r = pedir(self.base, "POST", "/api/titulo", {"acao": "atualizar", "id": t["id"]})
         self.assertEqual((st, r["titulo"]["capa_ol"], r["titulo"]["paginas"], bool(r["titulo"]["capa"])), (200, "5003", 180, True))
         self.assertEqual(r["titulo"]["ol_em"], apoio.HOJE)
-        # um livro que não veio da Open Library não tem o que atualizar
+        # 0.50.0: sem o número da Open Library, o ISBN acha o livro de novo; sem nenhum dos dois, nada a atualizar
         d = S.ler()
         d["titulos"][0]["ol"] = None
         S.salvar(d)
+        S.DETALHES.clear()
         st, r = pedir(self.base, "POST", "/api/titulo", {"acao": "atualizar", "id": t["id"]})
-        self.assertEqual((st, r["erro"]), (400, "Esse título não veio da Open Library."))
+        self.assertEqual((st, r["titulo"]["ol"]), (200, 902))
+        d = S.ler()
+        d["titulos"][0].update(ol=None, isbn="")
+        S.salvar(d)
+        st, r = pedir(self.base, "POST", "/api/titulo", {"acao": "atualizar", "id": t["id"]})
+        self.assertEqual((st, r["erro"]), (400, "Esse título não veio de uma fonte de livros."))
 
     def test_o_laco_olha_os_livros_de_mes_em_mes(self):
         agora = datetime(2026, 11, 24, 10)
@@ -204,11 +210,11 @@ class TestLivrosNaCasa(unittest.TestCase):
         r = usar("adicionar", {"nome": "Farol das Marés", "tipo": "livro"})
         self.assertIn("O Farol das Marés", r)
         self.assertIn("Quero ler", r.replace("quero ler", "Quero ler"))
-        r = usar("adicionar", {"nome": "9786500000024", "tipo": "livro", "situacao": "visto"})
+        r = usar("adicionar", {"nome": "9786500000023", "tipo": "livro", "situacao": "visto"})
         self.assertIn("A Torre de Vidro", r)
         ver = usar("ver", {"titulo": "torre de vidro"})
         self.assertIn("Autores: Beto Escritor, Ana Autora.", ver)
-        self.assertIn("ISBN: 9786500000024.", ver)
+        self.assertIn("ISBN: 9786500000023.", ver)
         self.assertNotIn("Onde assistir", ver)
         ver = usar("ver", {"titulo": "farol das"})
         self.assertIn("Autor: Ana Autora.", ver)
@@ -224,7 +230,7 @@ class TestLivrosNaCasa(unittest.TestCase):
         self.assertIn("nada agora", usar("lista_pronta", {"lista": "alta", "tipo": "livro"}))
         nomes = {f["nome"]: f for f in S.ferramentas.FERRAMENTAS}
         self.assertIn("livro", nomes["adicionar"]["entrada"]["properties"]["tipo"]["enum"])
-        self.assertIn("Open Library", S.ferramentas.INSTRUCOES)
+        self.assertIn("Google Books", S.ferramentas.INSTRUCOES)
 
 
 if __name__ == "__main__":

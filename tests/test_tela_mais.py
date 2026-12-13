@@ -354,6 +354,8 @@ class Mais(unittest.TestCase):
         # o Falar junto: o que se fala vai com as fotos
         pg.click(".folha .conv-falar2")
         pg.wait_for_selector(".folha .conv-bt.gravando:not([disabled])")
+        # o som já chegando (o nível no botão): com o Windows carregado ele demora
+        pg.wait_for_function("() => (document.querySelector('#conv-pri') || {style: {getPropertyValue: () => ''}}).style.getPropertyValue('--nivel') !== ''")
         pg.wait_for_timeout(700)
         with pg.expect_request(lambda q: q.url.endswith("/api/conversa") and q.method == "POST") as pedido:
             pg.click(".folha .conv-bt.gravando")
@@ -402,26 +404,23 @@ class Mais(unittest.TestCase):
         pg.evaluate("window.__mic = 'ok'")
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
+        # 0.50.0: a janela Falar; o X fecha e o microfone para
         pg.click("#app .mic-top")
-        pg.wait_for_selector(".folha [data-a=add-falar-x]")
-        pg.click(".folha [data-a=add-falar-x]")
-        pg.wait_for_selector(".folha [data-a=add-falar-x]", state="detached")
-        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha #voz-pronto:not([disabled])")
+        pg.click(".folha [data-a=fechar]")
         pg.wait_for_selector(".folha", state="detached")
         pg.click("#app .mic-top")
-        pg.wait_for_selector(".folha [data-a=add-falar-x]")
+        pg.wait_for_selector(".folha #voz-pronto:not([disabled])")
         pg.go_back()  # gravando, o Voltar só para de gravar
-        pg.wait_for_selector(".folha [data-a=add-falar-x]", state="detached")
-        self.assertEqual(pg.locator(".folha #add-q").count(), 1, "o Adicionar fica")
-        pg.keyboard.press("Escape")
-        pg.wait_for_selector(".folha", state="detached")
-        pg.click("#app .mic-top")
-        pg.wait_for_selector(".folha #add-pri:not([disabled])")
-        # o som já chegando (o nível no botão): no Windows carregado ele demorava
-        pg.wait_for_function("() => (document.querySelector('#add-pri') || {style: {getPropertyValue: () => ''}}).style.getPropertyValue('--nivel') !== ''")
+        pg.wait_for_selector(".folha #voz-pronto[disabled]")
+        self.assertEqual(pg.inner_text(".folha .folha-tt"), "Falar", "a janela fica")
+        pg.click(".folha #voz-mic")  # o microfone começa de novo
+        pg.wait_for_selector(".folha #voz-pronto:not([disabled])")
+        # o som já chegando (o nível no microfone): no Windows carregado ele demorava
+        pg.wait_for_function("() => (document.querySelector('#voz-mic') || {style: {getPropertyValue: () => ''}}).style.getPropertyValue('--nivel') !== ''")
         pg.wait_for_timeout(700)
-        pg.click(".folha #add-pri")
-        pg.wait_for_function("() => !document.querySelector('.folha [data-a=add-falar-x]')")
+        pg.click(".folha #voz-mic")  # tocar no microfone ouvindo é o Pronto
+        pg.wait_for_function("() => !/Ouvindo|Entendendo|Abrindo/.test((document.querySelector('.folha .voz-estado') || {}).textContent || '')")
 
     def test_episodio_notas_e_secoes(self):
         """A série: a temporada Nenhum ainda zera, outra temporada pede o episódio, o episódio grava; as notas gravam ao sair
@@ -477,7 +476,7 @@ class Mais(unittest.TestCase):
         pg.click("#nav .add")
         pg.click("[data-a=add-tipo][data-v=livro]")
         pg.click("[data-a=add-codigo]")
-        self.viu(pg, "Sem a câmera: escreva o número que fica embaixo do código de barras.")
+        self.viu(pg, "Sem a câmera: tire uma foto do código ou escreva o número que fica embaixo dele.")
 
     def test_no_painel_do_home_assistant(self):
         """Dentro do painel do Home Assistant (um quadro na mesma origem): o tema de lá e os caminhos que ele passa
@@ -557,9 +556,9 @@ class Mais(unittest.TestCase):
         pg = self.abrir()
         pg.click("#nav [data-v=vistos]")
         pg.click("[data-a=hist][data-v=filme]")
-        pg.click(f"[data-a=v-cat][data-v='{cat}']")
+        pg.select_option("#v-cat", cat)
         pg.wait_for_function("() => document.querySelectorAll('#app .tit').length === 1")
-        pg.click("[data-a=v-cat][data-v='']")
+        pg.select_option("#v-cat", "")
         pg.wait_for_function("() => document.querySelectorAll('#app .tit').length === 2")
 
     def test_no_celular_nada_abre_o_teclado_sozinho(self):
@@ -995,7 +994,7 @@ class Mais(unittest.TestCase):
              "colecao": {"id": 501, "nome": "Saga da Torre", "capa": ""}},
             {"id": "t0000a002", "tipo": "jogo", "igdb": 703, "nome": "Torre do Relógio 3", "situacao": "quero", "quem": [], "data": "2027-03-01"},
             {"id": "t0000a003", "tipo": "livro", "ol": 901, "nome": "O Farol das Marés", "ano": 2001, "situacao": "quero", "quem": ["person.ana"],
-             "autores": ["Ana Autora", "Beto Escritor"], "paginas": 320, "isbn": "9786500000017", "link": "https://openlibrary.org/works/OL901W",
+             "autores": ["Ana Autora", "Beto Escritor"], "paginas": 320, "isbn": "9786500000016", "link": "https://openlibrary.org/works/OL901W",
              "ol_em": "2026-11-20T10:00:00"},
             {"id": "t0000a004", "tipo": "livro", "ol": 903, "nome": "Vidro", "situacao": "quero", "quem": []}]
         S.salvar(d)
@@ -1014,12 +1013,12 @@ class Mais(unittest.TestCase):
         pg.click("#resultado .tit:has-text('O Farol das Marés')")
         pg.wait_for_selector(".folha .credito a")
         t = pg.inner_text(".folha")
-        for x in ("Autores", "Ana Autora, Beto Escritor", "ISBN 9786500000017", "320 páginas"):
+        for x in ("Autores", "Ana Autora, Beto Escritor", "ISBN 9786500000016", "320 páginas"):
             self.assertIn(x, t)
         pg.keyboard.press("Escape")
         pg.click("#resultado .tit:has-text('Vidro')")
         pg.wait_for_selector(".folha .vazio")
-        self.assertIn("A Open Library não diz o autor.", pg.inner_text(".folha"))
+        self.assertIn("A fonte não diz o autor.", pg.inner_text(".folha"))
         pg.keyboard.press("Escape")
         pg.select_option("#f-tipo", "jogo")
         pg.wait_for_function("() => document.querySelector('#f-sit').textContent.includes('Jogados')")
@@ -1031,7 +1030,7 @@ class Mais(unittest.TestCase):
         pg.keyboard.press("Escape")
         pg.locator("#resultado .tit").filter(has_text="Torre do Relógio").filter(has_not_text="Relógio 3").click()
         pg.wait_for_selector(".folha [data-a=abrir-colecao][data-j]")
-        self.assertIn("PC, PlayStation 5", pg.inner_text(".folha"))
+        self.assertEqual(pg.locator(".folha [data-a=plataforma]").all_inner_texts(), ["PC", "PlayStation 5"])
         self.assertEqual(pg.get_attribute(".folha .credito a", "href"), "https://www.igdb.com/games/torre")
 
     def test_cartoes_da_ia_em_cada_estado(self):
@@ -1263,19 +1262,19 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector(pri)
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
-        # o Adicionar falando: a fala vazia
+        # o Falar do alto (a janela Falar): a fala vazia
         pg.click("#app .mic-top")
-        pg.wait_for_selector(".folha #add-pri:not([disabled])")
+        pg.wait_for_selector(".folha #voz-pronto:not([disabled])")
         pg.evaluate("window.__falar(3)")
         espera = self.aviso_novo(pg, "Não entendi.")
-        pg.click(".folha #add-pri")
+        pg.click(".folha #voz-pronto")
         espera()
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
         pg.click("#app .mic-top")
-        pg.wait_for_selector(".folha #add-pri:not([disabled])")
+        pg.wait_for_selector(".folha #voz-pronto:not([disabled])")
         espera = self.aviso_novo(pg, "Não ouvi nada.")
-        pg.click(".folha #add-pri")
+        pg.click(".folha #voz-pronto")
         espera()
 
     @staticmethod
@@ -1339,10 +1338,10 @@ class Mais(unittest.TestCase):
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
         pg.click("[data-a=agrupar][data-v=genero]")
-        pg.wait_for_selector(".grupo-h:has-text('Sem gênero')")
+        pg.wait_for_selector(".gcard > .rot:has-text('Sem gênero')")
         pg.select_option("#f-tipo", "filme")
         pg.click("[data-a=agrupar][data-v=categoria]")
-        pg.wait_for_function("() => [...document.querySelectorAll('.grupo-h')].map(h => h.textContent).join('|').indexOf('Família') < [...document.querySelectorAll('.grupo-h')].map(h => h.textContent).join('|').indexOf('Ação')")
+        pg.wait_for_function("() => [...document.querySelectorAll('.gcard > .rot')].map(h => h.textContent).join('|').indexOf('Família') < [...document.querySelectorAll('.gcard > .rot')].map(h => h.textContent).join('|').indexOf('Ação')")
         self.assertEqual(self.erros, [])
 
     def test_estados_e_respostas_de_cada_jeito(self):
@@ -1466,7 +1465,16 @@ class Mais(unittest.TestCase):
         self.tocar_e_ver(pg, ".folha [data-a=proximo]", "A série acabou.")
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
-        # a categoria pela etiqueta da linha (a janela só da categoria): criar fecha a janela
+        # a categoria pela etiqueta da linha (a janela só da categoria): criar fecha a janela. 0.50.0: sem categoria, a linha
+        # não mostra nada (o «+ Categoria» tracejado saiu); a etiqueta é a da categoria que o título já tem
+        apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "jogo", "nome": "Velha"})
+        d = S.ler()
+        next(t for t in d["titulos"] if t["tipo"] == "jogo")["categoria"] = d["categorias"]["jogo"][0]["id"]
+        S.salvar(d)
+        pg.reload()
+        pg.wait_for_selector("#app .card")
+        pg.click("#nav [data-v=buscar]")
+        self.assertEqual(pg.locator("#resultado [data-a=cat-rapida]").count(), 1, "só a linha com categoria tem a etiqueta")
         pg.click("#resultado [data-a=cat-rapida] >> nth=0")
         pg.click(".folha [data-a=cat-nova-t]")
         pg.fill("#cat-nova-t", "Rever")
@@ -1494,7 +1502,8 @@ class Mais(unittest.TestCase):
         pg = self.abrir()
         pg.click("#nav [data-v=vistos]")
         pg.click("[data-a=hist][data-v=filme]")
-        pg.click("[data-a=ir-categorias]")
+        # 0.50.0: a categoria numa caixa; sem nenhuma, o «Criar categorias…» dela leva às Categorias
+        pg.select_option("#v-cat", "__criar")
         pg.wait_for_selector(".linha-t, .nova-fim, #app h1:has-text('Categorias')")
         apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "Família"})
         apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "Ação"})
@@ -1507,12 +1516,12 @@ class Mais(unittest.TestCase):
         pg.goto(self.base + "/")
         pg.wait_for_selector("#app .card")
         pg.click("#nav [data-v=vistos]")
-        pg.click(f"[data-a=v-cat][data-v='{acao}']")
+        pg.select_option("#v-cat", acao)
         pg.wait_for_selector("text=Nenhum com essa categoria.")
         pg.click("[data-a=vistos-filtros]")
         self.assertIn("Ação", pg.inner_text("#vistos-filtros"))
         pg.click("[data-a=vistos-filtros]")
-        pg.click("[data-a=v-cat][data-v='']")
+        pg.select_option("#v-cat", "")
         # o Buscar: o Quem e a Sem categoria
         pg.click("#nav [data-v=buscar]")
         pg.select_option("#f-quem", "person.beto")
@@ -1665,10 +1674,10 @@ class Mais(unittest.TestCase):
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
         pg.click("[data-a=agrupar][data-v=genero]")
-        pg.click(".grupo-h >> nth=0")
-        pg.wait_for_selector(".grupo.fechado")
-        pg.click(".grupo-h >> nth=0")
-        pg.wait_for_selector(".grupo.fechado", state="detached")
+        pg.click(".gcard > .rot >> nth=0")
+        pg.wait_for_selector(".gcard.fechada")
+        pg.click(".gcard > .rot >> nth=0")
+        pg.wait_for_selector(".gcard.fechada", state="detached")
         pg.select_option("#f-tipo", "filme")
         pg.click("[data-a=sel-comecar]")
         pg.click("[data-a=sel-todos]")
@@ -1714,8 +1723,9 @@ class Mais(unittest.TestCase):
                 Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); };""")
             p.route("**/api/fala", lambda r: presas.append(r))
         pg = self.abrir(antes=antes)
-        for abre, falar, x, pri in (("#app .chat-top", ".folha [data-a=conv-falar]", ".folha [data-a=conv-falar-x]", ".folha .conv-bt.gravando:not([disabled])"),
-                                    ("#app .mic-top", None, ".folha [data-a=add-falar-x]", ".folha #add-pri:not([disabled])")):
+        # 0.50.0: no Falar do alto (a janela Falar), o X da janela é o que cancela; ouvindo, o microfone com o .on
+        for abre, falar, x, pri, ouvindo in (("#app .chat-top", ".folha [data-a=conv-falar]", ".folha [data-a=conv-falar-x]", ".folha .conv-bt.gravando:not([disabled])", ".folha [data-a=conv-falar-x]"),
+                                             ("#app .mic-top", None, ".folha [data-a=fechar]", ".folha #voz-pronto:not([disabled])", ".folha .voz.on")):
             # o Cancelar enquanto abre
             pg.evaluate("window.__lento = 600")
             pg.click(abre)
@@ -1729,7 +1739,7 @@ class Mais(unittest.TestCase):
             pg.click(falar) if falar else (pg.keyboard.press("Escape"), pg.click(abre))
             pg.wait_for_selector(pri)
             pg.evaluate("window.__fundo()")
-            pg.wait_for_selector(x, state="detached")
+            pg.wait_for_selector(ouvindo, state="detached")
             # o Esc enquanto entende
             pg.click(falar) if falar else (pg.keyboard.press("Escape"), pg.click(abre))
             pg.wait_for_selector(pri)
@@ -1776,7 +1786,7 @@ class Mais(unittest.TestCase):
             p.route("**/api/ajustes", ajuste)
         pg = self.abrir(1280, antes=antes)
         pg.click(".add-top")
-        for tipo, texto in (("jogo", "Nada com esse nome no IGDB."), ("livro", "Nada com esse nome na Open Library."), ("", "Nada com esse nome.")):
+        for tipo, texto in (("jogo", "Nada com esse nome no IGDB."), ("livro", "Nada com esse nome nos livros."), ("", "Nada com esse nome.")):
             pg.click(f"[data-a=add-tipo][data-v='{tipo}']")
             pg.fill("#add-q", "zzzz nada")
             pg.wait_for_selector(f".folha:has-text('{texto}')")
@@ -1852,7 +1862,7 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector("#resultado .tit:has-text('Sem Temporadas')")
         self.assertIn("Sem gênero", pg.inner_text("#app"))
         pg.click("[data-a=agrupar][data-v=categoria]")
-        pg.wait_for_selector(".grupo-h:has-text('Cor Antiga')")
+        pg.wait_for_selector(".gcard > .rot:has-text('Cor Antiga')")
         pg.click("#resultado .tit:has-text('Sem Temporadas')")
         pg.wait_for_selector(".folha .topo-tit")
         pg.keyboard.press("Escape")
@@ -1877,10 +1887,10 @@ class Mais(unittest.TestCase):
         pg.click("[data-a=sel-fim]")
         pg.click("#nav [data-v=vistos]")
         self.assertIn("Vista Toda", pg.inner_text("#app"))
-        self.assertEqual(pg.locator("[data-a=v-cat][data-v=''].on").count(), 1, "volta para Todas")
+        self.assertEqual(pg.input_value("#v-cat"), "", "volta para Todas")
         pg.click("[data-a=hist][data-v=filme]")
         self.assertIn("Filme Visto", pg.inner_text("#app"))
-        self.assertEqual(pg.locator("[data-a=v-cat][data-v=''].on").count(), 1, "volta para Todas")
+        self.assertEqual(pg.input_value("#v-cat"), "", "volta para Todas")
         pg.click("#nav [data-v=mais]")
         pg.click("[data-a=ir-categorias]")
         pg.click("#nav .add")
@@ -1995,10 +2005,12 @@ class Mais(unittest.TestCase):
         S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.ana")
         pg3 = self.abrir()
         pg3.click("#nav [data-v=buscar]")
-        pg3.click("#resultado [data-a=cat-rapida] >> nth=0")
+        pg3.click("#resultado .tit >> nth=0")
         pg3.click(".folha [data-a=cat-nova-t]")
         pg3.fill("#cat-nova-t", "Para  rever")
         pg3.click(".folha [data-a=cat-nova-criar]")
+        pg3.wait_for_selector(".folha [data-a=cat].on:has-text('Para rever')")
+        pg3.keyboard.press("Escape")
         pg3.wait_for_selector(".folha", state="detached")
         pg3.wait_for_selector("#resultado .cat-tag:has-text('Para rever')")
 

@@ -1,4 +1,4 @@
-"""Os Gráficos e o Relatório do OdisseIA (0.49.0; o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): a
+"""Os Gráficos e o Relatório da jornada (0.49.0; antes «Relatório do OdisseIA»; o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): a
 mesma conta para a tela Gráficos, a tela Relatório, o PDF (o Baixar PDF: o app do Home Assistant no Android não imprime) e a
 ferramenta graficos do CorrerIA. Só os títulos à vista (os tipos ligados e, sem o Guardar o que foi concluído, nada do que
 foi concluído). O PDF é o do pdf.py, o mesmo dos outros apps em Python (tools/iguais.py)."""
@@ -15,6 +15,14 @@ MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "
 TOP = 10  # as linhas de um gráfico (os gêneros, as plataformas)
 TIPO_IC = {"serie": "tv", "filme": "film", "jogo": "gamepad", "livro": "book-open"}
 NOMES = {"serie": "Séries", "filme": "Filmes", "jogo": "Jogos", "livro": "Livros"}
+# 0.50.0 (o dono: "Criar cards separados dos gêneros…", "Mesma coisa do plataforma", "Separar quem vê mais bonito"): um
+# cartão de cada tipo
+DOS = {"serie": "das séries", "filme": "dos filmes", "jogo": "dos jogos", "livro": "dos livros"}
+ONDE_TIT = {"serie": "Onde assisto as séries", "filme": "Onde assisto os filmes", "jogo": "Plataformas dos jogos"}
+QUEM_TIT = {"serie": "Quem vê mais séries", "filme": "Quem vê mais filmes", "jogo": "Quem joga mais", "livro": "Quem lê mais"}
+QUEM_UM = {"serie": "Quem vê as séries", "filme": "Quem vê os filmes", "jogo": "Quem joga", "livro": "Quem lê"}
+COR_PESSOA = ["azul", "rosa", "verde", "laranja", "lilas", "turquesa", "ouro", "coral", "menta", "indigo", "vermelho"]  # pela ordem da casa
+UNIDADE = {"serie": ["série", "séries"], "filme": ["filme", "filmes"], "jogo": ["jogo", "jogos"], "livro": ["livro", "livros"]}
 ORDEM = ["serie", "filme", "jogo", "livro"]  # a ordem dos tipos da tela (Opções › O que controlar)
 # a cor de cada categoria no PDF: a da paleta da família que se lê no branco (o ink do PALETA do app.js)
 CORES = {"vermelho": "#C42A1F", "coral": "#C2410C", "laranja": "#B45309", "ouro": "#8A6100", "verde": "#3F7A17", "menta": "#0E7A57",
@@ -85,16 +93,23 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
     quero = [t for t in ts if t["situacao"] == "quero"]
     vistos = [t for t in ts if t["situacao"] == "visto"]
     vendo = [t for t in ts if R.em_andamento(t)]
+    lendo = [t for t in ts if R.lendo(t)]  # 0.50.0: os livros em Lendo também estão em andamento
+    meses = _meses(ini, hoje)
+    pags = {m: sum((t.get("paginas_mes") or {}).get(m, 0) for t in R.visiveis(d) if t["tipo"] == "livro") for m in meses} if tipo in ("", "livro") else {}
     # de cada número, o nome em cima e, embaixo, uma linha curta (quanto de cada tipo está no gráfico Por tipo)
     numeros = [{"k": "lista", "icone": "list", "nome": "Na lista", "valor": len(ts), "sub": "" if periodo == "tudo" else PERIODOS[periodo].lower()},
                {"k": "quero", "icone": "bookmark", "nome": nome_sit("quero"), "valor": len(quero),
-                "sub": plural(len(vendo), "em andamento", "em andamento") if vendo else ""}]
+                "sub": plural(len(vendo) + len(lendo), "em andamento", "em andamento") if vendo or lendo else ""}]
     if guarda:  # sem guardar o que foi concluído, nada do que foi concluído aparece
         numeros.append({"k": "concluidos", "icone": "visto", "nome": "Concluídos" if not um else R.nome_sit(um, "visto"), "valor": len(vistos),
                         "sub": f"de {plural(len(ts), 'título', 'títulos')}", "de": len(ts), "parte": parte(len(vistos), len(ts))})
-    if "serie" in lig and tipo in ("", "serie"):
+    if tipo == "livro":  # 0.50.0: num livro, o Lendo e as páginas lidas no período
+        lidas = sum(pags.values())
+        numeros.append({"k": "andamento", "icone": "book-open", "nome": "Lendo", "valor": len(lendo),
+                        "sub": plural(lidas, "página lida", "páginas lidas") if lidas else ""})
+    elif ("serie" in lig or "livro" in lig) and tipo in ("", "serie"):
         falta = sum(R.faltam(t) or 0 for t in vendo)
-        numeros.append({"k": "andamento", "icone": "play", "nome": "Em andamento", "valor": len(vendo),
+        numeros.append({"k": "andamento", "icone": "play", "nome": "Em andamento", "valor": len(vendo) + (len(lendo) if not tipo else 0),
                         "sub": plural(falta, "episódio para ver", "episódios para ver") if falta else ""})
     graficos = []
 
@@ -105,17 +120,22 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
         grafico("tipos", "layers", "Por tipo", [{"nome": NOMES[k], "n": n, "icone": TIPO_IC[k], "tipo": k}
                                                for k in lig for n in [sum(1 for t in ts if t["tipo"] == k)] if n])
     if guarda:
-        meses = _meses(ini, hoje)
         cont = {m: sum(1 for t in vistos if (t.get("visto_em") or "")[:7] == m) for m in meses}
         if any(cont.values()):
             graficos.append({"k": "meses", "icone": "calendar", "titulo": "Concluídos por mês", "total": len(vistos),
                              "colunas": [{"mes": m, "rotulo": MESES[int(m[5:7]) - 1], "ano": m[:4], "n": cont[m]} for m in meses]})
-    grafico("generos", "sparkles", "Gêneros", _contar(g for t in ts for g in dict.fromkeys(t.get("generos") or []))[:TOP])
-    plats = []
-    for t in ts:
-        o = t.get("onde") or {}
-        plats += list(dict.fromkeys((t.get("plataformas") or []) if t["tipo"] == "jogo" else list(o.get("assinatura") or []) + list(o.get("gratis") or [])))
-    grafico("plataformas", "tv", "Plataformas", _contar(plats)[:TOP])
+    if any(pags.values()):  # 0.50.0: o quanto a página andou nos livros em Lendo, mês a mês
+        graficos.append({"k": "paginas", "icone": "book-open", "titulo": "Páginas lidas por mês", "total": sum(pags.values()),
+                         "colunas": [{"mes": m, "rotulo": MESES[int(m[5:7]) - 1], "ano": m[:4], "n": pags[m]} for m in meses]})
+    por_tipo = {k: [t for t in ts if t["tipo"] == k] for k in lig if not tipo or k == tipo}
+    for k, xs in por_tipo.items():  # os gêneros, um cartão de cada tipo (em português: o regras.generos_pt)
+        grafico("generos_" + k, TIPO_IC[k], "Gêneros " + DOS[k], _contar(g for t in xs for g in dict.fromkeys(t.get("generos") or []))[:TOP], total=len(xs))
+    for k, xs in por_tipo.items():  # onde a casa joga ou assiste (a escolhida na ficha; sem ela, a única que há), nunca onde saiu
+        onde = [R.onde_vejo(t) for t in xs] if k != "livro" else []
+        if any(onde):
+            sem = sum(1 for o in onde if not o)
+            grafico("plataformas_" + k, TIPO_IC[k], ONDE_TIT[k], _contar(o for o in onde if o)[:TOP]
+                    + ([{"nome": "Sem plataforma" if k == "jogo" else "Sem serviço", "n": sem, "cor": ""}] if sem else []), total=len(xs))
     cats = {c["id"]: c for k in d["categorias"] for c in d["categorias"][k]}
     if cats:
         com = _contar(t["categoria"] for t in ts if t.get("categoria") in cats)
@@ -123,9 +143,15 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
         sem = sum(1 for t in ts if t.get("categoria") not in cats)
         if linhas:
             grafico("categorias", "tag", "Categorias", linhas + ([{"nome": "Sem categoria", "n": sem, "cor": ""}] if sem else []))
-    if d["ajustes"].get("quem") is not False and len(pessoas) > 1:
+    if d["ajustes"].get("quem") is not False and len(pessoas) > 1:  # quem vê mais, de cada tipo (o placar; uma pessoa só, sem placar)
         nomes = {p["id"]: p["nome"].split(" ")[0] for p in pessoas}
-        grafico("pessoas", "users", "Quem vê", _contar(nomes[q] for t in ts for q in dict.fromkeys(t.get("quem") or []) if q in nomes))
+        cor = {p["id"]: COR_PESSOA[i % len(COR_PESSOA)] for i, p in enumerate(pessoas)}
+        for k, xs in por_tipo.items():
+            linhas = [{"nome": nomes[x["nome"]], "id": x["nome"], "n": x["n"], "pcor": cor[x["nome"]]} for x in _contar(q for t in xs for q in dict.fromkeys(t.get("quem") or []) if q in nomes)]
+            mx = max([x["n"] for x in linhas] or [0])
+            for x in linhas:
+                x["lider"] = len(linhas) > 1 and x["n"] == mx and sum(1 for y in linhas if y["n"] == mx) < len(linhas)
+            grafico("quem_" + k, TIPO_IC[k], QUEM_TIT[k] if len(linhas) > 1 else QUEM_UM[k], linhas, total=len(xs), placar=True, unidade=UNIDADE[k])
     for g in graficos:  # a parte de cada linha, a mesma na tela e no PDF
         for x in g.get("linhas", []):
             x["parte"] = parte(x["n"], g["total"])
@@ -140,8 +166,9 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
             xs = sorted((t for t in ts if t["tipo"] == k), key=lambda t: (t["situacao"] != "quero", R.sem_acento(t["nome"])))
             if xs:
                 out["itens"].append({"tipo": k, "nome": NOMES[k], "icone": TIPO_IC[k], "titulos": [{
-                    "id": t["id"], "nome": t["nome"], "ano": t.get("ano") or "", "situacao": R.nome_sit(k, t["situacao"]),
-                    "visto": t["situacao"] == "visto", "ep": R.ep_txt(t["temp"], t["ep"]) if R.em_andamento(t) else "",
+                    "id": t["id"], "nome": t["nome"], "ano": t.get("ano") or "", "situacao": "Lendo" if R.lendo(t) else R.nome_sit(k, t["situacao"]),
+                    "visto": t["situacao"] == "visto",
+                    "ep": R.ep_txt(t["temp"], t["ep"]) if R.em_andamento(t) else f"p. {t['pagina']}" + (f"/{t['paginas']}" if t.get("paginas") else "") if R.lendo(t) else "",
                     "categoria": nome_cat.get(t.get("categoria"), ("", ""))[0], "cor": nome_cat.get(t.get("categoria"), ("", ""))[1],
                     "data": _br(data_de(t))} for t in xs]})
     return out
@@ -161,7 +188,7 @@ def texto(r):
 
 
 def nome_arquivo(r):
-    return f"odisseia-{r['dia']}.pdf"
+    return f"relatorio-da-jornada-{r['dia']}.pdf"
 
 
 # os ícones da tela (os do IC do app.js), para o PDF ficar igual (o PADROES.md, «Os números do resumo»)
@@ -228,7 +255,7 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
     A = pdf.cor_rgb(cor if re.fullmatch(r"#[0-9a-fA-F]{6}", cor or "") else "#B99BFF")
     T = pdf.cor_rgb(tinta) if re.fullmatch(r"#[0-9a-fA-F]{6}", tinta or "") else tuple(c * 0.55 for c in A)
     FG, MUT, LIN, LIN2, CARD = pdf.cor_rgb("#141a22"), pdf.cor_rgb("#5b6573"), pdf.cor_rgb("#e3e7ec"), pdf.cor_rgb("#eef1f4"), pdf.cor_rgb("#f6f7f9")
-    titulo = "Relatório do OdisseIA"
+    titulo = "Relatório da jornada"
     doc = pdf.Documento(titulo + " · OdisseIA", "OdisseIA")
     M = 40
     W = doc.largura_pagina - 2 * M
@@ -315,6 +342,22 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
                 doc.texto(bx + bw / 2, base + 12, c["rotulo"], 7.5, False, MUT, "centro")
             return
         mx = max([l["n"] for l in g["linhas"]] + [1])
+        if g.get("placar"):  # 0.50.0: quem vê mais, a bolinha na cor da pessoa com a inicial, a conta e a barra; o da frente marcado
+            for l in g["linhas"]:
+                cl = pdf.cor_rgb(CORES[l["pcor"]])
+                doc.retangulo(ix, cy + 1, 16, 16, fundo=cl, raio=8)
+                doc.texto(ix + 8, cy + 12.5, l["nome"][:1].upper(), 8.5, True, (1, 1, 1), "centro")
+                val = plural(l["n"], *g["unidade"])
+                nw = pdf.largura(pdf.cortar(l["nome"], iw - 120, 9.5, True), 9.5, True)
+                doc.texto(ix + 22, cy + 9, pdf.cortar(l["nome"], iw - 120, 9.5, True), 9.5, True, FG)
+                if l.get("lider"):
+                    doc.texto(ix + 28 + nw, cy + 9, "na frente", 7.5, True, T)
+                doc.texto(ix + iw, cy + 9, val, 9.5, True, FG, "direita")
+                if len(g["linhas"]) > 1:
+                    doc.retangulo(ix + 22, cy + 13.5, iw - 22, 4, fundo=LIN2, raio=2)
+                    doc.retangulo(ix + 22, cy + 13.5, max(2, (iw - 22) * l["n"] / mx), 4, fundo=cl, raio=2)
+                cy += LIN_G
+            return
         for l in g["linhas"]:
             val, pv = str(l["n"]), l["parte"]
             vw = max(pdf.largura(val, 10, True), pdf.largura(pv, 7.5)) + 10

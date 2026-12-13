@@ -19,7 +19,7 @@ TIPOS = {"filme": "Filme", "serie": "Série", "jogo": "Jogo", "livro": "Livro"}
 PLURAIS = {"filme": "filmes", "serie": "séries", "jogo": "jogos", "livro": "livros"}
 TIPOS_NOVOS = ("livro",)  # um tipo que chegou depois começa desligado (Opções › O que controlar)
 FONTES = {"filme": "tmdb", "serie": "tmdb", "jogo": "igdb", "livro": "ol"}
-NOME_FONTE = {"tmdb": "TMDB", "igdb": "IGDB", "ol": "Open Library"}
+NOME_FONTE = {"tmdb": "TMDB", "igdb": "IGDB", "ol": "Open Library", "gb": "Google Books"}
 # 0.4.0 (o dono: "colocar cor, fazer no mesmo padrão dos outros apps"): cada categoria tem uma cor da paleta da família
 CORES = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"]
 
@@ -29,6 +29,47 @@ def cor_livre(lista):
     usadas = {c.get("cor") for c in lista}
     return next((c for c in CORES[:-1] if c not in usadas), CORES[len(lista) % (len(CORES) - 1)])
 CAPA_IGDB_RE = re.compile(r"^[a-z0-9]{2,40}$")
+GB_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")  # 0.50.0: o id de um livro no Google Books
+CAPA_LIVRO_RE = re.compile(r"^(?:\d{1,12}|gb-[A-Za-z0-9_-]{6,20}|isbn-\d{13})$")  # a da Open Library, a do Google Books ou a do ISBN
+MES_RE = re.compile(r"^\d{4}-\d{2}$")
+# 0.50.0 (o dono: "Criar cards separados dos gêneros…"; nada em inglês na tela): os gêneros dos jogos (do IGDB) e dos livros
+# (do Google Books e da Open Library) em português; o mesmo gênero nas duas línguas («Adventure» e «Aventura») conta como um
+GENEROS_PT = {
+    "adventure": "Aventura", "action": "Ação", "action & adventure": "Ação e aventura", "racing": "Corrida", "shooter": "Tiro",
+    "arcade": "Fliperama", "strategy": "Estratégia", "real time strategy (rts)": "Estratégia", "turn-based strategy (tbs)": "Estratégia",
+    "tactical": "Tática", "role-playing (rpg)": "RPG", "role-playing": "RPG", "sport": "Esportes", "sports": "Esportes", "fighting": "Luta",
+    "platform": "Plataforma", "puzzle": "Quebra-cabeça", "simulator": "Simulação", "simulation": "Simulação", "indie": "Indie",
+    "casual": "Casual", "family": "Família", "music": "Música", "point-and-click": "Apontar e clicar", "hack and slash/beat 'em up": "Pancadaria",
+    "quiz/trivia": "Perguntas", "pinball": "Pinball", "visual novel": "Romance visual", "card & board game": "Cartas e tabuleiro",
+    "moba": "MOBA", "horror": "Terror", "survival": "Sobrevivência", "open world": "Mundo aberto", "sandbox": "Mundo aberto",
+    "fiction": "Ficção", "fiction, general": "Ficção", "general": "Geral", "juvenile fiction": "Infantojuvenil", "juvenile nonfiction": "Infantojuvenil",
+    "young adult fiction": "Jovem adulto", "children's fiction": "Infantil", "biography & autobiography": "Biografia", "history": "História",
+    "science": "Ciência", "computers": "Computação", "business & economics": "Negócios", "cooking": "Culinária", "religion": "Religião",
+    "poetry": "Poesia", "drama": "Drama", "comics & graphic novels": "Quadrinhos", "self-help": "Autoajuda", "psychology": "Psicologia",
+    "philosophy": "Filosofia", "art": "Arte", "education": "Educação", "health & fitness": "Saúde", "literary criticism": "Crítica literária",
+    "political science": "Política", "social science": "Ciências sociais", "travel": "Viagem", "literary collections": "Coletâneas",
+    "true crime": "Crime real", "humor": "Humor", "mystery": "Mistério", "detective and mystery stories": "Mistério", "romance": "Romance",
+    "love stories": "Romance", "fantasy": "Fantasia", "science fiction": "Ficção científica", "thriller": "Suspense", "crime": "Crime",
+    "war": "Guerra", "family & relationships": "Família", "nature": "Natureza", "sports & recreation": "Esportes", "law": "Direito",
+    "medical": "Medicina", "mathematics": "Matemática", "technology & engineering": "Tecnologia", "games & activities": "Jogos",
+    "body, mind & spirit": "Espiritualidade", "pets": "Animais", "house & home": "Casa", "crafts & hobbies": "Artesanato",
+    "photography": "Fotografia", "architecture": "Arquitetura", "performing arts": "Artes cênicas", "reference": "Referência",
+    "short stories": "Contos", "adventure stories": "Aventura", "literature": "Literatura", "sea stories": "Mar", "ocean": "Mar",
+}
+GENEROS_FORA = {"accessible book", "protected daisy", "in library", "lending library", "large type books", "open library staff picks", "overdrive"}
+# 0.50.0 (o dono: "Mesma coisa do plataforma"): os nomes das plataformas e dos serviços, um só para cada (PC e Windows, PS5 e
+# PlayStation 5, HBO Max e Max)
+PLATAFORMAS_PT = {
+    "pc (microsoft windows)": "PC", "microsoft windows": "PC", "windows": "PC", "pc": "PC", "web browser": "Navegador",
+    "playstation 5": "PlayStation 5", "ps5": "PlayStation 5", "playstation 4": "PlayStation 4", "ps4": "PlayStation 4",
+    "playstation 3": "PlayStation 3", "ps3": "PlayStation 3", "playstation 2": "PlayStation 2", "ps2": "PlayStation 2",
+    "playstation portable": "PSP", "playstation vita": "PS Vita", "xbox series x|s": "Xbox Series", "xbox series x": "Xbox Series",
+    "xbox series s": "Xbox Series", "nintendo switch": "Switch", "nintendo switch 2": "Switch 2", "nintendo 3ds": "3DS",
+    "nintendo ds": "DS", "macos": "Mac", "google stadia": "Stadia", "meta quest 2": "Meta Quest", "meta quest 3": "Meta Quest",
+    "amazon prime video": "Prime Video", "amazon prime video with ads": "Prime Video", "disney plus": "Disney+", "star plus": "Disney+",
+    "apple tv plus": "Apple TV+", "paramount plus": "Paramount+", "hbo max": "Max", "netflix basic with ads": "Netflix",
+    "netflix standard with ads": "Netflix",
+}
 MAX_TITULOS = 3000
 MAX_NOTAS = 2000
 ID_RE = re.compile(r"^t[0-9a-f]{8}$")
@@ -68,6 +109,44 @@ def _nomes(v, n=12):
     return [_txt(x, 60) for x in (v if isinstance(v, list) else []) if _txt(x, 60)][:n]
 
 
+def nome_genero(n):
+    """O gênero em português (o que não está no dicionário fica como veio); "" para o que não é gênero (os da Open Library
+    como «Accessible book»)."""
+    k = " ".join(str(n or "").split())[:60]
+    if k.lower() in GENEROS_FORA or ":" in k:
+        return ""
+    return GENEROS_PT.get(k.lower(), k)
+
+
+def generos_pt(v, n=6):
+    return list(dict.fromkeys(g for g in (nome_genero(x) for x in (v if isinstance(v, list) else [])) if g))[:n]
+
+
+def nome_plataforma(n):
+    k = " ".join(str(n or "").split())[:60]
+    return PLATAFORMAS_PT.get(k.lower(), k)
+
+
+def plataformas_pt(v, n=12):
+    return list(dict.fromkeys(p for p in (nome_plataforma(x) for x in (v if isinstance(v, list) else [])) if p))[:n]
+
+
+def opcoes_onde(t):
+    """0.50.0: onde a casa pode jogar ou assistir: as plataformas do jogo; os serviços (assinatura e grátis) do filme e da série."""
+    if t["tipo"] == "jogo":
+        return list(t.get("plataformas") or [])
+    o = t.get("onde") or {}
+    return list(dict.fromkeys(list(o.get("assinatura") or []) + list(o.get("gratis") or []))) if t["tipo"] != "livro" else []
+
+
+def onde_vejo(t):
+    """Onde a casa joga ou assiste: a escolhida na ficha; sem ela, a única que há; senão, "" (nunca todas onde saiu)."""
+    if t.get("plataforma"):
+        return t["plataforma"]
+    ops = opcoes_onde(t)
+    return ops[0] if len(ops) == 1 else ""
+
+
 def _ep(v):
     if not isinstance(v, dict):
         return None
@@ -84,7 +163,7 @@ def limpar_titulo(t):
         return None
     o = {"id": t["id"], "tipo": t["tipo"], "tmdb": _int(t.get("tmdb"), 0, 10 ** 9) or None if t["tipo"] in ("filme", "serie") else None, "nome": nome, "original": _txt(t.get("original"), 160),
          "ano": _int(t.get("ano"), 0, 3000) or None, "capa": str(t.get("capa") or "") if re.match(r"^t[0-9a-f]{8}\.(jpg|png)$", str(t.get("capa") or "")) else "",
-         "capa_tmdb": str(t.get("capa_tmdb") or "")[:90], "sinopse": _txt(t.get("sinopse"), 1200), "generos": _nomes(t.get("generos"), 6),
+         "capa_tmdb": str(t.get("capa_tmdb") or "")[:90], "sinopse": _txt(t.get("sinopse"), 1200), "generos": generos_pt(_nomes(t.get("generos"), 12)),
          "situacao": "visto" if t.get("situacao") == "visto" else "quero",
          "quem": [p for p in (t.get("quem") if isinstance(t.get("quem"), list) else []) if isinstance(p, str) and PESSOA_RE.match(p)][:12],
          "categoria": str(t.get("categoria") or "") if CAT_RE.match(str(t.get("categoria") or "")) else "", "notas": str(t.get("notas") or "")[:MAX_NOTAS],
@@ -92,23 +171,29 @@ def limpar_titulo(t):
          "visto_em": str(t.get("visto_em") or "") if DATA_RE.match(str(t.get("visto_em") or "")) else None,
          "tmdb_em": str(t.get("tmdb_em") or "")[:25]}
     w = t.get("onde") if isinstance(t.get("onde"), dict) else {}
-    o["onde"] = {k: _nomes(w.get(k)) for k in ("assinatura", "gratis", "alugar", "comprar")}
+    o["onde"] = {k: plataformas_pt(_nomes(w.get(k))) for k in ("assinatura", "gratis", "alugar", "comprar")}
+    o["plataforma"] = nome_plataforma(_txt(t.get("plataforma"), 60)) if o["tipo"] != "livro" else ""  # 0.50.0: onde a casa joga ou assiste
     o["onde"]["link"] = str(w.get("link") or "")[:300] if str(w.get("link") or "").startswith("https://") else ""
     if o["tipo"] == "livro":  # 0.16.0: da Open Library: a obra (ol), a capa, os autores, as páginas e o ISBN
         o["ol"] = _int(t.get("ol"), 0, 10 ** 12) or None
-        o["capa_ol"] = str(t.get("capa_ol") or "") if re.match(r"^\d{1,12}$", str(t.get("capa_ol") or "")) else ""
+        o["gb"] = str(t.get("gb") or "") if GB_RE.match(str(t.get("gb") or "")) else ""  # 0.50.0: ou do Google Books (ou só o ISBN)
+        o["capa_ol"] = str(t.get("capa_ol") or "") if CAPA_LIVRO_RE.match(str(t.get("capa_ol") or "")) else ""
+        o["editora"] = _txt(t.get("editora"), 80)
+        o["pagina"] = _int(t.get("pagina"), 0, 20000) if o["situacao"] == "quero" else 0  # 0.50.0: Lendo, na página tal
+        pm = t.get("paginas_mes") if isinstance(t.get("paginas_mes"), dict) else {}
+        o["paginas_mes"] = dict(sorted((k, _int(v, 0, 10 ** 6)) for k, v in pm.items() if MES_RE.match(str(k)) and _int(v, 0, 10 ** 6))[-36:])
         o["ol_em"] = str(t.get("ol_em") or "")[:25]
         o["autores"] = _nomes(t.get("autores"), 4)
         o["paginas"] = _int(t.get("paginas"), 0, 20000) or None
         o["isbn"] = str(t.get("isbn") or "") if re.match(r"^[0-9Xx]{10,13}$", str(t.get("isbn") or "")) else ""
         o["link"] = str(t.get("link") or "")[:300] if str(t.get("link") or "").startswith("https://") else ""
-        del o["onde"], o["capa_tmdb"], o["tmdb_em"]
+        del o["onde"], o["capa_tmdb"], o["tmdb_em"], o["plataforma"]
     elif o["tipo"] == "jogo":
         o["igdb"] = _int(t.get("igdb"), 0, 10 ** 9) or None
         o["capa_igdb"] = str(t.get("capa_igdb") or "") if CAPA_IGDB_RE.match(str(t.get("capa_igdb") or "")) else ""
         o["igdb_em"] = str(t.get("igdb_em") or "")[:25]
         o["data"] = str(t.get("data") or "") if DATA_RE.match(str(t.get("data") or "")) else ""
-        o["plataformas"] = _nomes(t.get("plataformas"))
+        o["plataformas"] = plataformas_pt(_nomes(t.get("plataformas")))
         o["link"] = str(t.get("link") or "")[:300] if str(t.get("link") or "").startswith("https://") else ""
         c = t.get("colecao") if isinstance(t.get("colecao"), dict) else {}
         o["colecao"] = {"id": _int(c.get("id"), 1, 10 ** 9), "nome": _txt(c.get("nome"), 160), "capa": str(c.get("capa") or "")[:40]} if _int(c.get("id"), 0, 10 ** 9) else None
@@ -257,10 +342,50 @@ def fonte(tipo):
     return FONTES.get(tipo, "tmdb")
 
 
+def ref(r):
+    """O número da fonte de um título ou de um resultado: o do TMDB, o do IGDB ou, num livro, o da Open Library (um
+    número), «gb:<id>» (Google Books) ou «isbn:<ISBN-13>» (o que a BrasilAPI achou pelo ISBN)."""
+    if r.get("tipo") != "livro":
+        return r.get(fonte(r.get("tipo")))
+    if r.get("ol"):
+        return r["ol"]
+    if r.get("gb"):
+        return "gb:" + str(r["gb"])
+    return "isbn:" + str(r["isbn"]) if r.get("isbn") else None
+
+
+def ref_livro(n):
+    """Um número de livro que vale (o da Open Library, gb:<id> ou isbn:<ISBN-13>), ou None."""
+    if isinstance(n, int) and not isinstance(n, bool):
+        return n if n > 0 else None
+    k, _, v = str(n or "").partition(":")
+    return n if (k == "gb" and GB_RE.match(v)) or (k == "isbn" and re.match(r"^97[89]\d{10}$", v)) else None
+
+
+def mesmo_livro(t, r):
+    """0.50.0: o mesmo livro, pelo número de qualquer fonte ou pelo ISBN (o que veio da Open Library e depois pelo código
+    de barras é um só)."""
+    return any(r.get(k) and t.get(k) == r[k] for k in ("ol", "gb", "isbn"))
+
+
 def de_fonte(d, tipo, n):
-    """O título da lista com este número do TMDB (filme ou série) ou do IGDB (jogo)."""
+    """O título da lista com este número do TMDB (filme ou série), do IGDB (jogo) ou da fonte do livro (o ref)."""
+    if tipo == "livro" and n:
+        k, _, v = str(n).partition(":")
+        r = {"ol": n} if isinstance(n, int) else {k: v}
+        return next((t for t in d["titulos"] if t["tipo"] == "livro" and mesmo_livro(t, r)), None)
     k = fonte(tipo)
     return next((t for t in d["titulos"] if t["tipo"] == tipo and t.get(k) == n), None) if n else None
+
+
+def ja_na_lista(d, r):
+    """O título da lista que é este resultado da busca (ou estes detalhes), ou None."""
+    return achar_livro(d, r) if r.get("tipo") == "livro" else de_fonte(d, r.get("tipo"), r.get(fonte(r.get("tipo"))))
+
+
+def achar_livro(d, r):
+    """O livro da lista que é o mesmo deste resultado (por qualquer número ou pelo ISBN), ou None."""
+    return next((t for t in d["titulos"] if t["tipo"] == "livro" and mesmo_livro(t, r)), None)
 
 
 de_tmdb = de_fonte
@@ -273,13 +398,20 @@ def nome_sit(tipo, s):
 def aplicar_detalhes(t, det, agora):
     """O que vem do TMDB ou do IGDB por cima do título (o que é da casa, como a situação, quem, a categoria e o
     episódio, fica)."""
-    proprios = {"jogo": ("plataformas", "data", "link"), "livro": ("autores", "paginas", "isbn", "link")}.get(t["tipo"], ("onde",))
+    proprios = {"jogo": ("plataformas", "data", "link"), "livro": ("autores", "paginas", "isbn", "link", "editora")}.get(t["tipo"], ("onde",))
     for k in ("nome", "original", "ano", "sinopse", "generos") + proprios:
         if det.get(k) not in (None, "") or k in ("generos", "onde", "plataformas", "autores"):
             t[k] = det.get(k) if det.get(k) is not None else t.get(k)
+    t["generos"] = generos_pt(t.get("generos"))  # 0.50.0: em português, sem repetir
+    if t["tipo"] == "jogo":
+        t["plataformas"] = plataformas_pt(t.get("plataformas"))
+    elif t["tipo"] != "livro" and isinstance(t.get("onde"), dict):
+        t["onde"] = dict(t["onde"], **{k: plataformas_pt(t["onde"].get(k)) for k in ("assinatura", "gratis", "alugar", "comprar")})
     if t["tipo"] == "livro":
         t["capa_ol"] = det.get("capa") or t.get("capa_ol", "")
         t["ol_em"] = agora
+        for k in ("ol", "gb"):  # 0.50.0: o livro que veio pelo ISBN ganha o número da fonte que o achou
+            t[k] = t.get(k) or det.get(k) or t.get(k)
         return t
     if t["tipo"] == "jogo":
         t["capa_igdb"] = det.get("capa") or t.get("capa_igdb", "")
@@ -303,7 +435,7 @@ def criar(d, det, situacao="quero", quem=(), agora=None):
     agora = agora or datetime.now().isoformat(timespec="seconds")
     if det.get("tipo") not in TIPOS:
         raise ErroRegra("O tipo precisa ser filme, serie, jogo ou livro.")
-    ja = de_fonte(d, det["tipo"], det.get(fonte(det["tipo"])))
+    ja = achar_livro(d, det) if det["tipo"] == "livro" else de_fonte(d, det["tipo"], det.get(fonte(det["tipo"])))
     if ja:
         return ja, False
     if len(d["titulos"]) >= MAX_TITULOS:
@@ -313,10 +445,10 @@ def criar(d, det, situacao="quero", quem=(), agora=None):
     t = {"id": novo_id({x["id"] for x in d["titulos"]}), "tipo": det["tipo"], "tmdb": det.get("tmdb") if det["tipo"] in ("filme", "serie") else None, "nome": det.get("nome") or "Sem nome",
          "original": det.get("original") or "", "ano": det.get("ano"), "capa": "", "capa_tmdb": "", "sinopse": "", "generos": [],
          "situacao": "quero", "quem": [], "categoria": "", "notas": "", "criado": agora, "atualizado": agora, "visto_em": None, "tmdb_em": "",
-         "onde": {"assinatura": [], "gratis": [], "alugar": [], "comprar": [], "link": ""}}
+         "onde": {"assinatura": [], "gratis": [], "alugar": [], "comprar": [], "link": ""}, "plataforma": ""}
     if t["tipo"] == "livro":
-        t.update(ol=det.get("ol"), capa_ol="", ol_em="", autores=[], paginas=None, isbn="", link="")
-        del t["onde"], t["capa_tmdb"], t["tmdb_em"]
+        t.update(ol=det.get("ol"), gb=det.get("gb") or "", capa_ol="", ol_em="", autores=[], paginas=None, isbn="", link="", editora="", pagina=0, paginas_mes={})
+        del t["onde"], t["capa_tmdb"], t["tmdb_em"], t["plataforma"]
     elif t["tipo"] == "jogo":
         t.update(igdb=det.get("igdb"), capa_igdb="", igdb_em="", data="", plataformas=[], link="", colecao=None)
         del t["onde"], t["capa_tmdb"], t["tmdb_em"]
@@ -397,6 +529,12 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
         t["categoria"] = c
     if "notas" in campos:
         t["notas"] = str(campos["notas"] or "")[:MAX_NOTAS]
+    if "plataforma" in campos:  # 0.50.0: onde a casa joga ou assiste (uma das do título; vazio tira)
+        p = nome_plataforma(campos["plataforma"]) if isinstance(campos["plataforma"], str) else None
+        ops = opcoes_onde(t)
+        if t["tipo"] == "livro" or p is None or (p and p not in ops):
+            raise ErroRegra(("Escolha uma destas: " + ", ".join(ops) if ops else "Esse título não tem onde escolher") + ".")
+        t["plataforma"] = p
     if "temp" in campos or "ep" in campos:
         if t["tipo"] != "serie":
             raise ErroRegra("Episódio só numa série.")
@@ -412,6 +550,18 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
             if s and not 1 <= ep <= s["episodios"]:
                 raise ErroRegra(f"A temporada {temp} tem {s['episodios']} episódios.")
             t["temp"], t["ep"] = temp, ep
+    if "pagina" in campos:  # 0.50.0: Lendo, na página tal (num livro em Quero ler)
+        p = campos["pagina"]
+        if t["tipo"] != "livro":
+            raise ErroRegra("Página só num livro.")
+        if not isinstance(p, int) or isinstance(p, bool) or not 0 <= p <= 20000:
+            raise ErroRegra("A página é um número.")
+        if t.get("paginas") and p > t["paginas"]:
+            raise ErroRegra(f"Esse livro tem {t['paginas']} páginas.")
+        if p and t["situacao"] == "visto" and "situacao" not in campos:
+            campos = dict(campos, situacao="quero")  # a página de um Lido: lendo de novo
+        ler_paginas(t, p - (t.get("pagina") or 0), hoje[:7])
+        t["pagina"] = p
     if "situacao" in campos:
         s = campos["situacao"]
         if not isinstance(s, str) or s not in SITUACOES:  # a revisão: uma lista dava TypeError (a conexão caía sem resposta)
@@ -420,6 +570,10 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
         t["situacao"] = s
         if s == "visto" and antes != "visto":
             t["visto_em"] = hoje
+            if t["tipo"] == "livro":  # o que faltava ler conta no mês; o Lido não tem página
+                if t.get("pagina") and t.get("paginas"):
+                    ler_paginas(t, t["paginas"] - t["pagina"], hoje[:7])
+                t["pagina"] = 0
             if t["tipo"] == "serie" and "temp" not in campos and "ep" not in campos:
                 u = t.get("ultimo") or ({"temp": t["temporadas"][-1]["n"], "ep": t["temporadas"][-1]["episodios"]} if t.get("temporadas") else None)
                 if u:
@@ -494,6 +648,24 @@ def visiveis(d):
 def conferir_tipo(d, tipo):
     if tipo in TIPOS and tipo not in tipos_ligados(d):
         raise ErroRegra(f"{PLURAIS[tipo].capitalize()} estão desligados em Opções › O que controlar.")
+
+
+def ler_paginas(t, n, mes):
+    """0.50.0: as páginas lidas no mês (o gráfico Páginas lidas): o quanto a página andou; voltar a página desconta."""
+    if n:
+        pm = dict(t.get("paginas_mes") or {})
+        pm[mes] = max(0, pm.get(mes, 0) + n)
+        t["paginas_mes"] = dict(sorted((k, v) for k, v in pm.items() if v)[-36:])
+
+
+def lendo(t):
+    """0.50.0: um livro em Quero ler com a página posta: o que a casa está lendo."""
+    return t["tipo"] == "livro" and t["situacao"] == "quero" and bool(t.get("pagina"))
+
+
+def pagina_txt(t):
+    """«página 120 de 320» (sem o total, se o livro não diz)."""
+    return f"página {t.get('pagina') or 0}" + (f" de {t['paginas']}" if t.get("paginas") else "")
 
 
 def em_andamento(t):
