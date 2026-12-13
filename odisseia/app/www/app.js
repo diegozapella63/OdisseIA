@@ -356,9 +356,12 @@
         ${opts.dobrar ? DOBRAR_GRUPOS : ''}<button class="btn fino" data-a="sel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button></div>`;
     const o = { mais1: opts.mais1, sel, lado, curta: modo === 'lista', catToque: true };
     const ag = guardada('odisseia-agrupar') || '', ul = l => `<ul class="titulos${modo === 'lista' ? ' curtas' : ''}">${l.map(t => linhaTit(t, o)).join('')}</ul>`;
-    return barra + (ag ? grupos(ts, ag).map(g => {
-      const k = ag + ':' + g.k, F = new Set(lerJSON('odisseia-grupos', [])), fechado = F.has(k);
-      return `<div class="grupo${fechado ? ' fechado' : ''}"><button class="grupo-h" tabindex="-1" data-a="grupo" data-v="${esc(k)}" aria-expanded="${!fechado}"><span class="grupo-ic${g.c ? ' cor' : ''}"${g.c ? ` style="${estiloCor(g.c.cor)}"` : ''}>${ic(ag === 'genero' ? 'texto' : 'tag', 'ic-s')}</span><b>${esc(g.nome)}</b><span class="cont">${plural(g.ts.length, 'título', 'títulos')}</span>${ic('chev', 'ic-s seta')}</button>${fechado ? '' : ul(g.ts)}</div>`;
+    // 0.48.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum, padrão, todos os apps"): o
+    // Nenhum é um grupo só, Títulos, que fecha como os outros (e o Abrir tudo aparece)
+    const gs = ag ? grupos(ts, ag) : ts.length ? [{ k: 'todos', c: null, nome: 'Títulos', ts }] : [];
+    return barra + (gs.length ? gs.map(g => {
+      const k = (ag || 'nenhum') + ':' + g.k, F = new Set(lerJSON('odisseia-grupos', [])), fechado = F.has(k);
+      return `<div class="grupo${fechado ? ' fechado' : ''}"><button class="grupo-h" tabindex="-1" data-a="grupo" data-v="${esc(k)}" aria-expanded="${!fechado}"><span class="grupo-ic${g.c ? ' cor' : ''}"${g.c ? ` style="${estiloCor(g.c.cor)}"` : ''}>${ic(ag === 'genero' ? 'texto' : ag ? 'tag' : 'list', 'ic-s')}</span><b>${esc(g.nome)}</b><span class="cont">${plural(g.ts.length, 'título', 'títulos')}</span>${ic('chev', 'ic-s seta')}</button>${fechado ? '' : ul(g.ts)}</div>`;
     }).join('') : ul(ts))
       // 0.10.0 (o padrão da família): o Apagar ao lado do Alterar, com o Desfazer
       + (sel ? `<div class="selbar dois"><button class="btn perigo" data-a="sel-apagar"${n ? '' : ' disabled'}>${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="sel-alterar"${n ? '' : ' disabled'}>${ic('nota', 'ic-s')}${n ? 'Alterar ' + plural(n, 'título', 'títulos') : 'Alterar'}</button></div>` : '');
@@ -563,7 +566,7 @@
         <svg viewBox="-5 -5 40 30" aria-hidden="true"><path class="sw-ring" d="${TAG}"/><path class="sw-gap" d="${TAG}"/><path class="sw-fill" d="${TAG + FURO}"/><path class="sw-check" d="m14.6 10.3 3.2 3.2 6.5-6.9"/></svg><span>${x.nome}</span></button>`).join('')}</div></div>`;
     const pe = c && S.conf === 'cat:' + c.id ? `<p class="conf">Apagar «${esc(c.nome)}»?${n ? ` ${n === 1 ? 'O título dela fica' : `Os ${n} títulos dela ficam`} sem categoria.` : ''}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="cat-apagar" data-id="${c.id}">${ic('trash', 'ic-s')}Apagar</button>`
       : c ? `${apagarPe('cat:' + c.id)}<button class="btn pri" data-a="cat-salvar">${ic('check', 'ic-s')}Salvar</button>`
-        : `<button class="btn pri" data-a="cat-salvar">${ic('plus', 'ic-s')}Adicionar</button>`;
+        : `<button class="btn out outro" data-a="cat-outro">${ic('plus', 'ic-s')}Adicionar e abrir outro</button><button class="btn pri" data-a="cat-salvar">${ic('plus', 'ic-s')}Adicionar</button>`;
     return { titulo: c ? 'Categoria' : 'Nova categoria', icone: 'tag', corpo, pe };
   }
   // Alterar N títulos (o Selecionar): cada campo começa em Manter, como no InventarIA e no ResolvIA
@@ -2013,11 +2016,22 @@
     },
     'cat-cor': el => { S.catf.cor = el.dataset.v; render(); },
     'cat-tipo': el => { S.catf.k = el.dataset.v; render(); },
-    'cat-salvar': async el => {
+    // 0.48.0 (o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"): o Adicionar e abrir outro da
+    // Nova categoria grava e deixa a janela aberta, limpa, no mesmo tipo, com a próxima cor livre
+    'cat-outro': el => ACOES['cat-salvar'](el, true),
+    'cat-salvar': async (el, outro = false) => {
       const f = S.folha, nome = (S.catf.nome || '').trim();
       if (!nome) { toast('Escreva o nome da categoria.'); recusar($('#cat-nome')); return; }
       el.disabled = true;
-      if (await categorias(f.id ? { acao: 'editar', id: f.id, nome, cor: S.catf.cor } : { acao: 'nova', tipo: S.catf.k || f.k, nome, cor: S.catf.cor })) { toast(f.id ? 'Categoria salva.' : 'Categoria criada.'); fecharFolha(); } else el.disabled = false;
+      if (await categorias(f.id ? { acao: 'editar', id: f.id, nome, cor: S.catf.cor } : { acao: 'nova', tipo: S.catf.k || f.k, nome, cor: S.catf.cor })) {
+        if (outro && !f.id) {
+          const k = S.catf.k || f.k;
+          S.catf = { nome: '', cor: corLivre(S.e.categorias[k] || []), k };
+          f.orig = fotoGuarda(f);  // a janela limpa é o novo começo: fechar sem mexer não pergunta
+          render(); toast('Adicionado. Pode adicionar o próximo.'); return;
+        }
+        toast(f.id ? 'Categoria salva.' : 'Categoria criada.'); fecharFolha();
+      } else el.disabled = false;
     },
     'cat-apagar': async el => { if (await categorias({ acao: 'apagar', id: el.dataset.id })) { toast('Categoria apagada.'); fecharFolha(); } },
     'chave-salvar': async el => {

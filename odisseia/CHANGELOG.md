@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.48.0
+
+- **Adicionar e abrir outro** na **Nova categoria**: adiciona e deixa a janela aberta, limpa, no mesmo tipo, com a próxima cor livre.
+- Com o **Agrupar por Nenhum**, a lista fica num cartão só, **Títulos**, que fecha como os grupos, com o **Abrir tudo** e o **Fechar tudo**.
+- Os botões não perdem mais o ícone primeiro quando falta lugar: o nome quebra a linha e a letra diminui antes. Numa fileira em que um botão quebra a linha, os outros não perdem mais o ícone e a palavra à toa.
+
 ## 0.47.2
 
 - O **Ir para o começo** fica bem no fim da tela, ou logo acima da barra de baixo do app. Antes ficava mais alto, com um vão embaixo.

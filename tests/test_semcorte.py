@@ -1,7 +1,7 @@
 """OdisseIA 0.44.0 (o dono, com os prints do Lançamentos e do Recebimento cortados no celular: "os textos nunca devem cortar
 nos botões, em todos os apps, coloca no padrão"): o semcorte.js (igual em todos os apps) confere os botões quando a tela
-muda. Uma fileira que não cabe (a letra maior do celular) perde o ícone, leva o nome para a linha de baixo e, se preciso,
-diminui a letra: nenhum botão corta o texto; com a largura de volta, os botões voltam ao de sempre. E a janela sem a linha
+muda. Uma fileira que não cabe (a letra maior do celular) leva o nome para a linha de baixo, diminui a letra e só então
+perde o ícone (0.48.0, o dono: "Botões devem ter ícone"): nenhum botão corta o texto; com a largura de volta, os botões voltam ao de sempre. E a janela sem a linha
 dobrada no alto (o dono: "E essas linhas duplicadas no topo da tela?"). O servidor e o TMDB de mentira do tests/test_tela.py."""
 import os
 import unittest
@@ -33,8 +33,10 @@ class SemCorte(unittest.TestCase):
             pg.wait_for_timeout(150)
             self.assertEqual(pg.evaluate(CORTADOS, SEL), [], f"{v}: nenhum botão corta")
         pg.evaluate(FILEIRA)
-        pg.wait_for_function("() => [...document.querySelectorAll('#sc-teste > button')].every(b => b.classList.contains('sc-sem-ic'))")
+        pg.wait_for_function("() => [...document.querySelectorAll('#sc-teste > button')].every(b => b.classList.contains('sc-quebra'))")
         self.assertEqual(pg.evaluate(CORTADOS, "#sc-teste > button"), [], "a fileira estreita: nenhum botão corta")
+        self.assertTrue(pg.evaluate("() => [...document.querySelectorAll('#sc-teste > button.sc-sem-ic')].every(b => parseFloat(b.style.fontSize) <= 12.01)"),
+                        "o ícone sai só depois da letra em 80%")
         pg.evaluate("() => { document.getElementById('sc-teste').style.width = '600px'; window.semCorte.conferir(document); }")
         self.assertEqual(pg.evaluate("() => document.querySelectorAll('#sc-teste .sc-sem-ic').length"), 0, "com lugar, o ícone volta")
         pg.evaluate("() => document.getElementById('sc-teste').remove()")

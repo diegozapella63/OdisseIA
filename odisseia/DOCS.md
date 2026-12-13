@@ -45,7 +45,7 @@ O que já está na lista mostra a situação no canto da capa.
 
 ## Categorias
 
-Em **Mais › Categorias** ficam as categorias da casa, uma lista para cada tipo (até 40 em cada), cada uma com uma cor. O **+** da barra de baixo, nessa tela, cria uma: pergunta o tipo (Séries, Filmes, Jogos, Livros) e abre o nome e a cor (começa numa cor que nenhuma usa); uma lista vazia tem a **Nova categoria** no fim; tocar numa categoria muda o nome e a cor, ou apaga pela lixeira do pé (os títulos ficam sem categoria). O **Procurar** no alto mostra só as categorias com o que você escreveu (sem ligar para acento nem maiúscula; o nome do tipo, como Filmes, mostra a lista toda dele); o X limpa. Ao lado, **Fechar tudo** e **Abrir tudo** fecham ou abrem as listas de todos os tipos. No título, a categoria aparece na cor dela; **Nova** cria uma ali mesmo. O Buscar e o Vistos filtram pela categoria.
+Em **Mais › Categorias** ficam as categorias da casa, uma lista para cada tipo (até 40 em cada), cada uma com uma cor. O **+** da barra de baixo, nessa tela, cria uma: pergunta o tipo (Séries, Filmes, Jogos, Livros) e abre o nome e a cor (começa numa cor que nenhuma usa); uma lista vazia tem a **Nova categoria** no fim; tocar numa categoria muda o nome e a cor, ou apaga pela lixeira do pé (os títulos ficam sem categoria). O **Procurar** no alto mostra só as categorias com o que você escreveu (sem ligar para acento nem maiúscula; o nome do tipo, como Filmes, mostra a lista toda dele); o X limpa. Ao lado, **Fechar tudo** e **Abrir tudo** fecham ou abrem as listas de todos os tipos. No título, a categoria aparece na cor dela; **Nova** cria uma ali mesmo. O Buscar e o Vistos filtram pela categoria. Na janela da nova, o **Adicionar e abrir outro** grava e deixa a janela aberta para a próxima.
 
 ### Categorias únicas
 
@@ -73,7 +73,7 @@ Cada campo da janela (Situação, Categoria, Quem, Onde assistir, Sinopse…) fe
 
 Nos dois, em cima da lista:
 - **Capas** ou **Lista**: a lista menor, sem as capas, um título por linha. O aparelho lembra.
-- **Agrupar por** (logo embaixo do Filtros, no mesmo cartão): **Categoria** (na ordem das categorias; Sem categoria no fim), **Gênero** (o primeiro gênero de cada título) ou **Nenhum** (de início). Cada grupo mostra quantos títulos tem e fecha num toque; o **Abrir tudo** e o **Fechar tudo** abrem e fecham todos (no Buscar, ao lado do Procurar; no Concluídos, ao lado do **Selecionar**); o título Agrupar por fecha o bloco (com o escolhido ao lado). O aparelho lembra.
+- **Agrupar por** (logo embaixo do Filtros, no mesmo cartão): **Categoria** (na ordem das categorias; Sem categoria no fim), **Gênero** (o primeiro gênero de cada título) ou **Nenhum** (de início; a lista num grupo só, **Títulos**). Cada grupo mostra quantos títulos tem e fecha num toque; o **Abrir tudo** e o **Fechar tudo** abrem e fecham todos (no Buscar, ao lado do Procurar; no Concluídos, ao lado do **Selecionar**); o título Agrupar por fecha o bloco (com o escolhido ao lado). O aparelho lembra.
 - **A categoria em cada linha**, na cor dela, ou **+ Categoria**: o toque abre só a escolha da categoria daquele título.
 - **Selecionar**: toque nos títulos (ou segure o dedo num) e **Alterar** muda de uma vez a **Categoria** e **Quem**; cada campo começa em **Manter**. **Apagar** tira os títulos marcados da lista. Depois, o aviso tem o **Desfazer**. Uma seleção é de um tipo só (as categorias são de cada tipo). O Voltar do celular sai do Selecionar.
 

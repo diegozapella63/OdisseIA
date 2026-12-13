@@ -265,10 +265,18 @@ class TestTela(unittest.TestCase):
         pg.click(".folha [data-a=cat-tipo][data-v=filme]")
         # 0.40.3 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando"): a nova, Adicionar
         self.assertEqual(pg.inner_text(".folha [data-a=cat-salvar]").strip(), "Adicionar")
+        # 0.48.0 (o dono: "Cadê os adicionar e abrir outra?"): o Adicionar e abrir outro grava e deixa a janela limpa
+        self.assertEqual(pg.inner_text(".folha [data-a=cat-outro]").strip(), "Adicionar e abrir outro")
+        pg.fill("#cat-nome", "Dramas")
+        pg.click(".folha [data-a=cat-outro]")
+        pg.wait_for_function("() => document.querySelector('#cat-nome') && document.querySelector('#cat-nome').value === ''")
+        self.assertEqual(pg.inner_text(".folha-tt"), "Nova categoria", "a janela fica aberta")
+        self.assertIn("Adicionado. Pode adicionar o próximo.", pg.inner_text("#toast"))
+        self.assertEqual([c["nome"] for c in S.ler()["categorias"]["filme"]], ["Em família", "Dramas"])
         pg.fill("#cat-nome", "Comédias")
         pg.click(".folha [data-a=cat-salvar]")
         pg.wait_for_selector(".folha", state="detached")
-        self.assertEqual([c["nome"] for c in S.ler()["categorias"]["filme"]], ["Em família", "Comédias"])
+        self.assertEqual([c["nome"] for c in S.ler()["categorias"]["filme"]], ["Em família", "Dramas", "Comédias"])
         pg.click("#cat-filme .cat-linha:has-text('Comédias')")
         pg.wait_for_selector(".folha #cat-nome")
         pg.click(".folha [data-a=conf]")
@@ -285,7 +293,7 @@ class TestTela(unittest.TestCase):
         pg.keyboard.press("Enter")
         pg.wait_for_selector(".folha .escolha.cor.on >> text=Clássicos")
         cs = S.ler()["categorias"]["filme"]
-        self.assertEqual(([c["nome"] for c in cs], S.ler()["titulos"][0]["categoria"]), (["Em família", "Clássicos"], cs[1]["id"]), "a Nova já fica escolhida")
+        self.assertEqual(([c["nome"] for c in cs], S.ler()["titulos"][0]["categoria"]), (["Em família", "Dramas", "Clássicos"], cs[2]["id"]), "a Nova já fica escolhida")
         self.padrao(pg, "o título")
         pg.go_back()
         pg.wait_for_selector("#quero .cat-tag >> text=Clássicos")
@@ -296,7 +304,7 @@ class TestTela(unittest.TestCase):
         self.assertIn("fica sem categoria", pg.inner_text(".folha"))
         pg.click(".folha [data-a=cat-apagar]")
         pg.wait_for_selector(".folha", state="detached")
-        self.assertEqual(([c["nome"] for c in S.ler()["categorias"]["filme"]], S.ler()["titulos"][0]["categoria"]), (["Em família"], ""))
+        self.assertEqual(([c["nome"] for c in S.ler()["categorias"]["filme"]], S.ler()["titulos"][0]["categoria"]), (["Em família", "Dramas"], ""))
         self.assertEqual(self.erros, [])
 
     def test_vistos_selecionar_e_alterar(self):
@@ -437,6 +445,11 @@ class TestTela(unittest.TestCase):
         pg.click("#nav [data-v=vistos]")
         self.assertEqual((pg.locator("#vistos .grupo").count(), pg.locator("#vistos .grupo.fechado").count()), (2, 1), "o aparelho lembra")
         pg.click("[data-a=agrupar][data-v='']")
+        # 0.48.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): o Nenhum num grupo só
+        pg.wait_for_selector("#vistos .grupo-h >> text=Títulos")
+        self.assertEqual(pg.locator("#vistos .grupo-h b").all_inner_texts(), ["Títulos"], "Nenhum: um grupo só, Títulos")
+        pg.wait_for_selector("#vistos .dobrar-tudo:not([hidden])")
+        self.assertEqual(pg.locator("#vistos .dobrar-tudo:not([hidden])").count(), 1, "Nenhum: o Abrir tudo à vista")
         # a categoria de todos numa coleção; os campos das janelas fecham pelo título
         pg.click("#nav .add")
         pg.fill("#add-q", "grande viagem")
