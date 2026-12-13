@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.47.2
+
+- O **Ir para o começo** fica bem no fim da tela, ou logo acima da barra de baixo do app. Antes ficava mais alto, com um vão embaixo.
+
 ## 0.47.1
 
 - **Configurações** no computador: os cartões ficam em linhas de dois. Os dois de cada linha têm a altura do maior e terminam juntos, sem cartões desencontrados.
