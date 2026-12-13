@@ -6,7 +6,7 @@ description: Padrões de IA e da ligação entre os apps da família do Diego. U
 # Padrões de IA e dos apps juntos
 
 Quem manda é o `PADROES.md` na raiz do repositório (igual nos 8; da pasta de cima, `resolvia-ha/PADROES.md`). O
-contrato do CorrerIA com os outros apps está no `AGENTS.md` do CorrerIA (`CorrerIA-ha/AGENTS.md`); o que cada app grava
+contrato do CorrerIA com os outros apps está no `CONTRATO.md` do CorrerIA (`CorrerIA-ha/CONTRATO.md`); o que cada app grava
 para os outros, em **Como os apps conversam** do `AGENTS.md` de cada um.
 
 ## Como ler sem gastar

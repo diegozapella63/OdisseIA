@@ -93,7 +93,7 @@ A lista fica em `tools/iguais.py` e as regras, em **Arquivos iguais** e **Os app
 
 ## Como os apps conversam
 
-- **CorrerIA → OdisseIA** (o contrato de todos os apps da família; ver o AGENTS.md do CorrerIA): com **Mais ›
+- **CorrerIA → OdisseIA** (o contrato de todos os apps da família; ver o CONTRATO.md do CorrerIA): com **Mais ›
   Configurações › Integrações › CorrerIA** ligado (`ajustes.correria`, desligado de início), este app grava
   `share/odisseia/correria.json` (`app: odisseia`, `nome`, `assunto`, `versao`, `url`, `ip_url`, `chave`, `ferramentas`,
   `gravado_em`, `tela` e `novos` (0.31.0); 600; a chave em `/data/correria.key`) e responde, só com `Authorization: Bearer <chave>`, em

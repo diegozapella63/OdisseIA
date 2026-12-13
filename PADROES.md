@@ -600,7 +600,7 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
 - `share/<app>/integracao.json` começa igual em todos: `app` (o id, como no `correria.json`), `nome`, `versao` e
   `gravado_em` (ISO 8601 com o fuso), depois os campos de cada app. O ResolvIA e o CronologIA ainda gravam o nome em
   `app` e quem lê aceita os dois.
-- **CorrerIA** (o contrato no `AGENTS.md` dele): com a opção **CorrerIA** ligada no app (desligada de início, sem depender
+- **CorrerIA** (o contrato no `CONTRATO.md` dele): com a opção **CorrerIA** ligada no app (desligada de início, sem depender
   do Usar IA), o app grava `share/<app>/correria.json` (600) com a chave própria e responde em
   `/api/integracao/ferramentas` (`GET` a lista, com `grava`, `apaga` e `anexo`; `POST {nome, argumentos, pessoa, cliente}`
   → `{texto}`; 400 `{erro}` que diz o que vale; desligado, 401). As ferramentas usam as mesmas regras e funções da tela.
