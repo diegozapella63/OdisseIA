@@ -222,7 +222,9 @@ def limpar_dados(d):
                **{k: aj[k] if isinstance(aj.get(k), str) and IA_RE.match(aj[k]) else "" for k in ("ia_conversa", "ia_fotos", "ia_pesquisa")},
                # 0.9.0: a Fala para texto (Integrações › Falar; "": o automático) e os sensores no Home Assistant (desligados de início)
                "fala": aj["fala"] if isinstance(aj.get("fala"), str) and STT_RE.match(aj["fala"]) else "",
-               "sensores": aj.get("sensores") is True}
+               "sensores": aj.get("sensores") is True,
+               # 0.49.0: Opções › Guardar o que foi concluído (ligado de início; a casa que já usava fica como estava)
+               "historico": aj.get("historico") is not False}
     return {"versao": 1, "rev": _int(d.get("rev"), 0, 10 ** 12), "titulos": titulos[:MAX_TITULOS], "categorias": categorias, "ajustes": ajustes}
 
 
@@ -474,6 +476,19 @@ STT_RE = re.compile(r"^(?:stt\.[a-z0-9_]{1,80})?$")
 def tipos_ligados(d):
     """Os tipos que a casa controla (Opções › O que controlar): os outros somem da tela e do CorrerIA, sem apagar nada."""
     return [k for k in TIPOS if d["ajustes"]["tipos"].get(k)]
+
+
+def guarda_concluidos(d):
+    """0.49.0 (o dono: "Criar parâmetro para desligar o recurso de histórico, quando isso acontece daí só serve o odisseia
+    para o que está acontecendo agora… o concluir simplesmente some com ele"): Opções › Guardar o que foi concluído."""
+    return d["ajustes"].get("historico") is not False
+
+
+def visiveis(d):
+    """Os títulos à vista na tela, nos Gráficos, no Relatório, na IA e no CorrerIA: os dos tipos ligados e, com o Guardar o
+    que foi concluído desligado, só os que não foram concluídos (os de antes ficam guardados, escondidos, e voltam ao ligar)."""
+    lig, guarda = tipos_ligados(d), guarda_concluidos(d)
+    return [t for t in d["titulos"] if t["tipo"] in lig and (guarda or t["situacao"] != "visto")]
 
 
 def conferir_tipo(d, tipo):

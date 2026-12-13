@@ -117,10 +117,13 @@
   // 0.16.0 (o dono: "Ótima ideia controlar os livros também"): num livro, Quero ler e Lido
   const sitN = (tipo, k) => tipo === 'jogo' || tipo === 'colecao_jogos' ? { quero: 'Quero jogar', visto: 'Jogado' }[k] : tipo === 'livro' ? { quero: 'Quero ler', visto: 'Lido' }[k] : SIT[k][0];
   const ABAS = [['integracoes', 'Integrações', 'layers'], ['dados', 'Dados', 'database'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle']];
+  // 0.49.0: o período dos Gráficos e do Relatório (o aparelho lembra)
+  function G_PER0() { const v = guardada('odisseia-g-periodo'); return ['tudo', 'mes', '90d', 'ano', '12m'].includes(v) ? v : 'tudo'; }
   const S = {
     e: null, tela: 'agora', aba: guardada('odisseia-aba') || 'integracoes', tema: guardada('odisseia-tema') || 'auto',
     folha: null, folhas: [], col: null, hist: guardada('odisseia-vistos') || 'serie', vcat: lerJSON('odisseia-vistos-cat', {}), sel: null, lote: null, catf: null, busca: Object.assign({ texto: '', tipo: '', situacao: '', quem: '', categoria: '' }, lerJSON('odisseia-busca', {})),
     add: { q: '', tipo: '', res: null, erro: '', buscando: false, lista: 'alta', listas: {} }, aband: false, tempEsc: {}, conf: '', dados: null, trocarChave: false,
+    gr: { periodo: G_PER0(), tipo: '', dados: null, qs: '', rev: -1, lendo: false, erro: '' },  // 0.49.0: os Gráficos e o Relatório
     ia: null, conv: null, ch: { texto: '', anexos: [], enviando: false, fala: '', rolar: false, rapidas: false, editando: null }, mem: null, uso: null,
   };
   const api = {
@@ -267,7 +270,7 @@
   const cab = (icone, titulo, chave, extra = '') => `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(chave || titulo)}" aria-expanded="${!fechadas().has(chave || titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
   const card = (id, icone, titulo, corpo, chave) => `<section class="card${fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
   const lbl = (icone, titulo, para) => para ? `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>` : `<span class="lbl">${ic(icone, 'ic-s')}${titulo}</span>`;
-  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info' };
+  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório do OdisseIA': 'arquivo' };
   // 0.7.0: no alto de toda tela, como nos outros apps: a marca e o olá, a Conversa e o Falar (com a IA ligada e pronta)
   function barraTopo() {
     const eu = S.e && pessoa(S.e.eu);
@@ -402,6 +405,8 @@
     // 0.30.0 (o InventarIA: "opção para abrir e retrair tudo aqui"; o PADROES.md, nos cartões do Agora já com um): o Abrir tudo
     // e o Fechar tudo dos cartões, sem busca: no fim da linha fina, à direita, antes deles
     h += '<div class="dobrar-linha agora-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>';
+    // 0.49.0 (o PADROES.md, «Tela grande»: os cartões do Agora em duas colunas, em mosaico): no computador, o mosaicoG()
+    const ini = h.length;
     const vendo = ordem(ts.filter(emAndamento));
     if (vendo.length) h += card('vendo', 'play', `Continuar vendo <span class="cont">${vendo.length}</span>`, lista(vendo, { mais1: true }), 'Continuar vendo');
     const ate = new Date(hojeISO() + 'T12:00:00'); ate.setDate(ate.getDate() + 30);
@@ -422,7 +427,7 @@
           (quero.length > 6 ? `<div class="acoes ver-todos"><button class="btn out" data-a="ver-quero" data-v="${vt}">${ic('list', 'ic-s')}Ver todos</button></div>` : ''), nome);
       }
     }
-    return h;
+    return h.slice(0, ini) + `<div class="g-mosaico">${h.slice(ini)}</div>`;
   }
 
   /* ---------- Buscar */
@@ -430,7 +435,7 @@
     const b = S.busca, alvo = semAcento(b.texto.trim()), cat = catDaBusca();
     return ordem(S.e.titulos.filter(t => (!alvo || semAcento(t.nome).includes(alvo) || semAcento(t.original).includes(alvo))
       && (!b.tipo || t.tipo === b.tipo || !ligados().includes(b.tipo)) && (!b.quem || t.quem.includes(b.quem))
-      && (!b.situacao || t.situacao === b.situacao) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat))));
+      && (!b.situacao || !guarda() || t.situacao === b.situacao) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat))));
   }
   // a categoria só vale com um tipo escolhido (ou um tipo só ligado)
   // 0.17.0: com as Categorias únicas, uma lista só vale para todos os tipos
@@ -463,7 +468,7 @@
     if (tipos.length > 1) sel.push(caixa('f-tipo', 'film', 'Tipo', opt('', todos.slice(0, -1).join(', ') + ' e ' + todos[todos.length - 1], b.tipo) + tipos.map(k => opt(k, NOMES[k], b.tipo)).join('')));
     const um = tipo || (tipos.length === 1 ? tipos[0] : ''), comJogo = !um && tipos.includes('jogo'), comLivro = !um && tipos.includes('livro');
     const soJogo = um === 'jogo', soLivro = um === 'livro';
-    sel.push(caixa('f-sit', 'layers', 'Situação', opt('', 'Todas as situações', b.situacao) + opt('quero', soLivro ? 'Quero ler' : soJogo ? 'Quero jogar' : comLivro ? 'Quero' : comJogo ? 'Quero ver ou jogar' : 'Quero ver', b.situacao)
+    if (guarda()) sel.push(caixa('f-sit', 'layers', 'Situação', opt('', 'Todas as situações', b.situacao) + opt('quero', soLivro ? 'Quero ler' : soJogo ? 'Quero jogar' : comLivro ? 'Quero' : comJogo ? 'Quero ver ou jogar' : 'Quero ver', b.situacao)
       + opt('visto', soLivro ? 'Lidos' : soJogo ? 'Jogados' : comLivro ? 'Concluídos' : comJogo ? 'Vistos e jogados' : 'Vistos', b.situacao)));
     // 0.4.0 (o dono: "filtro por categoria aqui"): a caixa está sempre; sem nenhuma categoria, leva a criar
     sel.push(tipoUm ? caixa('f-cat', 'tag', 'Categoria', opt('', 'Todas as categorias', b.categoria) + cats.map(c => opt(c.id, c.nome, b.categoria)).join('')
@@ -510,7 +515,127 @@
   // apps"): no computador, com a barra lateral à vista (`comLado`, o mesmo 1000 px do styles.css), o Mais deixa de fora a linha
   // cuja tela já está na barra (`telasDoLado`); no celular, tudo. Hoje a barra tem Agora, Buscar, Concluídos e Mais (e as
   // situações, que abrem o Buscar): nenhuma linha do Mais se repete, e Categorias, Configurações e Sobre ficam.
-  const MAIS = [['categorias', 'ir-categorias', 'tag', 'Categorias', 'Para agrupar os títulos, cada uma com a sua cor.'], ['config', 'ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.'], ['sobre', 'sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.']];
+  /* ---------- 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): os Gráficos e o Relatório do
+     OdisseIA, no Mais (no computador, na barra lateral, e o Mais não repete). A conta é a do servidor (relatorio.py), a
+     mesma do PDF e da ferramenta graficos. Trocar o filtro não pisca: o de antes fica à vista, apagado se a espera passa de
+     150 ms, até o novo chegar; o esqueleto só na primeira vez */
+  const G_PERIODOS = [['tudo', 'Tudo'], ['mes', 'Este mês'], ['90d', 'Últimos 3 meses'], ['ano', 'Este ano'], ['12m', 'Últimos 12 meses']];
+  const REL_ITENS = 'odisseia-rel-itens';  // o Mostrar itens do Relatório (o aparelho lembra; desligado de início)
+  const relItens = () => guardada(REL_ITENS) === '1';
+  const telaGr = () => S.tela === 'graficos' || S.tela === 'relatorio';
+  function grQuery(rel) {
+    const q = new URLSearchParams();
+    q.set('periodo', S.gr.periodo);
+    if (ligados().includes(S.gr.tipo)) q.set('tipo', S.gr.tipo);
+    if (rel && relItens()) q.set('itens', '1');
+    return q.toString();
+  }
+  // o PDF na cor do app: a cor (o fundo das barras) e a tinta (a que se lê no branco)
+  function pdfQuery() {
+    const q = new URLSearchParams(grQuery(true)), st = document.documentElement.style;
+    const cor = st.getPropertyValue('--accent').trim(), tinta = st.getPropertyValue('--accent-ink').trim();
+    if (/^#[0-9a-f]{6}$/i.test(cor)) q.set('cor', cor);
+    if (/^#[0-9a-f]{6}$/i.test(tinta)) q.set('tinta', tinta);
+    return q.toString();
+  }
+  function carregarGr(forcar) {
+    const g = S.gr, qs = grQuery(S.tela === 'relatorio'), rev = S.e.rev;
+    if (!forcar && g.qs === qs && g.rev === rev && (g.dados || g.lendo || g.erro)) return;  // o erro fica até mudar o filtro ou a lista
+    Object.assign(g, { qs, rev, lendo: true, erro: '' });
+    api.get('graficos?' + qs).then(r => { if (g.qs === qs) { g.dados = r; g.lendo = false; if (telaGr()) render(); } })
+      .catch(err => { if (g.qs === qs) { g.erro = err.message; g.lendo = false; if (telaGr()) render(); } });
+  }
+  // o Quantos de quantos (o PADROES.md): o anel de 44 px, o feito sobre o total; a parte (37%, 4,5%) vem do servidor, a mesma do PDF
+  function anel(n) {
+    const c = 2 * Math.PI * 15, v = Math.min(1, n.valor / Math.max(1, n.de));
+    return `<span class="anel" role="img" aria-label="${n.valor} de ${n.de}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="a-bg" cx="18" cy="18" r="15"/><circle class="a-fg" cx="18" cy="18" r="15" stroke-dasharray="${(v * c).toFixed(1)} ${c.toFixed(1)}" opacity="${Math.ceil(v)}"/></svg><b>${n.parte}</b></span>`;
+  }
+  // os números do resumo: o ícone num quadrado e o nome em cima, o número embaixo e uma linha curta
+  const numG = n => `<div class="g-num${n.de != null ? ' com-anel' : ''}"><span class="g-num-ic" aria-hidden="true">${ic(n.icone)}</span><span class="g-num-n">${esc(n.nome)}</span><b>${n.valor}</b>${n.de != null ? anel(n) : ''}${n.sub ? `<small>${esc(n.sub)}</small>` : ''}</div>`;
+  function grCorpo(g) {
+    if (g.colunas) {  // os concluídos por mês, em colunas
+      const mx = Math.max(1, ...g.colunas.map(c => c.n));
+      return `<div class="g-cols" role="img" aria-label="${esc(g.colunas.map(c => `${c.rotulo} de ${c.ano}: ${c.n}`).join(', '))}">${g.colunas.map(c => `<div class="g-col" title="${esc(`${c.rotulo}/${c.ano}: ${c.n}`)}"><span class="g-col-n">${c.n || ''}</span><span class="g-col-t"><i style="height:${c.n ? Math.max(4, Math.round(c.n / mx * 100)) : 0}%"></i></span><span class="g-col-m">${c.rotulo}</span></div>`).join('')}</div>`;
+    }
+    const mx = Math.max(1, ...g.linhas.map(l => l.n));
+    return `<div class="rel-bars">${g.linhas.map(l => `<div class="rel-bar${l.cor ? ' cor' : l.cor === '' ? ' sem' : ''}"${l.cor ? ` style="${estiloCor(l.cor)}"` : ''}><div class="rel-bar-top"><b>${l.icone ? ic(l.icone, 'ic-s') : ''}${esc(l.nome)}</b><span>${l.n} · ${l.parte}</span></div>
+      <div class="rel-track"><i class="rel-fill" style="width:${Math.max(4, Math.round(l.n / mx * 100))}%"></i></div></div>`).join('')}</div>`;
+  }
+  const grCards = d => d.graficos.map(g => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g), 'g-' + g.k)).join('');
+  // os filtros: o período e o tipo (com mais de um ligado); no Relatório, o Mostrar itens ao lado do Baixar PDF
+  function grFiltros(rel) {
+    const g = S.gr, tipos = ligados(), aberto = guardada('odisseia-filtros') !== 'fechado';
+    const opt = (v, n, atual) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(n)}</option>`;
+    const sel = [`<select class="inp select" id="g-periodo" data-ic="calendar" aria-label="Período">${G_PERIODOS.map(([k, n]) => opt(k, n, g.periodo)).join('')}</select>`];
+    const todos = tipos.map((k, i) => i ? NOMES[k].toLowerCase() : NOMES[k]);
+    if (tipos.length > 1) sel.push(`<select class="inp select" id="g-tipo" data-ic="film" aria-label="Tipo">${opt('', todos.slice(0, -1).join(', ') + ' e ' + todos[todos.length - 1], tipos.includes(g.tipo) ? g.tipo : '')}${tipos.map(k => opt(k, NOMES[k], g.tipo)).join('')}</select>`);
+    const ferr = rel ? `<div class="rel-tools"><button type="button" class="btn out rel-sw" data-a="rel-itens" role="switch" aria-checked="${relItens()}"><span class="rel-sw-l">${ic('list', 'ic-s')}<span>Mostrar itens</span></span><span class="sw${relItens() ? ' on' : ''}" aria-hidden="true"></span></button>
+      <a class="btn pri" href="api/relatorio.pdf?${esc(pdfQuery())}" download="odisseia-${esc(hojeISO())}.pdf">${ic('baixar', 'ic-s')}Baixar PDF</a></div>` : '';
+    return `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="#app .card > .rot" data-escopo="#app" hidden></button></div>
+      <section class="sbar g-filtros"><div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosVal(sel)}</span>${ic('chev', 'ic-s seta')}</button>
+      <div class="sfiltros n${sel.length}"${aberto ? '' : ' hidden'}>${sel.join('')}</div>${ferr}</div></section>`;
+  }
+  // o de antes, apagado, enquanto o novo não chega (os blocos do #app ganham o .lendo e o aria-busy)
+  const lendo = h => S.gr.lendo ? h.replace(/<(header|section|footer|div) class="(card|rel-cab|rel-marca|g-mosaico)/g, '<$1 aria-busy="true" class="lendo $2') : h;
+  // o Resumo antes da primeira resposta (o esqueleto ou o erro) e sem nada no período
+  const resumoG = corpo => card('g-resumo', 'layers', 'Resumo', corpo, 'g-resumo');
+  function grEsperando() {
+    if (S.gr.erro) return resumoG(`<p class="vazio">${esc(S.gr.erro)}</p>`);
+    return resumoG('<p class="sr-only">Fazendo as contas…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:42%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:70%"></div></div>');
+  }
+  const grTudo = d => d.numeros[0].valor ? resumoG(`<div class="g-nums">${d.numeros.map(numG).join('')}</div>`) + `<div class="g-mosaico">${grCards(d)}</div>`
+    : resumoG(`<p class="vazio">${S.e.titulos.length ? 'Nenhum título nesse período.' : 'Os números aparecem com o primeiro título na lista.'}</p>`);
+  function telaGraficos() {
+    carregarGr();
+    const d = S.gr.dados, h = topo('Gráficos', comLado() ? '' : 'Mais') + grFiltros(false);
+    return h + (d ? lendo(grTudo(d)) : grEsperando());
+  }
+  // o Relatório do OdisseIA (o modelo é o #/relatorio do InventarIA): o cabeçalho dos relatórios dos apps, os números, os
+  // gráficos, os títulos de cada tipo (o Mostrar itens) e a marca da CorrerIA Code; o PDF sai igual
+  function telaRelatorio() {
+    carregarGr();
+    const d = S.gr.dados, h = topo('Relatório do OdisseIA', comLado() ? '' : 'Mais') + grFiltros(true);
+    if (!d) return h + grEsperando();
+    // os títulos vêm só com o Mostrar itens ligado (desligado, os de antes ficam apagados até a resposta)
+    const itens = (d.itens || []).map(s => card('r-' + s.tipo, s.icone, `${esc(s.nome)} <span class="cont">${s.titulos.length}</span>`, `<ul class="rel-list">${s.titulos.map(t => `<li><span class="rel-m"><b>${esc(t.nome)}${t.ano ? ` <span class="ano">${esc(t.ano)}</span>` : ''}</b>${t.categoria ? `<small><span class="cat-dot" style="${estiloCor(t.cor)}"></span>${esc(t.categoria)}</small>` : ''}</span><span class="rel-r${t.visto ? ' visto' : ''}">${esc(t.situacao)}${t.ep ? ` · ${esc(t.ep)}` : ''}<small>${esc(t.data)}</small></span></li>`).join('')}</ul>`, 'r-' + s.tipo)).join('');
+    return h + lendo(`<header class="rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Odisse<span>IA</span></span> · filmes, séries, jogos e livros</p>
+        <h2 class="rel-tit">Relatório do OdisseIA</h2><p class="rel-meta">${esc(d.contagem)} · ${esc(d.quando)}</p></div></header>
+      ${grTudo(d)}
+      ${itens}
+      <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`);
+  }
+  // no computador, os gráficos (e os cartões do Agora) em duas colunas, em mosaico (o do GerencIA): cada um na coluna mais
+  // curta, sem buraco; as linhas da grade têm 2 px e cada cartão ocupa as da altura dele; no fim, o último de cada coluna
+  // estica até o mais comprido
+  const MOSAICO_LINHA = 2;
+  function mosaicoG() { document.querySelectorAll('#app .g-mosaico').forEach(mosaicoGrade); }
+  let MOS_T = 0;
+  addEventListener('resize', () => { clearTimeout(MOS_T); MOS_T = setTimeout(mosaicoG, 120); });
+  function mosaicoGrade(g) {
+    const cards = [...g.children].filter(c => !c.hidden);
+    cards.forEach(c => c.style.removeProperty('--mos'));
+    g.classList.remove('mos-on');
+    g.classList.toggle('mos-um', cards.length < 2);
+    if (cards.length < 2 || getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
+    g.classList.add('mos-on', 'medindo');
+    const vao = parseFloat(getComputedStyle(g).getPropertyValue('--mos-vao')) || 0;
+    const span = cards.map(c => Math.max(1, Math.ceil((c.getBoundingClientRect().height + vao) / MOSAICO_LINHA)));
+    g.classList.remove('medindo');
+    cards.forEach((c, i) => c.style.setProperty('--mos', span[i]));
+    const ult = new Map();
+    cards.forEach((c, i) => {
+      const r = c.getBoundingClientRect(), x = Math.round(r.left);
+      if (!ult.has(x) || r.bottom > ult.get(x).b) ult.set(x, { i, b: r.bottom });
+    });
+    const max = Math.max(...[...ult.values()].map(u => u.b));
+    ult.forEach(({ i, b }) => {
+      const n = Math.round((max - b) / MOSAICO_LINHA);
+      if (n > 0 && !cards[i].classList.contains('fechada')) cards[i].style.setProperty('--mos', span[i] + n);
+    });
+  }
+  const MAIS = [['graficos', 'ir-graficos', 'chart', 'Gráficos', 'Os números da lista: tipos, gêneros, plataformas e categorias.'],
+    ['relatorio', 'ir-relatorio', 'arquivo', 'Relatório do OdisseIA', 'Os números e os gráficos, com os títulos, para baixar em PDF.'],
+    ['categorias', 'ir-categorias', 'tag', 'Categorias', 'Para agrupar os títulos, cada uma com a sua cor.'], ['config', 'ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.'], ['sobre', 'sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.']];
   function telaMais() {
     const linha = ([k, a, icone, titulo, txt]) => `<button class="linha" data-a="${a}" data-tela="${k}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
     const lado = comLado() ? telasDoLado() : new Set();
@@ -623,7 +748,7 @@
       l.includes('serie') && ['sensor.odisseia_em_andamento', 'as séries em andamento e onde cada uma parou'],
       l.includes('serie') && ['sensor.odisseia_proximo_episodio', 'a data do próximo episódio, com a série'],
       l.includes('jogo') && ['sensor.odisseia_proximo_jogo', 'a data do próximo jogo que vai sair'],
-      ['sensor.odisseia_concluidos_no_mes', 'quantos foram vistos ou jogados neste mês'],
+      guarda() && ['sensor.odisseia_concluidos_no_mes', 'quantos foram vistos ou jogados neste mês'],
     ].filter(Boolean);
     return card('sensores', 'gauge', 'Sensores no Home Assistant', `<p class="lead">Para usar em painéis e automações do Home Assistant.</p>
       <div class="linha-sw"><div><b>${ic('gauge', 'ic-s')}Criar sensores</b><span>O que a casa quer ver e já viu vira sensor no Home Assistant.</span></div>
@@ -684,6 +809,9 @@
       <button class="sw${a.tipos[k] ? ' on' : ''}" data-a="aj-tipo" data-k="${k}" role="switch" aria-checked="${a.tipos[k]}" aria-label="${nome}"${so && a.tipos[k] ? ' disabled' : ''}></button></div>`;
     return card('controlar', 'layers', 'O que controlar', `
       ${tipo('serie', 'tv', 'Séries', 'O episódio em que cada um parou e os que vão sair.')}${tipo('filme', 'film', 'Filmes', 'Os filmes e as coleções (as sagas).')}${tipo('jogo', 'gamepad', 'Jogos', 'Os jogos e as coleções, pelo IGDB.')}${tipo('livro', 'book-open', 'Livros', 'Os livros, pelo nome ou pelo código de barras.')}`)
+      // 0.49.0: Guardar o que foi concluído (ligado de início; a frase diz o que o recurso faz)
+      + card('historico', 'visto', 'Concluídos', `<div class="linha-sw"><div><b>${ic('archive', 'ic-s')}Guardar o que foi concluído</b><span>O que a casa viu, jogou ou leu fica no Concluídos, nos gráficos e no relatório.</span></div>
+      <button class="sw${guarda() ? ' on' : ''}" data-a="aj" data-k="historico" role="switch" aria-checked="${guarda()}" aria-label="Guardar o que foi concluído"></button></div>`)
       + card('cat-unicas', 'tag', 'Categorias', `<div class="linha-sw"><div><b>${ic('tag', 'ic-s')}Categorias únicas</b><span>Uma lista só de categorias, para todos os tipos.</span></div>
       <button class="sw${a.cat_unicas ? ' on' : ''}" data-a="aj-cat" role="switch" aria-checked="${!!a.cat_unicas}" aria-label="Categorias únicas"></button></div>`) + card('quem-ve', 'users', 'Quem vê', `<div class="linha-sw"><div><b>${ic('users', 'ic-s')}Marcar quem vê</b><span>Cada título diz quem da casa está vendo ou já viu.</span></div>
       <button class="sw${a.quem ? ' on' : ''}" data-a="aj" data-k="quem" role="switch" aria-checked="${a.quem}" aria-label="Marcar quem vê"></button></div>`);
@@ -795,9 +923,9 @@
     return `<li class="cz${r.situacao === 'visto' ? ' feito' : ''}"><div class="cz-quadro"><button class="cz-capa" data-a="cz-abrir" data-o="${o}" data-i="${i}" aria-label="${esc(r.nome)}">${img}
         ${sit ? `<span class="cz-sit">${ic(sit[1], 'ic-s')}${sit[0]}</span>` : col ? `<span class="cz-sit">${ic('layers', 'ic-s')}Coleção</span>` : ''}</button>
       ${col ? `<span class="cz-acoes">${r.situacao ? '' : `<button class="cz-bt" data-a="cz-col-todos" data-v="quero" data-o="${o}" data-i="${i}" aria-label="${quer} todos de ${esc(r.nome)}">${ic('bookmark', 'ic-s')}</button>`}
-        ${r.situacao === 'visto' ? '' : `<button class="cz-bt vi" data-a="cz-col-todos" data-v="visto" data-o="${o}" data-i="${i}" aria-label="${vi} todos de ${esc(r.nome)}">${ic('check', 'ic-s')}</button>`}</span>`
+        ${r.situacao === 'visto' || !guarda() ? '' : `<button class="cz-bt vi" data-a="cz-col-todos" data-v="visto" data-o="${o}" data-i="${i}" aria-label="${vi} todos de ${esc(r.nome)}">${ic('check', 'ic-s')}</button>`}</span>`
       : `<span class="cz-acoes">${r.ja && r.situacao !== 'quero' ? '' : `<button class="cz-bt" data-a="cz-quero" data-o="${o}" data-i="${i}" aria-pressed="${!!r.ja}" aria-label="${r.ja ? `Tirar do ${quer}: ${esc(r.nome)}` : `${quer} ${esc(r.nome)}`}">${ic('bookmark', 'ic-s')}</button>`}
-        ${r.situacao === 'visto' || !saiu ? '' : `<button class="cz-bt vi" data-a="cz-visto" data-o="${o}" data-i="${i}" aria-label="${vi} ${esc(r.nome)}">${ic('check', 'ic-s')}</button>`}</span>`}</div>
+        ${r.situacao === 'visto' || !saiu || !guarda() ? '' : `<button class="cz-bt vi" data-a="cz-visto" data-o="${o}" data-i="${i}" aria-label="${vi} ${esc(r.nome)}">${ic('check', 'ic-s')}</button>`}</span>`}</div>
       <b class="cz-nome">${esc(r.nome)}</b><small>${esc(meta)}</small>
       ${(r.tipo === 'filme' || r.tipo === 'jogo') && r.colecao && o !== 'col' ? `<button class="cz-col" data-a="cz-colecao" data-id="${r.colecao.id}"${jg ? ' data-j="1"' : ''}>${ic('layers', 'ic-s')}Coleção</button>` : ''}
       ${o === 'col' && r.ja && S.e.titulos.some(t => t.id === r.ja) ? tagCatToque(catDe(S.e.titulos.find(t => t.id === r.ja)), r.ja) : ''}</li>`;
@@ -918,8 +1046,9 @@
     const cc = S.colCat || MANTER;
     const campoCat = cats.length ? `<div class="campo">${lbl('tag', jg ? 'Categoria de todos os jogos' : 'Categoria de todos os filmes')}<div class="escolhas">
       <button class="escolha${cc === MANTER ? ' on' : ''}" data-a="col-cat" data-v="${MANTER}">${ic(cc === MANTER ? 'check' : 'igual', 'ic-s')}Manter</button>${cats.map(x => pickCat('col-cat', x, cc === x.id)).join('')}</div></div>` : '';
-    const pe = `<button class="btn out" data-a="col-todos" data-v="quero"${d.itens.every(x => x.ja) ? ' disabled' : ''}>${ic('bookmark', 'ic-s')}${jg ? 'Quero jogar todos' : 'Quero ver todos'}</button>
-      <button class="btn pri" data-a="col-todos" data-v="visto"${saiu.every(x => x.situacao === 'visto') ? ' disabled' : ''}>${ic('visto', 'ic-s')}${jg ? 'Já joguei todos' : 'Já vi todos'}</button>`;
+    // 0.49.0: sem guardar o que foi concluído, só o Quero ver todos (cheio: o botão principal da janela)
+    const pe = `<button class="btn ${guarda() ? 'out' : 'pri'}" data-a="col-todos" data-v="quero"${d.itens.every(x => x.ja) ? ' disabled' : ''}>${ic('bookmark', 'ic-s')}${jg ? 'Quero jogar todos' : 'Quero ver todos'}</button>
+      ${!guarda() ? '' : `<button class="btn pri" data-a="col-todos" data-v="visto"${saiu.every(x => x.situacao === 'visto') ? ' disabled' : ''}>${ic('visto', 'ic-s')}${jg ? 'Já joguei todos' : 'Já vi todos'}</button>`}`;
     return { titulo: d.nome, icone: 'layers', alta: true, pe, corpo: `${d.sinopse ? `<p class="sinopse">${esc(d.sinopse)}</p>` : ''}
       <div class="campo" style="margin-top:14px">${lbl(jg ? 'gamepad' : 'film', jg ? plural(d.itens.length, 'jogo', 'jogos') : plural(d.itens.length, 'filme', 'filmes'))}${grade(d.itens, 'col')}</div>${campoCat}` };
   }
@@ -1039,29 +1168,40 @@
 
   /* ---------- a barra de baixo e a lateral (o padrão da família) */
   const NAV = [['agora', 'Agora', 'clock'], ['buscar', 'Buscar', 'search'], ['+', 'Adicionar', 'plus'], ['vistos', 'Concluídos', 'visto'], ['mais', 'Mais', 'mais']];
-  const aba = () => (['config', 'sobre', 'categorias'].includes(S.tela) ? 'mais' : S.tela);
+  /* 0.49.0 (o dono: "Criar parâmetro para desligar o recurso de histórico, quando isso acontece daí só serve o odisseia para o
+     que está acontecendo agora… o concluir simplesmente some com ele"): Opções › Guardar o que foi concluído. Desligado, o
+     Concluídos sai da barra (a de baixo fica com quatro, o + no lugar dele), o Visto sai da lateral e dos filtros, o Já vi
+     do + some e concluir tira o título da lista (o servidor tira e devolve como estava, para o Desfazer) */
+  const guarda = () => !S.e || S.e.ajustes.historico !== false;
+  const navItens = () => NAV.filter(([k]) => k !== 'vistos' || guarda());
+  const sitsLado = () => Object.entries(SIT).filter(([k]) => k !== 'visto' || guarda());
+  const aba = () => (['config', 'sobre', 'categorias', 'graficos', 'relatorio'].includes(S.tela) ? 'mais' : S.tela);
+  // 0.49.0: na barra lateral também os Gráficos e o Relatório (o PADROES.md, «Tela grande»), antes do Mais
+  const LADO_MAIS = [['graficos', 'Gráficos', 'chart'], ['relatorio', 'Relatório', 'arquivo']];
   // a barra lateral à vista: o mesmo @media do styles.css (#lado); as telas que ela lista (as situações abrem o Buscar)
   const LADO_MQ = '(min-width: 1000px)';
   const comLado = () => { try { return matchMedia(LADO_MQ).matches; } catch (e) { return false; } };
-  const telasDoLado = () => new Set(NAV.map(([k]) => k).filter(k => k !== '+'));
+  const telasDoLado = () => new Set([...navItens().map(([k]) => k).filter(k => k !== '+'), ...LADO_MAIS.map(([k]) => k)]);
   function pintarNav() {
-    $('#nav').innerHTML = `<div class="in">${NAV.map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" aria-label="${S.tela === 'categorias' ? 'Nova categoria' : 'Adicionar'}"><span class="pill">${ic(i)}</span></button>`
+    $('#nav').innerHTML = `<div class="in n${navItens().length}">${navItens().map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" aria-label="${S.tela === 'categorias' ? 'Nova categoria' : 'Adicionar'}"><span class="pill">${ic(i)}</span></button>`
       : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`).join('')}</div>`;
     const ts = S.e.titulos, n = k => ts.filter(t => t.situacao === k).length;
-    $('#lado').innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button><nav class="side-nav">${NAV.map(([k, nome, i]) => k === '+' ? ''
-      : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}${nome}</button>`).join('')}</nav>
-      <div class="side-h">Na lista</div><nav class="side-nav">${Object.entries(SIT).map(([k, [nome, i]]) => `<button class="side-link" data-a="lado-sit" data-v="${k}" data-caminho="/buscar/${k}">${ic(i)}${nome}<span class="side-num">${n(k)}</span></button>`).join('')}</nav>
+    $('#lado').innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button><nav class="side-nav">${navItens().flatMap(x => x[0] === 'mais' ? [...LADO_MAIS, x] : [x]).map(([k, nome, i]) => k === '+' ? ''
+      : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${(LADO_MAIS.some(l => l[0] === S.tela) ? S.tela : aba()) === k ? ' aria-current="page"' : ''}>${ic(i)}${nome}</button>`).join('')}</nav>
+      <div class="side-h">Na lista</div><nav class="side-nav">${sitsLado().map(([k, [nome, i]]) => `<button class="side-link" data-a="lado-sit" data-v="${k}" data-caminho="/buscar/${k}">${ic(i)}${nome}<span class="side-num">${n(k)}</span></button>`).join('')}</nav>
       <div class="side-foot">OdisseIA v${esc(S.e.versao)}</div>`;
   }
 
   function render() {
     if (!S.e) return;
+    if (S.tela === 'vistos' && !guarda()) S.tela = 'agora';  // 0.49.0: sem guardar o que foi concluído, não há o Concluídos
     document.body.dataset.tela = S.tela;
-    const h = S.tela === 'buscar' ? telaBuscar() : S.tela === 'vistos' ? telaVistos() : S.tela === 'mais' ? telaMais() : S.tela === 'categorias' ? telaCategorias() : S.tela === 'config' ? telaConfig() : S.tela === 'sobre' ? telaSobre() : telaAgora();
+    const h = S.tela === 'graficos' ? telaGraficos() : S.tela === 'relatorio' ? telaRelatorio() : S.tela === 'buscar' ? telaBuscar() : S.tela === 'vistos' ? telaVistos() : S.tela === 'mais' ? telaMais() : S.tela === 'categorias' ? telaCategorias() : S.tela === 'config' ? telaConfig() : S.tela === 'sobre' ? telaSobre() : telaAgora();
     const app = $('#app');
     const foco = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : '';
     const sel = foco && document.activeElement.selectionStart;
     app.innerHTML = h;
+    mosaicoG();
     if (foco && $('#' + foco)) { const x = $('#' + foco); x.focus({ preventScroll: true }); try { if (sel != null) x.setSelectionRange(sel, sel); } catch (e) { /* sem seleção */ } }
     pintarNav();
     pintarJanela();
@@ -1236,9 +1376,22 @@
     const r = await api.get('rev');
     if (r.rev !== S.e.rev || (r.hoje && r.hoje !== S.e.hoje)) await carregar();
   }
+  // 0.49.0: concluído sem guardar o que foi concluído: o servidor tirou da lista e devolveu como estava, para o Desfazer
+  function saiuConcluido(r) {
+    const fora = r.concluidos;  // o mudar_titulo sempre manda a lista (vazia: nada saiu)
+    if (!fora.length) return false;
+    const ids = new Set(fora.map(t => t.id));
+    S.e.titulos = S.e.titulos.filter(t => !ids.has(t.id));
+    if (S.folha && ids.has(S.folha.id)) fecharFolha();
+    toast(`${fora.map(t => t.nome).join(', ')}: concluído e fora da lista.`, { rotulo: 'Desfazer', fazer: async () => {
+      try { const v = await api.post('titulo', { acao: 'restaurar', titulos: fora }); v.titulos.forEach(trocar); novaRev(v.rev); render(); toast('Desfeito.'); } catch (err) { toast(err.message); }
+    } });
+    return true;
+  }
   async function mudar(id, campos) {
     try {
       const r = await api.post('titulo', { acao: 'mudar', id, campos });
+      if (saiuConcluido(r)) { novaRev(r.rev); render(); return; }
       trocar(r.titulo);
       novaRev(r.rev);
       render();
@@ -1362,8 +1515,10 @@
     'Quais séries vão ter episódio novo?', 'O que está nos cinemas agora?', 'Quais são os mais bem avaliados para ver?', 'Me sugere algo para ver em família',
     'Quantos títulos a casa já concluiu?', 'Quais títulos estão sem categoria?', 'O que cada pessoa está vendo?', 'O que da lista está em algum streaming?'];
   const PERG = 'odisseia-perguntas';
+  const PERG_CONCLUIDOS = ['O que a casa viu este mês?', 'O que a casa viu por último?', 'Quantos títulos a casa já concluiu?'];
   function perguntas() {
-    const pad = PERGUNTAS.slice(0, 6), modelos = PERGUNTAS.slice(6, 26), v = lerJSON(PERG, null);
+    // 0.49.0: sem guardar o que foi concluído, as perguntas do que a casa já viu saem das Mais perguntas
+    const pad = PERGUNTAS.slice(0, 6), modelos = PERGUNTAS.slice(6, 26).filter(q => guarda() || !PERG_CONCLUIDOS.includes(q)), v = lerJSON(PERG, null);
     return { lista: Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.trim()) : pad, pad, modelos };
   }
   // em Editar perguntas, as Perguntas prontas e as Mais perguntas fecham num toque no título (o aparelho lembra)
@@ -1909,6 +2064,7 @@
     proximo: async el => {
       try {
         const r = await api.post('titulo', { acao: 'proximo', id: el.dataset.id });
+        if (saiuConcluido(r)) { novaRev(r.rev); render(); return; }
         trocar(r.titulo);
         delete S.tempEsc[r.titulo.id];
         novaRev(r.rev);
@@ -1938,6 +2094,9 @@
     'lado-sit': el => { S.busca.texto = ''; S.busca.situacao = el.dataset.v; salvarBusca(); S.tela === 'buscar' ? render() : ir('buscar'); },
     'ir-config': el => { if (el.dataset.v) { S.aba = el.dataset.v; guardar('odisseia-aba', S.aba); } if (S.folha) { S.folha = null; S.folhas = []; history.replaceState({ t: S.tela }, ''); } ir('config'); },
     sobre: () => ir('sobre'),
+    'ir-graficos': () => ir('graficos'),
+    'ir-relatorio': () => ir('relatorio'),
+    'rel-itens': () => { guardar(REL_ITENS, relItens() ? '0' : '1'); render(); },  // 0.49.0: o Mostrar itens do Relatório
     hist: el => { S.hist = el.dataset.v; guardar('odisseia-vistos', S.hist); S.sel = null; if (history.state && history.state.sel) history.replaceState({ t: S.tela }, ''); render(); },
     'v-cat': el => { S.vcat[S.hist] = el.dataset.v; const ab = VISTOS.find(([k]) => k === S.hist && ligados().includes(k)); if (!ab) S.vcat[(VISTOS.find(([k]) => ligados().includes(k)) || [''])[0]] = el.dataset.v; guardar('odisseia-vistos-cat', JSON.stringify(S.vcat)); render(); },
     modo: el => { guardar('odisseia-modo', el.dataset.v); render(); },
@@ -1999,6 +2158,7 @@
         S.e.ajustes = (await api.post('ajustes', { [k]: !S.e.ajustes[k] })).ajustes;
         if (k === 'correria') S.e.correria.ligado = S.e.ajustes.correria;
         if (k === 'ia') { if (!S.e.ajustes.ia && S.folha && S.folha.tipo === 'conversa') { pararFala(); fecharFolha(); } carregarIA(); }
+        if (k === 'historico') await carregar();  // 0.49.0: o que foi concluído some (ou volta) da lista
         aplicarCor();
         render();
       } catch (err) { toast(err.message); }
@@ -2148,6 +2308,12 @@
     // as notas ficam na hora (antes da resposta do servidor): um toque no título de um campo desenha a janela de novo, e o
     // texto escrito sumia até a resposta chegar
     if (id === 'f-notas' && t && ev.target.value !== t.notas) { t.notas = ev.target.value; mudar(t.id, { notas: ev.target.value }); }
+    // 0.49.0: o período e o tipo dos Gráficos e do Relatório (o período, o aparelho lembra)
+    if (id === 'g-periodo' || id === 'g-tipo') {
+      if (id === 'g-periodo') { S.gr.periodo = ev.target.value; guardar('odisseia-g-periodo', S.gr.periodo); } else S.gr.tipo = ev.target.value;
+      render();
+      return;
+    }
     const filtro = { 'f-tipo': 'tipo', 'f-sit': 'situacao', 'f-cat': 'categoria', 'f-quem': 'quem' }[id];
     if (id === 'f-cat' && ev.target.value === '__criar') { ev.target.value = S.busca.categoria; ir('categorias'); return; }
     if (filtro) {
@@ -2216,7 +2382,7 @@
       const m = /^\/buscar\/([a-z]+)$/.exec(p), nv = /^\/novo\/([a-z_]{1,20})$/.exec(p);
       if (nv) abrirNovo(nv[1]);
       else if (m && SIT[m[1]]) { S.busca.texto = ''; S.busca.situacao = m[1]; salvarBusca(); S.tela === 'buscar' ? render() : ir('buscar'); }
-      else if (/^\/(agora|buscar|vistos|mais|config|sobre|categorias)$/.test(p)) ir(p.slice(1));
+      else if (/^\/(agora|buscar|vistos|mais|config|sobre|categorias|graficos|relatorio)$/.test(p)) ir(p.slice(1));
     });
     try { window.parent.postMessage({ type: 'home-assistant/subscribe-properties' }, '*'); } catch (e) { /* fora do Home Assistant */ }
   }

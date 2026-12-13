@@ -170,9 +170,10 @@ class Agente:
     """ferramentas: a lista (as de ferramentas.py); usar(nome, args) -> (texto, erro); chamar_ia(instrucoes, foto) -> a resposta
     da IA; pesquisar(texto) -> o que achou (levanta ErroIA) ou None; lembrancas() -> as frases da Memória da IA."""
 
-    def __init__(self, ferramentas, usar, chamar_ia, pesquisar=None, lembrancas=None, simulada=False):
+    def __init__(self, ferramentas, usar, chamar_ia, pesquisar=None, lembrancas=None, simulada=False, instrucoes=None):
         self.ferr, self.usar_f, self.chamar_ia, self.pesquisar = ferramentas, usar, chamar_ia, pesquisar
         self.lembrancas, self.simulada = lembrancas, simulada
+        self.instr = instrucoes or (lambda: F.INSTRUCOES)  # 0.49.0: as do app agora (o Guardar o que foi concluído)
 
     def lista(self):
         return self.ferr + ([PESQUISA] if self.pesquisar else []) + [LEMBRAR]
@@ -196,7 +197,7 @@ class Agente:
         return self.usar_f(f["nome"], args)
 
     def instrucoes(self, lista, historico, pessoa, resultados, agora, ultima=False, foto=False):
-        partes = [BASE.format(nome=(pessoa or {}).get("nome") or "alguém da casa", agora=_agora_txt(agora)), F.INSTRUCOES,
+        partes = [BASE.format(nome=(pessoa or {}).get("nome") or "alguém da casa", agora=_agora_txt(agora)), self.instr(),
                   "Ferramentas (nome | lê ou grava | o que faz | entrada):\n" + catalogo(lista)]
         if self.pesquisar:
             partes.append("Para o que muda com o tempo e não está nas ferramentas (críticas, notícias, quando sai uma temporada nova "

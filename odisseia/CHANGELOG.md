@@ -1,5 +1,14 @@
 # Mudanças
 
+## 0.49.0
+
+- **Gráficos**, no **Mais** (no computador, na barra lateral): quantos títulos estão na lista, em Quero ver, concluídos (com o anel de quantos de quantos) e em andamento; e os gráficos por tipo, dos concluídos por mês, dos gêneros, das plataformas e serviços, das categorias (cada uma na sua cor) e de quem vê. **Filtros** com o período (tudo, este mês, os últimos 3 meses, este ano, os últimos 12 meses) e o tipo. No computador, os gráficos ficam em duas colunas.
+- **Relatório do OdisseIA**: os mesmos números e gráficos com o cabeçalho dos relatórios dos apps e, com **Mostrar itens** (desligado de início; o aparelho lembra), os títulos de cada tipo. **Baixar PDF** baixa o relatório igual ao da tela, na cor do app.
+- Trocar o filtro nos Gráficos e no Relatório não pisca: o que está na tela fica à vista até os números novos chegarem.
+- **Guardar o que foi concluído**, em **Configurações › Opções** (ligado de início): desligado, o OdisseIA serve só para o que está acontecendo agora. Concluir um título tira ele da lista, com **Desfazer**; o **Concluídos** sai da barra; os gráficos, o relatório, a Conversa e o CorrerIA não mostram o que foi concluído. O que já estava concluído fica guardado e volta ao ligar de novo.
+- **Agora** no computador: os cartões ficam em duas colunas.
+- Pelo CorrerIA: os números dos Gráficos, a cor de uma categoria, a cor do app, a Cor do dia e o Guardar o que foi concluído.
+
 ## 0.48.0
 
 - **Adicionar e abrir outro** na **Nova categoria**: adiciona e deixa a janela aberta, limpa, no mesmo tipo, com a próxima cor livre.

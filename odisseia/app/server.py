@@ -38,6 +38,7 @@ import ia as IA  # noqa: E402
 import igdb as G  # noqa: E402
 import livros as L  # noqa: E402
 import memoria_ia  # noqa: E402
+import relatorio  # noqa: E402
 import seguranca  # noqa: E402
 import uso as USO_M  # noqa: E402
 import regras as R  # noqa: E402
@@ -436,9 +437,19 @@ def adicionar(corpo, quem_usa=""):
         raise ValueError("A situação vale quero ou visto.")
     R.conferir_tipo(ler(), tipo)
     with TRAVA:
-        ja = R.de_fonte(ler(), tipo, n)
+        d = ler()
+        ja = R.de_fonte(d, tipo, n)
+        if ja and ja["situacao"] == "visto" and not R.guarda_concluidos(d):
+            # 0.49.0: o que foi concluído antes está guardado, escondido: pôr de novo é voltar para o Quero ver
+            if situacao == "visto":
+                raise ValueError(SEM_HISTORICO)
+            R.mudar(ja, {"situacao": "quero"}, None, agora_iso())
+            salvar(d)
+            return {"titulo": ja, "novo": True}
     if ja:
         return {"titulo": ja, "novo": False}
+    if situacao == "visto" and not R.guarda_concluidos(d):
+        raise ValueError(SEM_HISTORICO)
     det = detalhes(tipo, n)
     capa = baixar_capa(tipo, det.get("capa"))
     quem = [quem_usa] if quem_usa and ler()["ajustes"]["quem"] else []
@@ -451,9 +462,14 @@ def adicionar(corpo, quem_usa=""):
     return {"titulo": t, "novo": novo}
 
 
+SEM_HISTORICO = "O Guardar o que foi concluído está desligado: o que já foi visto não entra na lista."
+
+
 def marcar_ja(rs, d=None):
-    """Cada resultado do TMDB ou do IGDB com ja (o id na lista) e a situação dele (None fora da lista)."""
+    """Cada resultado do TMDB ou do IGDB com ja (o id na lista) e a situação dele (None fora da lista). 0.49.0: o que está
+    escondido (concluído, sem guardar o que foi concluído) conta como fora da lista."""
     d = d or ler()
+    d = dict(d, titulos=R.visiveis(d))
     for r in rs:
         ja = R.de_fonte(d, r["tipo"], r.get(R.fonte(r["tipo"]))) if r["tipo"] in R.TIPOS else None
         r.update(ja=ja["id"] if ja else None, situacao=ja["situacao"] if ja else None)
@@ -669,6 +685,7 @@ def adicionar_colecao(corpo, quem_usa=""):
     res = {"nome": col["nome"], "tipo": tipo, "novos": 0, "marcados": 0, "ja": 0, "fora": len(col["itens"]) - len(entram)}
     with TRAVA:
         d = ler()
+        antes = copias(d)
         quem = [quem_usa] if quem_usa and d["ajustes"]["quem"] else []
         criados = set()
         for det, capa in reversed(list(zip(dets, capas))):  # o primeiro da coleção fica em cima
@@ -693,6 +710,7 @@ def adicionar_colecao(corpo, quem_usa=""):
                 t = R.de_fonte(d, tipo, f[k])
                 if t and t["categoria"] != cat:
                     t["categoria"], mudou = cat, True
+        res["concluidos"] = tirar_concluidos(d, antes)  # 0.49.0
         if res["novos"] or res["marcados"] or mudou:
             salvar(d)
     res["rev"] = d["rev"]
@@ -723,13 +741,50 @@ def atualizar(tid):
     return t
 
 
+def copias(d):
+    """0.49.0: os títulos como estão agora (pelo id), para o tirar_concluidos; só com o Guardar o que foi concluído desligado."""
+    return None if R.guarda_concluidos(d) else {t["id"]: t for t in json.loads(json.dumps(d["titulos"]))}
+
+
+def capas_para_o_lixo(saem, d):
+    """As capas dos títulos que saíram vão para a pasta lixo (um dia): o Desfazer as traz de volta."""
+    vivos = {t["capa"] for t in d["titulos"] if t.get("capa")}
+    os.makedirs(_lixo(), exist_ok=True)
+    for t in saem:
+        if t.get("capa") and t["capa"] not in vivos and re.match(r"^t[0-9a-f]{8}\.(jpg|png)$", t["capa"]):
+            try:
+                os.replace(caminho_capa(t["capa"]), os.path.join(_lixo(), t["capa"]))
+                os.utime(os.path.join(_lixo(), t["capa"]))
+            except OSError:
+                pass
+
+
+def tirar_concluidos(d, antes):
+    """0.49.0 (o dono: "o concluir simplesmente some com ele"): com o Guardar o que foi concluído desligado, o que acabou de
+    ser concluído (visto agora, e não antes) sai da lista, como no Apagar: a capa vai para o lixo. antes: o copias() de
+    antes da mudança (None: guardando, nada sai). Devolve os títulos como estavam antes de concluir, para o Desfazer (o que
+    entrou já concluído não volta)."""
+    if antes is None or R.guarda_concluidos(d):
+        return []
+    saem = [t for t in d["titulos"] if t["situacao"] == "visto" and (antes.get(t["id"]) or {}).get("situacao") != "visto"]
+    if not saem:
+        return []
+    ids = {t["id"] for t in saem}
+    d["titulos"] = [t for t in d["titulos"] if t["id"] not in ids]
+    capas_para_o_lixo(saem, d)
+    return [antes[t["id"]] for t in saem if t["id"] in antes]
+
+
 def mudar_varios(corpo):
-    """O Alterar do Selecionar: {itens: [{id, campos: {categoria?, quem?}}]} → {titulos, rev}."""
+    """O Alterar do Selecionar: {itens: [{id, campos: {categoria?, quem?}}]} → {titulos, rev, concluidos}."""
     with TRAVA:
         d = ler()
+        antes = copias(d)
         ts = R.lote(d, corpo.get("itens"), {p["id"] for p in pessoas()}, agora_iso())
+        fora = tirar_concluidos(d, antes)
         salvar(d)
-    return {"titulos": ts, "rev": d["rev"]}
+    ficam = {t["id"] for t in d["titulos"]}
+    return {"titulos": [t for t in ts if t["id"] in ficam], "rev": d["rev"], "concluidos": fora}
 
 
 LIXO_DIAS = 1  # 0.10.0: as capas do Apagar do Selecionar ficam um dia (o Desfazer as traz de volta)
@@ -761,13 +816,7 @@ def apagar_varios(corpo):
         if len(fora) != len(quais):
             raise ValueError("Um dos títulos não está mais na lista.")
         d["titulos"] = [t for t in d["titulos"] if t["id"] not in quais]
-        for t in fora:
-            if t.get("capa") and re.match(r"^t[0-9a-f]{8}\.(jpg|png)$", t["capa"]):
-                try:
-                    os.replace(caminho_capa(t["capa"]), os.path.join(_lixo(), t["capa"]))
-                    os.utime(os.path.join(_lixo(), t["capa"]))
-                except OSError:
-                    pass
+        capas_para_o_lixo(fora, d)
         salvar(d)
     return {"apagados": fora, "rev": d["rev"]}
 
@@ -817,6 +866,7 @@ def mudar_titulo(corpo):
         t = next((x for x in d["titulos"] if x["id"] == tid), None)
         if not t:
             raise ValueError("Esse título não está mais na lista.")
+        antes = copias(d)
         if acao == "mudar":
             R.mudar(t, corpo.get("campos"), {p["id"] for p in pessoas()} | set(t["quem"]), agora_iso(), d["categorias"][t["tipo"]])
         elif acao == "proximo":
@@ -826,8 +876,9 @@ def mudar_titulo(corpo):
             apagar_capa(t.get("capa"))
         else:
             raise ValueError("Ação desconhecida.")
+        fora = tirar_concluidos(d, antes)  # 0.49.0: concluído sem guardar o que foi concluído: sai da lista
         salvar(d)
-    return {"titulo": None if acao == "apagar" else t, "rev": d["rev"]}
+    return {"titulo": None if acao == "apagar" or fora else t, "rev": d["rev"], "concluidos": fora}
 
 
 def precisa_atualizar(t, agora):
@@ -877,7 +928,7 @@ def estados_sensores(d, hoje=None):
     """O estado de cada sensor, pelos tipos ligados (um tipo desligado não entra nas contas)."""
     hoje = (hoje or datetime.now().date()).isoformat()
     lig = R.tipos_ligados(d)
-    ts = [t for t in d["titulos"] if t["tipo"] in lig]
+    ts = R.visiveis(d)  # 0.49.0: sem guardar o que foi concluído, o que foi concluído fica de fora
     quero = [t for t in ts if t["situacao"] == "quero"]
     vendo = [t for t in ts if R.em_andamento(t)]
     # 0.44.14 (a revisão completa de 9/12): as séries em Visto também, como os Novos episódios do Agora e a ferramenta agora
@@ -888,7 +939,7 @@ def estados_sensores(d, hoje=None):
     por_tipo = lambda xs: {R.PLURAIS[k]: sum(1 for t in xs if t["tipo"] == k) for k in R.TIPOS if k in lig}  # noqa: E731
     e = eps[0] if eps else None
     j = jogos[0] if jogos else None
-    return {
+    sens = {
         "sensor.odisseia_quero_ver": {"state": len(quero), "attributes": {
             "friendly_name": "OdisseIA: quero ver", "icon": "mdi:playlist-play", "unit_of_measurement": "títulos", "state_class": "measurement",
             **por_tipo(quero), "titulos": [t["nome"] for t in quero[:20]]}},
@@ -908,6 +959,9 @@ def estados_sensores(d, hoje=None):
             "friendly_name": "OdisseIA: concluídos no mês", "icon": "mdi:check-decagram", "unit_of_measurement": "títulos", "state_class": "measurement",
             **por_tipo(mes), "titulos": [t["nome"] for t in mes[:20]]}},
     }
+    if not R.guarda_concluidos(d):
+        del sens[SENSOR_CONCLUIDOS]
+    return sens
 
 
 def publicar_sensores(forcar=False):
@@ -933,12 +987,23 @@ def publicar_sensores(forcar=False):
             return 0
 
 
-def remover_sensores():
+SENSOR_CONCLUIDOS = "sensor.odisseia_concluidos_no_mes"
+
+
+def trocar_sensores(guarda):
+    """0.49.0: o Guardar o que foi concluído mudou com os sensores ligados: desligado, o dos concluídos sai do Home
+    Assistant; os outros vão de novo (sem os concluídos nas contas)."""
+    if not guarda:
+        remover_sensores([SENSOR_CONCLUIDOS])
+    publicar_sensores(forcar=True)
+
+
+def remover_sensores(quais=None):
     if not TOKEN:
         return
     with _sensores_trava:
         _sensores.update(sig=None, em=0.0)
-        for ent in SENSORES:
+        for ent in quais or SENSORES:
             req = urllib.request.Request(HA_API + "/states/" + ent, method="DELETE", headers={"Authorization": f"Bearer {TOKEN}"})
             try:
                 urllib.request.urlopen(req, timeout=10).read()
@@ -1212,12 +1277,16 @@ def novos(d):
 
 
 APAGADOS = {"em": 0.0, "titulos": []}  # 0.18.0: os títulos apagados pela conversa, para o desfazer_apagar
+SEM_HISTORICO_SAIU = ("Como o Guardar o que foi concluído está desligado, o que foi concluído saiu da lista "
+                      "(o desfazer_apagar o traz de volta como estava).")
 APAGADOS_SEG = 30 * 60
 
 
 def ferramenta_do_servidor(nome, args):
     """0.18.0: as ferramentas que rodam aqui (as opções, o Atualizar, o desfazer o apagar e o backup)."""
     a = ferramentas.conferir(nome, args)
+    if nome == "graficos":  # 0.49.0: a tela Gráficos (e o Relatório) para o CorrerIA
+        return relatorio.texto(graficos({"periodo": [a.get("periodo") or ""], "tipo": [a.get("tipo") or ""]}))
     if nome == "opcoes":
         d = ler()
         aj = d["ajustes"]
@@ -1225,6 +1294,7 @@ def ferramenta_do_servidor(nome, args):
         return json.dumps({"filmes": "filme" in tl, "series": "serie" in tl, "jogos": "jogo" in tl, "livros": "livro" in tl,
                            "categorias_unicas": aj.get("cat_unicas") is True, "marcar_quem_ve": aj.get("quem") is not False,
                            "sensores": aj.get("sensores") is True, "usar_ia": aj.get("ia") is not False,
+                           "guardar_concluidos": R.guarda_concluidos(d), "cor": aj["cor"], "cor_do_dia": aj.get("cor_dia") is not False,
                            "tmdb": estado_tmdb()["chave"], "igdb": estado_igdb()["chave"]}, ensure_ascii=False)
     if nome == "mudar_opcoes":
         corpo, mud = {}, []
@@ -1232,10 +1302,17 @@ def ferramenta_do_servidor(nome, args):
         if tipos:
             corpo["tipos"] = tipos
             mud += [f"{R.PLURAIS[t].lower()} {'ligados' if v else 'desligados'}" for t, v in tipos.items()]
-        for k, c, rot in (("categorias_unicas", "cat_unicas", "categorias únicas"), ("marcar_quem_ve", "quem", "marcar quem vê"), ("sensores", "sensores", "sensores")):
+        for k, c, rot in (("categorias_unicas", "cat_unicas", "categorias únicas"), ("marcar_quem_ve", "quem", "marcar quem vê"), ("sensores", "sensores", "sensores"),
+                          ("guardar_concluidos", "historico", "guardar o que foi concluído")):
             if k in a:
                 corpo[c] = a[k]
                 mud.append(f"{rot} {'ligado' if a[k] else 'desligado'}")
+        if "cor" in a:  # 0.49.0: a cor do app (Aparência), da paleta da família; escolher uma desliga a Cor do dia
+            corpo["cor"] = a["cor"]
+            mud.append(f"cor do app {a['cor']}")
+        if "cor_do_dia" in a:
+            corpo["cor_dia"] = a["cor_do_dia"]
+            mud.append(f"cor do dia {'ligada' if a['cor_do_dia'] else 'desligada'}")
         if not corpo:
             raise ferramentas.ErroFerramenta("Nada a mudar: mande ao menos uma opção. As de agora estão em odisseia_opcoes.")
         try:
@@ -1313,6 +1390,9 @@ def usar_ferramenta(corpo):
         except (*ERROS, ValueError) as e:  # R.ErroRegra também é um ValueError
             raise ferramentas.ErroFerramenta(str(e)) from e
         texto = ferramentas.texto_colecao(res, a.get("situacao") or "quero")
+        if res.get("concluidos") is not None and a.get("situacao") == "visto" and not R.guarda_concluidos(ler()):
+            APAGADOS.update(em=time.time(), titulos=res["concluidos"])  # 0.49.0: o desfazer_apagar os traz de volta
+            texto += "\n" + SEM_HISTORICO_SAIU
         if de_fora:
             CORRERIA.ultimo = {"app": str(corpo.get("cliente") or "CorrerIA")[:40], "em": agora_iso(), "nome": nome}
         log(f"{corpo.get('cliente') or 'CorrerIA'}:", nome, "→", texto)
@@ -1341,27 +1421,33 @@ def usar_ferramenta(corpo):
             raise ferramentas.ErroFerramenta(str(e)) from e
     with TRAVA:
         d = ler()
-        # o que está desligado em Opções › O que controlar fica fora do que o CorrerIA vê, e volta inteiro ao gravar
-        fora = [t for t in d["titulos"] if t["tipo"] not in ligados]
-        d["titulos"] = [t for t in d["titulos"] if t["tipo"] in ligados]
+        voltou = False
+        if nome == "adicionar" and det and not R.guarda_concluidos(d):
+            ja = R.de_fonte(d, det["tipo"], det.get(R.fonte(det["tipo"])))
+            if ja and ja["situacao"] == "visto" and args.get("situacao") != "visto":
+                R.mudar(ja, {"situacao": "quero"}, None, agora_iso())  # 0.49.0: o concluído escondido volta para o Quero ver (como na tela)
+                voltou = True
+        # o que está desligado em Opções › O que controlar (e, sem guardar o que foi concluído, o concluído) fica fora do
+        # que o CorrerIA vê, e volta inteiro ao gravar
+        vis = {t["id"] for t in R.visiveis(d)}
+        fora = [t for t in d["titulos"] if t["id"] not in vis]
+        d["titulos"] = [t for t in d["titulos"] if t["id"] in vis]
+        antes = copias(d)
         texto, mudou = ferramentas.chamar(nome, args, d, ps, pid, det, agora_iso())
+        mudou = mudou or voltou
+        concluidos = tirar_concluidos(d, antes) if mudou else []
+        if concluidos:  # 0.49.0: concluído sem guardar o que foi concluído: sai da lista; o desfazer_apagar o traz de volta
+            APAGADOS.update(em=time.time(), titulos=concluidos)
+            texto += "\n" + SEM_HISTORICO_SAIU
         d["titulos"] += fora
         if mudou:
             if nome == "adicionar" and capa:
                 gravar_capa(d["titulos"][0], capa)
             if nome in ("apagar", "apagar_varios"):
-                vivos = {t["capa"] for t in d["titulos"] if t.get("capa")}
                 ficam = {t["id"] for t in d["titulos"]}
                 saem = [t for t in ler()["titulos"] if t["id"] not in ficam]
                 APAGADOS.update(em=time.time(), titulos=[dict(t) for t in saem])  # 0.18.0: para o desfazer_apagar
-                os.makedirs(_lixo(), exist_ok=True)
-                for t in saem:
-                    if t.get("capa") and t["capa"] not in vivos and re.match(r"^t[0-9a-f]{8}\.(jpg|png)$", t["capa"]):
-                        try:  # a capa vai para o lixo (um dia), como no Apagar do Selecionar: o desfazer a traz de volta
-                            os.replace(caminho_capa(t["capa"]), os.path.join(_lixo(), t["capa"]))
-                            os.utime(os.path.join(_lixo(), t["capa"]))
-                        except OSError:
-                            pass
+                capas_para_o_lixo(saem, d)  # como no Apagar do Selecionar: o desfazer traz a capa de volta
             salvar(d)
     if de_fora:
         CORRERIA.ultimo = {"app": str(corpo.get("cliente") or "CorrerIA")[:40], "em": agora_iso(), "nome": nome}
@@ -1427,11 +1513,11 @@ def ia_ent(d, uso="conversa"):
 
 
 def ia_chamar(tipo, instrucoes, uso="conversa", foto=None):
-    """A ação ai_task.generate_data do Home Assistant, com a Memória da IA na frente e a guarda no fim; registra no Uso da
+    """A ação ai_task.generate_data do Home Assistant, com a guarda na frente e logo depois a Memória da IA (o PADROES.md); registra no Uso da
     IA. foto: (bytes, tipo) ou uma lista delas, que vão como anexo (pela pasta media)."""
     ent = ia_ent(ler(), uso)
     lemb = memoria_ia.para_a_ia(MEMORIA_ARQ)
-    payload = {"task_name": "OdisseIA", "instructions": (lemb + "\n\n" if lemb else "") + instrucoes + "\n\n" + IA_SO_MATERIAL}
+    payload = {"task_name": "OdisseIA", "instructions": IA_SO_MATERIAL + "\n\n" + (lemb + "\n\n" if lemb else "") + instrucoes}
     if ent:
         payload["entity_id"] = ent
     t0, saida, erro, tmps = time.time(), 0, None, []
@@ -1534,7 +1620,7 @@ def usar_na_conversa(nome, args, pid):
 def agente(pid):
     return IA.Agente(ferramentas.lista(), lambda nome, args: usar_na_conversa(nome, args, pid),
                      lambda instr, foto: ia_chamar("foto" if foto else "conversa", instr, "fotos" if foto else "conversa", foto),
-                     pesquisar=pesquisar_internet, simulada=IA_MOCK)
+                     pesquisar=pesquisar_internet, simulada=IA_MOCK, instrucoes=lambda: ferramentas.instrucoes(ler()))
 
 
 def ler_conversa():
@@ -1665,10 +1751,16 @@ def memoria_mudar(corpo, usuario):
 
 # ---------------------------------------------------------------- a tela
 
+def graficos(q):
+    """0.49.0: os números e os gráficos (q: o período, o tipo e, no Mostrar itens, itens=1), do jeito do relatorio.py."""
+    um = lambda k: (q.get(k) or [""])[0]  # noqa: E731
+    hoje = datetime.fromisoformat(agora_iso()).date()
+    return relatorio.dados(ler(), um("periodo"), um("tipo"), pessoas(), hoje, um("itens") == "1", datetime.fromisoformat(agora_iso()))
+
+
 def estado(usuario=""):
     d = ler()
-    ligados = R.tipos_ligados(d)
-    return {"versao": VERSAO, "rev": d["rev"], "titulos": [t for t in d["titulos"] if t["tipo"] in ligados], "categorias": d["categorias"], "ajustes": d["ajustes"], "hoje": agora_iso()[:10],
+    return {"versao": VERSAO, "rev": d["rev"], "titulos": R.visiveis(d), "categorias": d["categorias"], "ajustes": d["ajustes"], "hoje": agora_iso()[:10],
             "pessoas": [{"id": p["id"], "nome": p["nome"]} for p in pessoas()], "eu": eu(usuario), "tmdb": estado_tmdb(), "igdb": estado_igdb(),
             "correria": {"ligado": d["ajustes"]["correria"], "ultimo": CORRERIA.ultimo}}
 
@@ -1681,7 +1773,7 @@ def mudar_ajustes(corpo):
             if not isinstance(corpo["cor"], str) or not re.match(r"^[a-z]{2,12}$", corpo["cor"]):
                 raise ValueError("Cor desconhecida.")
             a["cor"], a["cor_dia"] = corpo["cor"], False
-        for k in ("cor_dia", "quem", "correria", "ia", "sensores"):
+        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico"):
             if k in corpo:
                 if not isinstance(corpo[k], bool):
                     raise ValueError(f"{k}: ligado ou desligado.")
@@ -1712,6 +1804,8 @@ def mudar_ajustes(corpo):
         publicar_correria()
     if "sensores" in corpo:  # 0.9.0: ligou, publica já; desligou, tira do Home Assistant
         threading.Thread(target=publicar_sensores if a["sensores"] else remover_sensores, kwargs={"forcar": True} if a["sensores"] else {}, daemon=True).start()
+    elif "historico" in corpo and a["sensores"]:  # 0.49.0: sem guardar o que foi concluído, o sensor dos concluídos sai
+        threading.Thread(target=trocar_sensores, args=(a["historico"],), daemon=True).start()
     return a
 
 
@@ -1863,6 +1957,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, {"rev": ler()["rev"], "hoje": agora_iso()[:10]})
             if c == "/api/busca":
                 return self.enviar(200, {"resultados": buscar((q.get("q") or [""])[0], (q.get("tipo") or [""])[0])})
+            if c == "/api/graficos":  # 0.49.0: os Gráficos e o Relatório (a mesma conta do PDF)
+                return self.enviar(200, graficos(q))
+            if c == "/api/relatorio.pdf":  # 0.49.0: o Baixar PDF do Relatório
+                r = graficos(q)
+                return self.enviar(200, relatorio.gerar_pdf(r, (q.get("cor") or [""])[0], (q.get("tinta") or [""])[0]), "application/pdf",
+                                   {"Content-Disposition": f'attachment; filename="{relatorio.nome_arquivo(r)}"', "Cache-Control": "no-store"})
             if c == "/api/lista":
                 return self.enviar(200, lista_pronta((q.get("nome") or [""])[0], (q.get("tipo") or [""])[0], (q.get("pagina") or ["1"])[0]))
             m = re.match(r"^/api/capa/(t[0-9a-f]{8}\.(?:jpg|png))$", c)
@@ -1891,7 +1991,7 @@ class Handler(BaseHTTPRequestHandler):
             if c == "/api/dados/exportar":
                 return self.enviar(200, montar_zip(), "application/zip", {"Content-Disposition": f'attachment; filename="{nome_zip()}"'})
             if c == "/api/integracao/ferramentas":
-                return self.enviar(200, {"versao": VERSAO, "instrucoes": ferramentas.INSTRUCOES, "ferramentas": ferramentas.lista()})
+                return self.enviar(200, {"versao": VERSAO, "instrucoes": ferramentas.instrucoes(ler()), "ferramentas": ferramentas.lista()})
             if c == "/api/ia":  # 0.7.0
                 return self.enviar(200, ia_info((q.get("novo") or [""])[0] == "1"))
             if c == "/api/conversa":

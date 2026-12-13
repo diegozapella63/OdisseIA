@@ -16,6 +16,7 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 - **Livros** (opcional): pelo nome, pelo autor ou pelo código de barras (ISBN), com a capa e o autor, da Open Library; Quero ler e Lido.
 - **Situação, episódio, categoria (com cor), quem vê, onde assistir no Brasil** (dados da JustWatch) e **onde jogar**.
 - **Categorias** com cor, uma lista para cada tipo ou uma só para tudo (**Categorias únicas**).
+- **Gráficos** e **Relatório do OdisseIA** (com o PDF): o resumo, os tipos, os concluídos por mês, os gêneros, as plataformas, as categorias e quem vê.
 - **Buscar** e **Concluídos**, em capas ou em lista, agrupados por categoria ou gênero, com o Selecionar para mudar ou apagar vários de uma vez.
 - **O que controlar**: ligue só o que a casa usa (séries, filmes, jogos, livros). O resto some da tela, sem apagar nada.
 - **IA**: a **Conversa** no alto de toda tela, com a IA do Home Assistant. Pergunte o que ver ou peça para pôr um título; a mudança espera o **Sim**. Mande a foto de um pôster ou de um print e a IA acha os títulos. Ela também pesquisa na internet e usa a Memória da IA da casa. O Uso da IA mostra as chamadas.

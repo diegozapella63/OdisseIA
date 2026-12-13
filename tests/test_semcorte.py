@@ -32,6 +32,13 @@ class SemCorte(unittest.TestCase):
             pg.click(f"#nav [data-v={v}]")
             pg.wait_for_timeout(150)
             self.assertEqual(pg.evaluate(CORTADOS, SEL), [], f"{v}: nenhum botão corta")
+        # 0.49.0: os Gráficos e o Relatório (o Mostrar itens ao lado do Baixar PDF, em 320 px)
+        for v in ("graficos", "relatorio"):
+            pg.click("#nav [data-v=mais]")
+            pg.click(f"[data-a=ir-{v}]")
+            pg.wait_for_selector("#g-resumo .vazio")  # a lista vazia: o Resumo diz
+            pg.wait_for_timeout(150)
+            self.assertEqual(pg.evaluate(CORTADOS, SEL), [], f"{v}: nenhum botão corta")
         pg.evaluate(FILEIRA)
         pg.wait_for_function("() => [...document.querySelectorAll('#sc-teste > button')].every(b => b.classList.contains('sc-quebra'))")
         self.assertEqual(pg.evaluate(CORTADOS, "#sc-teste > button"), [], "a fileira estreita: nenhum botão corta")

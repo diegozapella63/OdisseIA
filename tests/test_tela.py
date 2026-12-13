@@ -121,7 +121,7 @@ class TestTela(unittest.TestCase):
         self.assertIn("A Grande Viagem", pg.inner_text("#app"))
         self.padrao(pg, "Vistos")
         pg.click("#nav [data-v=mais]")
-        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"), ["categorias", "config", "sobre"], "0.27.0: no celular, o Mais tem tudo")
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"), ["graficos", "relatorio", "categorias", "config", "sobre"], "0.27.0: no celular, o Mais tem tudo")
         pg.click("[data-a=ir-config]")
         self.assertIn("••••aaaa", pg.inner_text("#app"))
         self.assertIn("não é endossado nem certificado pelo TMDB", pg.inner_text("#tmdb"), "o crédito do TMDB fica no cartão dele")
@@ -762,16 +762,18 @@ class TestTela(unittest.TestCase):
         pc.keyboard.press("Escape")
         pc.click("#lado [data-v=mais]")
         # 0.27.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais"): no computador, o
-        # Mais sem as telas da barra lateral (hoje nenhuma se repete); estreita, a barra some e o Mais fica com tudo
+        # Mais sem as telas da barra lateral (0.49.0: os Gráficos e o Relatório); estreita, a barra some e o Mais fica com tudo
         mais = "[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"
         lado = pc.evaluate("[...document.querySelectorAll('#lado [data-a=ir]')].map(b => b.dataset.v)")
         self.assertEqual(set(pc.evaluate(mais)) & set(lado), set())
         self.assertEqual(pc.evaluate(mais), ["categorias", "config", "sobre"])
         pc.set_viewport_size({"width": 390, "height": 800})
         pc.wait_for_function("() => !getComputedStyle(document.querySelector('#lado')).display.startsWith('flex')")
-        self.assertEqual(pc.evaluate(mais), ["categorias", "config", "sobre"], "no celular, o Mais tem tudo")
+        pc.wait_for_function(f"() => {mais}.length === 5")  # o change do matchMedia chega depois do CSS
+        self.assertEqual(pc.evaluate(mais), ["graficos", "relatorio", "categorias", "config", "sobre"], "no celular, o Mais tem tudo")
         pc.set_viewport_size({"width": 1280, "height": 800})
         pc.wait_for_function("() => getComputedStyle(document.querySelector('#lado')).display === 'flex'")
+        pc.wait_for_function(f"() => {mais}.length === 3")  # o change do matchMedia chega depois do CSS
         self.assertEqual(pc.evaluate(mais), ["categorias", "config", "sobre"], "a largura volta e o Mais desenha de novo")
         pc.click("[data-a=ir-categorias]")
         self.assertEqual(pc.get_attribute("#cat-filme .rot", "tabindex"), "-1", "o título que fecha fica fora do Tab")

@@ -157,8 +157,8 @@ class TestIADeVerdade(Base):
         caminho, p1 = self.pedidos[0]
         self.assertEqual(caminho, "/services/ai_task/generate_data?return_response")
         self.assertEqual((p1["task_name"], p1["entity_id"]), ("OdisseIA", "ai_task.conversa"))
-        self.assertTrue(p1["instructions"].startswith(S.memoria_ia.para_a_ia(S.MEMORIA_ARQ)))
-        self.assertTrue(p1["instructions"].endswith(S.IA_SO_MATERIAL))
+        # 0.49.0 (o PADROES.md, «IA»): a guarda na frente de tudo e logo depois a Memória da IA
+        self.assertTrue(p1["instructions"].startswith(S.IA_SO_MATERIAL + "\n\n" + S.memoria_ia.para_a_ia(S.MEMORIA_ARQ)))
         self.assertIn("Pessoa: O que eu quero ver?", p1["instructions"])
         p2 = self.pedidos[1][1]["instructions"]
         self.assertIn('buscar({"situacao": "quero"}) → 1 títulos:', p2)

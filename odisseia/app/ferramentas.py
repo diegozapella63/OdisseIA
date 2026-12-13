@@ -20,6 +20,13 @@ INSTRUCOES = ("OdisseIA: os filmes, as séries, os jogos e os livros da casa: o 
               "(marca até o último episódio que saiu). Uma coleção inteira de uma vez (uma saga de filmes ou uma série "
               "de jogos): adicionar_colecao.")
 SIT = list(R.SITUACOES)
+# 0.49.0: com Opções › Guardar o que foi concluído desligado, o que vale também (no GET das ferramentas e na Conversa)
+SEM_HISTORICO = (" O Guardar o que foi concluído está desligado na casa: o app serve só para o que está acontecendo agora. "
+                 "Concluir (situacao visto) tira o título da lista, e o que foi concluído antes não aparece nas ferramentas.")
+
+
+def instrucoes(d):
+    return INSTRUCOES + ("" if R.guarda_concluidos(d) else SEM_HISTORICO)
 TIPOS = list(R.TIPOS)
 
 
@@ -84,10 +91,10 @@ FERRAMENTAS = [
     # 0.6.0 (o dono: "todas", das que faltavam): as categorias, como em Mais › Categorias
     _f("categoria", "Criar, renomear ou apagar categoria", "As categorias da casa (as de agora estão no resumo): de cada tipo "
        "(diga o tipo) ou, com as Categorias únicas ligadas na casa, uma lista só para todos (sem o tipo): "
-       "nova (com o nome), renomear (o nome e o novo_nome) ou apagar (os títulos dela ficam sem categoria). A cor da nova é a "
-       "menos usada.",
-       {"acao": {"type": "string", "enum": ["nova", "renomear", "apagar"]}, "tipo": {"type": "string", "enum": TIPOS},
-        "nome": {"type": "string"}, "novo_nome": {"type": "string"}}, ["acao", "nome"], grava=True),
+       "nova (com o nome e, se quiser, a cor), renomear ou mudar (o nome e o novo_nome e/ou a cor) ou apagar (os títulos dela ficam "
+       "sem categoria). Sem a cor, a nova vem com a menos usada.",
+       {"acao": {"type": "string", "enum": ["nova", "renomear", "mudar", "apagar"]}, "tipo": {"type": "string", "enum": TIPOS},
+        "nome": {"type": "string"}, "novo_nome": {"type": "string"}, "cor": {"type": "string", "enum": R.CORES}}, ["acao", "nome"], grava=True),
     # 0.14.0 (o dono, às ferramentas que faltavam: "pode seguir em todas"): o Apagar do Selecionar
     _f("apagar_varios", "Apagar vários", "Tira de uma vez vários títulos da lista da casa (os ids ou os nomes). Se um deles não "
        "é achado, nenhum sai.",
@@ -96,10 +103,20 @@ FERRAMENTAS = [
     _f("apagar", "Apagar", "Tira um título da lista da casa.", {"titulo": _TIT}, ["titulo"], grava=True, apaga=True),
     # 0.18.0 (a auditoria da tela contra as ferramentas; o dono: "Segue"): o que só a tela fazia
     _f("opcoes", "Opções do app", "As opções de agora do OdisseIA: o que a casa controla (filmes, séries, jogos e livros), as "
-       "Categorias únicas, o Marcar quem vê, os sensores e se o TMDB e o IGDB estão ligados. Mude com odisseia_mudar_opcoes."),
+       "Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído e se o TMDB e o IGDB estão ligados. "
+       "Mude com odisseia_mudar_opcoes."),
     _f("mudar_opcoes", "Mudar opções", "Muda opções (só o que for mandado): o que controlar (filmes, series, jogos, livros; pelo "
-       "menos um ligado), categorias_unicas (uma lista de categorias para todos os tipos), marcar_quem_ve e sensores.",
-       {**{k: {"type": "boolean"} for k in ("filmes", "series", "jogos", "livros", "categorias_unicas", "marcar_quem_ve", "sensores")}}, grava=True),
+       "menos um ligado), categorias_unicas (uma lista de categorias para todos os tipos), marcar_quem_ve, sensores e "
+       "guardar_concluidos (desligado, concluir tira o título da lista e o que foi concluído antes fica guardado, escondido, até "
+       "ligar de novo), a cor do app e a cor_do_dia (uma cor por dia, a mesma em todos os apps).",
+       {**{k: {"type": "boolean"} for k in ("filmes", "series", "jogos", "livros", "categorias_unicas", "marcar_quem_ve", "sensores", "guardar_concluidos",
+                                            "cor_do_dia")},
+        "cor": {"type": "string", "enum": list(R.CORES), "description": "A cor do app (Aparência), da paleta; desliga a Cor do dia."}}, grava=True),
+    # 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): o que a tela Gráficos mostra
+    _f("graficos", "Gráficos", "Os números e os gráficos da tela Gráficos (e do Relatório): quantos na lista, em Quero ver, "
+       "concluídos e séries em andamento; por tipo, concluídos por mês, gêneros, plataformas (os serviços e as plataformas "
+       "dos jogos), categorias e quem vê. Num período (tudo, mes, 90d, ano ou 12m) e num tipo.",
+       {"periodo": {"type": "string", "enum": ["tudo", "mes", "90d", "ano", "12m"]}, "tipo": {"type": "string", "enum": TIPOS}}),
     _f("atualizar_titulo", "Atualizar os dados de um título", "Busca de novo no TMDB, no IGDB ou na Open Library os dados de um "
        "título (o próximo episódio, onde assistir, as plataformas, a capa), como o Atualizar da ficha.", {"titulo": _TIT}, ["titulo"], grava=True),
     _f("desfazer_apagar", "Desfazer o apagar", "Traz de volta, como estavam (com o episódio, quem viu e a categoria), os títulos "
@@ -107,7 +124,7 @@ FERRAMENTAS = [
     _f("fazer_backup", "Fazer backup", "Salva um backup do OdisseIA (os títulos, as categorias e as capas) na pasta share do Home "
        "Assistant (o Backup de Mais › Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.", grava=True),
 ]
-SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup")  # 0.18.0: rodam no server.py
+SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup", "graficos")  # 0.18.0: rodam no server.py
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
 
@@ -259,7 +276,8 @@ def resumo(d, pessoas, hoje=None):
     ts = d["titulos"]
     if not ts:
         return "A lista da casa está vazia."
-    cont = "; ".join(f"{R.PLURAIS[tp]}: " + ", ".join(f"{sum(1 for t in ts if t['tipo'] == tp and t['situacao'] == k)} {R.nome_sit(tp, k).lower()}" for k in R.SITUACOES)
+    sits = R.SITUACOES if R.guarda_concluidos(d) else ["quero"]  # 0.49.0: sem guardar o que foi concluído, só o Quero ver
+    cont = "; ".join(f"{R.PLURAIS[tp]}: " + ", ".join(f"{sum(1 for t in ts if t['tipo'] == tp and t['situacao'] == k)} {R.nome_sit(tp, k).lower()}" for k in sits)
                      for tp in R.TIPOS if any(t["tipo"] == tp for t in ts))
     out = [f"{len(ts)} títulos ({cont})."]
     vendo = [t for t in ts if R.em_andamento(t)]
@@ -394,6 +412,8 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
                 raise ErroFerramenta(f"Não achei «{a['nome']}» no {onde}.")
             quem = ids_de(a["quem"], pessoas) if "quem" in a else ([pessoa] if pessoa and pessoa in {p["id"] for p in pessoas} else [])
             cat = R.achar_categoria(d, det["tipo"], a["categoria"]) if a.get("categoria") else ""
+            if a.get("situacao") == "visto" and not R.guarda_concluidos(d) and not R.de_fonte(d, det["tipo"], det.get(R.fonte(det["tipo"]))):
+                raise ErroFerramenta("O Guardar o que foi concluído está desligado: o que já foi visto não entra na lista.")
             novo, criou = R.criar(d, det, a.get("situacao") or "quero", quem, agora)
             if not criou:
                 return f"Já está na lista: {linha(novo, pessoas, d)}", False
@@ -443,15 +463,16 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
             if tipo not in R.tipos_ligados(d):
                 raise ErroFerramenta(f"Os {R.PLURAIS[tipo]} estão desligados (Mais › Configurações › Opções › O que controlar).")
             if acao == "nova":
-                c = R.mudar_categorias(d, {"acao": "nova", "tipo": tipo, "nome": a["nome"]})
+                c = R.mudar_categorias(d, {"acao": "nova", "tipo": tipo, "nome": a["nome"], **({"cor": a["cor"]} if a.get("cor") else {})})
                 return (f"Categoria criada: {c['nome']}." if unicas else f"Categoria criada nos {R.PLURAIS[tipo]}: {c['nome']}."), True
             cid = R.achar_categoria(d, tipo, a["nome"])
             velho = R.nome_categoria(d, {"tipo": tipo, "categoria": cid})
-            if acao == "renomear":
-                if not str(a.get("novo_nome") or "").strip():
-                    raise ErroFerramenta("Falta: novo_nome.")
-                c = R.mudar_categorias(d, {"acao": "renomear", "id": cid, "nome": a["novo_nome"]})
-                return f"Categoria renomeada: {velho} → {c['nome']}.", True
+            if acao in ("renomear", "mudar"):  # 0.49.0: também a cor (a janela da categoria tem o nome e a cor)
+                if not str(a.get("novo_nome") or "").strip() and not a.get("cor"):
+                    raise ErroFerramenta("Falta: novo_nome ou cor.")
+                c = R.mudar_categorias(d, {"acao": "editar", "id": cid, **({"nome": a["novo_nome"]} if str(a.get("novo_nome") or "").strip() else {}),
+                                           **({"cor": a["cor"]} if a.get("cor") else {})})
+                return (f"Categoria renomeada: {velho} → {c['nome']}." if c["nome"] != velho else f"Categoria {c['nome']}:") + (f" cor {c['cor']}." if a.get("cor") else ""), True
             n = sum(1 for t in d["titulos"] if t.get("categoria") == cid)
             R.mudar_categorias(d, {"acao": "apagar", "id": cid})
             return f"Categoria apagada: {velho}." + (f" {n} {'título ficou' if n == 1 else 'títulos ficaram'} sem categoria." if n else ""), True

@@ -89,6 +89,17 @@ A câmera só abre em https. Sem ela (ou num aparelho que não lê códigos), es
 
 Em **Configurações › Opções › O que controlar**, ligue as séries, os filmes, os jogos e os livros (pelo menos um; os livros começam desligados). O que fica desligado some da tela e do CorrerIA; nada é apagado, e volta ao ligar de novo.
 
+## Guardar o que foi concluído
+
+Em **Configurações › Opções › Concluídos** (ligado de início). Ligado, o que a casa viu, jogou ou leu fica no **Concluídos**, nos gráficos e no relatório. Desligado, o OdisseIA serve só para o que está acontecendo agora: concluir um título (o **Já vi**, o último episódio de uma série que acabou) tira ele da lista, com **Desfazer**; o **Concluídos** sai da barra de baixo e da lateral, a **Situação** sai dos filtros e o **Já vi** sai do **+**. Os gráficos, o relatório, a Conversa, o CorrerIA e os sensores também deixam de lado o que foi concluído. O que já estava concluído não é apagado: fica guardado e volta ao ligar de novo.
+
+## Gráficos e Relatório do OdisseIA
+
+No **Mais** (no computador, na barra lateral):
+
+- **Gráficos**: o **Resumo** (na lista, em Quero ver, concluídos, com o anel de quantos de quantos, e as séries em andamento) e os gráficos **Por tipo**, **Concluídos por mês**, **Gêneros**, **Plataformas** (os serviços de streaming e as plataformas dos jogos), **Categorias** e **Quem vê**. Em **Filtros**, o período (um título entra pela data em que foi concluído; no Quero ver, pela data em que entrou na lista) e o tipo. No computador, em duas colunas.
+- **Relatório do OdisseIA**: o mesmo, com o cabeçalho dos relatórios dos apps e a marca da CorrerIA Code. **Mostrar itens** (desligado de início; o aparelho lembra) lista os títulos de cada tipo, com a situação e a data. **Baixar PDF** baixa o relatório igual ao da tela.
+
 ## A IA: Conversa e Falar
 
 Com uma IA no Home Assistant (uma tarefa de IA, como Google Gemini ou OpenAI, em **Configurações › Dispositivos e serviços**), o alto de toda tela tem a **Conversa** e o **Falar**:
@@ -113,7 +124,7 @@ Com **Configurações › Integrações › CorrerIA** ligado, o CorrerIA (o Wha
 
 No CorrerIA, o **Adicionar** (ao lado do **Tela cheia**) abre por cima da Conversa a janela do **+** daqui, já no tipo escolhido (Filme, Série, Jogo ou Livro). O título entra com **Quero ver** ou **Já vi** na capa, ou tocando na capa: ela entra em Quero ver e a ficha abre; fechar a ficha termina. A lista mostra só os tipos ligados em **O que controlar** que têm de onde vir: os filmes e as séries com a chave do TMDB, os jogos com a conta do IGDB e os livros. Para abrir a janela, o CorrerIA precisa do endereço da tela daqui, que ele aprende quando alguém abre o OdisseIA pelo Home Assistant; antes disso, o Adicionar leva ao OdisseIA com o **+** aberto.
 
-Também dá para ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê e os sensores), **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
+Também dá para ver os números dos **Gráficos**, ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, a cor do app e a Cor do dia), mudar a cor de uma categoria, **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
 
 ## Dados
 
