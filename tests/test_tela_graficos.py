@@ -268,8 +268,8 @@ class Graficos(unittest.TestCase):
         pg.click(sw)
         pg.wait_for_selector(sw + "[aria-checked=false]")
         self.assertFalse(S.ler()["ajustes"]["historico"])
-        self.assertEqual(pg.evaluate("[...document.querySelectorAll('#nav .in > button')].map(b => b.dataset.v || 'add')"), ["agora", "buscar", "add", "mais"], "sem o Concluídos na barra")
-        self.assertEqual(pg.get_attribute("#nav .in", "class"), "in n4")
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('#nav .in > button')].map(b => b.dataset.v || 'add')"), ["agora", "buscar", "add", "graficos", "mais"], "0.51.1: os Gráficos no lugar do Concluídos")
+        self.assertEqual(pg.get_attribute("#nav .in", "class"), "in n5")
         self.assertEqual(pg.locator("#lado [data-a=lado-sit]").count(), 1, "na lateral, só o Quero ver")
         # concluir tira da lista, com o Desfazer
         pg.click("#nav [data-v=buscar]")
@@ -284,9 +284,8 @@ class Graficos(unittest.TestCase):
         pg.click("#toast .toast-a")
         pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 2")
         self.assertEqual(next(t for t in S.ler()["titulos"] if t["nome"] == "A Grande Viagem")["situacao"], "quero", "o Desfazer põe de volta")
-        # os Gráficos sem o que foi concluído
-        pg.click("#nav [data-v=mais]")
-        pg.click("[data-a=ir-graficos]")
+        # os Gráficos sem o que foi concluído (0.51.1: pela barra de baixo)
+        pg.click("#nav [data-v=graficos]")
         pg.wait_for_selector(".g-nums")
         self.assertNotIn("Concluídos", pg.inner_text("#app"))
         self.padrao(pg, "Gráficos sem o que foi concluído")
@@ -300,6 +299,65 @@ class Graficos(unittest.TestCase):
         pg.click("#nav [data-v=vistos]")
         pg.click("[data-a=hist][data-v=filme]")
         self.assertIn("Farol Distante", pg.inner_text("#app"), "o que foi concluído antes volta")
+
+    def test_graficos_na_barra_sem_guardar(self):
+        """0.51.1 (o dono: "Se eu desativo o concluídos, mostrar ali no menu de baixo a parte de gráficos"): desligado, os
+        Gráficos ficam na barra de baixo no lugar do Concluídos, acesos na tela deles e sem o Voltar; o Mais fica sem a linha
+        deles (o Relatório continua). No computador, a lateral tem os Gráficos uma vez só, logo depois do Buscar. Ligado de
+        novo, tudo como antes."""
+        self.casa()
+        d = S.ler()
+        d["ajustes"]["historico"] = False
+        S.salvar(d)
+        barra = "[...document.querySelectorAll('#nav .in > button')].map(b => b.dataset.v || 'add')"
+        pg = self.abrir()
+        self.assertEqual(pg.evaluate(barra), ["agora", "buscar", "add", "graficos", "mais"])
+        b = "#nav [data-v=graficos]"
+        self.assertEqual(pg.inner_text(b).strip(), "Gráficos")
+        self.assertEqual(pg.inner_html(b).count("<svg"), 1, "o ícone do gráfico, o mesmo do Mais")
+        self.assertEqual(pg.evaluate("document.querySelector('#nav [data-v=graficos]').className"), "", "apagado fora dos Gráficos")
+        caixa = pg.evaluate("[...document.querySelectorAll('#nav .in > button')].map(b => Math.round(b.getBoundingClientRect().width))")
+        self.assertEqual(len(set(caixa)), 1, "as cinco do mesmo tamanho")
+        pg.click(b)
+        pg.wait_for_selector(".g-nums")
+        self.assertEqual(pg.get_attribute(b, "class"), "on")
+        self.assertEqual(pg.get_attribute(b, "aria-current"), "page")
+        self.assertIsNone(pg.get_attribute("#nav [data-v=mais]", "aria-current"), "o Mais apagado")
+        self.assertEqual(pg.locator("#app .voltar").count(), 0, "na barra, sem o Voltar para o Mais")
+        self.assertEqual(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), True)
+        self.padrao(pg, "Gráficos na barra")
+        pg.click("#nav [data-v=mais]")
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"),
+                         ["relatorio", "categorias", "config", "sobre"], "o Mais sem os Gráficos; o Relatório fica")
+        pg.click("[data-a=ir-relatorio]")
+        pg.wait_for_selector(".rel-cab")
+        self.assertEqual(pg.get_attribute("#nav [data-v=mais]", "aria-current"), "page", "o Relatório é do Mais")
+        self.assertEqual(pg.locator("#app .voltar").count(), 1)
+        pg.close()
+        # no computador: a lateral com os Gráficos uma vez só, no lugar do Concluídos
+        pc = self.abrir(1280, "light")
+        lado = "[...document.querySelectorAll('#lado .side-nav')[0].querySelectorAll('.side-link')].map(b => b.dataset.v)"
+        self.assertEqual(pc.evaluate(lado), ["agora", "buscar", "graficos", "relatorio", "mais"])
+        pc.click("#lado [data-v=graficos]")
+        pc.wait_for_selector(".g-nums")
+        self.assertEqual(pc.get_attribute("#lado [data-v=graficos]", "aria-current"), "page")
+        self.assertEqual(pc.locator("#lado [aria-current=page]").count(), 1)
+        pc.click("#lado [data-v=mais]")
+        self.assertEqual(pc.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"), ["categorias", "config", "sobre"])
+        pc.close()
+        # ligado de novo: o Concluídos volta e os Gráficos voltam ao Mais
+        d = S.ler()
+        d["ajustes"]["historico"] = True
+        S.salvar(d)
+        pg = self.abrir()
+        self.assertEqual(pg.evaluate(barra), ["agora", "buscar", "add", "vistos", "mais"])
+        pg.click("#nav [data-v=mais]")
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"),
+                         ["graficos", "relatorio", "categorias", "config", "sobre"])
+        pg.click("[data-a=ir-graficos]")
+        pg.wait_for_selector(".g-nums")
+        self.assertEqual(pg.get_attribute("#nav [data-v=mais]", "aria-current"), "page", "ligado, os Gráficos são do Mais")
+        self.assertEqual(pg.locator("#app .voltar").count(), 1)
 
     def test_sem_guardar_no_mais_lugares(self):
         """Desligado: o + sem o Já vi (a coleção só com o Quero ver todos), o último episódio de uma série que acabou tira ela

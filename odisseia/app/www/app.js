@@ -538,6 +538,7 @@
   // apps"): no computador, com a barra lateral à vista (`comLado`, o mesmo 1000 px do styles.css), o Mais deixa de fora a linha
   // cuja tela já está na barra (`telasDoLado`); no celular, tudo. Hoje a barra tem Agora, Buscar, Concluídos e Mais (e as
   // situações, que abrem o Buscar): nenhuma linha do Mais se repete, e Categorias, Configurações e Sobre ficam.
+  // 0.51.1: no celular também, a linha cuja tela está na barra de baixo (os Gráficos, sem guardar o que foi concluído)
   /* ---------- 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): os Gráficos e o Relatório do
      OdisseIA, no Mais (no computador, na barra lateral, e o Mais não repete). A conta é a do servidor (relatorio.py), a
      mesma do PDF e da ferramenta graficos. Trocar o filtro não pisca: o de antes fica à vista, apagado se a espera passa de
@@ -624,7 +625,7 @@
     : resumoG(`<p class="vazio">${S.e.titulos.length ? 'Nenhum título nesse período.' : 'Os números aparecem com o primeiro título na lista.'}</p>`);
   function telaGraficos() {
     carregarGr();
-    const d = S.gr.dados, h = topo('Gráficos', comLado() ? '' : 'Mais') + grFiltros(false);
+    const d = S.gr.dados, h = topo('Gráficos', comLado() || !guarda() ? '' : 'Mais') + grFiltros(false);  // 0.51.1: na barra, sem o Voltar
     return h + (d ? lendo(grTudo(d)) : grEsperando());
   }
   // o Relatório da jornada (o modelo é o #/relatorio do InventarIA): o cabeçalho dos relatórios dos apps, os números, os
@@ -675,7 +676,7 @@
     ['categorias', 'ir-categorias', 'tag', 'Categorias', 'Para agrupar os títulos, cada uma com a sua cor.'], ['config', 'ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.'], ['sobre', 'sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.']];
   function telaMais() {
     const linha = ([k, a, icone, titulo, txt]) => `<button class="linha" data-a="${a}" data-tela="${k}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
-    const lado = comLado() ? telasDoLado() : new Set();
+    const lado = comLado() ? telasDoLado() : new Set(navItens().map(([k]) => k));
     return topo('Mais') + `<section class="card linha-card">${MAIS.filter(([k]) => !lado.has(k)).map(linha).join('')}</section>
       <p class="mais-ver"><b>Odisse<span class="ia">IA</span></b><small>v${esc(S.e.versao)} · Filmes, séries e jogos: o que ver, jogar e onde.</small></p>`;  // 0.23.2 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
@@ -1264,11 +1265,16 @@
      Concluídos sai da barra (a de baixo fica com quatro, o + no lugar dele), o Visto sai da lateral e dos filtros, o Já vi
      do + some e concluir tira o título da lista (o servidor tira e devolve como estava, para o Desfazer) */
   const guarda = () => !S.e || S.e.ajustes.historico !== false;
-  const navItens = () => NAV.filter(([k]) => k !== 'vistos' || guarda());
+  /* 0.51.1 (o dono: "Se eu desativo o concluídos, mostrar ali no menu de baixo a parte de gráficos"): desligado, os Gráficos
+     ficam na barra de baixo no lugar do Concluídos (aceso na tela deles) e saem do Mais; o Relatório continua no Mais. Na
+     lateral eles já estavam logo depois do Buscar: ficam lá, uma vez só */
+  const NAV_GRAFICOS = ['graficos', 'Gráficos', 'chart'];
+  const navItens = () => NAV.map(x => (x[0] === 'vistos' && !guarda() ? NAV_GRAFICOS : x));
   const sitsLado = () => Object.entries(SIT).filter(([k]) => k !== 'visto' || guarda());
-  const aba = () => (['config', 'sobre', 'categorias', 'graficos', 'relatorio'].includes(S.tela) ? 'mais' : S.tela);
+  const aba = () => (S.tela === 'graficos' && !guarda() ? 'graficos' : ['config', 'sobre', 'categorias', 'graficos', 'relatorio'].includes(S.tela) ? 'mais' : S.tela);
   // 0.49.0: na barra lateral também os Gráficos e o Relatório (o PADROES.md, «Tela grande»), antes do Mais
   const LADO_MAIS = [['graficos', 'Gráficos', 'chart'], ['relatorio', 'Relatório da jornada', 'arquivo']];
+  const ladoMais = () => LADO_MAIS.filter(([k]) => !navItens().some(x => x[0] === k));
   // a barra lateral à vista: o mesmo @media do styles.css (#lado); as telas que ela lista (as situações abrem o Buscar)
   const LADO_MQ = '(min-width: 1000px)';
   const comLado = () => { try { return matchMedia(LADO_MQ).matches; } catch (e) { return false; } };
@@ -1277,7 +1283,7 @@
     $('#nav').innerHTML = `<div class="in n${navItens().length}">${navItens().map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" aria-label="${S.tela === 'categorias' ? 'Nova categoria' : 'Adicionar'}"><span class="pill">${ic(i)}</span></button>`
       : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`).join('')}</div>`;
     const ts = S.e.titulos, n = k => ts.filter(t => t.situacao === k).length;
-    $('#lado').innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button><nav class="side-nav">${navItens().flatMap(x => x[0] === 'mais' ? [...LADO_MAIS, x] : [x]).map(([k, nome, i]) => k === '+' ? ''
+    $('#lado').innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button><nav class="side-nav">${navItens().flatMap(x => x[0] === 'mais' ? [...ladoMais(), x] : [x]).map(([k, nome, i]) => k === '+' ? ''
       : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${(LADO_MAIS.some(l => l[0] === S.tela) ? S.tela : aba()) === k ? ' aria-current="page"' : ''}>${ic(i)}${nome}</button>`).join('')}</nav>
       <div class="side-h">Na lista</div><nav class="side-nav">${sitsLado().map(([k, [nome, i]]) => `<button class="side-link" data-a="lado-sit" data-v="${k}" data-caminho="/buscar/${k}">${ic(i)}${nome}<span class="side-num">${n(k)}</span></button>`).join('')}</nav>
       <div class="side-foot">OdisseIA v${esc(S.e.versao)}</div>`;

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.51.1
+
+- Com **Guardar o que foi concluído** desligado, os **Gráficos** ficam na barra de baixo, no lugar do **Concluídos**, e saem do **Mais**. O **Relatório da jornada** continua no **Mais**. Ligado, tudo fica como antes.
+
 ## 0.51.0
 
 - O que fica desligado em **Opções › O que controlar** não busca mais nada no TMDB, no IGDB ou na Open Library, e sem guardar o que foi concluído, o concluído também não.

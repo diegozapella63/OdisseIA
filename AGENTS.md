@@ -108,7 +108,7 @@ A lista fica em `tools/iguais.py` e as regras, em **Arquivos iguais** e **Os app
 - Tudo em português do Brasil, sem palavras em inglês na tela. **Menos é mais**: textos curtos, sem avisos repetidos.
 - Celular primeiro (390 px; nada passa da largura em 320 px); com 1000 px ou mais, a barra lateral (`#lado`) no lugar da de
   baixo e as janelas no meio. Tema claro e escuro.
-- A barra de baixo: **Agora**, **Buscar**, o **+** (Adicionar, só o ícone), **Concluídos** e **Mais**.
+- A barra de baixo: **Agora**, **Buscar**, o **+** (Adicionar, só o ícone), **Concluídos** e **Mais**; sem guardar o que foi concluído, os **Gráficos** no lugar do Concluídos (e fora do Mais). (0.51.1)
 - **Caixas de seleção no visual do app** (`selectsheet.js`): a temporada e o episódio são `<select class="inp select">`.
 - Dados de exemplo e de testes sempre inventados (Ana, Beto, títulos inventados): nunca a lista real do dono.
 

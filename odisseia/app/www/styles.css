@@ -510,7 +510,6 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
   .g-mosaico.mos-on.medindo > * { align-self: start; }
   .g-mosaico.mos-um > * { grid-column: 1 / -1; }
 }
-#nav .in.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }  /* 0.49.0: sem o Concluídos (Opções › Guardar o que foi concluído) */
 #nav button { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font: 500 12px/1.2 var(--font); padding: 4px 0; white-space: nowrap; min-width: 0; }
 #nav button.on { color: var(--text); }
 #nav button.on svg { color: var(--accent-text); }

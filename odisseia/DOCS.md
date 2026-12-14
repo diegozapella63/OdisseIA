@@ -98,7 +98,7 @@ Em **Configurações › Opções › O que controlar**, ligue as séries, os fi
 
 ## Guardar o que foi concluído
 
-Em **Configurações › Opções › Concluídos** (ligado de início). Ligado, o que a casa viu, jogou ou leu fica no **Concluídos**, nos gráficos e no relatório. Desligado, o OdisseIA serve só para o que está acontecendo agora: concluir um título (o **Já vi**, o último episódio de uma série que acabou) tira ele da lista, com **Desfazer**; o **Concluídos** sai da barra de baixo e da lateral, a **Situação** sai dos filtros e o **Já vi** sai do **+**. Os gráficos, o relatório, a Conversa, o CorrerIA e os sensores também deixam de lado o que foi concluído. O que já estava concluído não é apagado: fica guardado e volta ao ligar de novo.
+Em **Configurações › Opções › Concluídos** (ligado de início). Ligado, o que a casa viu, jogou ou leu fica no **Concluídos**, nos gráficos e no relatório. Desligado, o OdisseIA serve só para o que está acontecendo agora: concluir um título (o **Já vi**, o último episódio de uma série que acabou) tira ele da lista, com **Desfazer**; o **Concluídos** sai da barra de baixo e da lateral (na barra de baixo, os **Gráficos** ficam no lugar dele e saem do **Mais**), a **Situação** sai dos filtros e o **Já vi** sai do **+**. Os gráficos, o relatório, a Conversa, o CorrerIA e os sensores também deixam de lado o que foi concluído. O que já estava concluído não é apagado: fica guardado e volta ao ligar de novo.
 
 ## Gráficos e Relatório da jornada
 
