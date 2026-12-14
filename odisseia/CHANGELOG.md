@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.59.1
+
+- **Memória da IA**: não perde mais frase quando vários apps gravam ao mesmo tempo no Windows (a mesma correção dos outros apps).
+
 ## 0.59.0
 
 - **Claude e Gemini pelo CorrerIA** nas caixas da IA: com **Usar com o CorrerIA** ligado e as chaves postas no CorrerIA, **Para conversar** e **Para ler fotos** mostram **Claude pelo CorrerIA** e **Gemini pelo CorrerIA**. As chaves ficam só no CorrerIA; aqui não fica nenhuma. **Para pesquisar na internet** continua só com as do Home Assistant (pelo CorrerIA, a IA não busca na web).
