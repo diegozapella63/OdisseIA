@@ -34,7 +34,7 @@ odisseia/app/tmdb.py          o TMDB: busca, detalhes em pt-BR, onde assistir no
 odisseia/app/igdb.py          o IGDB: o acesso pela Twitch (na memória), a busca (com as coleções), as listas (a popularidade do
                               IGDB), as coleções, os detalhes e as capas; consultas em Apicalypse (POST)
 odisseia/app/livros.py        os livros: a Open Library, o Google Books (a chave opcional) e a BrasilAPI (o ISBN); a busca, os detalhes e as capas
-odisseia/app/ferramentas.py   as ferramentas do CorrerIA (a lista em `lista()`: resumo, agora, buscar, ver, adicionar, marcar…)
+odisseia/app/ferramentas.py   as ferramentas do CorrerIA (a lista em `lista(d)`, só com o que está ligado: resumo, agora, buscar, ver, adicionar, marcar…)
 odisseia/app/ia.py            a Conversa: a IA do Home Assistant com as ferramentas daqui (lê na hora, muda depois do Sim)
 odisseia/app/fala.py          o Falar: a fala para texto do Home Assistant (o arquivo do CorrerIA)
 odisseia/app/uso.py           o Uso da IA (o do CorrerIA); memoria_ia.py: a Memória da IA de todos os apps (a dos outros apps em Python)
@@ -96,7 +96,7 @@ A lista fica em `tools/iguais.py` e as regras, em **Arquivos iguais** e **Os app
 - **CorrerIA → OdisseIA** (o contrato de todos os apps da família; ver o CONTRATO.md do CorrerIA): com **Mais ›
   Configurações › Integrações › CorrerIA** ligado (`ajustes.correria`, desligado de início), este app grava
   `share/odisseia/correria.json` (`app: odisseia`, `nome`, `assunto`, `versao`, `url`, `ip_url`, `chave`, `ferramentas`,
-  `gravado_em`, `tela` e `novos` (0.31.0); 600; a chave em `/data/correria.key`) e responde, só com `Authorization: Bearer <chave>`, em
+  `gravado_em`, `tela` e `novos` (0.31.0), `recursos` (0.51.0: `filmes`, `series`, `jogos`, `livros`, `historico`, `ia`); 600; a chave em `/data/correria.key`) e responde, só com `Authorization: Bearer <chave>`, em
   `GET /api/integracao/ferramentas` → `{versao, instrucoes, ferramentas}` e `POST {nome, argumentos, pessoa, cliente}` →
   `{texto}` (400 `{erro}` com o que vale; 404 ferramenta desconhecida). O `adicionar` procura no TMDB pelo nome
   (`ferramentas.melhor`: o tipo e o ano mandam, depois o nome igual).

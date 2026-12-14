@@ -94,7 +94,7 @@ As situações são **Quero ler**, **Lendo** e **Lido**. Em **Lendo**, marque na
 
 ## O que controlar
 
-Em **Configurações › Opções › O que controlar**, ligue as séries, os filmes, os jogos e os livros (pelo menos um; os livros começam desligados). O que fica desligado some da tela e do CorrerIA; nada é apagado, e volta ao ligar de novo.
+Em **Configurações › Opções › O que controlar**, ligue as séries, os filmes, os jogos e os livros (pelo menos um; os livros começam desligados). O que fica desligado some da tela e do CorrerIA (as ferramentas dele também saem da lista), não pede mais nada ao TMDB, ao IGDB ou à Open Library e, com os sensores ligados, tira os dele do Home Assistant (sem as séries, o das séries em andamento e o do próximo episódio; sem os jogos, o do próximo jogo); nada é apagado, e volta ao ligar de novo.
 
 ## Guardar o que foi concluído
 
@@ -128,11 +128,19 @@ Em **Mais › Configurações › Integrações**:
 
 ## Pelo CorrerIA
 
-Com **Configurações › Integrações › CorrerIA** ligado, o CorrerIA (o WhatsApp e qualquer IA com MCP) pode perguntar o que a casa está vendo e jogando, adicionar um filme, uma série ou um jogo pelo nome (também uma série inteira já vista), uma coleção inteira (de filmes ou de jogos), marcar o próximo episódio, a categoria, a situação e quem vê (também de vários de uma vez), dizer onde assistir e em que plataformas jogar, achar o que a lista tem num serviço (Netflix, Max…) e contar quantos títulos de cada assinatura, mostrar as listas prontas, dizer os episódios e os jogos que vão sair e criar, renomear e apagar as categorias.
+Com **Configurações › Integrações › CorrerIA › Usar com o CorrerIA** ligado, o CorrerIA (o WhatsApp e qualquer IA com MCP) pode perguntar o que a casa está vendo e jogando, adicionar um filme, uma série ou um jogo pelo nome (também uma série inteira já vista), uma coleção inteira (de filmes ou de jogos), marcar o próximo episódio, a categoria, a situação e quem vê (também de vários de uma vez), dizer onde assistir e em que plataformas jogar, achar o que a lista tem num serviço (Netflix, Max…) e contar quantos títulos de cada assinatura, mostrar as listas prontas, dizer os episódios e os jogos que vão sair e criar, renomear e apagar as categorias.
 
 No CorrerIA, o **Adicionar** (ao lado do **Tela cheia**) abre por cima da Conversa a janela do **+** daqui, já no tipo escolhido (Filme, Série, Jogo ou Livro). O título entra com **Quero ver** ou **Já vi** na capa, ou tocando na capa: ela entra em Quero ver e a ficha abre; fechar a ficha termina. A lista mostra só os tipos ligados em **O que controlar** que têm de onde vir: os filmes e as séries com a chave do TMDB, os jogos com a conta do IGDB e os livros. Para abrir a janela, o CorrerIA precisa do endereço da tela daqui, que ele aprende quando alguém abre o OdisseIA pelo Home Assistant; antes disso, o Adicionar leva ao OdisseIA com o **+** aberto.
 
 Nos livros: procurar um livro sem pôr na lista (pelo nome ou pelo ISBN), adicionar pelo ISBN, marcar a página em que parou e perguntar o que a casa está lendo.
+
+O CorrerIA só recebe as ferramentas dos tipos ligados (0.51.0) e fica sabendo o que está ligado pelo `recursos` do `share/odisseia/correria.json`:
+
+| `recursos` | A chave daqui |
+|---|---|
+| `filmes`, `series`, `jogos`, `livros` | **Opções › O que controlar** |
+| `historico` | **Opções › Concluídos › Guardar o que foi concluído** (a chave guardada se chama `historico`; não muda de nome) |
+| `ia` | **Integrações › Usar IA** |
 
 Também dá para ver os números dos **Gráficos**, ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, a cor do app e a Cor do dia), mudar a cor de uma categoria, **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
 

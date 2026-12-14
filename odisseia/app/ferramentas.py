@@ -143,8 +143,42 @@ class ErroFerramenta(ValueError):
     pass
 
 
-def lista():
-    return [dict(f) for f in FERRAMENTAS]
+# 0.51.0 (a revisão das configurações, o dono: «Sim, todos»): as ferramentas que só valem com um dos tipos ligados
+SO_COM_TIPO = {"lendo": ("livro",), "buscar_livro": ("livro",), "proximo_episodio": ("serie",),
+               "lista_pronta": ("filme", "serie", "jogo"), "adicionar_colecao": ("filme", "jogo")}
+
+
+def ligada(nome, d):
+    """0.51.0: a ferramenta vale com o que está ligado (Opções › O que controlar)."""
+    so = SO_COM_TIPO.get(nome)
+    return not so or any(t in R.tipos_ligados(d) for t in so)
+
+
+def desligada(nome):
+    tipos = " ou ".join(R.PLURAIS[t] for t in SO_COM_TIPO[nome])
+    return f"Os {tipos} estão desligados no OdisseIA (Opções › O que controlar; ligue com odisseia_mudar_opcoes)."
+
+
+def lista(d=None):
+    """0.51.0 (a revisão das configurações, o dono: «Sim, todos»): a lista segue o que está ligado, como o toolList(on) do
+    ResolvIA: sem o tipo, a ferramenta só dele sai e o tipo sai dos enums; sem o Guardar o que foi concluído, o buscar não
+    filtra por visto (nada concluído fica). A recusa na hora continua (o ligada e o R.conferir_tipo). Sem d, todas."""
+    if d is None:
+        return [dict(f) for f in FERRAMENTAS]
+    lig, guarda = R.tipos_ligados(d), R.guarda_concluidos(d)
+    out = []
+    for f in FERRAMENTAS:
+        if not ligada(f["nome"], d):
+            continue
+        props = {}
+        for k, p in f["entrada"]["properties"].items():
+            if k == "tipo" and "enum" in p:
+                p = dict(p, enum=[t for t in p["enum"] if t in lig])
+            elif k == "situacao" and f["nome"] == "buscar" and not guarda:
+                p = dict(p, enum=["quero"])
+            props[k] = p
+        out.append(dict(f, entrada=dict(f["entrada"], properties=props)))
+    return out
 
 
 def conferir(nome, args):

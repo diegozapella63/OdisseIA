@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.51.0
+
+- O que fica desligado em **Opções › O que controlar** não busca mais nada no TMDB, no IGDB ou na Open Library, e sem guardar o que foi concluído, o concluído também não.
+- O CorrerIA (e a Conversa) só vê as ferramentas dos tipos ligados: sem os livros, nada de buscar livro ou do que está lendo; sem as séries, nada de próximo episódio; sem filmes, séries e jogos, nada de lista pronta; sem filmes e jogos, nada de coleção. E ele fica sabendo o que está ligado.
+- Desligar as séries tira do Home Assistant os sensores de séries em andamento e do próximo episódio; desligar os jogos, o do próximo jogo. Antes ficavam lá parados, como «desconhecido».
+- A chave da integração agora se chama **Usar com o CorrerIA**, como nos outros apps.
+
 ## 0.50.1
 
 - No **Procurar** do Adicionar e do Buscar, escrever por cima do texto marcado troca o texto, também quando a lista chega enquanto você escreve. Antes, o que se escrevia podia entrar antes do texto antigo.

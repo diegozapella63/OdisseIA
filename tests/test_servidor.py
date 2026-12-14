@@ -285,7 +285,7 @@ class TestCorrerIA(unittest.TestCase):
             self.assertEqual(oct(os.stat(arq).st_mode & 0o777), "0o600")
         self.assertEqual(self.ferr("GET", chave="errada")[0], 401)
         st, r = self.ferr("GET")
-        self.assertEqual([f["nome"] for f in r["ferramentas"]], ["resumo", "agora", "buscar", "ver", "lista_pronta", "adicionar", "adicionar_colecao", "sugerir", "marcar", "marcar_varios", "lendo", "buscar_livro", "proximo_episodio", "categoria", "apagar_varios", "apagar", "opcoes", "mudar_opcoes", "graficos", "atualizar_titulo", "desfazer_apagar", "fazer_backup"])
+        self.assertEqual([f["nome"] for f in r["ferramentas"]], ["resumo", "agora", "buscar", "ver", "lista_pronta", "adicionar", "adicionar_colecao", "sugerir", "marcar", "marcar_varios", "proximo_episodio", "categoria", "apagar_varios", "apagar", "opcoes", "mudar_opcoes", "graficos", "atualizar_titulo", "desfazer_apagar", "fazer_backup"])
         self.assertEqual(self.usar("resumo")[1]["texto"], "A lista da casa está vazia.")
         self.assertEqual(json.loads(self.usar("agora")[1]["texto"]), {"linhas": [], "total": 0})
         self.assertEqual(S.CORRERIA.ultimo["nome"], "resumo", "0.19.0: o agora não conta como uso")
@@ -992,7 +992,8 @@ class TestNovidades090(unittest.TestCase):
         self.assertEqual((e["sensor.odisseia_concluidos_no_mes"]["state"], e["sensor.odisseia_concluidos_no_mes"]["attributes"]["titulos"]), (1, ["Farol Distante"]))
         d["ajustes"]["tipos"]["jogo"] = False
         e = S.estados_sensores(d, date(2026, 11, 24))
-        self.assertEqual((e["sensor.odisseia_quero_ver"]["state"], e["sensor.odisseia_proximo_jogo"]["state"]), (2, "unknown"), "um tipo desligado sai das contas")
+        self.assertEqual(e["sensor.odisseia_quero_ver"]["state"], 2, "um tipo desligado sai das contas")
+        self.assertNotIn("sensor.odisseia_proximo_jogo", e, "0.51.0: e o sensor dele sai (antes ficava «unknown»)")
         # publicar: desligado, nada; ligado, os cinco; o mesmo de novo, nada; forçado, de novo
         enviados = []
         with mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S, "ha_post", lambda c, corpo, timeout=0: enviados.append(c)), \

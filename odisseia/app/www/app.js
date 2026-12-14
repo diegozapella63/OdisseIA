@@ -782,8 +782,8 @@
   }
   function cardCorrerIA() {
     const c = S.e.correria, u = c.ultimo;
-    return card('correria', 'chat', 'CorrerIA', `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar pelo CorrerIA</b><span>Pergunte e marque o que viu pelo WhatsApp ou por qualquer IA com MCP, com o CorrerIA.</span></div>
-      <button class="sw${c.ligado ? ' on' : ''}" data-a="aj" data-k="correria" role="switch" aria-checked="${c.ligado}" aria-label="Usar pelo CorrerIA"></button></div>
+    return card('correria', 'chat', 'CorrerIA', `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar com o CorrerIA</b><span>Pergunte e marque o que viu pelo WhatsApp ou por qualquer IA com MCP, com o CorrerIA.</span></div>
+      <button class="sw${c.ligado ? ' on' : ''}" data-a="aj" data-k="correria" role="switch" aria-checked="${c.ligado}" aria-label="Usar com o CorrerIA"></button></div>
       ${c.ligado && u ? `<p class="lead" style="margin:12px 0 0">Último uso: ${esc(u.app)}, ${esc(dia(u.em.slice(0, 10)))} às ${esc(u.em.slice(11, 16))}.</p>` : ''}`);
   }
   // 0.9.0 (o dono: "no OdisseIA criar também sensores do Home Assistant"): o cartão dos outros apps

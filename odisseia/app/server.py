@@ -1034,7 +1034,9 @@ def uma_volta(agora=None):
     agora = agora or datetime.now()
     tem = {"tmdb": bool(chave_tmdb()), "igdb": bool(conta_igdb()[0]), "ol": True}
     parou = set()
-    fila = [(t["id"], R.fonte(t["tipo"])) for t in ler()["titulos"] if tem[R.fonte(t["tipo"])] and precisa_atualizar(t, agora)][:30]
+    # 0.51.0 (a revisão: «Sim, todos»): só os títulos à vista (os tipos ligados e, sem guardar o que foi concluído, os não
+    # concluídos): um tipo desligado não pede nada ao TMDB, ao IGDB ou à Open Library
+    fila = [(t["id"], R.fonte(t["tipo"])) for t in R.visiveis(ler()) if tem[R.fonte(t["tipo"])] and precisa_atualizar(t, agora)][:30]
     for tid, f in fila:
         if f in parou:
             continue
@@ -1054,7 +1056,7 @@ def uma_volta(agora=None):
 # (e a cada 15 minutos, para voltarem depois de o Home Assistant reiniciar); desligado, saem uma vez.
 SENSORES = ("sensor.odisseia_quero_ver", "sensor.odisseia_em_andamento", "sensor.odisseia_proximo_episodio",
             "sensor.odisseia_proximo_jogo", "sensor.odisseia_concluidos_no_mes")
-_sensores = {"sig": None, "em": 0.0}
+_sensores = {"sig": None, "em": 0.0, "tirados": set()}
 _sensores_trava = threading.Lock()
 
 
@@ -1093,9 +1095,18 @@ def estados_sensores(d, hoje=None):
             "friendly_name": "OdisseIA: concluídos no mês", "icon": "mdi:check-decagram", "unit_of_measurement": "títulos", "state_class": "measurement",
             **por_tipo(mes), "titulos": [t["nome"] for t in mes[:20]]}},
     }
-    if not R.guarda_concluidos(d):
-        del sens[SENSOR_CONCLUIDOS]
+    for ent in sensores_fora(d):
+        del sens[ent]
     return sens
+
+
+def sensores_fora(d):
+    """0.51.0 (a revisão das configurações, o dono: «Sim, todos»): os sensores do que está desligado, que saem do Home
+    Assistant (antes ficavam «unknown»): os das séries, o dos jogos e, sem guardar o que foi concluído (0.49.0), o dos
+    concluídos. O Quero ver fica: sempre há um tipo ligado."""
+    lig = R.tipos_ligados(d)
+    return ([] if "serie" in lig else ["sensor.odisseia_em_andamento", "sensor.odisseia_proximo_episodio"]) + \
+        ([] if "jogo" in lig else ["sensor.odisseia_proximo_jogo"]) + ([] if R.guarda_concluidos(d) else [SENSOR_CONCLUIDOS])
 
 
 def publicar_sensores(forcar=False):
@@ -1113,7 +1124,11 @@ def publicar_sensores(forcar=False):
         try:
             for ent, corpo in corpos.items():
                 ha_post("/states/" + ent, corpo, timeout=10)
-            _sensores.update(sig=sig, em=time.time())
+            # 0.51.0: o que acabou de desligar (ou já estava, ao começar) sai do Home Assistant, uma vez
+            fora = set(sensores_fora(d))
+            for ent in sorted(fora - _sensores["tirados"]):
+                _apagar_estado(ent)
+            _sensores.update(sig=sig, em=time.time(), tirados=fora)
             return len(corpos)
         except IA.ErroIA as e:
             log("Sensores:", e)
@@ -1124,25 +1139,21 @@ def publicar_sensores(forcar=False):
 SENSOR_CONCLUIDOS = "sensor.odisseia_concluidos_no_mes"
 
 
-def trocar_sensores(guarda):
-    """0.49.0: o Guardar o que foi concluído mudou com os sensores ligados: desligado, o dos concluídos sai do Home
-    Assistant; os outros vão de novo (sem os concluídos nas contas)."""
-    if not guarda:
-        remover_sensores([SENSOR_CONCLUIDOS])
-    publicar_sensores(forcar=True)
+def _apagar_estado(ent):
+    req = urllib.request.Request(HA_API + "/states/" + ent, method="DELETE", headers={"Authorization": f"Bearer {TOKEN}"})
+    try:
+        urllib.request.urlopen(req, timeout=10).read()
+    except (urllib.error.URLError, OSError):
+        pass  # já não existia, ou o Home Assistant está fora
 
 
 def remover_sensores(quais=None):
     if not TOKEN:
         return
     with _sensores_trava:
-        _sensores.update(sig=None, em=0.0)
+        _sensores.update(sig=None, em=0.0, tirados=set())
         for ent in quais or SENSORES:
-            req = urllib.request.Request(HA_API + "/states/" + ent, method="DELETE", headers={"Authorization": f"Bearer {TOKEN}"})
-            try:
-                urllib.request.urlopen(req, timeout=10).read()
-            except (urllib.error.URLError, OSError):
-                pass  # já não existia, ou o Home Assistant está fora
+            _apagar_estado(ent)
 
 
 def sensores_depois(d):
@@ -1352,6 +1363,7 @@ class Conexao:
             if tela():
                 corpo["tela"] = tela()
             corpo["novos"] = novos(ler())
+            corpo["recursos"] = recursos(ler())
             _gravar(self.arq_share, json.dumps(corpo, ensure_ascii=False, indent=1), 0o600)
         except OSError as e:
             log("CorrerIA: não consegui gravar", self.arq_share, e)
@@ -1362,6 +1374,14 @@ class Conexao:
 
 
 CORRERIA = Conexao()
+
+
+def recursos(d):
+    """0.51.0 (a revisão das configurações, o dono: «Sim, todos»): o que está ligado aqui, para o CorrerIA (o CONTRATO.md de
+    lá): os tipos de Opções › O que controlar, o Guardar o que foi concluído (historico) e o Usar IA."""
+    lig = R.tipos_ligados(d)
+    return {"filmes": "filme" in lig, "series": "serie" in lig, "jogos": "jogo" in lig, "livros": "livro" in lig,
+            "historico": R.guarda_concluidos(d), "ia": d["ajustes"].get("ia") is not False}
 
 
 def correria_ligada():
@@ -1490,6 +1510,8 @@ def usar_ferramenta(corpo):
     nome = str(corpo.get("nome") or "")
     if nome not in ferramentas.POR_NOME:
         raise KeyError(nome)
+    if not ferramentas.ligada(nome, ler()):  # 0.51.0: a ferramenta de um tipo desligado (fora da lista) não pede nada lá fora
+        raise ferramentas.ErroFerramenta(ferramentas.desligada(nome))
     if nome in ferramentas.SO_DO_SERVIDOR:
         texto = ferramenta_do_servidor(nome, corpo.get("argumentos") if isinstance(corpo.get("argumentos"), dict) else {})
         if corpo.get("cliente") != "OdisseIA":
@@ -1757,7 +1779,7 @@ def usar_na_conversa(nome, args, pid):
 
 
 def agente(pid):
-    return IA.Agente(ferramentas.lista(), lambda nome, args: usar_na_conversa(nome, args, pid),
+    return IA.Agente(ferramentas.lista(ler()), lambda nome, args: usar_na_conversa(nome, args, pid),
                      lambda instr, foto: ia_chamar("foto" if foto else "conversa", instr, "fotos" if foto else "conversa", foto),
                      pesquisar=pesquisar_internet, simulada=IA_MOCK, instrucoes=lambda: ferramentas.instrucoes(ler()))
 
@@ -1939,12 +1961,15 @@ def mudar_ajustes(corpo):
                 raise ValueError("Deixe pelo menos um ligado.")
             a["tipos"] = novos
         salvar(d)
-    if "correria" in corpo or "tipos" in corpo:  # 0.31.0: o que o + cria (os novos do correria.json) segue os tipos ligados
+    # 0.31.0: o que o + cria (os novos do correria.json) segue os tipos ligados; 0.51.0: o recursos, também o histórico e a IA
+    if any(k in corpo for k in ("correria", "tipos", "historico", "ia")):
         publicar_correria()
     if "sensores" in corpo:  # 0.9.0: ligou, publica já; desligou, tira do Home Assistant
         threading.Thread(target=publicar_sensores if a["sensores"] else remover_sensores, kwargs={"forcar": True} if a["sensores"] else {}, daemon=True).start()
-    elif "historico" in corpo and a["sensores"]:  # 0.49.0: sem guardar o que foi concluído, o sensor dos concluídos sai
-        threading.Thread(target=trocar_sensores, args=(a["historico"],), daemon=True).start()
+    elif ("historico" in corpo or "tipos" in corpo) and a["sensores"]:
+        # 0.49.0: sem guardar o que foi concluído, o sensor dos concluídos sai; 0.51.0: um tipo desligado, os dele (o
+        # sensores_fora, no publicar_sensores)
+        threading.Thread(target=publicar_sensores, kwargs={"forcar": True}, daemon=True).start()
     return a
 
 
@@ -2130,7 +2155,7 @@ class Handler(BaseHTTPRequestHandler):
             if c == "/api/dados/exportar":
                 return self.enviar(200, montar_zip(), "application/zip", {"Content-Disposition": f'attachment; filename="{nome_zip()}"'})
             if c == "/api/integracao/ferramentas":
-                return self.enviar(200, {"versao": VERSAO, "instrucoes": ferramentas.instrucoes(ler()), "ferramentas": ferramentas.lista()})
+                return self.enviar(200, {"versao": VERSAO, "instrucoes": ferramentas.instrucoes(ler()), "ferramentas": ferramentas.lista(ler())})
             if c == "/api/ia":  # 0.7.0
                 return self.enviar(200, ia_info((q.get("novo") or [""])[0] == "1"))
             if c == "/api/conversa":

@@ -100,14 +100,16 @@ class TestGuardarConcluidos(unittest.TestCase):
         self.assertNotIn(S.SENSOR_CONCLUIDOS, S.estados_sensores(d), "sem guardar o que foi concluído, o sensor sai")
         self.assertEqual([t["tmdb"] for t in S.R.visiveis(d)], [101])
         self.assertEqual(S.tirar_concluidos(d, None), [], "guardando (sem a cópia de antes), nada sai")
-        # trocar o Guardar com os sensores ligados: o dos concluídos sai do Home Assistant e os outros vão de novo
-        chamadas = []
+        # trocar o Guardar com os sensores ligados: publica de novo na hora (0.51.0: o publicar_sensores tira do Home
+        # Assistant o dos concluídos, pelo sensores_fora; o test_configuracoes confere)
+        self.assertEqual(S.sensores_fora(d), [S.SENSOR_CONCLUIDOS])
+        corridas = []
         from unittest import mock
-        with mock.patch.object(S, "remover_sensores", lambda quais=None: chamadas.append(("tira", quais))), \
-                mock.patch.object(S, "publicar_sensores", lambda forcar=False: chamadas.append(("põe", forcar))):
-            S.trocar_sensores(False)
-            S.trocar_sensores(True)
-        self.assertEqual(chamadas, [("tira", [S.SENSOR_CONCLUIDOS]), ("põe", True), ("põe", True)])
+        with mock.patch.object(S.threading, "Thread", lambda target, **k: mock.Mock(start=lambda: corridas.append((target, k.get("kwargs"))))):
+            S.mudar_ajustes({"sensores": True})
+            S.mudar_ajustes({"historico": False})
+            S.mudar_ajustes({"historico": True})
+        self.assertEqual(corridas, [(S.publicar_sensores, {"forcar": True})] * 3)
 
 
 class TestGuardarConcluidosCorrerIA(unittest.TestCase):
