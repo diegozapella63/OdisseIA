@@ -1,10 +1,11 @@
-"""As lojas de mentira (0.54.0): a Steam, o IsThereAnyDeal, a CheapShark e as promoções da Epic (0.55.0: a Epic e a GOG; 0.56.0: o Xbox e a Amazon), com jogos, pessoas e
+"""As lojas de mentira (0.54.0): a Steam, o IsThereAnyDeal, a CheapShark e as promoções da Epic (0.55.0: a Epic e a GOG; 0.56.0: o Xbox e a Amazon; 0.57.0: a EA e a Ubisoft), com jogos, pessoas e
 chaves inventados. Liga no lugar do lojas.PEDIR; guarda cada pedido (o teste confere que o desligado não pede nada).
 
     falsas = Falsas(); falsas.ligar(teste)   # troca o PEDIR até o fim do teste
     falsas.falha["steam"] = 401              # a loja responde 401 (a chave ou a sessão acabou)
     falsas.mudou.add("steam")                # a loja responde outra coisa (mudou o acesso)
 """
+import base64
 import json
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -80,6 +81,18 @@ AMAZON_PAGINAS = {
 }
 
 
+# 0.57.0: a EA e a Ubisoft de mentira (o e-mail e a senha inventados)
+EA_TOKEN = "eaacesso" + "0" * 24
+EA_PAGINAS = {
+    None: {"next": "2", "items": [{"originOfferId": "o1", "product": {"name": "Rio de Pedra Edição", "gameSlug": "rio-de-pedra", "baseItem": {"title": "Rio de Pedra"}}}]},
+    "2": {"next": None, "items": [{"originOfferId": "o2", "product": {"name": "Farol Distante", "gameSlug": "farol-distante", "baseItem": {}}},
+                                  {"originOfferId": "o3", "product": {"name": "Sem número"}}]},
+}
+UBI_EMAIL = "ana@exemplo.invalid"
+UBI_SENHA = "senha-de-teste-" + "x" * 6
+UBI_CODIGO = "123456"
+
+
 def _promocoes_epic(hoje):
     """As promoções da Epic: Coral Runner e um jogo misterioso grátis agora; Farol Distante grátis na semana que vem."""
     ini, fim = (hoje - timedelta(days=2)).strftime("%Y-%m-%dT16:00:00.000Z"), (hoje + timedelta(days=4)).strftime("%Y-%m-%dT16:00:00.000Z")
@@ -111,6 +124,9 @@ class Falsas:
         self.xbox_volta = 1
         self.xbox_sem_perfil = False  # a conta da Microsoft sem perfil do Xbox
         self.amazon_registro = None   # o que o app mandou para registrar o aparelho
+        self.ubi_2fa = False          # a conta Ubisoft com a verificação em 2 etapas
+        self.ubi_jogos_mudou = False  # os jogos da Ubisoft em outro formato
+        self.ea_horas = None          # as horas da EA: "mudou" ou um status
 
     def ligar(self, teste):
         import lojas
@@ -127,7 +143,8 @@ class Falsas:
         h = urlparse(url).netloc
         h = {"api.steampowered.com": "steam", "api.isthereanydeal.com": "itad", "www.cheapshark.com": "cheapshark",
              "store-site-backend-static-ipv4.ak.epicgames.com": "epic_gratis"}.get(h, h)
-        fim = {"epicgames.com": "epic", "gog.com": "gog", "xboxlive.com": "xbox", "login.live.com": "xbox", "amazon.com": "amazon"}
+        fim = {"epicgames.com": "epic", "gog.com": "gog", "xboxlive.com": "xbox", "login.live.com": "xbox", "amazon.com": "amazon",
+               "ea.com": "ea", "ubi.com": "ubisoft"}
         return next((v for k, v in fim.items() if h.endswith(k)), h)
 
     def pedir(self, metodo, url, cab, corpo, tempo):
@@ -305,3 +322,40 @@ class Falsas:
                 return 401, {}
             return 200, AMAZON_PAGINAS[corpo.get("nextToken")]
         return 404, {}
+
+    # a EA (0.57.0): o GraphQL do app da EA
+    def _ea(self, metodo, u, q, corpo, cab):
+        if cab.get("Authorization") != "Bearer " + EA_TOKEN:
+            return 200, {"errors": [{"message": "Unauthorized: invalid token"}]}
+        qq = corpo["query"]
+        if "player" in qq:
+            return 200, {"data": {"me": {"player": {"displayName": "AnaEA"}}}}
+        if "ownedGameProducts" in qq:
+            return 200, {"data": {"me": {"ownedGameProducts": EA_PAGINAS[corpo["variables"].get("n")]}}}
+        if "recentGames" in qq:
+            if self.ea_horas == "mudou":
+                return 200, {"errors": [{"message": "Cannot query field recentGames"}]}
+            if self.ea_horas:
+                return self.ea_horas, {}
+            return 200, {"data": {"me": {"recentGames": {"items": [{"gameSlug": "rio-de-pedra", "lastSessionEndDate": "2026-10-05T19:00:00Z",
+                                                                    "totalPlayTimeSeconds": 7200}]}}}}
+        return 200, {"errors": [{"message": "Cannot query field"}]}
+
+    # a Ubisoft (0.57.0): o e-mail e a senha (ou o código de 2 etapas), o «lembrar de mim» e os jogos
+    def _ubisoft(self, metodo, u, q, corpo, cab):
+        a = cab.get("Authorization", "")
+        if u.path == "/v3/profiles/sessions":
+            sessao_ = {"ticket": "ubi-ticket", "sessionId": "s-1", "userId": "u-1", "nameOnPlatform": "AnaUbi", "rememberMeTicket": "ubi-lembrar-1"}
+            if a == "Basic " + base64.b64encode(f"{UBI_EMAIL}:{UBI_SENHA}".encode()).decode():
+                return 200, ({"ticket": None, "twoFactorAuthenticationTicket": "t2fa-1"} if self.ubi_2fa else sessao_)
+            if a == "ubi_2fa_v1 t=t2fa-1":
+                return (200, sessao_) if cab.get("Ubi-2FACode") == UBI_CODIGO else (400, {"errorCode": 1})
+            if a == "rm_v1 t=ubi-lembrar-1":
+                return 200, sessao_
+            return 401, {"errorCode": 1}
+        if a != "Ubi_v1 t=ubi-ticket":
+            return 401, {}
+        if self.ubi_jogos_mudou:
+            return 200, {"data": {"viewer": {"ownedGames": None}}}
+        return 200, {"data": {"viewer": {"id": "u-1", "ownedGames": {"totalCount": 2, "nodes": [{"id": "g1", "spaceId": "s1", "name": "Coral Runner"},
+                                                                                                 {"id": "g2", "spaceId": "s2", "name": "Cidade de Vidro"}]}}}}

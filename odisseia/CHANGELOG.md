@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.57.0
+
+- **EA** e **Ubisoft** na Biblioteca de jogos: agora as sete lojas. Na EA, entre no site da EA, toque em **Pegar o acesso da EA** e cole o texto da página (o acesso vale poucas horas: para ler de novo, repita). Na Ubisoft, o e-mail e a senha vão direto para a Ubisoft e não ficam guardados; com a verificação em 2 etapas, ponha o código e toque em **Conectar** de novo.
+
 ## 0.56.0
 
 - **Xbox** e **Amazon Games** na Biblioteca de jogos. No Xbox, os jogos que você jogou, com as conquistas e as horas; na Amazon, a biblioteca, também os jogos do Prime Gaming. Toque em **Entrar na Microsoft** (ou **Entrar na Amazon**), entre com a sua conta no site e cole aqui o endereço da página do fim. A senha fica no site; aqui fica só a sessão.

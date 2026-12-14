@@ -16,13 +16,13 @@ import secrets
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 UA = "OdisseIA (Home Assistant)"
 TEMPO = 25
-NOMES = {"steam": "Steam", "epic": "Epic", "gog": "GOG", "xbox": "Xbox", "amazon": "Amazon Games", "itad": "IsThereAnyDeal", "cheapshark": "CheapShark", "epic_gratis": "Epic Games"}
+NOMES = {"steam": "Steam", "epic": "Epic", "gog": "GOG", "xbox": "Xbox", "amazon": "Amazon Games", "ea": "EA", "ubisoft": "Ubisoft", "itad": "IsThereAnyDeal", "cheapshark": "CheapShark", "epic_gratis": "Epic Games"}
 # o artigo de cada uma («A Steam mudou o acesso»)
-ARTIGO = {"steam": "A Steam", "epic": "A Epic", "gog": "A GOG", "xbox": "O Xbox", "amazon": "A Amazon", "itad": "O IsThereAnyDeal", "cheapshark": "A CheapShark", "epic_gratis": "A Epic"}
+ARTIGO = {"steam": "A Steam", "epic": "A Epic", "gog": "A GOG", "xbox": "O Xbox", "amazon": "A Amazon", "ea": "A EA", "ubisoft": "A Ubisoft", "itad": "O IsThereAnyDeal", "cheapshark": "A CheapShark", "epic_gratis": "A Epic"}
 
 
 class ErroLoja(Exception):
@@ -646,6 +646,168 @@ def amazon_sinc(sessao_, cache):
     return [jogo(f"amazon:{i}", n) for i, n in nomes.items()], [], dict(sessao_), {}
 
 
+# ---------------------------------------------------------------- a EA (0.57.0): entrar no site da EA e colar o texto do acesso
+
+# a página que dá o acesso de quem já entrou no site da EA (o cliente do site da EA); o acesso vale poucas horas e não renova
+EA_ENTRAR = "https://accounts.ea.com/connect/auth?client_id=ORIGIN_JS_SDK&response_type=token&redirect_uri=nucleus:rest&prompt=none"
+EA_GQL = "https://service-aggregation-layer.juno.ea.com/graphql"
+EA_TOKEN_RE = re.compile(r'"access_token"\s*:\s*"([^"\s]{20,})"')
+EA_VALE_H = 4
+EA_CONTA = "query { me { player { displayName } } }"
+EA_JOGOS = ("query($n: String) { me { ownedGameProducts(locale: \"DEFAULT\", entitlementEnabled: true, storefronts: [EA], "
+            "type: [DIGITAL_FULL_GAME, PACKAGED_FULL_GAME], platforms: [PC], paging: {limit: 100, next: $n}) "
+            "{ next items { originOfferId product { name gameSlug baseItem { title } } } } } }")
+EA_HORAS = "query($s: [String!]) { me { recentGames(gameSlugs: $s) { items { gameSlug lastSessionEndDate totalPlayTimeSeconds } } } }"
+
+
+def ea_entrar():
+    return EA_ENTRAR, None
+
+
+def ea_token(texto):
+    """O acesso do que foi colado: o texto todo da página (com o access_token) ou só ele."""
+    t = str(texto or "").strip()
+    m = EA_TOKEN_RE.search(t)
+    if m:
+        return m.group(1)
+    if "login_required" in t:
+        raise ErroLoja("Entre primeiro no site da EA (ea.com) neste navegador e toque em Entrar na EA de novo.", "dados")
+    if re.fullmatch(r"[\w\-.~+/=]{20,}", t):
+        return t
+    raise ErroLoja("Cole o texto que a página da EA mostrou (com o access_token).", "dados")
+
+
+def _ea(acesso, query, variaveis=None):
+    r = dic(pedir("ea", "POST", EA_GQL, {"Authorization": "Bearer " + acesso, "x-client-id": "EAX-JUNO-CLIENT", "Referer": "https://pc.ea.com/"},
+                  {"query": query, "variables": variaveis or {}}), "ea")
+    d = r.get("data")
+    if r.get("errors") and not d:
+        raise sessao("ea") if re.search(r"auth|token|login", json.dumps(r["errors"]), re.I) else mudou("ea")
+    if not isinstance(d, dict) or not isinstance(d.get("me"), dict):
+        raise mudou("ea")
+    return d["me"]
+
+
+def ea_conectar(campos):
+    acesso = ea_token(campos.get("codigo"))
+    try:
+        me = _ea(acesso, EA_CONTA)
+    except ErroLoja as e:
+        if e.tipo == "sessao":
+            raise ErroLoja("Esse acesso da EA não vale mais. Toque em Entrar na EA de novo e cole o texto novo.", "dados") from None
+        raise
+    p = me.get("player") if isinstance(me.get("player"), dict) else {}
+    vale = (datetime.now(timezone.utc) + timedelta(hours=EA_VALE_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"acesso": acesso, "conta": str(p.get("displayName") or "")[:60] or "EA", "fim": fim(acesso), "vale_ate": vale}
+
+
+def ea_sinc(sessao_, cache):
+    """A biblioteca da EA (os jogos completos de PC) e as horas. O acesso da EA vale poucas horas e não renova: depois
+    disso, entrar de novo (os jogos lidos ficam)."""
+    if str(sessao_.get("vale_ate") or "") < datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"):
+        raise ErroLoja("O acesso da EA vale poucas horas. Para ler de novo, entre de novo (os jogos lidos ficam).", "sessao")
+    por, prox = {}, None
+    for _ in range(PAGINAS_MAX):
+        o = _ea(sessao_["acesso"], EA_JOGOS, {"n": prox}).get("ownedGameProducts")
+        if not isinstance(o, dict) or not isinstance(o.get("items"), list):
+            raise mudou("ea")
+        for x in o["items"]:
+            p = x.get("product") if isinstance(x, dict) and isinstance(x.get("product"), dict) else {}
+            b = p.get("baseItem") if isinstance(p.get("baseItem"), dict) else {}
+            if p.get("gameSlug") and (b.get("title") or p.get("name")):
+                por.setdefault(str(p["gameSlug"]), str(b.get("title") or p["name"]))
+        prox = o.get("next")
+        if not prox:
+            break
+    horas, slugs = {}, list(por)
+    for i in range(0, len(slugs), 50):
+        try:
+            r = _ea(sessao_["acesso"], EA_HORAS, {"s": slugs[i:i + 50]}).get("recentGames")
+        except ErroLoja as e:
+            if e.tipo != "mudou":
+                raise
+            break  # as horas que a EA não deu ficam sem (o resto vale)
+        for h in (r.get("items") if isinstance(r, dict) else None) or []:
+            if isinstance(h, dict) and h.get("gameSlug") in por:
+                seg = _int(h.get("totalPlayTimeSeconds"))
+                horas[h["gameSlug"]] = (seg // 60 if seg is not None else None, dia_iso(h.get("lastSessionEndDate")))
+    jogos = [jogo(f"ea:{s}", n, *(horas.get(s) or (None, ""))) for s, n in por.items()]
+    return jogos, [], dict(sessao_), {}
+
+
+# ---------------------------------------------------------------- a Ubisoft (0.57.0): o e-mail e a senha só neste pedido
+
+# a Ubisoft não tem página que devolva um código: o e-mail e a senha vão direto para a Ubisoft neste pedido e não ficam
+# em lugar nenhum; fica só o rememberMeTicket (o «lembrar de mim»), como no Ubisoft Connect
+UBI_APP = "82b650c0-6cb3-40c0-9f41-25a53b62b206"  # o Ubi-AppId do Ubisoft Connect para PC
+UBI_API = "https://public-ubiservices.ubi.com"
+UBI_JOGOS = "query { viewer { id ownedGames: games(filterBy: {isOwned: true}) { totalCount nodes { id spaceId name } } } }"
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _ubi_sessao(autorizacao, extra=None, corpo=None):
+    cab = dict({"Authorization": autorizacao, "Ubi-AppId": UBI_APP}, **(extra or {}))
+    r = dic(pedir("ubisoft", "POST", f"{UBI_API}/v3/profiles/sessions", cab, corpo or {"rememberMe": True}, sessao_em=(400, 401)), "ubisoft")
+    return r
+
+
+def _ubi_fim(r):
+    if not r.get("ticket") or not r.get("rememberMeTicket"):
+        raise mudou("ubisoft")
+    return {"renovar": str(r["rememberMeTicket"]), "conta": str(r.get("nameOnPlatform") or "")[:60] or "Ubisoft",
+            "conta_id": str(r.get("userId") or ""), "fim": fim(str(r["rememberMeTicket"]))}
+
+
+def ubisoft_conectar(campos):
+    """Primeiro o e-mail e a senha (só neste pedido); com a verificação em 2 etapas, a Ubisoft pede o código, e o segundo
+    Conectar manda só o código (com o bilhete de 2 etapas guardado até lá)."""
+    pend = campos.get("_pendente") or {}
+    codigo = re.sub(r"\D", "", str(campos.get("codigo2") or ""))
+    if pend.get("t2fa") and codigo:
+        try:
+            r = _ubi_sessao("ubi_2fa_v1 t=" + str(pend["t2fa"]), {"Ubi-2FACode": codigo})
+        except ErroLoja as e:
+            if e.tipo == "sessao":
+                raise ErroLoja("O código não confere (ou demorou demais). Confira o código e toque em Conectar de novo.", "dados") from None
+            raise
+        return _ubi_fim(r)
+    email, senha = str(campos.get("email") or "").strip(), str(campos.get("senha") or "")
+    if not EMAIL_RE.match(email) or not senha:
+        raise ErroLoja("Ponha o e-mail e a senha da conta Ubisoft.", "dados")
+    basic = base64.b64encode(f"{email}:{senha}".encode()).decode()
+    try:
+        r = _ubi_sessao("Basic " + basic)
+    except ErroLoja as e:
+        if e.tipo == "sessao":
+            raise ErroLoja("A Ubisoft não aceitou o e-mail e a senha.", "dados") from None
+        raise
+    if not r.get("ticket") and r.get("twoFactorAuthenticationTicket"):
+        e = ErroLoja("A conta pede o código de 2 etapas: ponha o código (do app autenticador ou do e-mail) e toque em Conectar.", "dois")
+        e.pendente = {"t2fa": str(r["twoFactorAuthenticationTicket"])}
+        raise e
+    return _ubi_fim(r)
+
+
+def ubisoft_sinc(sessao_, cache):
+    """Os jogos da conta Ubisoft (os que ela tem). O «lembrar de mim» renova a sessão a cada volta. A Ubisoft não dá as horas."""
+    r = _ubi_sessao("rm_v1 t=" + sessao_["renovar"])
+    return com_sessao(dict(sessao_, **_ubi_fim(r)), lambda s, c: _ubi_ler(s, r), cache)
+
+
+def _ubi_ler(s, r):
+    cab = {"Authorization": "Ubi_v1 t=" + str(r["ticket"]), "Ubi-SessionId": str(r.get("sessionId") or ""), "Ubi-AppId": UBI_APP}
+    g = dic(pedir("ubisoft", "POST", f"{UBI_API}/v1/profiles/me/uplay/graphql", cab, {"query": UBI_JOGOS}), "ubisoft")
+    v = ((g.get("data") or {}).get("viewer") or {}) if isinstance(g.get("data"), dict) else {}
+    o = v.get("ownedGames") if isinstance(v, dict) else None
+    if not isinstance(o, dict) or not isinstance(o.get("nodes"), list):
+        raise mudou("ubisoft")
+    nomes = {}
+    for x in o["nodes"]:
+        if isinstance(x, dict) and x.get("id") and x.get("name"):
+            nomes.setdefault(str(x["id"]), str(x["name"]))
+    return [jogo(f"ubisoft:{i}", n) for i, n in nomes.items()], [], s, {}
+
+
 # conectar(campos) -> sessao (com "conta" e "fim", para a tela); sinc(sessao, cache) -> (jogos, desejos, sessao, cache);
 # entrar() -> (o endereço da página da loja, o que fica guardado até colar a volta)
 LOJAS = {
@@ -654,6 +816,8 @@ LOJAS = {
     "gog": {"conectar": gog_conectar, "sinc": gog_sinc, "entrar": gog_entrar},
     "xbox": {"conectar": xbox_conectar, "sinc": xbox_sinc, "entrar": xbox_entrar},
     "amazon": {"conectar": amazon_conectar, "sinc": amazon_sinc, "entrar": amazon_entrar},
+    "ea": {"conectar": ea_conectar, "sinc": ea_sinc, "entrar": ea_entrar},
+    "ubisoft": {"conectar": ubisoft_conectar, "sinc": ubisoft_sinc},
 }
 
 

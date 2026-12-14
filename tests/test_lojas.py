@@ -918,5 +918,146 @@ class TestXboxAmazon(Base):
         self.assertEqual((a["conectada"], a["erro"]), (False, "A sessão da Amazon Games acabou. Entre de novo."))
 
 
+class TestEaUbisoft(Base):
+    """0.57.0: a EA (o texto do acesso, que vale poucas horas) e a Ubisoft (o e-mail e a senha só neste pedido; fica só o
+    «lembrar de mim»)."""
+
+    def sessao_salva(self, loja):
+        with open(S.LOJAS_ARQ, encoding="utf-8") as f:
+            return json.load(f).get(loja) or {}
+
+    def test_a_ea(self):
+        self.ajustar(loja_ea=True)
+        u = self.pedir("POST", "/api/lojas", {"acao": "entrar", "loja": "ea"})[1]["url"]
+        self.assertTrue(u.startswith("https://accounts.ea.com/connect/auth?client_id=ORIGIN_JS_SDK&response_type=token"))
+        st, r = self.conectar_loja("ea", '{"access_token":"%s","token_type":"Bearer","expires_in":"14399"}' % F.EA_TOKEN)
+        self.assertEqual(st, 200, r)
+        e = self.loja("ea")
+        self.assertEqual((e["conectada"], e["conta"], e["jogos"], e["fim"]), (True, "AnaEA", 2, "••••" + F.EA_TOKEN[-4:]))
+        por = {j["nome"]: j for j in self.pedir("GET", "/api/biblioteca")[1]["jogos"]}
+        self.assertEqual(sorted(por), ["Farol Distante", "Rio de Pedra"], "pelo nome do jogo base; sem o que não tem número")
+        self.assertEqual((por["Rio de Pedra"]["min"], por["Rio de Pedra"]["ult"], por["Farol Distante"]["min"]), (120, "2026-10-05", None))
+        self.assertNotIn(F.EA_TOKEN, json.dumps(self.pedir("GET", "/api/lojas")[1]) + "\n".join(self.logs))
+
+    def test_o_acesso_da_ea_que_passou_nao_chama_a_ea(self):
+        self.conectar_loja("ea", F.EA_TOKEN)
+        agora = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertGreater(self.sessao_salva("ea")["vale_ate"], agora, "vale umas horas")
+        with open(S.LOJAS_ARQ, encoding="utf-8") as f:
+            todas = json.load(f)
+        todas["ea"]["vale_ate"] = "2000-01-01T00:00:00Z"
+        S._gravar_json(S.LOJAS_ARQ, todas)
+        n = len(self.f.chamadas)
+        S.loja_sinc("ea")
+        self.assertEqual(len(self.f.chamadas), n, "passou o prazo: nem chama")
+        e = self.loja("ea")
+        self.assertEqual((e["conectada"], e["jogos"]), (False, 2), "os jogos lidos ficam")
+        self.assertIn("vale poucas horas", e["erro"])
+        self.assertNotIn("acesso", self.sessao_salva("ea"), "o acesso vencido é esquecido")
+
+    def test_a_ea_com_o_texto_errado_ou_sem_entrar(self):
+        self.ajustar(loja_ea=True)
+        casos = (('{"error":"login_required"}', "Entre primeiro no site da EA"), ("nada", "access_token"),
+                 ('{"access_token":"%s"}' % ("x" * 30), "não vale mais"))
+        for codigo, msg in casos:
+            st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": "ea", "campos": {"codigo": codigo}})
+            self.assertEqual(st, 400, codigo)
+            self.assertIn(msg, r["erro"])
+
+    def test_a_ea_que_mudou(self):
+        self.conectar_loja("ea", F.EA_TOKEN)
+        self.f.mudou.add("ea")
+        S.loja_sinc("ea")
+        self.assertEqual(self.loja("ea")["erro"], "A EA mudou o acesso. O resto continua funcionando.")
+
+    def test_a_ubisoft_sem_2_etapas(self):
+        st, r = self.conectar_loja("ubisoft", "", email=F.UBI_EMAIL, senha=F.UBI_SENHA)
+        self.assertEqual(st, 200, r)
+        u = self.loja("ubisoft")
+        self.assertEqual((u["conectada"], u["conta"], u["jogos"]), (True, "AnaUbi", 2))
+        guardado = self.arquivo(S.LOJAS_ARQ) + self.arquivo(S.BIB_ARQ)
+        for segredo in (F.UBI_SENHA, F.UBI_EMAIL, "ubi-ticket"):
+            self.assertNotIn(segredo, guardado + "\n".join(self.logs) + json.dumps(self.pedir("GET", "/api/lojas")[1]))
+        self.assertEqual(self.sessao_salva("ubisoft")["renovar"], "ubi-lembrar-1", "só o lembrar de mim")
+        self.assertFalse(any("ubi_2fa" in x or "Basic" in x for x in self.logs))
+
+    def test_a_ubisoft_com_2_etapas(self):
+        self.f.ubi_2fa = True
+        self.ajustar(loja_ubisoft=True)
+        st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": "ubisoft", "campos": {"email": F.UBI_EMAIL, "senha": F.UBI_SENHA}})
+        self.assertEqual(st, 400)
+        self.assertIn("código de 2 etapas", r["erro"])
+        self.assertEqual(self.sessao_salva("ubisoft")["pendente"], {"t2fa": "t2fa-1"})
+        self.assertNotIn(F.UBI_SENHA, self.arquivo(S.LOJAS_ARQ))
+        st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": "ubisoft", "campos": {"codigo2": "654321"}})
+        self.assertEqual(st, 400)
+        self.assertIn("O código não confere", r["erro"])
+        st, r = self.conectar_loja("ubisoft", "", codigo2="123 456")
+        self.assertEqual(st, 200, r)
+        self.assertEqual(self.loja("ubisoft")["conectada"], True)
+        self.assertNotIn("pendente", self.sessao_salva("ubisoft"))
+
+    def test_a_ubisoft_com_a_senha_errada_e_o_lembrar_que_acabou(self):
+        self.ajustar(loja_ubisoft=True)
+        for campos, msg in (({"email": "nao-e-email", "senha": "x"}, "Ponha o e-mail e a senha"),
+                            ({"email": F.UBI_EMAIL, "senha": "errada"}, "não aceitou o e-mail e a senha")):
+            st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": "ubisoft", "campos": campos})
+            self.assertEqual(st, 400)
+            self.assertIn(msg, r["erro"])
+        self.conectar_loja("ubisoft", "", email=F.UBI_EMAIL, senha=F.UBI_SENHA)
+        with open(S.LOJAS_ARQ, encoding="utf-8") as f:
+            todas = json.load(f)
+        todas["ubisoft"]["renovar"] = "outro"
+        S._gravar_json(S.LOJAS_ARQ, todas)
+        S.loja_sinc("ubisoft")
+        u = self.loja("ubisoft")
+        self.assertEqual((u["conectada"], u["erro"]), (False, "A sessão da Ubisoft acabou. Entre de novo."))
+
+    def test_quatro_lojas_um_jogo_so(self):
+        """O mesmo jogo em várias lojas vira um, com as lojas na ordem da tela."""
+        self.conectar()
+        self.conectar_loja("epic", F.EPIC_CODIGO)
+        self.conectar_loja("xbox", F.XBOX_CODIGO)
+        self.conectar_loja("ubisoft", "", email=F.UBI_EMAIL, senha=F.UBI_SENHA)
+        por = {j["nome"]: j for j in self.pedir("GET", "/api/biblioteca")[1]["jogos"]}
+        self.assertEqual(por["Coral Runner"]["lojas"], ["steam", "epic", "xbox", "ubisoft"])
+        txt = self.ferramenta("biblioteca", {"loja": "ubisoft"})
+        self.assertIn("Cidade de Vidro", txt)
+
+    def test_cada_pedaco_da_ea_e_da_ubisoft_que_falha(self):
+        self.ajustar(loja_ea=True, loja_ubisoft=True)
+        conectar = lambda loja, **c: self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": loja, "campos": c})  # noqa: E731
+        self.f.falha["ea"] = 503
+        self.assertIn("A EA não respondeu", conectar("ea", codigo=F.EA_TOKEN)[1]["erro"])
+        self.f.falha = {"ubisoft": 503}
+        self.assertIn("A Ubisoft não respondeu", conectar("ubisoft", email=F.UBI_EMAIL, senha=F.UBI_SENHA)[1]["erro"])
+        self.f.falha = {}
+        self.f.mudou.add("ubisoft")
+        self.assertIn("A Ubisoft mudou o acesso", conectar("ubisoft", email=F.UBI_EMAIL, senha=F.UBI_SENHA)[1]["erro"])
+        self.f.mudou.clear()
+        self.f.ubi_2fa = True
+        conectar("ubisoft", email=F.UBI_EMAIL, senha=F.UBI_SENHA)
+        self.f.falha = {"ubisoft": 503}
+        self.assertIn("A Ubisoft não respondeu", conectar("ubisoft", codigo2=F.UBI_CODIGO)[1]["erro"])
+        self.f.falha = {}
+        self.assertEqual(conectar("ubisoft", codigo2=F.UBI_CODIGO)[0], 200, "o bilhete das 2 etapas ficou para tentar de novo")
+        self.esperar()
+        self.f.ubi_jogos_mudou = True
+        S.loja_sinc("ubisoft")
+        u = self.loja("ubisoft")
+        self.assertEqual((u["erro"], u["conectada"]), ("A Ubisoft mudou o acesso. O resto continua funcionando.", True))
+        # a EA: as horas que mudaram ficam sem (os jogos valem); sem resposta, a volta falha; a lista em outro formato
+        self.f.ea_horas = "mudou"
+        self.conectar_loja("ea", F.EA_TOKEN)
+        self.assertEqual((self.loja("ea")["jogos"], self.loja("ea")["erro"]), (2, ""))
+        self.f.ea_horas = 503
+        S.loja_sinc("ea")
+        self.assertIn("A EA não respondeu", self.loja("ea")["erro"])
+        self.f.ea_horas = None
+        with mock.patch.dict(F.EA_PAGINAS, {None: "outra coisa"}):
+            S.loja_sinc("ea")
+        self.assertEqual(self.loja("ea")["erro"], "A EA mudou o acesso. O resto continua funcionando.")
+
+
 if __name__ == "__main__":
     unittest.main()

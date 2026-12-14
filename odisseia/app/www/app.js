@@ -831,7 +831,8 @@
      dos jogos e o Grátis na Epic; Mais › Biblioteca de jogos, onde nada entra sozinho na lista (a pessoa escolhe o Quero jogar
      ou o Jogando); o Menor preço na ficha; o Continuar jogando, o Em promoção e o Grátis na Epic no Agora */
   const LOJA_TRAZ = { steam: 'A biblioteca, as horas, as conquistas e a lista de desejos.', epic: 'A biblioteca e as horas.', gog: 'A biblioteca e as horas.',
-    xbox: 'Os jogos que você jogou, quando jogou, as conquistas e as horas.', amazon: 'A biblioteca, também os jogos do Prime Gaming.' };
+    xbox: 'Os jogos que você jogou, quando jogou, as conquistas e as horas.', amazon: 'A biblioteca, também os jogos do Prime Gaming.',
+    ea: 'A biblioteca e as horas.', ubisoft: 'A biblioteca.' };
   const LOJA_FORM = {
     steam: { txt: `Crie a chave grátis na ${site('https://steamcommunity.com/dev/apikey', 'Steam')} (em Domínio, <code>localhost</code>) e cole aqui com o endereço do seu perfil. O perfil precisa mostrar os jogos: Privacidade › Detalhes do jogo, Público.`,
       campos: [['chave', 'Chave da Steam Web API', 'key', 'password', 'Cole aqui'], ['perfil', 'Seu perfil', 'user', 'text', 'steamcommunity.com/id/…']] },
@@ -845,6 +846,11 @@
       campos: [['codigo', 'O endereço do fim', 'globe', 'text', 'https://login.live.com/oauth20_desktop.srf?code=…']] },
     amazon: { entrar: 'Entrar na Amazon', txt: 'Toque em <b>Entrar na Amazon</b> e entre com a sua conta, no site da Amazon. No fim, a Amazon abre a página inicial: copie o endereço dela (tem <code>openid.oa2.authorization_code</code>) e cole aqui.',
       campos: [['codigo', 'O endereço do fim', 'globe', 'text', 'https://www.amazon.com/?openid.oa2.authorization_code=…']] },
+    // 0.57.0: a EA (o texto do acesso, que vale poucas horas) e a Ubisoft (o e-mail e a senha só neste pedido)
+    ea: { entrar: 'Pegar o acesso da EA', txt: 'Entre primeiro no site da EA (<b>ea.com</b>) neste navegador. Depois, toque em <b>Pegar o acesso da EA</b>: a página mostra um texto com o <code>access_token</code>. Copie tudo e cole aqui. O acesso vale poucas horas: para ler de novo, repita.',
+      campos: [['codigo', 'O texto da EA', 'key', 'text', 'Cole aqui']] },
+    ubisoft: { txt: 'A Ubisoft não tem página que devolva um código: o e-mail e a senha vão direto para a Ubisoft, só neste pedido, e não ficam guardados. Se a conta pedir o código de 2 etapas, ponha o código e toque em <b>Conectar</b> de novo.',
+      campos: [['email', 'E-mail da conta Ubisoft', 'user', 'email', 'voce@exemplo.com'], ['senha', 'Senha', 'key', 'password', ''], ['codigo2', 'Código de 2 etapas (se a conta pedir)', 'phone', 'text', '123456']] },
   };
   const NOME_LOJA = { steam: 'Steam', epic: 'Epic', gog: 'GOG', xbox: 'Xbox', amazon: 'Amazon', ea: 'EA', ubisoft: 'Ubisoft' };
   const PRE_CADA = [[0, 'Só quando eu pedir'], [1, 'Todo dia'], [3, 'A cada 3 dias'], [7, 'Toda semana']];

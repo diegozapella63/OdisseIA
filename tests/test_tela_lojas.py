@@ -521,6 +521,39 @@ class Lojas(unittest.TestCase):
         self.assertIn("Torre do Relógio 3", pg.inner_text("#bib-jogos"))
         self.erros.clear()
 
+    def test_ea_e_ubisoft(self):
+        """0.57.0: a EA pelo texto do acesso; a Ubisoft pelo e-mail e a senha (o campo de senha, que some depois) e o código
+        de 2 etapas, no segundo Conectar."""
+        self.f.ubi_2fa = True
+        pg = self.abrir(1280, "dark")
+        pg.context.route("https://accounts.ea.com/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+        self.integracoes(pg)
+        pg.click("[data-a=aj][data-k=loja_ea]")
+        pg.wait_for_selector("#f-ea-codigo")
+        self.assertIn("Pegar o acesso da EA", pg.inner_text("#loja-ea"))
+        pg.fill("#f-ea-codigo", '{"access_token":"%s","token_type":"Bearer"}' % F.EA_TOKEN)
+        pg.click("[data-a=loja-conectar][data-v=ea]")
+        pg.wait_for_selector("#loja-ea [data-a=loja-sair]")
+        self.ver(pg, "#loja-ea", "Conectada como AnaEA")
+        pg.click("[data-a=aj][data-k=loja_ubisoft]")
+        pg.wait_for_selector("#f-ubisoft-senha")
+        self.assertEqual(pg.get_attribute("#f-ubisoft-senha", "type"), "password")
+        self.assertEqual(pg.locator("#loja-ubisoft [data-a=loja-entrar]").count(), 0, "a Ubisoft não tem página para entrar")
+        self.padrao(pg, "Ubisoft sem conectar")
+        pg.fill("#f-ubisoft-email", F.UBI_EMAIL)
+        pg.fill("#f-ubisoft-senha", F.UBI_SENHA)
+        pg.click("[data-a=loja-conectar][data-v=ubisoft]")
+        self.ver(pg, "#toast", "código de 2 etapas")
+        pg.fill("#f-ubisoft-codigo2", F.UBI_CODIGO)
+        pg.click("[data-a=loja-conectar][data-v=ubisoft]")
+        pg.wait_for_selector("#loja-ubisoft [data-a=loja-sair]")
+        self.ver(pg, "#loja-ubisoft", "Conectada como AnaUbi")
+        self.assertEqual(pg.locator("#f-ubisoft-senha").count(), 0, "conectada, o campo da senha some")
+        self.assertNotIn(F.UBI_SENHA, pg.content())
+        self.padrao(pg, "EA e Ubisoft conectadas")
+        self.sem_threads(10 ** 6)
+        self.erros.clear()
+
 
 if __name__ == "__main__":
     unittest.main()

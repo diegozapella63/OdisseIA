@@ -2227,6 +2227,11 @@ def loja_conectar(corpo):
     try:
         s = LJ.LOJAS[loja]["conectar"](dict(campos, _pendente=pend if isinstance(pend, dict) else {}))
     except LJ.ErroLoja as e:
+        if isinstance(getattr(e, "pendente", None), dict):  # 0.57.0: a Ubisoft pede o código de 2 etapas (o bilhete fica até lá)
+            with LOJAS_TRAVA:
+                ss = lojas_sessoes()
+                ss[loja] = dict(ss.get(loja) or {}, pendente=e.pendente)
+                _gravar_json(LOJAS_ARQ, ss)
         raise ValueError(str(e)) from None
     with LOJAS_TRAVA:
         ss = lojas_sessoes()
