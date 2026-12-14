@@ -1,4 +1,4 @@
-"""As lojas de mentira (0.54.0): a Steam, o IsThereAnyDeal, a CheapShark e as promoções da Epic (0.55.0: a Epic e a GOG), com jogos, pessoas e
+"""As lojas de mentira (0.54.0): a Steam, o IsThereAnyDeal, a CheapShark e as promoções da Epic (0.55.0: a Epic e a GOG; 0.56.0: o Xbox e a Amazon), com jogos, pessoas e
 chaves inventados. Liga no lugar do lojas.PEDIR; guarda cada pedido (o teste confere que o desligado não pede nada).
 
     falsas = Falsas(); falsas.ligar(teste)   # troca o PEDIR até o fim do teste
@@ -63,6 +63,23 @@ GOG_PRODUTOS = {"1207000001": {"id": 1207000001, "title": "Ventos de Sal", "game
 GOG_HORAS = {"1207000001": {"time_sum": 125, "last_session_date": "2026-11-02T20:00:00+00:00"}}
 
 
+# 0.56.0: o Xbox e a Amazon de mentira
+XBOX_CODIGO = "M.C500_BAY.2.U.falso0000000000000001"
+XBOX_TITULOS = [
+    {"titleId": "1001", "name": "Coral Runner", "type": "Game", "titleHistory": {"lastTimePlayed": "2026-11-10T21:00:00.000Z"},
+     "achievement": {"currentAchievements": 12, "totalAchievements": 40}},
+    {"titleId": "1002", "name": "Filmes e TV", "type": "App", "titleHistory": {"lastTimePlayed": "2026-11-12T20:00:00.000Z"}},
+    {"titleId": "1003", "name": "Lago Sereno", "type": "Game", "titleHistory": {"lastTimePlayed": "2026-09-01T10:00:00.000Z"},
+     "achievement": {"currentAchievements": 0, "totalAchievements": 0}},
+]
+AMAZON_CODIGO = "amzcodigo" + "0" * 12
+AMAZON_PAGINAS = {
+    None: {"entitlements": [{"product": {"id": "amzn1.p.1", "title": "Ventos de Sal"}}, {"product": {"id": "amzn1.p.2"}}], "nextToken": "p2"},
+    "p2": {"entitlements": [{"product": {"id": "amzn1.p.3", "title": "Torre do Relógio 3"}}, {"product": {"id": "amzn1.p.1", "title": "Ventos de Sal"}}],
+           "nextToken": None},
+}
+
+
 def _promocoes_epic(hoje):
     """As promoções da Epic: Coral Runner e um jogo misterioso grátis agora; Farol Distante grátis na semana que vem."""
     ini, fim = (hoje - timedelta(days=2)).strftime("%Y-%m-%dT16:00:00.000Z"), (hoje + timedelta(days=4)).strftime("%Y-%m-%dT16:00:00.000Z")
@@ -91,6 +108,9 @@ class Falsas:
         self.epic_volta = self.gog_volta = 1  # o refresh que vale agora (a Epic e a GOG dão um novo a cada volta)
         self.falha_host = {}    # 0.55.0: um endereço só que falha (host → status)
         self.mudou_host = set()  # e um que responde outra coisa
+        self.xbox_volta = 1
+        self.xbox_sem_perfil = False  # a conta da Microsoft sem perfil do Xbox
+        self.amazon_registro = None   # o que o app mandou para registrar o aparelho
 
     def ligar(self, teste):
         import lojas
@@ -107,7 +127,8 @@ class Falsas:
         h = urlparse(url).netloc
         h = {"api.steampowered.com": "steam", "api.isthereanydeal.com": "itad", "www.cheapshark.com": "cheapshark",
              "store-site-backend-static-ipv4.ak.epicgames.com": "epic_gratis"}.get(h, h)
-        return "epic" if h.endswith("epicgames.com") else "gog" if h.endswith("gog.com") else h
+        fim = {"epicgames.com": "epic", "gog.com": "gog", "xboxlive.com": "xbox", "login.live.com": "xbox", "amazon.com": "amazon"}
+        return next((v for k, v in fim.items() if h.endswith(k)), h)
 
     def pedir(self, metodo, url, cab, corpo, tempo):
         self.chamadas.append((metodo, url))
@@ -236,4 +257,51 @@ class Falsas:
         if h == "gameplay.gog.com":
             i = p.split("/")[2]
             return (200, GOG_HORAS[i]) if i in GOG_HORAS else (404, {})
+        return 404, {}
+
+    # o Xbox (0.56.0): o token da Microsoft, o do Xbox Live, o histórico de jogos e os minutos
+    def _xbox(self, metodo, u, q, corpo, cab):
+        h, p = u.netloc, u.path
+        if h == "login.live.com":
+            f = parse_qs(corpo if isinstance(corpo, str) else "")
+            ok = (f.get("grant_type") == ["authorization_code"] and f.get("code") == [XBOX_CODIGO]) or \
+                 (f.get("grant_type") == ["refresh_token"] and f.get("refresh_token") == ["xbox-renovar-" + str(self.xbox_volta)])
+            if not ok:
+                return 400, {"error": "invalid_grant"}
+            self.xbox_volta += 1
+            return 200, {"access_token": "xbox-acesso", "refresh_token": "xbox-renovar-" + str(self.xbox_volta), "expires_in": 3600}
+        if h == "user.auth.xboxlive.com":
+            ok = (corpo or {}).get("Properties", {}).get("RpsTicket") == "d=xbox-acesso"
+            return (200, {"Token": "xbl-usuario"}) if ok else (401, {})
+        if h == "xsts.auth.xboxlive.com":
+            if self.xbox_sem_perfil:
+                return 401, {"XErr": 2148916233}
+            return 200, {"Token": "xsts-tok", "DisplayClaims": {"xui": [{"uhs": "777", "xid": "2535400000000001", "gtg": "AnaJogaXbox"}]}}
+        if cab.get("Authorization") != "XBL3.0 x=777;xsts-tok":
+            return 401, {}
+        if h == "titlehub.xboxlive.com":
+            return 200, {"xuid": "2535400000000001", "titles": XBOX_TITULOS}
+        if h == "userstats.xboxlive.com":
+            ids = [s["titleid"] for s in corpo["stats"]]
+            return 200, {"statlistscollection": [{"stats": [{"titleid": "1001", "value": "300"}] if "1001" in ids else []}]}
+        return 404, {}
+
+    # a Amazon Games (0.56.0): o aparelho registrado (com o PKCE), o token renovado e a biblioteca em páginas
+    def _amazon(self, metodo, u, q, corpo, cab):
+        h, p = u.netloc, u.path
+        if p == "/auth/register":
+            a = corpo["auth_data"]
+            if a["authorization_code"] != AMAZON_CODIGO or not a.get("code_verifier"):
+                return 400, {"response": {"error": {"code": "InvalidValue"}}}
+            self.amazon_registro = corpo
+            return 200, {"response": {"success": {"tokens": {"bearer": {"access_token": "amz-acesso", "refresh_token": "amz-renovar" + "0" * 8}},
+                                                  "extensions": {"customer_info": {"given_name": "Ana"}}}}}
+        if p == "/auth/token":
+            if corpo.get("source_token") != "amz-renovar" + "0" * 8:
+                return 400, {"error": "invalid_grant"}
+            return 200, {"access_token": "amz-acesso", "expires_in": 3600}
+        if h == "gaming.amazon.com":
+            if cab.get("x-amzn-token") != "amz-acesso":
+                return 401, {}
+            return 200, AMAZON_PAGINAS[corpo.get("nextToken")]
         return 404, {}

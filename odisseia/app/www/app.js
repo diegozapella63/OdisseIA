@@ -830,7 +830,8 @@
      jogos, e os jogos grátis da Epic»): em Integrações, uma chave por loja (desligada de início; ligada, conectar), os Preços
      dos jogos e o Grátis na Epic; Mais › Biblioteca de jogos, onde nada entra sozinho na lista (a pessoa escolhe o Quero jogar
      ou o Jogando); o Menor preço na ficha; o Continuar jogando, o Em promoção e o Grátis na Epic no Agora */
-  const LOJA_TRAZ = { steam: 'A biblioteca, as horas, as conquistas e a lista de desejos.', epic: 'A biblioteca e as horas.', gog: 'A biblioteca e as horas.' };
+  const LOJA_TRAZ = { steam: 'A biblioteca, as horas, as conquistas e a lista de desejos.', epic: 'A biblioteca e as horas.', gog: 'A biblioteca e as horas.',
+    xbox: 'Os jogos que você jogou, quando jogou, as conquistas e as horas.', amazon: 'A biblioteca, também os jogos do Prime Gaming.' };
   const LOJA_FORM = {
     steam: { txt: `Crie a chave grátis na ${site('https://steamcommunity.com/dev/apikey', 'Steam')} (em Domínio, <code>localhost</code>) e cole aqui com o endereço do seu perfil. O perfil precisa mostrar os jogos: Privacidade › Detalhes do jogo, Público.`,
       campos: [['chave', 'Chave da Steam Web API', 'key', 'password', 'Cole aqui'], ['perfil', 'Seu perfil', 'user', 'text', 'steamcommunity.com/id/…']] },
@@ -839,6 +840,11 @@
       campos: [['codigo', 'O texto da Epic', 'key', 'text', 'Cole aqui']] },
     gog: { entrar: 'Entrar na GOG', txt: 'Toque em <b>Entrar na GOG</b> e entre com a sua conta, no site da GOG. No fim, a página fica em branco: copie o endereço dela (começa com <code>embed.gog.com/on_login_success</code>) e cole aqui.',
       campos: [['codigo', 'O endereço do fim', 'globe', 'text', 'https://embed.gog.com/on_login_success…']] },
+    // 0.56.0: o Xbox (a conta da Microsoft) e a Amazon, também pelo endereço do fim
+    xbox: { entrar: 'Entrar na Microsoft', txt: 'Toque em <b>Entrar na Microsoft</b> e entre com a conta do Xbox, no site da Microsoft. No fim, a página fica em branco: copie o endereço dela (começa com <code>login.live.com/oauth20_desktop.srf</code>) e cole aqui.',
+      campos: [['codigo', 'O endereço do fim', 'globe', 'text', 'https://login.live.com/oauth20_desktop.srf?code=…']] },
+    amazon: { entrar: 'Entrar na Amazon', txt: 'Toque em <b>Entrar na Amazon</b> e entre com a sua conta, no site da Amazon. No fim, a Amazon abre a página inicial: copie o endereço dela (tem <code>openid.oa2.authorization_code</code>) e cole aqui.',
+      campos: [['codigo', 'O endereço do fim', 'globe', 'text', 'https://www.amazon.com/?openid.oa2.authorization_code=…']] },
   };
   const NOME_LOJA = { steam: 'Steam', epic: 'Epic', gog: 'GOG', xbox: 'Xbox', amazon: 'Amazon', ea: 'EA', ubisoft: 'Ubisoft' };
   const PRE_CADA = [[0, 'Só quando eu pedir'], [1, 'Todo dia'], [3, 'A cada 3 dias'], [7, 'Toda semana']];

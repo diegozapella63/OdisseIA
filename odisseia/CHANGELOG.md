@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.56.0
+
+- **Xbox** e **Amazon Games** na Biblioteca de jogos. No Xbox, os jogos que você jogou, com as conquistas e as horas; na Amazon, a biblioteca, também os jogos do Prime Gaming. Toque em **Entrar na Microsoft** (ou **Entrar na Amazon**), entre com a sua conta no site e cole aqui o endereço da página do fim. A senha fica no site; aqui fica só a sessão.
+
 ## 0.55.0
 
 - **Epic** e **GOG** na Biblioteca de jogos: toque em **Entrar na Epic** (ou **Entrar na GOG**), entre com a sua conta no site da loja e cole aqui o que a página mostrar no fim. A senha fica no site da loja; aqui fica só a sessão.

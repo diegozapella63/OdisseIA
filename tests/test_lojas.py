@@ -1,6 +1,8 @@
 """0.54.0, o servidor: as bibliotecas das lojas, o menor preço e o Grátis na Epic (o dono: «E no odisseia fazer integrações
 já conhecidos, ea play, Ubisoft, steam, Xbox, etc»; «o menor preço e o aviso de promoção dos jogos, e os jogos grátis da
 Epic»). Tudo pelas lojas de mentira (tests/lojas_falsas.py): jogos, pessoas e chaves inventados; nada sai daqui."""
+import base64
+import hashlib
 import json
 import os
 import threading
@@ -8,6 +10,7 @@ import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
+from urllib.parse import parse_qs, urlparse
 
 from tests import apoio, lojas_falsas as F
 from tests.apoio import S
@@ -769,6 +772,150 @@ class TestEpicGog(Base):
         S.loja_sinc("steam")
         self.assertEqual(self.loja("gog")["erro"], "A GOG mudou o acesso. O resto continua funcionando.")
         self.assertEqual(self.loja("steam")["erro"], "")
+
+
+class TestXboxAmazon(Base):
+    """0.56.0: o Xbox e a Amazon Games, pelo endereço do fim (a pessoa entra no site da loja; a senha nunca passa por aqui)."""
+
+    def sessao_salva(self, loja):
+        with open(S.LOJAS_ARQ, encoding="utf-8") as f:
+            return json.load(f).get(loja) or {}
+
+    def test_o_xbox(self):
+        self.ajustar(loja_xbox=True)
+        u = self.pedir("POST", "/api/lojas", {"acao": "entrar", "loja": "xbox"})[1]["url"]
+        self.assertTrue(u.startswith("https://login.live.com/oauth20_authorize.srf?client_id="))
+        self.assertIn("oauth20_desktop.srf", u)
+        st, r = self.conectar_loja("xbox", f"https://login.live.com/oauth20_desktop.srf?code={F.XBOX_CODIGO}&lc=1046")
+        self.assertEqual(st, 200, r)
+        x = self.loja("xbox")
+        self.assertEqual((x["conectada"], x["conta"], x["jogos"], x["erro"]), (True, "AnaJogaXbox", 2, ""))
+        por = {j["nome"]: j for j in self.pedir("GET", "/api/biblioteca")[1]["jogos"]}
+        self.assertEqual(sorted(por), ["Coral Runner", "Lago Sereno"], "sem os apps")
+        c = por["Coral Runner"]
+        self.assertEqual((c["lojas"], c["min"], c["ult"], c["conq"]), (["xbox"], 300, "2026-11-10", [12, 40]))
+        self.assertEqual((por["Lago Sereno"]["min"], por["Lago Sereno"]["conq"]), (None, None))
+        s = self.sessao_salva("xbox")
+        self.assertEqual(s["renovar"], "xbox-renovar-3", "a sessão renovada na primeira leitura")
+        self.assertNotIn("acesso", s, "o token curto não fica guardado")
+        self.assertNotIn(F.XBOX_CODIGO, json.dumps(self.sessao_salva("xbox")) + "\n".join(self.logs))
+        self.f.mudou.add("xbox")
+        S.loja_sinc("xbox")
+        self.assertEqual(self.loja("xbox")["erro"], "O Xbox mudou o acesso. O resto continua funcionando.")
+        self.assertEqual(self.loja("xbox")["jogos"], 2, "os jogos lidos ficam")
+
+    def test_o_xbox_com_o_endereco_errado_ou_sem_perfil(self):
+        self.ajustar(loja_xbox=True)
+        casos = (("https://exemplo.invalid/x", "oauth20_desktop"), ("https://login.live.com/oauth20_desktop.srf?lc=1046", "não tem o código"),
+                 ("https://login.live.com/oauth20_desktop.srf?code=M.velho0000000000", "não vale mais"))
+        for codigo, msg in casos:
+            st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": "xbox", "campos": {"codigo": codigo}})
+            self.assertEqual(st, 400, codigo)
+            self.assertIn(msg, r["erro"])
+        self.f.xbox_sem_perfil = True
+        st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": "xbox", "campos": {"codigo": F.XBOX_CODIGO}})
+        self.assertEqual((st, r["erro"]), (400, "Essa conta da Microsoft não tem um perfil do Xbox que dê para ler."))
+
+    def test_a_sessao_do_xbox_que_acabou(self):
+        self.conectar_loja("xbox", F.XBOX_CODIGO)
+        self.f.xbox_volta = 99
+        S.loja_sinc("xbox")
+        x = self.loja("xbox")
+        self.assertEqual((x["conectada"], x["conta"], x["erro"]), (False, "AnaJogaXbox", "A sessão do Xbox acabou. Entre de novo."))
+
+    def test_os_minutos_que_o_xbox_nao_deu(self):
+        self.f.falha_host = {"userstats.xboxlive.com": 403}
+        self.conectar_loja("xbox", F.XBOX_CODIGO)
+        x = self.loja("xbox")
+        self.assertEqual((x["conectada"], x["jogos"], x["erro"]), (True, 2, ""))
+        por = {j["nome"]: j for j in self.pedir("GET", "/api/biblioteca")[1]["jogos"]}
+        self.assertIsNone(por["Coral Runner"]["min"])
+
+    def test_cada_pedaco_do_xbox_e_da_amazon_que_falha(self):
+        """Cada pedido do Xbox e da Amazon que não responde ou mudou: o aviso certo, só naquela loja."""
+        self.ajustar(loja_xbox=True, loja_amazon=True)
+        conectar = lambda loja, codigo: self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": loja, "campos": {"codigo": codigo}})  # noqa: E731
+        casos = (("falha", "login.live.com", 503, "O Xbox não respondeu"), ("mudou", "login.live.com", 0, "O Xbox mudou o acesso"),
+                 ("mudou", "user.auth.xboxlive.com", 0, "O Xbox mudou o acesso"), ("falha", "xsts.auth.xboxlive.com", 503, "O Xbox não respondeu"),
+                 ("mudou", "xsts.auth.xboxlive.com", 0, "O Xbox mudou o acesso"))
+        for tipo, host, st, msg in casos:
+            self.f.falha_host, self.f.mudou_host = ({host: st}, set()) if tipo == "falha" else ({}, {host})
+            st, r = conectar("xbox", F.XBOX_CODIGO)
+            self.assertEqual(st, 400, host)
+            self.assertIn(msg, r["erro"], host)
+        self.f.falha_host, self.f.mudou_host = {}, set()
+        self.conectar_loja("xbox", F.XBOX_CODIGO)
+        for tipo, host, msg in (("mudou", "titlehub.xboxlive.com", "O Xbox mudou o acesso"), ("falha", "userstats.xboxlive.com", "O Xbox não respondeu")):
+            self.f.falha_host, self.f.mudou_host = ({host: 503}, set()) if tipo == "falha" else ({}, {host})
+            S.loja_sinc("xbox")
+            self.assertIn(msg, self.loja("xbox")["erro"], host)
+            self.assertTrue(self.loja("xbox")["conectada"], "a sessão renovada fica")
+        self.f.falha_host, self.f.mudou_host = {}, set()
+        self.pedir("POST", "/api/lojas", {"acao": "entrar", "loja": "amazon"})
+        fim = f"https://www.amazon.com/?openid.oa2.authorization_code={F.AMAZON_CODIGO}"
+        for tipo, msg in (("falha", "A Amazon não respondeu"), ("mudou", "A Amazon mudou o acesso")):
+            self.f.falha_host, self.f.mudou_host = ({"api.amazon.com": 503}, set()) if tipo == "falha" else ({}, {"api.amazon.com"})
+            st, r = conectar("amazon", fim)
+            self.assertEqual(st, 400)
+            self.assertIn(msg, r["erro"])
+        self.f.falha_host, self.f.mudou_host = {}, set()
+        self.conectar_loja("amazon", fim)
+        for host in ("api.amazon.com", "gaming.amazon.com"):
+            self.f.mudou_host = {host}
+            S.loja_sinc("amazon")
+            self.assertEqual(self.loja("amazon")["erro"], "A Amazon mudou o acesso. O resto continua funcionando.", host)
+        self.assertEqual(self.loja("xbox")["jogos"], 2, "o Xbox não mudou")
+
+    def test_a_amazon(self):
+        self.ajustar(loja_amazon=True)
+        u = self.pedir("POST", "/api/lojas", {"acao": "entrar", "loja": "amazon"})[1]["url"]
+        self.assertTrue(u.startswith("https://www.amazon.com/ap/signin?"))
+        q = parse_qs(urlparse(u).query)
+        pend = self.sessao_salva("amazon")["pendente"]
+        self.assertRegex(pend["serial"], r"^[0-9A-F]{32}$", "um aparelho ao acaso deste app")
+        self.assertEqual(q["openid.oa2.client_id"], ["device:" + (pend["serial"] + "#A2UMVHOX7UP4V7").encode().hex()])
+        desafio = base64.urlsafe_b64encode(hashlib.sha256(pend["verificador"].encode()).digest()).decode().rstrip("=")
+        self.assertEqual(q["openid.oa2.code_challenge"], [desafio], "o PKCE")
+        self.assertNotIn("amazon", [x["id"] for x in self.pedir("GET", "/api/lojas")[1]["lojas"] if x["conectada"]])
+        st, r = self.conectar_loja("amazon", f"https://www.amazon.com/?openid.assoc_handle=amzn_sonic_games_launcher&openid.oa2.authorization_code={F.AMAZON_CODIGO}")
+        self.assertEqual(st, 200, r)
+        reg = self.f.amazon_registro
+        self.assertEqual((reg["registration_data"]["device_serial"], reg["auth_data"]["code_verifier"]), (pend["serial"], pend["verificador"]))
+        a = self.loja("amazon")
+        self.assertEqual((a["conectada"], a["conta"], a["jogos"]), (True, "Ana", 2))
+        por = {j["nome"]: j for j in self.pedir("GET", "/api/biblioteca")[1]["jogos"]}
+        self.assertEqual(sorted(por), ["Torre do Relógio 3", "Ventos de Sal"], "sem o que não tem nome, um de cada")
+        self.assertIsNone(por["Ventos de Sal"]["min"], "a Amazon não dá as horas")
+        s = self.sessao_salva("amazon")
+        self.assertNotIn("pendente", s)
+        self.assertEqual(s["serial"], pend["serial"])
+        u2 = self.pedir("POST", "/api/lojas", {"acao": "entrar", "loja": "amazon"})[1]["url"]
+        self.assertNotEqual(parse_qs(urlparse(u2).query)["openid.oa2.client_id"], q["openid.oa2.client_id"])
+
+    def test_a_amazon_sem_entrar_e_o_codigo_velho(self):
+        self.ajustar(loja_amazon=True)
+        fim = f"https://www.amazon.com/?openid.oa2.authorization_code={F.AMAZON_CODIGO}"
+        st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": "amazon", "campos": {"codigo": fim}})
+        self.assertEqual(st, 400)
+        self.assertIn("Toque em Entrar na Amazon", r["erro"])
+        self.pedir("POST", "/api/lojas", {"acao": "entrar", "loja": "amazon"})
+        for codigo, msg in (("https://www.amazon.com/", "openid.oa2.authorization_code"),
+                            ("https://www.amazon.com/?openid.oa2.authorization_code=velho", "não vale mais")):
+            st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": "amazon", "campos": {"codigo": codigo}})
+            self.assertEqual(st, 400, codigo)
+            self.assertIn(msg, r["erro"])
+
+    def test_a_sessao_da_amazon_que_acabou(self):
+        self.ajustar(loja_amazon=True)
+        self.pedir("POST", "/api/lojas", {"acao": "entrar", "loja": "amazon"})
+        self.conectar_loja("amazon", f"https://www.amazon.com/?openid.oa2.authorization_code={F.AMAZON_CODIGO}")
+        with open(S.LOJAS_ARQ, encoding="utf-8") as f:
+            ss = json.load(f)
+        ss["amazon"]["renovar"] = "outro"
+        S._gravar_json(S.LOJAS_ARQ, ss)
+        S.loja_sinc("amazon")
+        a = self.loja("amazon")
+        self.assertEqual((a["conectada"], a["erro"]), (False, "A sessão da Amazon Games acabou. Entre de novo."))
 
 
 if __name__ == "__main__":

@@ -9,8 +9,10 @@ loja e cola de volta o código ou o endereço final; daqui só sai a sessão (a 
 
 Todo pedido passa por PEDIR (os testes trocam por uma loja de mentira). Só biblioteca padrão."""
 import base64
+import hashlib
 import json
 import re
+import secrets
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -18,9 +20,9 @@ from datetime import datetime, timezone
 
 UA = "OdisseIA (Home Assistant)"
 TEMPO = 25
-NOMES = {"steam": "Steam", "epic": "Epic", "gog": "GOG", "itad": "IsThereAnyDeal", "cheapshark": "CheapShark", "epic_gratis": "Epic Games"}
+NOMES = {"steam": "Steam", "epic": "Epic", "gog": "GOG", "xbox": "Xbox", "amazon": "Amazon Games", "itad": "IsThereAnyDeal", "cheapshark": "CheapShark", "epic_gratis": "Epic Games"}
 # o artigo de cada uma («A Steam mudou o acesso»)
-ARTIGO = {"steam": "A Steam", "epic": "A Epic", "gog": "A GOG", "itad": "O IsThereAnyDeal", "cheapshark": "A CheapShark", "epic_gratis": "A Epic"}
+ARTIGO = {"steam": "A Steam", "epic": "A Epic", "gog": "A GOG", "xbox": "O Xbox", "amazon": "A Amazon", "itad": "O IsThereAnyDeal", "cheapshark": "A CheapShark", "epic_gratis": "A Epic"}
 
 
 class ErroLoja(Exception):
@@ -460,12 +462,198 @@ def _gog_ler(s, cache):
     return jogos, [], s, {"titulos": nomes, "horas": {i: v for i, v in horas.items() if i in nomes}}
 
 
+# ---------------------------------------------------------------- o Xbox (0.56.0): entrar na conta da Microsoft e colar o endereço final
+
+# o cliente público que o Playnite usa para o Xbox (só leitura do perfil); só a sessão da pessoa fica guardada
+XBOX_CLIENTE = "38cd2fa8-66fd-4760-afb2-405eb65d5b0c"
+XBOX_ESCOPO = "Xboxlive.signin Xboxlive.offline_access"
+XBOX_VOLTA = "https://login.live.com/oauth20_desktop.srf"
+XBOX_TITULOS_MAX = 1000  # os jogos do histórico (o titlehub dá até esse tanto de uma vez)
+XBOX_HORAS_POR_VEZ = 100  # os minutos de até 100 jogos por volta (os jogados por último)
+
+
+def xbox_entrar():
+    return "https://login.live.com/oauth20_authorize.srf?" + urllib.parse.urlencode(
+        {"client_id": XBOX_CLIENTE, "response_type": "code", "approval_prompt": "auto", "scope": XBOX_ESCOPO, "redirect_uri": XBOX_VOLTA}), None
+
+
+def xbox_ms(form):
+    """O token da conta da Microsoft (o código colado ou o refresh guardado). 400 e 401: o código ou a sessão não vale mais."""
+    r = dic(pedir("xbox", "POST", "https://login.live.com/oauth20_token.srf", {"Content-Type": "application/x-www-form-urlencoded"},
+                  urllib.parse.urlencode(dict(form, client_id=XBOX_CLIENTE, scope=XBOX_ESCOPO, redirect_uri=XBOX_VOLTA)),
+                  sessao_em=(400, 401)), "xbox")
+    if not r.get("access_token") or not r.get("refresh_token"):
+        raise mudou("xbox")
+    return str(r["access_token"]), str(r["refresh_token"])
+
+
+def xbox_xsts(acesso):
+    """O token do Xbox Live (o do usuário e depois o XSTS): (uhs, xsts, xuid, gamertag)."""
+    cab = {"x-xbl-contract-version": "1"}
+    u = dic(pedir("xbox", "POST", "https://user.auth.xboxlive.com/user/authenticate", cab,
+                  {"RelyingParty": "http://auth.xboxlive.com", "TokenType": "JWT",
+                   "Properties": {"AuthMethod": "RPS", "SiteName": "user.auth.xboxlive.com", "RpsTicket": "d=" + acesso}}), "xbox")
+    if not u.get("Token"):
+        raise mudou("xbox")
+    try:
+        x = dic(pedir("xbox", "POST", "https://xsts.auth.xboxlive.com/xsts/authorize", cab,
+                      {"RelyingParty": "http://xboxlive.com", "TokenType": "JWT", "Properties": {"UserTokens": [u["Token"]], "SandboxId": "RETAIL"}},
+                      sessao_em=(401, 403)), "xbox")
+    except ErroLoja as e:
+        if e.tipo == "sessao":  # o 401 do XSTS (o XErr): a conta sem perfil do Xbox (ou de criança, sem permissão)
+            raise ErroLoja("Essa conta da Microsoft não tem um perfil do Xbox que dê para ler.", "dados") from None
+        raise
+    xui = ((x.get("DisplayClaims") or {}).get("xui") or [{}]) if isinstance(x.get("DisplayClaims"), dict) else [{}]
+    c = xui[0] if xui and isinstance(xui[0], dict) else {}
+    if not x.get("Token") or not c.get("uhs") or not c.get("xid"):
+        raise mudou("xbox")
+    return str(c["uhs"]), str(x["Token"]), str(c["xid"]), str(c.get("gtg") or "")[:60]
+
+
+def xbox_conectar(campos):
+    t = str(campos.get("codigo") or "").strip()
+    if "oauth20_desktop.srf" not in t and not re.fullmatch(r"M\.[\w.\-!*$]{10,}", t):
+        raise ErroLoja("Cole o endereço da página do fim (começa com login.live.com/oauth20_desktop.srf).", "dados")
+    codigo = codigo_da_url(t)
+    if not codigo:
+        raise ErroLoja("Esse endereço não tem o código. Entre de novo e copie o endereço do fim.", "dados")
+    try:
+        acesso, renovar = xbox_ms({"grant_type": "authorization_code", "code": codigo})
+    except ErroLoja as e:
+        if e.tipo == "sessao":
+            raise ErroLoja("Esse código da Microsoft não vale mais (ele dura poucos minutos). Entre de novo e cole o novo.", "dados") from None
+        raise
+    _uhs, _x, xid, gtg = xbox_xsts(acesso)
+    return {"renovar": renovar, "conta_id": xid, "conta": gtg or "Xbox", "fim": fim(renovar)}
+
+
+def xbox_sinc(sessao_, cache):
+    """Os jogos que a pessoa jogou no Xbox (o histórico do titlehub; sem os apps), quando jogou, as conquistas e os minutos."""
+    acesso, renovar = xbox_ms({"grant_type": "refresh_token", "refresh_token": sessao_["renovar"]})
+    return com_sessao(dict(sessao_, renovar=renovar, fim=fim(renovar)), lambda s, c: _xbox_ler(s, c, acesso), cache)
+
+
+def _xbox_ler(s, cache, acesso):
+    uhs, xsts, xid, gtg = xbox_xsts(acesso)
+    s = dict(s, conta_id=xid, conta=gtg or s.get("conta") or "Xbox")
+    auth = {"Authorization": f"XBL3.0 x={uhs};{xsts}", "x-xbl-contract-version": "2", "Accept-Language": "pt-BR"}
+    r = dic(pedir("xbox", "GET", f"https://titlehub.xboxlive.com/users/xuid({xid})/titles/titlehistory/decoration/achievement?maxItems={XBOX_TITULOS_MAX}", auth), "xbox")
+    if not isinstance(r.get("titles"), list):
+        raise mudou("xbox")
+    ts = [x for x in r["titles"] if isinstance(x, dict) and x.get("titleId") and x.get("name") and x.get("type", "Game") == "Game"]
+    ts.sort(key=lambda x: str((x.get("titleHistory") or {}).get("lastTimePlayed") or ""), reverse=True)
+    minutos = dict(cache.get("min") or {})
+    ids = [str(x["titleId"]) for x in ts[:XBOX_HORAS_POR_VEZ]]
+    if ids:
+        try:
+            st = dic(pedir("xbox", "POST", "https://userstats.xboxlive.com/batch", auth,
+                           {"arrangebyfield": "xuid", "stats": [{"name": "MinutesPlayed", "titleid": i} for i in ids], "xuids": [xid]}, sessao_em=()), "xbox")
+            for c in st.get("statlistscollection") or []:
+                vs = c.get("stats") if isinstance(c, dict) else None
+                for v in vs if isinstance(vs, list) else []:
+                    if isinstance(v, dict) and str(v.get("titleid")) in ids and _int(v.get("value")) is not None:
+                        minutos[str(v["titleid"])] = _int(v["value"])
+        except ErroLoja as e:
+            if e.tipo != "mudou":  # os minutos que o Xbox não deu ficam sem (o resto vale)
+                raise
+    jogos, ids_j = [], {str(x["titleId"]) for x in ts}
+    for x in ts:
+        a = x.get("achievement") if isinstance(x.get("achievement"), dict) else {}
+        feitas, total = _int(a.get("currentAchievements")), _int(a.get("totalAchievements"))
+        jogos.append(jogo(f"xbox:{x['titleId']}", x["name"], minutos.get(str(x["titleId"])),
+                          dia_iso((x.get("titleHistory") or {}).get("lastTimePlayed")), [feitas, total] if total else None))
+    return jogos, [], s, {"min": {k: v for k, v in minutos.items() if k in ids_j}}
+
+
+# ---------------------------------------------------------------- a Amazon Games (0.56.0): entrar na Amazon e colar o endereço final
+
+AMAZON_TIPO = "A2UMVHOX7UP4V7"  # o tipo de aparelho do Amazon Games para Windows (o que o nile usa)
+AMAZON_APP = {"app_name": "AGSLauncher for Windows", "app_version": "1.0.0"}
+AMAZON_CHAVE = "d5dc8b8b-86c8-4fc4-ae93-18c0def5314d"
+AMAZON_PAGINAS = 40
+
+
+def _b64url(b):
+    return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+def amazon_entrar():
+    """A página da Amazon com um aparelho novo deste app (um número ao acaso) e o PKCE; os dois ficam guardados até colar."""
+    serial = secrets.token_hex(16).upper()
+    cid = (serial + "#" + AMAZON_TIPO).encode().hex()
+    verificador = _b64url(secrets.token_bytes(32))
+    desafio = _b64url(hashlib.sha256(verificador.encode()).digest())
+    oid = "http://specs.openid.net/auth/2.0"
+    q = {"openid.ns": oid, "openid.claimed_id": oid + "/identifier_select", "openid.identity": oid + "/identifier_select",
+         "openid.mode": "checkid_setup", "openid.oa2.scope": "device_auth_access", "openid.ns.oa2": "http://www.amazon.com/ap/ext/oauth/2",
+         "openid.oa2.response_type": "code", "openid.oa2.code_challenge_method": "S256", "openid.oa2.client_id": "device:" + cid,
+         "language": "en_US", "marketPlaceId": "ATVPDKIKX0DER", "openid.return_to": "https://www.amazon.com", "openid.pape.max_auth_age": "0",
+         "openid.assoc_handle": "amzn_sonic_games_launcher", "pageId": "amzn_sonic_games_launcher", "openid.oa2.code_challenge": desafio}
+    return "https://www.amazon.com/ap/signin?" + urllib.parse.urlencode(q), {"serial": serial, "cid": cid, "verificador": verificador}
+
+
+def amazon_conectar(campos):
+    t = str(campos.get("codigo") or "").strip()
+    pend = campos.get("_pendente") or {}
+    if not pend.get("serial") or not pend.get("verificador"):
+        raise ErroLoja("Toque em Entrar na Amazon, entre e depois cole o endereço do fim.", "dados")
+    if "openid.oa2.authorization_code" not in t:
+        raise ErroLoja("Cole o endereço da página do fim (tem openid.oa2.authorization_code).", "dados")
+    codigo = codigo_da_url(t, "openid.oa2.authorization_code")
+    corpo = {"auth_data": {"authorization_code": codigo, "client_domain": "DeviceLegacy", "client_id": pend["cid"], "code_algorithm": "SHA-256",
+                           "code_verifier": pend["verificador"], "use_global_authentication": False},
+             "registration_data": dict(AMAZON_APP, device_model="Windows", device_name=None, device_serial=pend["serial"], device_type=AMAZON_TIPO,
+                                       domain="Device", os_version="10.0.19044.0"),
+             "requested_extensions": ["customer_info", "device_info"], "requested_token_type": ["bearer", "mac_dms"], "user_context_map": {}}
+    try:
+        r = dic(pedir("amazon", "POST", "https://api.amazon.com/auth/register", None, corpo, sessao_em=(400, 401)), "amazon")
+    except ErroLoja as e:
+        if e.tipo == "sessao":
+            raise ErroLoja("Esse código da Amazon não vale mais. Toque em Entrar na Amazon de novo e cole o endereço novo.", "dados") from None
+        raise
+    ok = ((r.get("response") or {}).get("success") or {}) if isinstance(r.get("response"), dict) else {}
+    b = ((ok.get("tokens") or {}).get("bearer") or {}) if isinstance(ok, dict) else {}
+    if not isinstance(b, dict) or not b.get("refresh_token"):
+        raise mudou("amazon")
+    nome = ((ok.get("extensions") or {}).get("customer_info") or {}).get("given_name") if isinstance(ok.get("extensions"), dict) else ""
+    return {"renovar": str(b["refresh_token"]), "serial": pend["serial"], "conta": str(nome or "")[:60] or "Amazon", "fim": fim(str(b["refresh_token"]))}
+
+
+def amazon_sinc(sessao_, cache):
+    """A biblioteca do Amazon Games (também os do Prime Gaming). A Amazon não dá as horas."""
+    r = dic(pedir("amazon", "POST", "https://api.amazon.com/auth/token", None,
+                  dict(AMAZON_APP, source_token=sessao_["renovar"], source_token_type="refresh_token", requested_token_type="access_token"),
+                  sessao_em=(400, 401)), "amazon")
+    if not r.get("access_token"):
+        raise mudou("amazon")
+    cab = {"X-Amz-Target": "com.amazon.animusdistributionservice.entitlement.AnimusEntitlementsService.GetEntitlements",
+           "x-amzn-token": str(r["access_token"]), "User-Agent": "com.amazon.agslauncher.win/3.0.9202.1", "Content-Encoding": "amz-1.0"}
+    hw = hashlib.sha256(sessao_["serial"].encode()).hexdigest().upper()
+    nomes, prox = {}, None
+    for _ in range(AMAZON_PAGINAS):
+        e = dic(pedir("amazon", "POST", "https://gaming.amazon.com/api/distribution/entitlements", cab,
+                      {"Operation": "GetEntitlements", "clientId": "Sonic", "syncPoint": None, "nextToken": prox, "maxResults": 50,
+                       "productIdFilter": None, "keyId": AMAZON_CHAVE, "hardwareHash": hw}), "amazon")
+        if not isinstance(e.get("entitlements"), list):
+            raise mudou("amazon")
+        for x in e["entitlements"]:
+            p = x.get("product") if isinstance(x, dict) and isinstance(x.get("product"), dict) else {}
+            if p.get("id") and p.get("title"):
+                nomes.setdefault(str(p["id"]), str(p["title"]))
+        prox = e.get("nextToken")
+        if not prox:
+            break
+    return [jogo(f"amazon:{i}", n) for i, n in nomes.items()], [], dict(sessao_), {}
+
+
 # conectar(campos) -> sessao (com "conta" e "fim", para a tela); sinc(sessao, cache) -> (jogos, desejos, sessao, cache);
 # entrar() -> (o endereço da página da loja, o que fica guardado até colar a volta)
 LOJAS = {
     "steam": {"conectar": steam_conectar, "sinc": steam_sinc},
     "epic": {"conectar": epic_conectar, "sinc": epic_sinc, "entrar": epic_entrar},
     "gog": {"conectar": gog_conectar, "sinc": gog_sinc, "entrar": gog_entrar},
+    "xbox": {"conectar": xbox_conectar, "sinc": xbox_sinc, "entrar": xbox_entrar},
+    "amazon": {"conectar": amazon_conectar, "sinc": amazon_sinc, "entrar": amazon_entrar},
 }
 
 

@@ -489,6 +489,38 @@ class Lojas(unittest.TestCase):
         self.assertIn("Epic", pg.inner_text("#bib-jogos"))
         self.erros.clear()
 
+    def test_xbox_e_amazon_pelo_endereco_do_fim(self):
+        """0.56.0: o Xbox e a Amazon, como a GOG: entrar no site e colar o endereço do fim."""
+        pg = self.abrir()
+        pg.context.route("https://login.live.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Microsoft</p>"))
+        pg.context.route("https://www.amazon.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Amazon</p>"))
+        self.integracoes(pg)
+        pg.click("[data-a=aj][data-k=loja_xbox]")
+        pg.wait_for_selector("#f-xbox-codigo")
+        self.assertIn("oauth20_desktop.srf", pg.inner_text("#loja-xbox"))
+        pg.fill("#f-xbox-codigo", f"https://login.live.com/oauth20_desktop.srf?code={F.XBOX_CODIGO}&lc=1046")
+        pg.click("[data-a=loja-conectar][data-v=xbox]")
+        pg.wait_for_selector("#loja-xbox [data-a=loja-sair]")
+        self.ver(pg, "#loja-xbox", "Conectada como AnaJogaXbox")
+        self.ver(pg, "#loja-xbox", "2 jogos")
+        pg.click("[data-a=aj][data-k=loja_amazon]")
+        pg.wait_for_selector("#f-amazon-codigo")
+        with pg.context.expect_page() as nova:
+            pg.click("[data-a=loja-entrar][data-v=amazon]")
+        nova.value.wait_for_url("https://www.amazon.com/ap/signin**", timeout=8000)
+        nova.value.close()
+        self.padrao(pg, "Amazon sem conectar")
+        pg.fill("#f-amazon-codigo", f"https://www.amazon.com/?openid.oa2.authorization_code={F.AMAZON_CODIGO}")
+        pg.press("#f-amazon-codigo", "Enter")
+        pg.wait_for_selector("#loja-amazon [data-a=loja-sair]")
+        self.ver(pg, "#loja-amazon", "Conectada como Ana")
+        self.padrao(pg, "Xbox e Amazon conectados")
+        self.sem_threads(10 ** 6)
+        self.biblioteca(pg)
+        self.ver(pg, "#bib-jogos", "Lago Sereno")
+        self.assertIn("Torre do Relógio 3", pg.inner_text("#bib-jogos"))
+        self.erros.clear()
+
 
 if __name__ == "__main__":
     unittest.main()
