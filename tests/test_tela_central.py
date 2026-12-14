@@ -1,0 +1,103 @@
+"""0.59.0: o Claude e o Gemini pelo CorrerIA na tela (Mais › Configurações › Integrações › IA), com o servidor de verdade e o
+CorrerIA de mentira do tests/test_central_ia.py: ligar «Usar com o CorrerIA» põe os dois nas caixas Para conversar e Para
+ler fotos (não na de pesquisar); a escolhida que saiu fica na caixa só com o nome, que cabe fechada no celular de 390 px,
+e o porquê vai no alto do cartão; o Uso da IA mostra os tokens de verdade, o custo e onde ficam o consumo e o limite."""
+import os
+import unittest
+
+from tests import apoio, test_tela as T
+from tests.apoio import S
+from tests.test_central_ia import SAIU, USO, CorreriaFalso, central
+
+# o texto da opção escolhida cabe na caixa fechada (sem a seta): a largura do texto na fonte da caixa
+CABE = """(sel) => { const s = document.querySelector(sel), c = getComputedStyle(s), o = s.options[s.selectedIndex];
+  const g = document.createElement('canvas').getContext('2d'); g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+  const livre = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+  return { texto: o.textContent, largura: Math.ceil(g.measureText(o.textContent).width), livre: Math.floor(livre) }; }"""
+OPCOES = "os => os.map(o => o.textContent)"
+
+
+@unittest.skipIf(T.sync_playwright is None, "sem o playwright")
+class TelaCentral(unittest.TestCase):
+    setUpClass = classmethod(T.TestTela.setUpClass.__func__)
+    tearDownClass = classmethod(T.TestTela.tearDownClass.__func__)
+    padrao = T.TestTela.padrao
+
+    def setUp(self):
+        T.TestTela.setUp(self)
+        self.cr = CorreriaFalso()
+        self.addCleanup(self.cr.fechar)
+        central(S.CENTRAL_ARQ, self.cr.url)
+
+    def abrir(self, largura=390, tema="dark"):
+        pg = T.TestTela.abrir(self, largura, tema)
+        self.addCleanup(lambda: self.assertEqual(self.erros, [], "nenhum erro na página"))
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-config]")
+        pg.click("[data-a=aba][data-v=integracoes]")
+        pg.wait_for_selector("#ia .status:not(.manual)")
+        return pg
+
+    def opcoes(self, pg, sel):
+        return pg.eval_on_selector_all(f"{sel} option", OPCOES)
+
+    def status(self, pg, texto):
+        pg.wait_for_function("t => [...document.querySelectorAll('#ia .status')].some(p => p.textContent === t)", arg=texto)
+
+    def test_as_caixas_a_escolhida_e_a_que_saiu(self):
+        pg = self.abrir()
+        self.assertEqual(self.opcoes(pg, "#ia-conversa"), ["Padrão do Home Assistant", "IA simulada (teste)"], "sem o CorrerIA ligado: só as do Home Assistant")
+        pg.click("#correria [data-a=aj][data-k=correria]")
+        pg.wait_for_function("() => document.querySelectorAll('#ia-conversa option').length === 4")
+        self.assertEqual(self.opcoes(pg, "#ia-conversa"), ["Padrão do Home Assistant", "IA simulada (teste)", "Claude pelo CorrerIA", "Gemini pelo CorrerIA"])
+        self.assertEqual(self.opcoes(pg, "#ia-fotos"), ["Igual à de conversar", "IA simulada (teste)", "Claude pelo CorrerIA", "Gemini pelo CorrerIA"])
+        self.assertEqual(self.opcoes(pg, "#ia-pesquisa"), ["Igual à de conversar", "IA simulada (teste)"], "pelo CorrerIA, a IA não busca na web")
+        pg.select_option("#ia-conversa", "correria.claude")
+        self.status(pg, "Pronta. Usando Claude pelo CorrerIA.")
+        self.assertEqual(S.ler()["ajustes"]["ia_conversa"], "correria.claude")
+        self.assertIn("O Claude pelo CorrerIA não pesquisa na internet: escolha aqui uma do Home Assistant com a busca na web.", pg.inner_text("#ia"))
+        os.remove(S.CENTRAL_ARQ)  # a chave saiu do CorrerIA
+        pg.click("#ia [data-a=ia-verificar]")
+        self.status(pg, SAIU)
+        self.assertEqual(pg.eval_on_selector("#ia .status", "p => p.className"), "status erro", "o porquê no alto do cartão")
+        self.assertEqual((self.opcoes(pg, "#ia-conversa")[-1], pg.input_value("#ia-conversa")), ("Claude pelo CorrerIA", "correria.claude"),
+                         "fica escolhida, só com o nome: nunca outra no lugar")
+        cabe = pg.evaluate(CABE, "#ia-conversa")
+        self.assertEqual(cabe["texto"], "Claude pelo CorrerIA")
+        self.assertLessEqual(cabe["largura"], cabe["livre"], f"390 px: o nome cabe na caixa fechada ({cabe})")
+        self.padrao(pg, "a IA com o CorrerIA")
+        # desligar o CorrerIA: as dois saem das caixas, a escolhida fica
+        central(S.CENTRAL_ARQ, self.cr.url)
+        pg.click("#correria [data-a=aj][data-k=correria]")
+        pg.wait_for_function("() => document.querySelectorAll('#ia-fotos option').length === 2")
+        self.status(pg, SAIU)
+        self.assertEqual(self.opcoes(pg, "#ia-conversa"), ["Padrão do Home Assistant", "IA simulada (teste)", "Claude pelo CorrerIA"])
+
+    def test_a_de_fotos_que_saiu_e_o_uso_da_ia(self):
+        central(S.CENTRAL_ARQ, self.cr.url, ia=("correria.claude",))
+        S.mudar_ajustes({"correria": True, "ia_fotos": "correria.gemini"})
+        S.USO.registrar("conversa", 4000, 400, 2.0, None, ia="correria.claude", uso=USO)
+        S.USO.registrar("conversa", 4000, 400, 1.0, None, ia="ai_task.simulada")
+        pg = self.abrir(320, "light")
+        self.status(pg, SAIU.replace("Claude", "Gemini"))
+        self.assertEqual(pg.eval_on_selector_all("#ia .status", "ps => ps.map(p => p.textContent)"),
+                         ["Pronta. Usando a padrão do Home Assistant.", SAIU.replace("Claude", "Gemini")], "a IA segue pronta; o cartão diz qual saiu")
+        self.assertEqual((self.opcoes(pg, "#ia-fotos")[-1], pg.input_value("#ia-fotos")), ("Gemini pelo CorrerIA", "correria.gemini"))
+        cabe = pg.evaluate(CABE, "#ia-fotos")
+        self.assertLessEqual(cabe["largura"], cabe["livre"], f"320 px: o nome cabe ({cabe})")
+        pg.wait_for_selector("#uso-ia .uso-tiles")
+        pg.click("#uso-ia summary")
+        ult = pg.eval_on_selector_all("#uso-ia details li", "ls => ls.map(l => l.innerText.replace(/\\s+/g, ' '))")
+        self.assertIn("Claude pelo CorrerIA", ult[1])
+        self.assertIn("2 s · 1,5 mil tokens · US$ 0,0042 ·", ult[1], "os tokens de verdade (sem o ≈) e o custo")
+        self.assertIn("≈ 1,1 mil tokens ·", ult[0], "pelo Home Assistant, os tokens estimados e sem custo")
+        self.assertNotIn("US$", ult[0])
+        notas = pg.inner_text("#uso-ia")
+        self.assertIn("Os tokens são estimados, menos os do CorrerIA.", notas)
+        self.assertIn("Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.", notas)
+        self.assertNotIn("Claude Console", notas, "o Claude pelo CorrerIA não é o do Claude Console")
+        self.padrao(pg, "o Uso da IA com o CorrerIA, 320 px")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -305,7 +305,9 @@ def limpar_dados(d):
                # 0.7.0: a IA (Configurações › Integrações › IA): ligada de início; a de cada uso, uma tarefa de IA do Home
                # Assistant ("": a padrão de lá; a de fotos e a de pesquisar vazias são a de conversar)
                "ia": aj.get("ia") is not False,
-               **{k: aj[k] if isinstance(aj.get(k), str) and IA_RE.match(aj[k]) else "" for k in ("ia_conversa", "ia_fotos", "ia_pesquisa")},
+               **{k: aj[k] if isinstance(aj.get(k), str) and IA_CENTRAL_RE.match(aj[k]) else "" for k in ("ia_conversa", "ia_fotos")},
+               # 0.59.0: o Claude e o Gemini do CorrerIA para conversar e ler fotos; para pesquisar, não (não buscam na web)
+               "ia_pesquisa": aj["ia_pesquisa"] if isinstance(aj.get("ia_pesquisa"), str) and IA_RE.match(aj["ia_pesquisa"]) else "",
                # 0.9.0: a Fala para texto (Integrações › Falar; "": o automático) e os sensores no Home Assistant (desligados de início)
                "fala": aj["fala"] if isinstance(aj.get("fala"), str) and STT_RE.match(aj["fala"]) else "",
                "sensores": aj.get("sensores") is True,
@@ -664,6 +666,7 @@ def data_br(iso):
 
 
 IA_RE = re.compile(r"^(?:ai_task\.[a-z0-9_]{1,80})?$")
+IA_CENTRAL_RE = re.compile(r"^(?:ai_task\.[a-z0-9_]{1,80}|correria\.(?:claude|gemini))?$")  # 0.59.0: conversar e ler fotos
 STT_RE = re.compile(r"^(?:stt\.[a-z0-9_]{1,80})?$")
 NOV_CADA = (0, 1, 3, 7, 15, 30)  # 0.52.0: o Conferir a cada das Novidades dos jogos (dias); o novidades.py usa os mesmos
 NOV_HORA_RE = re.compile(r"^(?:[01]\d|2[0-3]):(?:00|30)$")

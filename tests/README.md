@@ -2,6 +2,8 @@
 
 - `tests/run.sh`: todos (servidor e tela). A tela precisa do playwright: `pip install playwright && python -m playwright install chromium`.
 - `tests/run.sh --cobertura`: a cobertura de linhas do servidor (`odisseia/app/*.py`), que fica acima de 95%.
+- `tests/e2e/run.sh` (ou `tests/e2e/run.sh central_e2e`): os visuais de ponta a ponta (0.59.0), que conferem e gravam
+  capturas numa pasta nova (mktemp); ela sai no fim quando tudo passa e fica, com o caminho, quando algo falha.
 - `python3 tools/cobertura_tela.py` (`--linhas`, `--funcoes`): a cobertura da tela (`odisseia/app/www/app.js`) nos testes que
   a desenham no Chromium (`tests/test_tela*.py`): as linhas, os caminhos e as funções. Quem mede é o `tests/cobertura_tela.py`
   (o mesmo nos apps em Python da família): com `COBERTURA_TELA=<pasta>`, cada página liga a cobertura do V8 pelo CDP e grava
@@ -16,6 +18,9 @@
 | `test_servidor.py` | as rotas: a chave, adicionar, mudar, as capas, os Dados, o laço, o CorrerIA |
 | `test_tela.py` | a tela no Chromium: adicionar, marcar, o Voltar, Buscar, Vistos, Configurações, Sobre, 320 px e o computador |
 | `test_tela_mais.py` | a tela no que o `test_tela.py` não passa: as chaves do TMDB e do IGDB, os Dados (backup, restaurar, importar, começar do zero), a janela de um título (situação, quem, apagar), as perguntas prontas, a Memória da IA, o tema e as respostas que falham |
+| `test_central_ia.py` | o Claude e o Gemini pelo CorrerIA (0.59.0), contra um CorrerIA de mentira em 127.0.0.1: o `central_ia.py`, as caixas, a Conversa e as fotos pela central, a escolhida que saiu, a de pesquisar, o Uso da IA e o caminho único |
+| `test_tela_central.py` | o mesmo na tela: as caixas com e sem o CorrerIA, a escolhida que saiu (só o nome, que cabe a 390 px) e o Uso da IA |
+| `e2e/central_e2e.py` | de ponta a ponta a 390 px: ligar o CorrerIA, escolher o Claude, a Conversa por ele, o Uso da IA e a chave que sai |
 | `test_versao.py` | a versão do config.yaml e a seção do CHANGELOG |
 | `test_adicionar_correria.py` | o Adicionar do CorrerIA no servidor: o `tela` (o X-Ingress-Path) e os `novos` no correria.json |
 | `test_tela_adicionar_correria.py` | o Adicionar do CorrerIA na tela: o `?novo=<tipo>&janela=1` num quadro (os avisos, a ordem fechar, nenhuma entrada no histórico) e o `/novo/<tipo>` |

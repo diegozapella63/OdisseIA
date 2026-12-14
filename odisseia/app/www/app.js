@@ -2382,21 +2382,35 @@
   });
 
   /* Configurações › Integrações: IA, Memória da IA, Falar e Uso da IA (os textos dos outros apps) */
-  const nomeIA = id => { const e = ((S.ia && S.ia.entidades) || []).find(x => x.id === id); return e ? e.nome : id || 'a padrão do Home Assistant'; };
+  // 0.59.0: o Claude e o Gemini do CorrerIA (central_ia.py): o mesmo nome em todos os apps
+  const IA_CENTRAL = { 'correria.claude': 'Claude pelo CorrerIA', 'correria.gemini': 'Gemini pelo CorrerIA' };
+  const usd = v => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace('.', ',')}`;
+  const nomeIA = id => { if (IA_CENTRAL[id]) return IA_CENTRAL[id]; const e = ((S.ia && S.ia.entidades) || []).find(x => x.id === id); return e ? e.nome : id || 'a padrão do Home Assistant'; };
   function cardIA() {
     const a = S.e.ajustes, i = S.ia, on = a.ia;
     const chave = `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar IA</b><span>A Conversa, o Falar e as fotos na Conversa.</span></div>
       <button class="sw${on ? ' on' : ''}" data-a="aj" data-k="ia" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
     if (!on) return card('ia', 'zap', 'IA', `<p class="lead">Usa a IA configurada no Home Assistant. O app não guarda chave.</p>${chave}`);
+    // 0.59.0: o Claude ou o Gemini do CorrerIA que saiu: o porquê no alto do cartão (i.saiu), e ele fica na caixa
     const st = !i ? ['manual', 'Verificando a IA do Home Assistant…'] : i.pronta ? ['', `Pronta. Usando ${esc(nomeIA(i.conversa))}.`] : ['erro', esc(i.motivo || 'A IA não está pronta.')];
+    const saiu = i && i.pronta && i.saiu ? `<p class="status erro">${esc(i.saiu)}</p>` : '';
+    // a de pesquisar «Igual à de conversar» com a de conversar pelo CorrerIA: ela não busca na web
+    const nota = IA_CENTRAL[a.ia_conversa] && !a.ia_pesquisa ? `O ${IA_CENTRAL[a.ia_conversa]} não pesquisa na internet: escolha aqui uma do Home Assistant com a busca na web.`
+      : 'Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.';
     const ents = (i && i.entidades) || [];
-    const op = (k, primeira, soImagem) => `<option value="">${primeira}</option>${ents.map(e => `<option value="${esc(e.id)}"${e.id === (a[k] || '') ? ' selected' : ''}${soImagem && !e.imagens ? ' disabled' : ''}>${esc(e.nome)}${soImagem && !e.imagens ? ' (só texto)' : ''}</option>`).join('')}`;
+    // 0.59.0: com o CorrerIA ligado, o Claude e o Gemini de lá também (não na de pesquisar: pelo CorrerIA, a IA não busca na
+    // web); o que saiu fica escolhido, só com o nome (um sufixo cortava na caixa do celular de 390 px), nunca outra no lugar
+    const op = (k, primeira, soImagem, semCentral) => {
+      const lista = semCentral ? ents.filter(e => !e.central) : ents, sel = a[k] || '';
+      return `<option value="">${primeira}</option>${lista.map(e => `<option value="${esc(e.id)}"${e.id === sel ? ' selected' : ''}${soImagem && !e.imagens ? ' disabled' : ''}>${esc(e.nome)}${soImagem && !e.imagens ? ' (só texto)' : ''}</option>`).join('')}`
+        + (IA_CENTRAL[sel] && !lista.some(e => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(IA_CENTRAL[sel])}</option>` : '');
+    };
     return card('ia', 'zap', 'IA', `<p class="lead">Usa a IA configurada no Home Assistant. O app não guarda chave.</p>${chave}
-      <div class="sub-box"><p class="status ${st[0]}">${st[1]}</p>
+      <div class="sub-box"><p class="status ${st[0]}">${st[1]}</p>${saiu}
         <div class="campo">${lbl('chat', 'Para conversar', 'ia-conversa')}<select id="ia-conversa" class="inp select" data-aj-sel="ia_conversa">${op('ia_conversa', 'Padrão do Home Assistant')}</select></div>
         <div class="campo">${lbl('image', 'Para ler fotos', 'ia-fotos')}<select id="ia-fotos" class="inp select" data-aj-sel="ia_fotos">${op('ia_fotos', 'Igual à de conversar', true)}</select></div>
-        <div class="campo">${lbl('search', 'Para pesquisar na internet', 'ia-pesquisa')}<select id="ia-pesquisa" class="inp select" data-aj-sel="ia_pesquisa">${op('ia_pesquisa', 'Igual à de conversar')}</select></div>
-        <p class="nota">Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.</p></div>
+        <div class="campo">${lbl('search', 'Para pesquisar na internet', 'ia-pesquisa')}<select id="ia-pesquisa" class="inp select" data-aj-sel="ia_pesquisa">${op('ia_pesquisa', 'Igual à de conversar', false, true)}</select></div>
+        <p class="nota">${nota}</p></div>
       <div class="acoes"><button class="btn out" data-a="ia-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button></div>`);
   }
   function cardMemoria() {
@@ -2438,14 +2452,18 @@
     [/anthropic|claude/, () => `Claude: consumo e custo no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo dos créditos, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
   ];
   function provedoresIA(u) {
-    const ents = (S.ia && S.ia.entidades) || [], aj = S.e.ajustes, de = id => { const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
+    const ents = ((S.ia && S.ia.entidades) || []).filter(e => !e.central), aj = S.e.ajustes;
+    const ids = [aj.ia_conversa, aj.ia_fotos, aj.ia_pesquisa, ...((u && u.ultimas) || []).map(c => c.ia)];
+    // 0.59.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA
+    const de = id => { if (IA_CENTRAL[id]) return ''; const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
     const acha = t => PROVEDORES_IA.filter(([re]) => re.test(String(t).toLowerCase()));
-    let achados = acha([aj.ia_conversa, aj.ia_fotos, aj.ia_pesquisa, ...((u && u.ultimas) || []).map(c => c.ia)].map(de).join(' '));
+    let achados = acha(ids.map(de).join(' '));
     if (!achados.length) {  // na padrão do Home Assistant: o provedor das IAs de lá, se for um só
       const todos = new Set(ents.flatMap(e => acha(`${e.id} ${e.nome}`)));
       if (todos.size === 1) achados = [...todos];
     }
-    return achados.length ? achados.map(([, nota]) => `<p class="nota">${nota()}</p>`).join('') : '<p class="nota">O consumo exato fica no painel do provedor da IA.</p>';
+    const central = ids.some(id => IA_CENTRAL[id]) ? '<p class="nota">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>' : '';
+    return central + (achados.length ? achados.map(([, nota]) => `<p class="nota">${nota()}</p>`).join('') : central ? '' : '<p class="nota">O consumo exato fica no painel do provedor da IA.</p>');
   }
   function cardUso() {
     if (!S.uso && !S.usoPedido) { S.usoPedido = true; api.get('uso').then(r => { S.uso = r; render(); }).catch(() => { S.uso = {}; render(); }); }
@@ -2459,13 +2477,14 @@
       const max = Math.max(1, ...u.dias.map(x => x.chamadas || 0));
       const barras = u.dias.map(x => `<span class="uso-bar" title="${esc(`${x.dia.slice(8, 10)}/${x.dia.slice(5, 7)}: ${plural(x.chamadas || 0, 'chamada', 'chamadas')}`)}"><i style="height:${x.chamadas ? Math.max(4, Math.round(x.chamadas / max * 100)) : 0}%"></i></span>`).join('');
       const ult = (u.ultimas || []).map(c => `<li><b>${esc(USO_TIPO[c.tipo] || c.tipo)}</b><span>${esc(nomeIA(c.ia))}</span>${USO_RES[c.resultado] ? `<span class="r-erro">${esc(USO_RES[c.resultado])}</span>` : ''}
-        <span class="t">${esc(String(c.segundos).replace('.', ','))} s · ≈ ${milTokens(c.tokens)} tokens · ${esc((c.quando || '').slice(8, 10))}/${esc((c.quando || '').slice(5, 7))} ${esc((c.quando || '').slice(11, 16))}</span>${c.erro ? `<span class="uso-motivo">${esc(c.erro)}</span>` : ''}</li>`).join('');
+        <span class="t">${esc(String(c.segundos).replace('.', ','))} s · ${IA_CENTRAL[c.ia] && c.resultado === 'ok' ? '' : '≈ '}${milTokens(c.tokens)} tokens${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ''} · ${esc((c.quando || '').slice(8, 10))}/${esc((c.quando || '').slice(5, 7))} ${esc((c.quando || '').slice(11, 16))}</span>${c.erro ? `<span class="uso-motivo">${esc(c.erro)}</span>` : ''}</li>`).join('');
       corpo = `<div class="uso-tiles">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
         <div class="uso-chart" aria-hidden="true">${barras}</div><div class="uso-dias" aria-hidden="true">${u.dias.map((x, k) => `<span>${k === u.dias.length - 1 ? 'hoje' : DIA_SEM[new Date(x.dia + 'T12:00:00').getDay()]}</span>`).join('')}</div>
         <details class="uso-ult"><summary>${ic('chev', 'ic-s seta')}${ic('clock', 'ic-s')}Últimas chamadas (${(u.ultimas || []).length})</summary><ul>${ult || '<li>Nenhuma chamada ainda.</li>'}</ul></details>
         ${provedoresIA(u)}`;
     }
-    return card('uso-ia', 'chart', 'Uso da IA', `<p class="lead">As chamadas do app para a IA. Os tokens são estimados.</p>${corpo}`);
+    const real = ((u && u.ultimas) || []).some(c => IA_CENTRAL[c.ia]);  // 0.59.0: pelo CorrerIA, os tokens de verdade
+    return card('uso-ia', 'chart', 'Uso da IA', `<p class="lead">As chamadas do app para a IA. Os tokens são estimados${real ? ', menos os do CorrerIA' : ''}.</p>${corpo}`);
   }
 
   function vCat(v) {
@@ -2816,7 +2835,7 @@
       const k = el.dataset.k;
       try {
         S.e.ajustes = (await api.post('ajustes', { [k]: !S.e.ajustes[k] })).ajustes;
-        if (k === 'correria') S.e.correria.ligado = S.e.ajustes.correria;
+        if (k === 'correria') { S.e.correria.ligado = S.e.ajustes.correria; if (S.e.ajustes.ia) carregarIA(); }  // 0.59.0: o Claude e o Gemini do CorrerIA vêm e vão nas caixas das IAs
         if (k === 'ia') { if (!S.e.ajustes.ia && S.folha && S.folha.tipo === 'conversa') { pararFala(); fecharFolha(); } carregarIA(); }
         if (k === 'historico') await carregar();  // 0.49.0: o que foi concluído some (ou volta) da lista
         if (k === 'novidades' || k === 'historico') S.nov = null;  // 0.52.0: a lista das novidades de novo
@@ -3017,7 +3036,9 @@
     if (k) {
       api.post('ajustes', { [k]: ev.target.value }).then(r => {
         S.e.ajustes = r.ajustes;
-        if (k === 'fala') carregarIA(); else S.ia = Object.assign({}, S.ia, { [k.slice(3)]: ev.target.value });  // o Falar diz com qual vai transcrever
+        if (k !== 'fala') S.ia = Object.assign({}, S.ia, { [k.slice(3)]: ev.target.value });
+        // o Falar diz com qual vai transcrever; 0.59.0: se a IA está pronta (e o que saiu) depende da escolhida (o CorrerIA)
+        if (k !== 'ia_pesquisa') carregarIA();
         render();
       }).catch(err => toast(err.message));
     }

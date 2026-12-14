@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.59.0
+
+- **Claude e Gemini pelo CorrerIA** nas caixas da IA: com **Usar com o CorrerIA** ligado e as chaves postas no CorrerIA, **Para conversar** e **Para ler fotos** mostram **Claude pelo CorrerIA** e **Gemini pelo CorrerIA**. As chaves ficam só no CorrerIA; aqui não fica nenhuma. **Para pesquisar na internet** continua só com as do Home Assistant (pelo CorrerIA, a IA não busca na web).
+- Se a IA escolhida sair do CorrerIA, ela continua escolhida, o cartão diz por quê e nenhuma outra entra no lugar.
+- **Uso da IA**: as chamadas pelo CorrerIA com os tokens de verdade e o custo, e onde ver o consumo e o limite de cada app (no CorrerIA).
+
 ## 0.58.0
 
 - **Episódios por mês**, nos Gráficos e no Relatório: os episódios vistos em cada mês, com a frase que diz se o último mês foi melhor ou pior que o de antes. As **Páginas lidas por mês** ganham a mesma frase.

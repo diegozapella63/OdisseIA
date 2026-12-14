@@ -235,7 +235,7 @@ class Agente:
         resultados = []
         for rodada in range(RODADAS):
             ultima = rodada == RODADAS - 1
-            if self.simulada:
+            if self.simulada(bool(foto)) if callable(self.simulada) else self.simulada:  # 0.59.0: a simulada é só a do Home Assistant
                 bruto = simulado(pedido, lista, resultados, bool(foto))
             else:
                 bruto = self.chamar_ia(self.instrucoes(lista, historico, pessoa, resultados, agora, ultima,
