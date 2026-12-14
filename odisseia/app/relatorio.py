@@ -73,14 +73,146 @@ def _contar(pares):
 
 
 def _meses(ini, hoje):
-    """Os meses do gráfico Concluídos por mês: os do período, até 12 (Tudo: os 12 últimos)."""
+    """Os meses do gráfico Fila × concluídos: os do período, até 12 (Tudo: os 12 últimos)."""
     fim = hoje.year * 12 + hoje.month - 1
     primeiro = fim - 11 if not ini else max(fim - 11, int(ini[:4]) * 12 + int(ini[5:7]) - 1)
     return [f"{k // 12:04d}-{k % 12 + 1:02d}" for k in range(primeiro, fim + 1)]
 
 
-def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=None):
-    """O que os Gráficos e o Relatório mostram. pessoas: [{id, nome}] da casa; itens: a lista dos títulos (o Mostrar itens)."""
+# 0.53.0 (o estudo dos gráficos dos apps; o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): os
+# Gráficos dizem o que pede atenção, cada um com a frase do bom ou do ruim: a fila cresce ou diminui, o que está parado, há
+# quanto tempo a lista Quero espera e o aviso dos jogos sem plataforma. Os gêneros, as plataformas e as categorias ficam só
+# no Relatório da jornada (o rel de cada gráfico). O andamento de cada dia vem do log do server.py (/data/andamento.json)
+PARADO = 30  # sem andar há 30 dias: parado
+VELHO = 183  # na lista há mais de 6 meses
+FAIXAS = [(30, "Até 1 mês"), (91, "1 a 3 meses"), (183, "3 a 6 meses"), (365, "6 meses a 1 ano"), (None, "Mais de 1 ano")]
+SO_RELATORIO = ("generos_", "plataformas_", "categorias")
+MAX_PARADOS = 8  # as linhas do cartão (a frase conta todos)
+
+
+def _dias(iso, hoje):
+    try:
+        return max(0, (hoje - date.fromisoformat(str(iso)[:10])).days)
+    except ValueError:
+        return 0
+
+
+def tempo_txt(n):
+    """45 → «45 dias»; 75 → «2 meses»; 400 → «1 ano»."""
+    if n < 60:
+        return plural(n, "dia", "dias")
+    if n < 365:
+        return f"{n // 30} meses"
+    return plural(n // 365, "ano", "anos")
+
+
+def _log_dias(prog):
+    dias = (prog or {}).get("dias")
+    return {k: v for k, v in dias.items() if isinstance(v, dict)} if isinstance(dias, dict) else {}
+
+
+def ultimo_avanco(prog):
+    """O log do andamento ({dias: {AAAA-MM-DD: {ep: {id: n}, pg: {id: n}}}}) → {id: o último dia em que andou}."""
+    out = {}
+    for dia, v in sorted(_log_dias(prog).items()):
+        for k in ("ep", "pg"):
+            out.update(dict.fromkeys(v.get(k) if isinstance(v.get(k), dict) else {}, dia))
+    return out
+
+
+def episodios_por_mes(prog):
+    """{AAAA-MM: os episódios vistos no mês}, pelo log do andamento."""
+    out = {}
+    for dia, v in _log_dias(prog).items():
+        ep = v.get("ep") if isinstance(v.get("ep"), dict) else {}
+        out[dia[:7]] = out.get(dia[:7], 0) + sum(n for n in ep.values() if isinstance(n, int) and not isinstance(n, bool))
+    return out
+
+
+def fila(base, meses):
+    """Fila × concluídos: de cada mês, quantos entraram na lista e quantos foram concluídos. O que entrou já concluído (no
+    mesmo dia) não passou pela fila. A frase: a fila cresceu (ruim), diminuiu (bom) ou ficou igual."""
+    ent, sai = dict.fromkeys(meses, 0), dict.fromkeys(meses, 0)
+    for t in base:
+        c = str(t.get("criado") or "")[:10]
+        v = str(t.get("visto_em") or "") if t["situacao"] == "visto" else ""
+        if v and v == c:
+            continue
+        if c[:7] in ent:
+            ent[c[:7]] += 1
+        if v[:7] in sai:
+            sai[v[:7]] += 1
+    e, s = sum(ent.values()), sum(sai.values())
+    if not e and not s:
+        return None
+    dif = e - s
+    frase = f"{plural(e, 'entrou', 'entraram')} e {plural(s, 'foi concluído', 'foram concluídos')}: " + (
+        f"a fila cresceu {dif}." if dif > 0 else f"a fila diminuiu {-dif}." if dif < 0 else "a fila ficou do mesmo tamanho.")
+    return {"k": "fila", "icone": "calendar-days", "titulo": "Fila × concluídos", "total": s, "entraram": e, "dupla": True,
+            "frase": frase, "sinal": "ruim" if dif > 0 else "bom" if dif < 0 else "neutro",
+            "colunas": [{"mes": m, "rotulo": MESES[int(m[5:7]) - 1], "ano": m[:4], "n": sai[m], "entrou": ent[m]} for m in meses]}
+
+
+def parados(base, prog, hoje):
+    """As séries e os livros em andamento sem andar há PARADO dias ou mais, o mais parado primeiro; e quantos estão em
+    andamento. O último avanço é o do log do andamento; antes dele, a última mudança do título (ou quando entrou)."""
+    ult = ultimo_avanco(prog)
+    andando = [t for t in base if R.em_andamento(t) or R.lendo(t)]
+    xs = []
+    for t in andando:
+        n = _dias(ult.get(t["id"]) or str(t.get("atualizado") or t.get("criado") or "")[:10], hoje)
+        if n >= PARADO:
+            xs.append({"id": t["id"], "nome": t["nome"], "tipo": t["tipo"], "icone": TIPO_IC[t["tipo"]], "dias": n, "ha": tempo_txt(n),
+                       "onde": R.ep_txt(t["temp"], t["ep"]) if t["tipo"] == "serie" else f"p. {t['pagina']}"})
+    xs.sort(key=lambda x: (-x["dias"], R.sem_acento(x["nome"])))
+    return xs, len(andando)
+
+
+def parado(base, prog, hoje):
+    """O que está parado: a frase (ruim se algum não anda há mais de um mês) e os mais parados."""
+    xs, a = parados(base, prog, hoje)
+    if not a:
+        return None
+    n = len(xs)
+    if not n:
+        frase = "O que está em andamento andou no último mês." if a == 1 else f"Os {a} em andamento andaram no último mês."
+    else:
+        quem = ("O que está em andamento não anda" if a == 1 else f"Os {a} em andamento não andam" if n == a
+                else f"{n} de {a} em andamento não {'anda' if n == 1 else 'andam'}")
+        frase = quem + " há mais de um mês: continue ou largue."
+    return {"k": "parado", "icone": "clock", "titulo": "O que está parado", "total": a, "n": n, "parados": xs[:MAX_PARADOS],
+            "frase": frase, "sinal": "ruim" if n else "bom"}
+
+
+def idade(base, hoje, um=""):
+    """Há quanto tempo a lista Quero espera: o que está em Quero (sem o que está em andamento e o que ainda não saiu), por
+    faixa desde que entrou. A frase: metade ou mais há mais de 6 meses (ruim); até um quarto (bom)."""
+    hj = hoje.isoformat()
+    xs = [t for t in base if t["situacao"] == "quero" and not R.em_andamento(t) and not R.lendo(t) and not str(t.get("data") or "") > hj]
+    if not xs:
+        return None
+    cont, velhos = [0] * len(FAIXAS), 0
+    for t in xs:
+        n = _dias(t.get("criado"), hoje)
+        velhos += n > VELHO
+        cont[next(i for i, (lim, _r) in enumerate(FAIXAS) if lim is None or n <= lim)] += 1
+    total = len(xs)
+    esperam = f"{velhos} de {total} {'espera' if velhos == 1 else 'esperam'} há mais de 6 meses"
+    if velhos * 2 >= total:
+        frase, sinal = esperam + ": veja se ainda interessam.", "ruim"
+    elif velhos * 4 <= total:
+        frase, sinal = ("Nenhum espera há mais de 6 meses." if not velhos else f"Só {esperam}."), "bom"
+    else:
+        frase, sinal = esperam + ".", "neutro"
+    return {"k": "idade", "icone": "hourglass", "titulo": f"Idade do {R.nome_sit(um, 'quero')}" if um else "Idade da lista Quero",
+            "total": total, "velhos": velhos, "frase": frase, "sinal": sinal,
+            "linhas": [dict({"nome": rot, "n": cont[i]}, **({"cor": "laranja"} if lim is None or lim > VELHO else {}))
+                       for i, (lim, rot) in enumerate(FAIXAS)]}
+
+
+def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=None, prog=None):
+    """O que os Gráficos e o Relatório mostram. pessoas: [{id, nome}] da casa; itens: a lista dos títulos (o Mostrar itens);
+    prog: o log do andamento (o O que está parado)."""
     hoje = hoje or date.today()
     periodo = periodo if periodo in PERIODOS else "tudo"
     lig = [k for k in ORDEM if k in R.tipos_ligados(d)]
@@ -116,14 +248,13 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
     def grafico(k, icone, titulo, linhas, **extra):
         if linhas:
             graficos.append(dict({"k": k, "icone": icone, "titulo": titulo, "linhas": linhas, "total": len(ts)}, **extra))
+    base = [t for t in R.visiveis(d) if not tipo or t["tipo"] == tipo]  # 0.53.0: os sinais de agora, sem o período
+    for g in (fila(base, meses) if guarda else None, parado(base, prog, hoje), idade(base, hoje, um)):
+        if g:  # a fila precisa do que foi concluído: sem guardar, não aparece
+            graficos.append(g)
     if not tipo and len(lig) > 1:
         grafico("tipos", "layers", "Por tipo", [{"nome": NOMES[k], "n": n, "icone": TIPO_IC[k], "tipo": k}
                                                for k in lig for n in [sum(1 for t in ts if t["tipo"] == k)] if n])
-    if guarda:
-        cont = {m: sum(1 for t in vistos if (t.get("visto_em") or "")[:7] == m) for m in meses}
-        if any(cont.values()):
-            graficos.append({"k": "meses", "icone": "calendar", "titulo": "Concluídos por mês", "total": len(vistos),
-                             "colunas": [{"mes": m, "rotulo": MESES[int(m[5:7]) - 1], "ano": m[:4], "n": cont[m]} for m in meses]})
     if any(pags.values()):  # 0.50.0: o quanto a página andou nos livros em Lendo, mês a mês
         graficos.append({"k": "paginas", "icone": "book-open", "titulo": "Páginas lidas por mês", "total": sum(pags.values()),
                          "colunas": [{"mes": m, "rotulo": MESES[int(m[5:7]) - 1], "ano": m[:4], "n": pags[m]} for m in meses]})
@@ -152,13 +283,21 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
             for x in linhas:
                 x["lider"] = len(linhas) > 1 and x["n"] == mx and sum(1 for y in linhas if y["n"] == mx) < len(linhas)
             grafico("quem_" + k, TIPO_IC[k], QUEM_TIT[k] if len(linhas) > 1 else QUEM_UM[k], linhas, total=len(xs), placar=True, unidade=UNIDADE[k])
-    for g in graficos:  # a parte de cada linha, a mesma na tela e no PDF
+    for g in graficos:  # a parte de cada linha, a mesma na tela e no PDF; 0.53.0: os que ficam só no Relatório
+        g["rel"] = g["k"].startswith(SO_RELATORIO)
         for x in g.get("linhas", []):
             x["parte"] = parte(x["n"], g["total"])
+    alertas = []  # 0.53.0: os jogos sem plataforma (com mais de uma para escolher): a ficha diz onde a casa joga
+    sem = sorted((t for t in base if t["tipo"] == "jogo" and not R.onde_vejo(t) and len(R.opcoes_onde(t)) > 1), key=lambda t: R.sem_acento(t["nome"]))
+    if sem:
+        alertas.append({"k": "sem_plataforma", "icone": "gamepad", "titulo": "Jogos sem plataforma", "n": len(sem),
+                        "texto": f"{plural(len(sem), 'jogo sem plataforma', 'jogos sem plataforma')}: diga na ficha onde a casa joga.",
+                        "titulos": [{"id": t["id"], "nome": t["nome"]} for t in sem[:8]]})
     agora = agora or datetime.now()
     out = {"periodo": periodo, "periodo_nome": PERIODOS[periodo], "inicio": ini, "tipo": tipo, "tipos": lig, "historico": guarda,
            "contagem": plural(len(ts), "título", "títulos") + ("" if periodo == "tudo" else f" · {PERIODOS[periodo].lower()}"),
-           "quando": agora.strftime("%d/%m/%Y às %H:%M"), "dia": agora.strftime("%Y-%m-%d"), "numeros": numeros, "graficos": graficos}
+           "quando": agora.strftime("%d/%m/%Y às %H:%M"), "dia": agora.strftime("%Y-%m-%d"), "numeros": numeros, "graficos": graficos,
+           "alertas": alertas}
     if itens:
         nome_cat = {c["id"]: (c["nome"], c["cor"]) for c in cats.values()}
         out["itens"] = []
@@ -179,12 +318,128 @@ def texto(r):
     linhas = [f"OdisseIA em números ({r['periodo_nome'].lower()}{', ' + NOMES[r['tipo']].lower() if r['tipo'] else ''}): {r['contagem'].split(' · ')[0]}."]
     for n in r["numeros"]:
         linhas.append(f"- {n['nome']}: {n['valor']}" + (f" ({n['sub']})" if n.get("sub") else ""))
+    for a in r.get("alertas") or []:
+        linhas.append(f"Atenção: {a['texto']} ({', '.join(x['nome'] for x in a['titulos'])})")
     for g in r["graficos"]:
-        if "colunas" in g:
+        if g.get("dupla"):
+            linhas.append(f"{g['titulo']} (entraram/concluídos): " + ", ".join(f"{c['rotulo']}/{c['ano'][2:]} {c['entrou']}/{c['n']}" for c in g["colunas"]))
+        elif "colunas" in g:
             linhas.append(f"{g['titulo']}: " + ", ".join(f"{c['rotulo']}/{c['ano'][2:]} {c['n']}" for c in g["colunas"]))
+        elif "parados" in g:
+            linhas.append(f"{g['titulo']}: " + ("; ".join(f"{x['nome']} ({x['onde']}, há {x['ha']})" for x in g["parados"]) or "nada"))
         else:
             linhas.append(f"{g['titulo']}: " + ", ".join(f"{x['nome']} {x['n']}" for x in g["linhas"]))
+        if g.get("frase"):
+            linhas[-1] += f" — {g['frase']}"
     return "\n".join(linhas)
+
+
+# 0.53.0: a ferramenta indicadores do CorrerIA (o CorrerIA monta os gráficos da casa e, a pedido, a Conversa analisa)
+PERGUNTAS = {"fila": "Se a lista cresce ou diminui: quantos títulos entraram e quantos foram concluídos em cada mês",
+             "parado": "O que está em andamento (séries e livros) e não anda há mais de um mês, e há quantos dias",
+             "idade": "Há quanto tempo os títulos da lista Quero esperam, por faixa (o que espera há mais de 6 meses talvez não interesse mais)",
+             "tipos": "Quantos títulos de cada tipo há na lista", "paginas": "Quantas páginas a casa leu em cada mês",
+             "quem": "Quem da casa vê, joga ou lê mais"}
+
+
+def _por_tipo(ts):
+    return ", ".join(plural(n, *UNIDADE[k]) for k in ORDEM for n in [sum(1 for t in ts if t["tipo"] == k)] if n) or "nenhum"
+
+
+def graficos_compactos(r):
+    """Os números de cada gráfico dos Gráficos (sem os do Relatório), curtos (até 24 pontos), para a Conversa analisar."""
+    out = []
+    for g in r["graficos"]:
+        if g["rel"]:
+            continue
+        if g.get("dupla"):
+            serie = [{"mes": c["mes"], "entraram": c["entrou"], "concluidos": c["n"]} for c in g["colunas"]]
+        elif "parados" in g:
+            serie = [{"titulo": x["nome"], "tipo": x["tipo"], "onde": x["onde"], "dias": x["dias"]} for x in g["parados"]]
+        elif "colunas" in g:
+            serie = [{"mes": c["mes"], "n": c["n"]} for c in g["colunas"]]
+        else:
+            serie = [{"pessoa" if g.get("placar") else "nome": x["nome"], "n": x["n"]} for x in g["linhas"]]
+        out.append({"id": g["k"], "titulo": g["titulo"], "pergunta": PERGUNTAS.get(g["k"].split("_")[0], g["titulo"]),
+                    "sinal": g.get("sinal", "neutro"), "serie": serie[:24]})
+    return out
+
+
+def indicadores(d, pessoas=(), hoje=None, prog=None, com_graficos=False):
+    """{app, em, itens, mensal[, pessoas][, graficos]}: os sinais de agora (ruim, bom ou neutro), os 12 meses e, com graficos,
+    os números de cada gráfico dos Gráficos. Só o que está à vista: os tipos ligados e, sem guardar o que foi concluído,
+    nada concluído (nem a fila, que precisa dele)."""
+    hoje = hoje or date.today()
+    r = dados(d, "12m", "", pessoas, hoje, prog=prog)
+    g = {x["k"]: x for x in r["graficos"]}
+    lig, guarda = r["tipos"], r["historico"]
+    base = R.visiveis(d)
+    andando = [t for t in base if R.em_andamento(t) or R.lendo(t)]
+    ids_andando = {t["id"] for t in andando}
+    quero = [t for t in base if t["situacao"] == "quero" and t["id"] not in ids_andando]
+    xs, _a = parados(base, prog, hoje)
+    itens = [{"id": "fila", "titulo": "Na fila", "valor": len(quero), "unidade": "títulos", "sinal": "neutro", "detalhe": _por_tipo(quero)}]
+    mes = hoje.isoformat()[:7]
+    f = g.get("fila")
+    if guarda:
+        c = f["colunas"][-1] if f else {"entrou": 0, "n": 0}
+        dif = c["entrou"] - c["n"]
+        itens.append({"id": "fila_mes", "titulo": "A fila neste mês", "valor": dif, "unidade": "títulos",
+                      "sinal": "ruim" if dif > 0 else "bom" if dif < 0 else "neutro",
+                      "detalhe": f"{plural(c['entrou'], 'entrou', 'entraram')} e {plural(c['n'], 'foi concluído', 'foram concluídos')}"})
+    if "serie" in lig or "livro" in lig:
+        itens.append({"id": "em_andamento", "titulo": "Em andamento", "valor": len(andando), "unidade": "títulos", "sinal": "neutro",
+                      "detalhe": _por_tipo(andando)})
+        itens.append({"id": "parados", "titulo": "Parados há mais de um mês", "valor": len(xs), "unidade": "títulos",
+                      "sinal": "ruim" if xs else "bom", "detalhe": ", ".join(f"{x['nome']} ({x['ha']})" for x in xs[:3]) or "nada parado"})
+    if "idade" in g:
+        i = g["idade"]
+        itens.append({"id": "quero_velhos", "titulo": "Esperando há mais de 6 meses", "valor": i["velhos"], "unidade": "títulos",
+                      "sinal": i["sinal"], "detalhe": f"de {i['total']} na lista Quero"})
+    eps = episodios_por_mes(prog)
+    if "serie" in lig:
+        ant = _meses(None, hoje)[-2]
+        itens.append({"id": "episodios_mes", "titulo": "Episódios vistos no mês", "valor": eps.get(mes, 0), "unidade": "episódios",
+                      "sinal": "neutro", "detalhe": f"{eps.get(ant, 0)} no mês passado"})
+    if "jogo" in lig:
+        a = next((x for x in r["alertas"] if x["k"] == "sem_plataforma"), None)
+        itens.append({"id": "sem_plataforma", "titulo": "Jogos sem plataforma", "valor": a["n"] if a else 0, "unidade": "jogos",
+                      "sinal": "ruim" if a else "bom", "detalhe": ", ".join(x["nome"] for x in a["titulos"][:3]) if a else "todos com plataforma"})
+    pags = {}
+    for t in base:
+        if t["tipo"] == "livro":
+            for m, n in (t.get("paginas_mes") or {}).items():
+                pags[m] = pags.get(m, 0) + n
+    mensal = []
+    for m in _meses(None, hoje):
+        x = {"mes": m}
+        if guarda:
+            c = next((c for c in f["colunas"] if c["mes"] == m), None) if f else None
+            x.update(entraram=c["entrou"] if c else 0, concluidos=c["n"] if c else 0)
+        if "serie" in lig:
+            x["episodios"] = eps.get(m, 0)
+        if "livro" in lig:
+            x["paginas"] = pags.get(m, 0)
+        if m == mes:
+            x["parcial"] = True
+        mensal.append(x)
+    while len(mensal) > 1 and not any(v for k, v in mensal[0].items() if k != "mes"):
+        mensal.pop(0)  # os meses antes do app
+    out = {"app": "odisseia", "em": hoje.isoformat(), "itens": itens, "mensal": mensal}
+    if d["ajustes"].get("quem") is not False and len(pessoas) > 1:
+        nomes = {p["id"]: p["nome"].split(" ")[0] for p in pessoas}
+        parado_ids = {x["id"] for x in xs}
+        out["pessoas"] = {n: {"fila": 0, "em_andamento": 0, "parados": 0} for n in nomes.values()}
+        for t in base:
+            for q in dict.fromkeys(t.get("quem") or []):
+                if q in nomes:
+                    p = out["pessoas"][nomes[q]]
+                    p["fila"] += t["situacao"] == "quero" and t["id"] not in ids_andando
+                    p["em_andamento"] += t["id"] in ids_andando
+                    p["parados"] += t["id"] in parado_ids
+    if com_graficos:
+        out["graficos"] = graficos_compactos(r)
+    return out
 
 
 def nome_arquivo(r):
@@ -206,7 +461,11 @@ ICONES = {
     "film": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4"/>',
     "gamepad": '<path d="M6 11h4M8 9v4"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.7-7.26A4 4 0 0 0 17.32 5z"/>',
     "book-open": '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+    "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "hourglass": '<path d="M5 22h14M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>',
+    "calendar-days": '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',
 }
+SINAL = {"ruim": "#C42A1F", "bom": "#3F7A17"}  # 0.53.0: a cor da frase de cada gráfico (o neutro, a cinza)
 RAIO = [(13, 2), (3, 14), (12, 14), (11, 22), (21, 10), (12, 10)]  # o raio da CorrerIA Code
 LIN_G = 24  # a altura de cada linha de um gráfico de barras
 
@@ -216,9 +475,22 @@ def _tom(cor, k):
     return tuple(1 - (1 - c) * k for c in cor)
 
 
-def altura(g):
-    """A altura do cartão de um gráfico no PDF."""
-    return 34 + 104 + 6 if "colunas" in g else 34 + len(g["linhas"]) * LIN_G + 4
+LIN_F = 11  # 0.53.0: a altura de cada linha da frase
+
+
+def frase_pdf(g, iw):
+    """As linhas da frase do gráfico no PDF (até 3)."""
+    return pdf.quebrar(g["frase"], iw, 8.5)[:3] if g.get("frase") else []
+
+
+def altura(g, iw=203.5):
+    """A altura do cartão de um gráfico no PDF (iw: a largura de dentro do cartão)."""
+    f = len(frase_pdf(g, iw)) * LIN_F + (4 if g.get("frase") else 0)
+    if "colunas" in g:
+        return 34 + f + 104 + 6 + (14 if g.get("dupla") else 0)
+    if "parados" in g:
+        return 34 + f + len(g["parados"]) * LIN_G + (14 if g["n"] > len(g["parados"]) else 0) + 4
+    return 34 + f + len(g["linhas"]) * LIN_G + 4
 
 
 def mosaico(alturas, topo, fim, inicio_, vao=12):
@@ -326,6 +598,42 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
         doc.icone_quadro(ix, top + 7, 17, ICONES[g["icone"]], T, claro)
         doc.texto(ix + 24, top + 20, pdf.cortar(g["titulo"], iw - 24, 12.5, True), 12.5, True, FG)
         cy = top + 32
+        linhas_f = frase_pdf(g, iw)
+        for j, ln in enumerate(linhas_f):  # 0.53.0: a frase do bom ou do ruim, na cor do sinal
+            doc.texto(ix, cy + 8 + j * LIN_F, ln, 8.5, g["sinal"] != "neutro", pdf.cor_rgb(SINAL[g["sinal"]]) if g["sinal"] in SINAL else MUT)
+        cy += len(linhas_f) * LIN_F + (4 if linhas_f else 0)
+        if "parados" in g:  # 0.53.0: o que está parado, o mais parado primeiro
+            for x in g["parados"]:
+                lado = f"{x['onde']} · há {x['ha']}"
+                lw = pdf.largura(lado, 8.5) + 10
+                doc.texto(ix, cy + 13, pdf.cortar(x["nome"], iw - lw, 9.5, True), 9.5, True, FG)
+                doc.texto(ix + iw, cy + 13, lado, 8.5, False, MUT, "direita")
+                doc.linha(ix, cy + LIN_G - 2, ix + iw, cy + LIN_G - 2, LIN2, 0.6)
+                cy += LIN_G
+            if g["n"] > len(g["parados"]):
+                doc.texto(ix, cy + 10, f"e mais {g['n'] - len(g['parados'])}", 8, False, MUT)
+            return
+        if g.get("dupla"):  # 0.53.0: a fila × concluídos, as duas barras de cada mês e a legenda
+            cs = g["colunas"]
+            mx = max([c["n"] for c in cs] + [c["entrou"] for c in cs] + [1])
+            cw = iw / len(cs)
+            base = cy + 82
+            ENT = _tom(MUT, 0.45)
+            for k, c in enumerate(cs):
+                bw = cw * 0.3
+                for j, (v, cl) in enumerate(((c["entrou"], ENT), (c["n"], A))):
+                    bx = ix + k * cw + cw * 0.17 + j * (bw + cw * 0.06)
+                    doc.retangulo(bx, cy + 20, bw, 62, fundo=LIN2, raio=2)
+                    if v:
+                        doc.retangulo(bx, base - v / mx * 62, bw, v / mx * 62, fundo=cl, raio=2)
+                doc.texto(ix + k * cw + cw / 2, base + 12, c["rotulo"], 7.5, False, MUT, "centro")
+            lx = ix
+            for nome, v, cl in (("Entraram", g["entraram"], ENT), ("Concluídos", g["total"], A)):
+                doc.retangulo(lx, base + 21, 8, 8, fundo=cl, raio=2)
+                t = f"{nome} {v}"
+                doc.texto(lx + 12, base + 28, t, 8, False, FG)
+                lx += 12 + pdf.largura(t, 8) + 14
+            return
         if "colunas" in g:
             cs = g["colunas"]
             mx = max([c["n"] for c in cs] + [1])
@@ -367,14 +675,25 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
             bw = iw - vw
             doc.retangulo(ix, cy + 13.5, bw, 4, fundo=LIN2, raio=2)
             cl = pdf.cor_rgb(CORES[l["cor"]]) if l.get("cor") in CORES else MUT if "cor" in l else A
-            doc.retangulo(ix, cy + 13.5, max(2, bw * l["n"] / mx), 4, fundo=cl, raio=2)
+            if l["n"]:  # 0.53.0: a faixa vazia (a idade da lista) fica sem barra
+                doc.retangulo(ix, cy + 13.5, max(2, bw * l["n"] / mx), 4, fundo=cl, raio=2)
             cy += LIN_G
 
     INICIO = M + 26
     gs = r["graficos"]
     cw = (W - 12) / 2
+    laranja = pdf.cor_rgb(CORES["laranja"])
+    for a in r.get("alertas") or []:  # 0.53.0: o aviso (os jogos sem plataforma), como na tela
+        nomes = ", ".join(x["nome"] for x in a["titulos"]) + (", …" if a["n"] > len(a["titulos"]) else ".")
+        txt = [(ln, True) for ln in pdf.quebrar(a["texto"], W - 24, 9.5, True)[:1]] + [(ln, False) for ln in pdf.quebrar(nomes, W - 24, 9)[:2]]
+        hh = 12 + len(txt) * 13
+        cabe(hh)
+        doc.retangulo(M, y[0], W, hh, borda=laranja, fundo=_tom(laranja, 0.07), raio=8)
+        for j, (ln, neg) in enumerate(txt):
+            doc.texto(M + 12, y[0] + 19 + j * 13, ln, 9.5 if neg else 9, neg, FG if neg else MUT)
+        y[0] += hh + 12
     pag, fundo = 0, y[0]
-    for g, (p, c, top, h) in zip(gs, mosaico([altura(g) for g in gs], y[0], FIM, INICIO)):
+    for g, (p, c, top, h) in zip(gs, mosaico([altura(g, cw - 24) for g in gs], y[0], FIM, INICIO)):
         while pag < p:
             novo()
             pag, fundo = pag + 1, y[0]

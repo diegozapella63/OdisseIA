@@ -40,7 +40,8 @@ SEM_HISTORICO_DESC = {
     "marcar_varios": ("a categoria, quem vê e a situação de vários títulos", "a categoria e quem vê de vários títulos"),
     "proximo_episodio": ("Marca como visto o episódio seguinte ao último visto de uma série.",
                          "Marca o episódio seguinte ao último assistido de uma série (no último de uma série que acabou, ela sai da lista)."),
-    "graficos": ("em Quero ver, concluídos e séries em andamento; por tipo, concluídos por mês;", "em Quero ver e séries em andamento; por tipo;"),
+    "graficos": ("em Quero ver, concluídos e em andamento; a fila × concluídos por mês,", "em Quero ver e em andamento;"),
+    "indicadores": (", quantos entraram na lista e quantos foram concluídos (e a fila do mês)", ""),
 }
 
 
@@ -148,10 +149,21 @@ FERRAMENTAS = [
                                             "novidades_dos_jogos", "cor_do_dia")},
         "cor": {"type": "string", "enum": list(R.CORES), "description": "A cor do app (Aparência), da paleta; desliga a Cor do dia."}}, grava=True),
     # 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): o que a tela Gráficos mostra
-    _f("graficos", "Gráficos", "Os números e os gráficos da tela Gráficos (e do Relatório da jornada): quantos na lista, em Quero ver, "
-       "concluídos e séries em andamento; por tipo, concluídos por mês; de cada tipo, os gêneros, onde a casa assiste ou joga "
-       "(o serviço ou a plataforma escolhida, nunca todas onde saiu) e quem vê mais; as categorias e as páginas lidas por mês (os livros em Lendo). Num período (tudo, mes, 90d, ano ou 12m) e num tipo.",
+    # 0.53.0 (o estudo dos gráficos; o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»)
+    _f("graficos", "Gráficos", "Os números e os gráficos da tela Gráficos e do Relatório da jornada, em texto: quantos na lista, "
+       "em Quero ver, concluídos e em andamento; a fila × concluídos por mês, o que está parado e a idade da lista Quero (cada um "
+       "com a frase do bom ou do ruim); os jogos sem plataforma; por tipo; de cada tipo, os gêneros, onde a casa assiste ou joga "
+       "(o serviço ou a plataforma escolhida, nunca todas onde saiu) e quem vê mais; as categorias e as páginas lidas por mês (os "
+       "livros em Lendo). Num período (tudo, mes, 90d, ano ou 12m) e num tipo. Para uma análise, use indicadores.",
        {"periodo": {"type": "string", "enum": ["tudo", "mes", "90d", "ano", "12m"]}, "tipo": {"type": "string", "enum": TIPOS}}),
+    # 0.53.0: o CorrerIA monta os gráficos da casa com os dos apps e, a pedido, a Conversa analisa
+    _f("indicadores", "Indicadores e gráficos", "A fonte para os pedidos de análise, «como estamos», «o que piorou» e «o que "
+       "melhorou» no que a casa vê, joga e lê, sem IA, em JSON: os números que importam agora, cada um com o sinal (ruim, bom ou "
+       "neutro): a fila (o que espera em Quero), o que está em andamento, o que está parado há mais de um mês, o que espera há "
+       "mais de 6 meses, os episódios assistidos no mês e os jogos sem plataforma; e, mês a mês (12 meses), os episódios e as "
+       "páginas, quantos entraram na lista e quantos foram concluídos (e a fila do mês), mais quem da casa tem o quê. Com "
+       "graficos: true, também os números de cada gráfico da tela Gráficos, para escrever a análise.",
+       {"graficos": {"type": "boolean", "description": "true: junta os números de cada gráfico (para uma análise)."}}),
     # 0.52.0 (o dono: «Criar opção para novidades para que a IA veja as novidades do jogo…»): só lê (e, pedindo, busca um jogo)
     _f("novidades", "Novidades dos jogos", "As novidades dos jogos acompanhados que a IA achou na internet (atualizações, "
        "temporadas, expansões, eventos, fim dos servidores, anúncios), com a data, a fonte e as novas desde a última olhada, e as "
@@ -167,7 +179,7 @@ FERRAMENTAS = [
     _f("fazer_backup", "Fazer backup", "Salva um backup do OdisseIA (os títulos, as categorias e as capas) na pasta share do Home "
        "Assistant (o Backup de Mais › Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.", grava=True),
 ]
-SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup", "graficos", "buscar_livro", "novidades")  # 0.18.0: rodam no server.py
+SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup", "graficos", "buscar_livro", "novidades", "indicadores")  # 0.18.0: rodam no server.py
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
 

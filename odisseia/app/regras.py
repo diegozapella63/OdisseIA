@@ -325,6 +325,18 @@ def ep_txt(temp, ep):
     return f"T{temp} E{ep}"
 
 
+def eps_entre(temporadas, a, b):
+    """0.53.0: quantos episódios de a (temp, ep) até b, pelo tamanho das temporadas (sem ele, os da temporada de b); 0 se b
+    não vem depois de a."""
+    if tuple(b) <= tuple(a):
+        return 0
+    if a[0] == b[0]:
+        return b[1] - a[1]
+    tam = {s.get("n"): s.get("episodios") or 0 for s in temporadas or [] if isinstance(s, dict)}
+    resto = max(0, tam.get(a[0], a[1]) - a[1]) if a[0] else 0
+    return resto + sum(tam.get(k, 0) for k in range(max(a[0] + 1, 1), b[0])) + b[1]
+
+
 def achar(d, ref):
     """Um título pelo id ou pelo nome (sem acento nem maiúsculas: o igual, senão o único que contém o texto)."""
     ref = str(ref or "").strip()

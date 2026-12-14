@@ -209,9 +209,76 @@ def salvar(d, motivo=""):
     if os.path.exists(DADOS_ARQ) and time.time() - _versao_auto["em"] >= VERSAO_A_CADA:
         _versao_auto["em"] = time.time()
         guardar_versao("automatica")
+    prog_registrar(d)  # 0.53.0: o que andou vai para o log do andamento (antes de gravar: a lista de antes ainda está no disco)
     _gravar(DADOS_ARQ, json.dumps(d, ensure_ascii=False, indent=1))
     sensores_depois(d)
     return d
+
+
+# ---------------------------------------------------------------- 0.53.0: o log do andamento (o O que está parado e os indicadores)
+PROG_ARQ = os.path.join(DATA_DIR, "andamento.json")
+PROG_DIAS = 400
+
+
+def prog_ler():
+    """O log do andamento: {versao, dias: {AAAA-MM-DD: {ep: {id: episódios}, pg: {id: páginas}}}}, dos últimos 400 dias."""
+    try:
+        with open(PROG_ARQ, encoding="utf-8") as f:
+            p = json.load(f)
+    except (OSError, ValueError):
+        return {"versao": 1, "dias": {}}
+    return p if isinstance(p, dict) and isinstance(p.get("dias"), dict) else {"versao": 1, "dias": {}}
+
+
+def prog_posicoes(d):
+    """{id: (situação, posição)}: o episódio em que cada série parou ((temp, ep)) e a página de cada livro."""
+    out = {}
+    for t in d.get("titulos") or []:
+        if t.get("tipo") == "serie":
+            out[t["id"]] = (t.get("situacao"), (int(t.get("temp") or 0), int(t.get("ep") or 0)))
+        elif t.get("tipo") == "livro":
+            out[t["id"]] = (t.get("situacao"), int(t.get("pagina") or 0))
+    return out
+
+
+def prog_andou(antes, d):
+    """O que andou de antes (o prog_posicoes da lista no disco) para d: {ep: {id: episódios}, pg: {id: páginas}}. Conta o
+    que continua em andamento e o último episódio de uma série que acabou (um só); o Já vi de uma série pela metade, o Lido
+    e o título novo não contam."""
+    out = {"ep": {}, "pg": {}}
+    for t in d["titulos"]:
+        a = antes.get(t["id"])
+        if not a:
+            continue
+        if t["tipo"] == "serie":
+            n = R.eps_entre(t.get("temporadas"), a[1], (t["temp"], t["ep"]))
+            if n and (t["situacao"] == "quero" or (a[0] == "quero" and n == 1)):
+                out["ep"][t["id"]] = n
+        elif t["tipo"] == "livro" and t["situacao"] == "quero" and (t.get("pagina") or 0) > a[1]:
+            out["pg"][t["id"]] = t["pagina"] - a[1]
+    return out
+
+
+def prog_registrar(d):
+    """O que andou desde a gravação de antes vai para o dia de hoje em /data/andamento.json (600, gravado de uma vez; fica
+    com 400 dias). Nunca segura a gravação da lista."""
+    try:
+        with open(DADOS_ARQ, encoding="utf-8") as f:
+            andou = prog_andou(prog_posicoes(json.load(f)), d)
+        if not andou["ep"] and not andou["pg"]:
+            return
+        p = prog_ler()
+        hoje = agora_iso()[:10]
+        dia = p["dias"].setdefault(hoje, {})
+        for k, xs in ((k, xs) for k, xs in andou.items() if xs):
+            soma = dia.setdefault(k, {})
+            for tid, n in xs.items():
+                soma[tid] = soma.get(tid, 0) + n
+        corte = (datetime.fromisoformat(hoje) - timedelta(days=PROG_DIAS)).date().isoformat()
+        p.update(versao=1, dias={k: v for k, v in p["dias"].items() if k > corte})
+        _gravar(PROG_ARQ, json.dumps(p, ensure_ascii=False, separators=(",", ":")), 0o600)
+    except Exception as e:  # noqa: BLE001 (o arquivo de antes estragado, um título torto: a lista grava do mesmo jeito)
+        log("Andamento:", type(e).__name__, e)
 
 
 def versoes():
@@ -1454,6 +1521,8 @@ def ferramenta_do_servidor(nome, args):
             raise ferramentas.ErroFerramenta(str(e)) from e
     if nome == "graficos":  # 0.49.0: a tela Gráficos (e o Relatório) para o CorrerIA
         return relatorio.texto(graficos({"periodo": [a.get("periodo") or ""], "tipo": [a.get("tipo") or ""]}))
+    if nome == "indicadores":
+        return indicadores(a)
     if nome == "opcoes":
         d = ler()
         aj = d["ajustes"]
@@ -2177,7 +2246,13 @@ def graficos(q):
     """0.49.0: os números e os gráficos (q: o período, o tipo e, no Mostrar itens, itens=1), do jeito do relatorio.py."""
     um = lambda k: (q.get(k) or [""])[0]  # noqa: E731
     hoje = datetime.fromisoformat(agora_iso()).date()
-    return relatorio.dados(ler(), um("periodo"), um("tipo"), pessoas(), hoje, um("itens") == "1", datetime.fromisoformat(agora_iso()))
+    return relatorio.dados(ler(), um("periodo"), um("tipo"), pessoas(), hoje, um("itens") == "1", datetime.fromisoformat(agora_iso()), prog_ler())
+
+
+def indicadores(a):
+    """0.53.0: a ferramenta indicadores do CorrerIA, em JSON (o relatorio.indicadores); com graficos, os de cada gráfico."""
+    return json.dumps(relatorio.indicadores(ler(), pessoas(), datetime.fromisoformat(agora_iso()).date(), prog_ler(), a.get("graficos") is True),
+                      ensure_ascii=False, separators=(",", ":"))
 
 
 def estado(usuario=""):

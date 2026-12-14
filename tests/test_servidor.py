@@ -285,7 +285,7 @@ class TestCorrerIA(unittest.TestCase):
             self.assertEqual(oct(os.stat(arq).st_mode & 0o777), "0o600")
         self.assertEqual(self.ferr("GET", chave="errada")[0], 401)
         st, r = self.ferr("GET")
-        self.assertEqual([f["nome"] for f in r["ferramentas"]], ["resumo", "agora", "buscar", "ver", "lista_pronta", "adicionar", "adicionar_colecao", "sugerir", "marcar", "marcar_varios", "proximo_episodio", "categoria", "apagar_varios", "apagar", "opcoes", "mudar_opcoes", "graficos", "atualizar_titulo", "desfazer_apagar", "fazer_backup"])
+        self.assertEqual([f["nome"] for f in r["ferramentas"]], ["resumo", "agora", "buscar", "ver", "lista_pronta", "adicionar", "adicionar_colecao", "sugerir", "marcar", "marcar_varios", "proximo_episodio", "categoria", "apagar_varios", "apagar", "opcoes", "mudar_opcoes", "graficos", "indicadores", "atualizar_titulo", "desfazer_apagar", "fazer_backup"])
         self.assertEqual(self.usar("resumo")[1]["texto"], "A lista da casa está vazia.")
         self.assertEqual(json.loads(self.usar("agora")[1]["texto"]), {"linhas": [], "total": 0})
         self.assertEqual(S.CORRERIA.ultimo["nome"], "resumo", "0.19.0: o agora não conta como uso")

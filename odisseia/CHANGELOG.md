@@ -1,5 +1,15 @@
 # Mudanças
 
+## 0.53.0
+
+- **Gráficos** que dizem se está bom ou ruim: cada um com uma frase, e a bolinha vermelha, verde ou cinza.
+- **Fila × concluídos**: mês a mês, quantos títulos entraram na lista e quantos foram concluídos. Se a fila cresce, a frase avisa.
+- **O que está parado**: as séries e os livros em andamento que não andam há mais de um mês, com **Continuar** (abre a ficha) e **Largar** (tira da lista).
+- **Idade da lista Quero**: há quanto tempo o que você quer ver espera. Muita coisa há mais de 6 meses? Talvez não interesse mais.
+- O aviso dos **Jogos sem plataforma** fica no alto dos Gráficos, com os jogos para abrir.
+- Os gêneros, onde a casa assiste ou joga e as categorias passam para o **Relatório da jornada**.
+- No CorrerIA, peça uma análise («como estamos?», «o que piorou?»): a conversa recebe os números e os gráficos do OdisseIA.
+
 ## 0.52.0
 
 - **Novidades dos jogos**: ligue em **Configurações › Opções** (precisa do Usar IA). A IA procura na internet as atualizações, as temporadas, as expansões, os eventos, o fim dos servidores e os anúncios dos jogos que vocês acompanham, cada uma com um resumo, a data e o link da fonte.

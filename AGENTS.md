@@ -55,7 +55,7 @@ tools/iguais.py               os arquivos iguais aos dos outros apps (o PADROES.
 
 Os dados ficam em `/data/odisseia.json` (`{versao, rev, titulos, categorias, ajustes}`; cada gravação soma 1 em `rev`, e a
 tela confere `/api/rev` a cada 20 s), as capas em `/data/capas/<id>.jpg`, a chave do TMDB e a conta do IGDB em
-`/data/segredos.json` (600; nunca voltam para a tela, só o fim `••••abcd`), as Novidades dos jogos em `/data/novidades.json` (600; 0.52.0), as versões em `/data/versoes` (a cada 10 minutos de uso e antes de
+`/data/segredos.json` (600; nunca voltam para a tela, só o fim `••••abcd`), as Novidades dos jogos em `/data/novidades.json` (600; 0.52.0), o log do andamento em `/data/andamento.json` (600; 0.53.0: `{versao, dias: {AAAA-MM-DD: {ep: {id: n}, pg: {id: n}}}}`, 400 dias, gravado pelo `salvar`), as versões em `/data/versoes` (a cada 10 minutos de uso e antes de
 importar, restaurar ou apagar tudo) e os backups em `share/odisseia/backups` (os 10 últimos). Um título:
 `{id: t + 8 hex, tipo: filme|serie|jogo|livro (o livro: `ol` ou `gb` ou só o `isbn`, `autores`, `paginas`, `editora`, `pagina` (Lendo), `paginas_mes`; sem `tmdb`), tmdb, nome, original, ano, capa, capa_tmdb, sinopse, generos, situacao:
 quero|visto, quem: [person.*], categoria (c + 6 hex ou ""), notas, plataforma (onde a casa joga ou assiste; "" nenhuma; sem ela no livro), visto_em, tmdb_em, onde: {assinatura, gratis, alugar,
@@ -99,7 +99,7 @@ A lista fica em `tools/iguais.py` e as regras, em **Arquivos iguais** e **Os app
 - **CorrerIA → OdisseIA** (o contrato de todos os apps da família; ver o CONTRATO.md do CorrerIA): com **Mais ›
   Configurações › Integrações › CorrerIA** ligado (`ajustes.correria`, desligado de início), este app grava
   `share/odisseia/correria.json` (`app: odisseia`, `nome`, `assunto`, `versao`, `url`, `ip_url`, `chave`, `ferramentas`,
-  `gravado_em`, `tela` e `novos` (0.31.0), `recursos` (0.51.0: `filmes`, `series`, `jogos`, `livros`, `historico`, `ia`; 0.52.0: `novidades`); 600; a chave em `/data/correria.key`) e responde, só com `Authorization: Bearer <chave>`, em
+  `gravado_em`, `tela` e `novos` (0.31.0), `recursos` (0.51.0: `filmes`, `series`, `jogos`, `livros`, `historico`, `ia`; 0.52.0: `novidades`; a ferramenta `indicadores`, 0.53.0, segue ele); 600; a chave em `/data/correria.key`) e responde, só com `Authorization: Bearer <chave>`, em
   `GET /api/integracao/ferramentas` → `{versao, instrucoes, ferramentas}` e `POST {nome, argumentos, pessoa, cliente}` →
   `{texto}` (400 `{erro}` com o que vale; 404 ferramenta desconhecida). O `adicionar` procura no TMDB pelo nome
   (`ferramentas.melhor`: o tipo e o ano mandam, depois o nome igual).
@@ -141,6 +141,7 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - Buscar e listas misturam TMDB, IGDB e Open Library; uma fonte que falha fica de fora se outra deu certo; jogos só com a conta do IGDB posta. (0.4.0)
 - Numa casa nova, **Marcar quem vê** começa desligado; os testes começam como casa que já usava. (0.22.0)
 - **Novidades dos jogos** (`ajustes.novidades`, desligada de início; só com o Usar IA e os jogos ligados: `R.novidades_ligadas`): a IA de pesquisar procura as dos jogos acompanhados (Quero jogar sozinhos; Jogado só com o Acompanhar e o histórico ligado), guarda em `/data/novidades.json` (600) e a tela, a ficha e a ferramenta `novidades` leem dali; 3 dias de cache, 8 jogos por conferência, o Conferir a cada (`nov_cada`, `nov_hora`) e o aviso (`nov_aviso`, `nov_para`: ninguém de início, `nov_grandes`) pelo `avisos.py`. (0.52.0)
+- **Gráficos** (0.53.0): cada gráfico dos Gráficos traz `frase` e `sinal` (`ruim`, `bom`, `neutro`) e leva a uma ação; contagem parada não entra. Os de `rel: true` (`SO_RELATORIO`: gêneros, plataformas, categorias) só no Relatório. O que está parado usa o log do andamento (`prog_registrar` no `salvar`, nunca segura a gravação) e, antes dele, o `atualizado`. A ferramenta `indicadores` (`relatorio.indicadores`, os ids no DOCS) sai das mesmas funções da tela; com `graficos: true`, menos de 6 KB.
 - **Guardar o que foi concluído** (`ajustes.historico`) começa ligado; desligado, `R.visiveis` esconde os vistos de tudo (tela, gráficos, IA, CorrerIA, sensores) sem apagar. Desligado, nada oferece Visto, Jogado ou Lido (0.51.2): a ficha sem a Situação (o livro com o Andamento: Quero ler e Lendo), a lixeira diz «Terminou? Sai da lista.», e as ferramentas sem a `situacao` e com os textos do `SEM_HISTORICO_TROCA` e do `SEM_HISTORICO_DESC`. O **Mostrar itens** do Relatório começa desligado (o aparelho lembra, `odisseia-rel-itens`). (0.49.0)
 - No **Concluídos**, **Agrupar por Nenhum** é um grupo só ("Títulos") e o Abrir/Fechar tudo dos grupos aparece mesmo assim. (0.48.0)
 - Categorias com cor (uma das 12 da paleta); sem cor, `R.cor_livre`; escolher a categoria no título fecha a janela da escolha. (0.4.0, 0.5.0)

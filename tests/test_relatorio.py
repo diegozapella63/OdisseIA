@@ -43,8 +43,8 @@ class TestConta(unittest.TestCase):
         self.assertEqual((n["quero"]["sub"], n["andamento"]["sub"]), ("1 em andamento", "3 episódios para ver"))
         g = {x["k"]: x for x in r["graficos"]}
         self.assertEqual([(x["nome"], x["n"]) for x in g["tipos"]["linhas"]], [("Séries", 1), ("Filmes", 2), ("Jogos", 1), ("Livros", 1)])
-        self.assertEqual(len(g["meses"]["colunas"]), 12, "Tudo: os 12 últimos meses")
-        self.assertEqual([(c["mes"], c["n"]) for c in g["meses"]["colunas"] if c["n"]], [("2026-04", 1), ("2026-11", 1)], "o de 2024 fica fora dos 12 meses")
+        self.assertEqual(len(g["fila"]["colunas"]), 12, "Tudo: os 12 últimos meses (0.53.0: a fila × concluídos no lugar do Concluídos por mês)")
+        self.assertEqual([(c["mes"], c["n"]) for c in g["fila"]["colunas"] if c["n"]], [("2026-04", 1), ("2026-11", 1)], "o de 2024 fica fora dos 12 meses")
         # 0.50.0: um cartão de cada tipo (só os tipos com títulos), com o ícone do tipo
         self.assertEqual([(k, g[k]["titulo"], g[k]["icone"]) for k in g if k.startswith("generos")],
                          [("generos_serie", "Gêneros das séries", "tv"), ("generos_filme", "Gêneros dos filmes", "film"), ("generos_jogo", "Gêneros dos jogos", "gamepad")])
@@ -65,7 +65,7 @@ class TestConta(unittest.TestCase):
         self.assertEqual((r["itens"][0]["titulos"][0]["ep"], r["itens"][0]["titulos"][0]["categoria"]), ("T1 E2", "Para ver a dois"))
         txt = REL.texto(r)
         self.assertTrue(txt.startswith("OdisseIA em números (tudo): 5 títulos.\n- Na lista: 5\n- Quero ver: 2 (1 em andamento)"), txt)
-        self.assertIn("Concluídos por mês: dez/25 0,", txt)
+        self.assertIn("Fila × concluídos (entraram/concluídos): dez/25 0/0,", txt)
         self.assertIn("Gêneros dos filmes: Comédia 1, Drama 1", txt)
         self.assertIn("Quem vê mais filmes: Ana 1, Beto 1", txt)
 
@@ -73,7 +73,7 @@ class TestConta(unittest.TestCase):
         d = casa()
         self.assertEqual([REL.inicio(p, HOJE) for p in ("tudo", "mes", "90d", "ano", "12m")], [None, "2026-11-01", "2026-08-27", "2026-01-01", "2025-12-01"])
         r = REL.dados(d, "mes", "", PESSOAS, HOJE)
-        self.assertEqual((r["contagem"], [c["mes"] for c in next(g for g in r["graficos"] if g["k"] == "meses")["colunas"]]), ("2 títulos · este mês", ["2026-11"]))
+        self.assertEqual((r["contagem"], [c["mes"] for c in next(g for g in r["graficos"] if g["k"] == "fila")["colunas"]]), ("2 títulos · este mês", ["2026-11"]))
         self.assertEqual(next(n for n in r["numeros"] if n["k"] == "lista")["sub"], "este mês")
         r = REL.dados(d, "ano", "filme", PESSOAS, HOJE)
         self.assertEqual((r["tipo"], r["contagem"], [n["nome"] for n in r["numeros"]]), ("filme", "1 título · este ano", ["Na lista", "Quero ver", "Visto"]))
@@ -104,7 +104,7 @@ class TestConta(unittest.TestCase):
         self.assertEqual((ts["Rio Lua"]["onde"]["assinatura"], ts["Rio Lua"]["plataforma"]), (["Max", "Disney+"], "Max"))
         r = REL.dados(d, "tudo", "jogo", PESSOAS, HOJE)
         g = {x["k"]: x for x in r["graficos"]}
-        self.assertEqual(list(g), ["generos_jogo", "plataformas_jogo", "quem_jogo"], "com o tipo, só o cartão dele")
+        self.assertEqual(list(g), ["fila", "idade", "generos_jogo", "plataformas_jogo", "quem_jogo"], "com o tipo, só os cartões dele")
         self.assertEqual([(x["nome"], x["n"]) for x in g["generos_jogo"]["linhas"]], [("Aventura", 2), ("Corrida", 1), ("Fliperama", 1), ("Tiro", 1)])
         self.assertEqual([(x["nome"], x["n"]) for x in g["plataformas_jogo"]["linhas"]], [("PC", 1), ("PlayStation 5", 1), ("Sem plataforma", 1)])
         self.assertEqual([(x["nome"], x["n"], x["lider"]) for x in g["quem_jogo"]["linhas"]], [("Ana", 3, True), ("Beto", 1, False)])
@@ -126,12 +126,12 @@ class TestConta(unittest.TestCase):
         d["ajustes"]["historico"] = False
         r = REL.dados(d, "tudo", "", PESSOAS, HOJE, itens=True)
         self.assertEqual(([n["k"] for n in r["numeros"]], r["contagem"]), (["lista", "quero", "andamento"], "2 títulos"))
-        self.assertNotIn("meses", [g["k"] for g in r["graficos"]])
+        self.assertNotIn("fila", [g["k"] for g in r["graficos"]], "a fila × concluídos precisa do que foi concluído")
         self.assertTrue(all(not x["visto"] for s in r["itens"] for x in s["titulos"]))
         d["ajustes"]["tipos"] = {"serie": True, "filme": False, "jogo": False, "livro": False}
         d["ajustes"]["quem"] = False
         r = REL.dados(d, "tudo", "", PESSOAS, HOJE)
-        self.assertEqual([g["k"] for g in r["graficos"]], ["generos_serie", "plataformas_serie", "categorias"], "um tipo só: sem o Por tipo; sem o Marcar quem vê: sem o Quem vê")
+        self.assertEqual([g["k"] for g in r["graficos"]], ["parado", "generos_serie", "plataformas_serie", "categorias"], "um tipo só: sem o Por tipo; sem o Marcar quem vê: sem o Quem vê")
         self.assertEqual(r["numeros"][1]["nome"], "Quero ver")
 
 
@@ -152,7 +152,7 @@ class TestPdf(unittest.TestCase):
         b = REL.gerar_pdf(r, "#FF5A4F", "#C42A1F")
         self.assertTrue(b.startswith(b"%PDF-1.4"))
         t = texto_pdf(b)
-        for s in ("Relat\xf3rio da jornada", "Na lista", "Conclu\xeddos por m\xeas", "Drama", "DESENVOLVIMENTO DE SOFTWARES", "G\xeaneros dos filmes",
+        for s in ("Relat\xf3rio da jornada", "Na lista", "Fila \xd7 conclu\xeddos", "Drama", "DESENVOLVIMENTO DE SOFTWARES", "G\xeaneros dos filmes",
                   "Onde assisto os filmes", "Quem v\xea mais filmes", "Quem joga"):
             self.assertIn(s, t)
         self.assertNotIn("p\xe1gina 1 de", texto_pdf(REL.gerar_pdf(REL.dados(casa(), "tudo", "serie", PESSOAS, HOJE))), "uma página só: sem o número")

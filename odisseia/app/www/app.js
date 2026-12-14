@@ -577,7 +577,24 @@
   }
   // os números do resumo: o ícone num quadrado e o nome em cima, o número embaixo e uma linha curta
   const numG = n => `<div class="g-num${n.de != null ? ' com-anel' : ''}"><span class="g-num-ic" aria-hidden="true">${ic(n.icone)}</span><span class="g-num-n">${esc(n.nome)}</span><b>${n.valor}</b>${n.de != null ? anel(n) : ''}<small${n.sub ? '' : ' aria-hidden="true"'}>${esc(n.sub || '')}</small></div>`;
-  function grCorpo(g) {
+  // 0.53.0 (o estudo dos gráficos; o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): cada gráfico
+  // dos Gráficos com a frase do bom ou do ruim (a bolinha na cor do sinal); a fila × concluídos com as duas colunas de cada
+  // mês; o que está parado com o Continuar (abre a ficha) e o Largar (tira da lista, depois do Sim), só nos Gráficos
+  const grFrase = g => g.frase ? `<p class="g-frase s-${g.sinal}"><i aria-hidden="true"></i><span>${esc(g.frase)}</span></p>` : '';
+  function grParados(g, acoes) {
+    const linhas = g.parados.map(x => `<li class="g-parado"><button class="g-parado-t" data-a="abrir" data-id="${x.id}">${ic(x.icone, 'ic-s')}<span><b>${esc(x.nome)}</b><small>${esc(x.onde)} · parado há ${esc(x.ha)}</small></span></button>${!acoes ? ''
+      : S.conf === 'largar:' + x.id ? confirma(`Largar «${x.nome}»? Sai da lista.`, 'largar', 'trash', 'Largar', `data-id="${x.id}"`, 'perigo')
+        : `<div class="acoes dois"><button class="btn out" data-a="abrir" data-id="${x.id}">${ic('play', 'ic-s')}Continuar</button><button class="btn out" data-a="conf" data-v="largar:${x.id}">${ic('x', 'ic-s')}Largar</button></div>`}</li>`).join('');
+    return (linhas ? `<ul class="g-parados">${linhas}</ul>` : '') + (g.n > g.parados.length ? `<p class="g-mais">e mais ${g.n - g.parados.length}</p>` : '');
+  }
+  function grDupla(g) {
+    const mx = Math.max(1, ...g.colunas.flatMap(c => [c.n, c.entrou])), alt = v => (v ? Math.max(4, Math.round(v / mx * 100)) : 0);
+    const txt = c => `${c.rotulo}/${c.ano}: entraram ${c.entrou}, concluídos ${c.n}`;
+    return `<div class="g-cols dupla" role="img" aria-label="${esc(g.colunas.map(txt).join('; '))}">${g.colunas.map(c => `<div class="g-col" title="${esc(txt(c))}"><span class="g-col-t2"><i class="ent" style="height:${alt(c.entrou)}%"></i><i style="height:${alt(c.n)}%"></i></span><span class="g-col-m">${c.rotulo}</span></div>`).join('')}</div>
+      <p class="g-legenda"><span><i class="ent"></i>Entraram ${g.entraram}</span><span><i></i>Concluídos ${g.total}</span></p>`;
+  }
+  const grCorpo = (g, acoes) => grFrase(g) + (g.dupla ? grDupla(g) : g.parados ? grParados(g, acoes) : grCorpoAntes(g));
+  function grCorpoAntes(g) {
     // 0.50.0 (o dono: "Separar quem vê mais bonito. Quem vê mais série, quem joga mais, etc."; o placar do CronologIA): a
     // bolinha na cor da pessoa com a inicial, o nome, a barra e quantos; o da frente marcado. Uma pessoa só, sem placar
     if (g.placar) {
@@ -591,10 +608,13 @@
       return `<div class="g-cols" role="img" aria-label="${esc(g.colunas.map(c => `${c.rotulo} de ${c.ano}: ${c.n}`).join(', '))}">${g.colunas.map(c => `<div class="g-col" title="${esc(`${c.rotulo}/${c.ano}: ${c.n}`)}"><span class="g-col-n">${c.n || ''}</span><span class="g-col-t"><i style="height:${c.n ? Math.max(4, Math.round(c.n / mx * 100)) : 0}%"></i></span><span class="g-col-m">${c.rotulo}</span></div>`).join('')}</div>`;
     }
     const mx = Math.max(1, ...g.linhas.map(l => l.n));
-    return `<div class="rel-bars">${g.linhas.map(l => `<div class="rel-bar${l.cor ? ' cor' : l.cor === '' ? ' sem' : ''}"${l.cor ? ` style="${estiloCor(l.cor)}"` : ''}><div class="rel-bar-top"><b>${l.icone ? ic(l.icone, 'ic-s') : ''}${esc(l.nome)}</b><span>${l.n} · ${l.parte}</span></div>
+    return `<div class="rel-bars">${g.linhas.map(l => `<div class="rel-bar${l.cor ? ' cor' : l.cor === '' ? ' sem' : ''}${l.n ? '' : ' zero'}"${l.cor ? ` style="${estiloCor(l.cor)}"` : ''}><div class="rel-bar-top"><b>${l.icone ? ic(l.icone, 'ic-s') : ''}${esc(l.nome)}</b><span>${l.n} · ${l.parte}</span></div>
       <div class="rel-track"><i class="rel-fill" style="width:${Math.max(4, Math.round(l.n / mx * 100))}%"></i></div></div>`).join('')}</div>`;
   }
-  const grCards = d => d.graficos.map(g => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g), 'g-' + g.k)).join('');
+  // 0.53.0: os gêneros, as plataformas e as categorias (o rel) só no Relatório; o aviso dos jogos sem plataforma nos dois
+  const grCards = (d, rel) => d.graficos.filter(g => rel || !g.rel).map(g => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g, !rel), 'g-' + g.k)).join('');
+  const grAlertas = d => (d.alertas || []).map(a => card('g-' + a.k, a.icone, esc(a.titulo), `<p class="g-frase s-ruim"><i aria-hidden="true"></i><span>${esc(a.texto)}</span></p>
+    <div class="escolhas">${a.titulos.map(x => `<button class="escolha" data-a="abrir" data-id="${x.id}">${ic('gamepad', 'ic-s')}${esc(x.nome)}</button>`).join('')}</div>${a.n > a.titulos.length ? `<p class="g-mais">e mais ${a.n - a.titulos.length}</p>` : ''}`, 'g-' + a.k)).join('');
   // os filtros: o período e o tipo (com mais de um ligado); no Relatório, o Mostrar itens ao lado do Baixar PDF
   function grFiltros(rel) {
     const g = S.gr, tipos = ligados(), aberto = guardada('odisseia-filtros') !== 'fechado';
@@ -622,12 +642,12 @@
     if (S.gr.erro) return resumoG(`<p class="vazio">${esc(S.gr.erro)}</p>`);
     return resumoG('<p class="sr-only">Fazendo as contas…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:42%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:70%"></div></div>');
   }
-  const grTudo = d => d.numeros[0].valor ? resumoG(`<div class="g-nums">${d.numeros.map(numG).join('')}</div>`) + `<div class="g-mosaico">${grCards(d)}</div>`
+  const grTudo = (d, rel) => d.numeros[0].valor ? resumoG(`<div class="g-nums">${d.numeros.map(numG).join('')}</div>`) + grAlertas(d) + `<div class="g-mosaico">${grCards(d, rel)}</div>`
     : resumoG(`<p class="vazio">${S.e.titulos.length ? 'Nenhum título nesse período.' : 'Os números aparecem com o primeiro título na lista.'}</p>`);
   function telaGraficos() {
     carregarGr();
     const d = S.gr.dados, h = topo('Gráficos', comLado() || !guarda() ? '' : 'Mais') + grFiltros(false);  // 0.51.1: na barra, sem o Voltar
-    return h + (d ? lendo(grTudo(d)) : grEsperando());
+    return h + (d ? lendo(grTudo(d, false)) : grEsperando());
   }
   // o Relatório da jornada (o modelo é o #/relatorio do InventarIA): o cabeçalho dos relatórios dos apps, os números, os
   // gráficos, os títulos de cada tipo (o Mostrar itens) e a marca da CorrerIA Code; o PDF sai igual
@@ -639,7 +659,7 @@
     const itens = (d.itens || []).map(s => card('r-' + s.tipo, s.icone, `${esc(s.nome)} <span class="cont">${s.titulos.length}</span>`, `<ul class="rel-list">${s.titulos.map(t => `<li><span class="rel-m"><b>${esc(t.nome)}${t.ano ? ` <span class="ano">${esc(t.ano)}</span>` : ''}</b>${t.categoria ? `<small><span class="cat-dot" style="${estiloCor(t.cor)}"></span>${esc(t.categoria)}</small>` : ''}</span><span class="rel-r${t.visto ? ' visto' : ''}">${esc(t.situacao)}${t.ep ? ` · ${esc(t.ep)}` : ''}<small>${esc(t.data)}</small></span></li>`).join('')}</ul>`, 'r-' + s.tipo)).join('');
     return h + lendo(`<header class="rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Odisse<span>IA</span></span> · filmes, séries, jogos e livros</p>
         <h2 class="rel-tit">Relatório da jornada</h2><p class="rel-meta">${esc(d.contagem)} · ${esc(d.quando)}</p></div></header>
-      ${grTudo(d)}
+      ${grTudo(d, true)}
       ${itens}
       <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`);
   }
@@ -672,8 +692,8 @@
       if (n > 0 && !cards[i].classList.contains('fechada')) cards[i].style.setProperty('--mos', span[i] + n);
     });
   }
-  const MAIS = [['graficos', 'ir-graficos', 'chart', 'Gráficos', 'Os números da lista: tipos, gêneros, plataformas e categorias.'],
-    ['relatorio', 'ir-relatorio', 'arquivo', 'Relatório da jornada', 'Os números e os gráficos, com os títulos, para baixar em PDF.'],
+  const MAIS = [['graficos', 'ir-graficos', 'chart', 'Gráficos', 'O que pede atenção: a fila, o que está parado e o que espera há muito.'],
+    ['relatorio', 'ir-relatorio', 'arquivo', 'Relatório da jornada', 'Os gráficos, os gêneros, as plataformas e os títulos, em PDF.'],
     ['pesquisas', 'ir-pesquisas', 'sparkles', 'Pesquisas da IA', 'Novidades dos jogos, pela internet.'],  // 0.52.0: só com as Novidades dos jogos
     ['categorias', 'ir-categorias', 'tag', 'Categorias', 'Para agrupar os títulos, cada uma com a sua cor.'], ['config', 'ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.'], ['sobre', 'sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.']];
   function telaMais() {
@@ -1155,7 +1175,7 @@
     const jg = t.tipo === 'jogo', o = t.onde || {};
     const ops = jg ? (t.plataformas || []) : [...new Set([...(o.assinatura || []), ...(o.gratis || [])])];
     if (ops.length < 2) return '';
-    return `<p class="onde-dica">${jg ? 'Onde a casa joga' : 'Onde a casa assiste'}: toque para marcar (os Gráficos contam por ela).</p><div class="escolhas">${ops.map(p => `<button class="escolha${t.plataforma === p ? ' on' : ''}" data-a="plataforma" data-v="${esc(p)}" aria-pressed="${t.plataforma === p}">${ic(t.plataforma === p ? 'check' : jg ? 'gamepad' : 'tv', 'ic-s')}${esc(p)}</button>`).join('')}</div>`;
+    return `<p class="onde-dica">${jg ? 'Onde a casa joga' : 'Onde a casa assiste'}: toque para marcar (o Relatório da jornada conta por ela).</p><div class="escolhas">${ops.map(p => `<button class="escolha${t.plataforma === p ? ' on' : ''}" data-a="plataforma" data-v="${esc(p)}" aria-pressed="${t.plataforma === p}">${ic(t.plataforma === p ? 'check' : jg ? 'gamepad' : 'tv', 'ic-s')}${esc(p)}</button>`).join('')}</div>`;
   }
   // Sem categoria, as da casa e a Nova (o nome aparece embaixo; a categoria nasce com uma cor livre), como no MemorIA
   function campoCategoria(t) {
@@ -2452,6 +2472,16 @@
     'ir-config': el => { if (el.dataset.v) { S.aba = el.dataset.v; guardar('odisseia-aba', S.aba); } if (S.folha) { S.folha = null; S.folhas = []; history.replaceState({ t: S.tela }, ''); } ir('config'); },
     sobre: () => ir('sobre'),
     'ir-graficos': () => ir('graficos'),
+    largar: async el => {  // 0.53.0: o Largar do O que está parado (o Apagar da ficha, depois do Sim)
+      try {
+        await api.post('titulo', { acao: 'apagar', id: el.dataset.id });
+        S.e.titulos = S.e.titulos.filter(t => t.id !== el.dataset.id);
+        S.conf = '';
+        toast('Largado: saiu da lista.');
+        carregarGr(true);
+        render();
+      } catch (err) { toast(err.message); }
+    },
     // 0.52.0: as Novidades dos jogos (Pesquisas da IA, a ficha do jogo e Opções)
     'ir-pesquisas': () => { S.nov = null; S.novErro = ''; ir('pesquisas'); },
     'nov-buscar': async el => {

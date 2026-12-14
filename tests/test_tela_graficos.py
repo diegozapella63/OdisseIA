@@ -3,6 +3,7 @@ relatório") e o Guardar o que foi concluído desligado (o dono: "Criar parâmet
 o concluir simplesmente some com ele"). O mesmo servidor, o TMDB e o IGDB de mentira (títulos inventados) do
 tests/test_tela.py."""
 import json
+import os
 import re
 import unittest
 
@@ -45,8 +46,8 @@ class Graficos(unittest.TestCase):
         self.assertEqual(pg.inner_text(".g-num.com-anel .anel b"), "33%", "o Quantos de quantos: 1 de 3")
         # 0.50.0: os gêneros, onde a casa assiste e quem vê, um cartão de cada tipo, com o ícone do tipo
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#app .card h2')].map(x => x.textContent)"),
-                         ["Resumo", "Por tipo", "Concluídos por mês", "Gêneros das séries", "Gêneros dos filmes", "Onde assisto as séries", "Onde assisto os filmes",
-                          "Quem vê as séries", "Quem vê mais filmes"])
+                         ["Resumo", "Fila × concluídos", "Idade da lista Quero", "Por tipo", "Quem vê as séries", "Quem vê mais filmes"],
+                         "0.53.0: os gêneros e onde a casa assiste, só no Relatório")
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#g-quem_filme .rank-row')].map(r => [r.querySelector('.rank-nome').textContent, r.querySelector('.pav').textContent, r.classList.contains('lead')])"),
                          [["Ana", "A", False], ["Beto", "B", False]], "o placar: empatados, ninguém na frente")
         self.assertEqual(pg.inner_text("#g-quem_serie .rank-um b"), "Ana", "uma pessoa só: sem o placar")
@@ -62,7 +63,7 @@ class Graficos(unittest.TestCase):
         self.assertFalse(pg.evaluate("window.__pisca"), "sem o esqueleto ao trocar o filtro")
         self.assertNotIn("Por tipo", pg.inner_text("#app"), "com um tipo, sem o Por tipo")
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#app .card h2')].filter(x => /Gêneros|Quem/.test(x.textContent)).map(x => x.textContent)"),
-                         ["Gêneros das séries", "Quem vê as séries"], "com o tipo escolhido, só os cartões dele")
+                         ["Quem vê as séries"], "com o tipo escolhido, só os cartões dele")
         pg.select_option("#g-periodo", "ano")
         pg.wait_for_function("() => !document.querySelector('#app .lendo')")
         self.assertEqual(pg.evaluate("localStorage.getItem('odisseia-g-periodo')"), "ano", "o aparelho lembra o período")
@@ -113,7 +114,7 @@ class Graficos(unittest.TestCase):
           const ns = [...document.querySelectorAll('.g-num')].map(n => Math.round(n.getBoundingClientRect().height));
           const cards = [...document.querySelectorAll('#app > .g-mosaico > .card, #app > .card, #app > section.card')];
           return { ns, filtros: r('.g-filtros .alto-card').height, sbar: r('.g-filtros').bottom, resumo: r('#g-resumo').top,
-                   resumoFim: r('#g-resumo').bottom, prox: r('#g-tipos').top, linha: r('#app > .dobrar-linha').bottom }; })()""")
+                   resumoFim: r('#g-resumo').bottom, prox: document.querySelector('#g-resumo').nextElementSibling.getBoundingClientRect().top, linha: r('#app > .dobrar-linha').bottom }; })()""")
 
     def test_tamanhos_e_espacos(self):
         """0.50.0 (o dono, com o print dos Gráficos: "Padronizar tamanho dos cards e espaçamentos, filtros está fora do
@@ -306,6 +307,103 @@ class Graficos(unittest.TestCase):
         pg.click("[data-a=hist][data-v=filme]")
         self.assertIn("Farol Distante", pg.inner_text("#app"), "o que foi concluído antes volta")
 
+    def test_sinais_nos_graficos(self):
+        """0.53.0 (o estudo dos gráficos; o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): nos
+        Gráficos, a fila × concluídos, o que está parado (o Continuar abre a ficha; o Largar, depois do Sim, tira da lista) e
+        a idade da lista Quero, cada um com a frase do bom ou do ruim, e o aviso dos jogos sem plataforma; os gêneros, as
+        plataformas e as categorias só no Relatório (que não tem o Continuar e o Largar). No celular e no computador."""
+        S.guardar_igdb(apoio.IGDB_ID, apoio.IGDB_SEGREDO)
+        self.casa()
+        S.adicionar({"tipo": "jogo", "igdb": 705, "situacao": "quero"}, "")
+        d = S.ler()
+        serie = next(t for t in d["titulos"] if t["tipo"] == "serie")
+        serie.update(temp=1, ep=2, atualizado="2026-09-01T10:00:00")
+        S.salvar(d)
+        if os.path.exists(S.PROG_ARQ):
+            os.remove(S.PROG_ARQ)  # o log diria que andou hoje
+        pg = self.abrir()
+        pg.click("#nav [data-v=mais]")
+        self.assertIn("O que pede atenção", pg.inner_text("[data-a=ir-graficos]"))
+        pg.click("[data-a=ir-graficos]")
+        pg.wait_for_selector("#g-fila .g-frase")
+        cards = pg.evaluate("[...document.querySelectorAll('#app .card')].map(c => c.id)")
+        self.assertEqual(cards[:5], ["g-resumo", "g-sem_plataforma", "g-fila", "g-parado", "g-idade"])
+        self.assertFalse([c for c in cards if c.startswith(("g-generos", "g-plataformas", "g-categorias"))], "só no Relatório")
+        self.assertIn("a fila", pg.inner_text("#g-fila .g-frase"))
+        self.assertEqual(pg.get_attribute("#g-parado .g-frase", "class"), "g-frase s-ruim")
+        self.assertIn("Mar de Estrelas", pg.inner_text("#g-parado"))
+        self.assertIn("T1 E2 · parado há 2 meses", pg.inner_text("#g-parado"))
+        self.assertIn("1 jogo sem plataforma", pg.inner_text("#g-sem_plataforma"))
+        self.padrao(pg, "Gráficos com os sinais")
+        pg.click("#g-parado [data-a=abrir].btn")
+        pg.wait_for_selector(".folha .topo-tit")
+        self.assertEqual(pg.inner_text(".folha .folha-h h2, .folha h2").strip(), "Mar de Estrelas")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.click(f"#g-parado [data-a=conf][data-v='largar:{serie['id']}']")
+        self.assertIn("Largar «Mar de Estrelas»? Sai da lista.", pg.inner_text("#g-parado"))
+        self.padrao(pg, "O Largar")
+        pg.click("#g-parado [data-a=largar]")
+        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Largado: saiu da lista.')")
+        self.assertNotIn(serie["id"], [t["id"] for t in S.ler()["titulos"]])
+        pg.wait_for_function("() => !document.querySelector('#g-parado')")
+        # o Relatório: tudo, e os do Relatório; o O que está parado sem os botões
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-relatorio]")
+        pg.wait_for_selector("#g-generos_filme")
+        self.assertEqual(pg.locator("#app [data-a=largar], #app [data-a=conf]").count(), 0)
+        for k in ("g-fila", "g-idade", "g-sem_plataforma", "g-generos_filme", "g-plataformas_filme"):
+            self.assertEqual(pg.locator(f"#{k}").count(), 1, k)
+        pg.close()
+        # no computador, com uma série parada de novo (o Continuar e o Largar no cartão de meia largura)
+        S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "")
+        d = S.ler()
+        next(t for t in d["titulos"] if t["tipo"] == "serie").update(temp=1, ep=2, atualizado="2026-09-01T10:00:00")
+        S.salvar(d)
+        os.remove(S.PROG_ARQ)
+        pc = self.abrir(1280, "light")
+        pc.click("#lado [data-v=graficos]")
+        pc.wait_for_selector("#g-parado .g-parado")
+        self.padrao(pc, "Gráficos com os sinais no computador")
+        fora = pc.evaluate("""[...document.querySelectorAll('#app .card .btn')].filter(b => b.getBoundingClientRect().right > b.closest('.card').getBoundingClientRect().right + 0.5).map(b => b.textContent)""")
+        self.assertEqual(fora, [], "o Continuar e o Largar dentro do cartão de meia largura")
+        pc.close()
+
+    def test_paginas_muitos_parados_e_o_largar_que_falha(self):
+        """As páginas lidas por mês (colunas simples), o «e mais» do O que está parado e do aviso dos jogos sem plataforma
+        (as linhas de cada um até 8), e o Largar que falha: o erro no aviso de baixo, e o título continua na lista."""
+        S.guardar_igdb(apoio.IGDB_ID, apoio.IGDB_SEGREDO)
+        d = S.ler()
+        d["ajustes"]["tipos"]["livro"] = True
+        S.salvar(d)
+        S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "")
+        S.adicionar({"tipo": "jogo", "igdb": 705, "situacao": "quero"}, "")
+        S.adicionar({"tipo": "livro", "isbn": "9786500000078"}, "")
+        d = S.ler()
+        serie, jogo, livro = (next(t for t in d["titulos"] if t["tipo"] == k) for k in ("serie", "jogo", "livro"))
+        serie.update(temp=1, ep=2, atualizado="2026-09-01T10:00:00")
+        livro.update(pagina=60, paginas_mes={"2026-10": 20, "2026-11": 40})
+        d["titulos"] += [dict(serie, id=f"t{0xb0 + k:08x}", nome=f"Série Parada {k}") for k in range(9)]
+        d["titulos"] += [dict(jogo, id=f"t{0xc0 + k:08x}", nome=f"Jogo Inventado {k}") for k in range(9)]
+        S.salvar(d)
+        if os.path.exists(S.PROG_ARQ):
+            os.remove(S.PROG_ARQ)
+        pg = self.abrir()
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-graficos]")
+        pg.wait_for_selector("#g-paginas .g-cols")
+        self.assertIn("40", pg.inner_text("#g-paginas"))
+        self.assertEqual(pg.locator("#g-parado .g-parado").count(), 8)
+        self.assertEqual(pg.inner_text("#g-parado .g-mais").strip(), "e mais 2")
+        self.assertEqual(pg.locator("#g-sem_plataforma .escolha").count(), 8)
+        self.assertEqual(pg.inner_text("#g-sem_plataforma .g-mais").strip(), "e mais 2")
+        self.padrao(pg, "Gráficos com muitos parados")
+        pg.route("**/api/titulo", lambda r: r.fulfill(status=500, content_type="application/json", body='{"erro": "Sem gravar agora."}'))
+        pg.click(f"#g-parado [data-a=conf][data-v='largar:{serie['id']}']")
+        pg.click("#g-parado [data-a=largar]")
+        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Sem gravar agora.')")
+        self.assertIn(serie["id"], [t["id"] for t in S.ler()["titulos"]])
+
     def test_ficha_sem_situacao(self):
         """0.51.2 (o dono, com o print da ficha de um jogo: «Não faz sentido mostrar a situação [se] eu desliguei o recurso de
         concluídos»): sem guardar o que foi concluído, a ficha não tem a Situação em nenhum tipo (a série anda pelo Parou em;
@@ -472,7 +570,7 @@ class Graficos(unittest.TestCase):
         pg.wait_for_selector("#r-serie .rel-list li")
         self.assertIn("Para ver a dois", pg.inner_text("#r-serie"))
         self.assertIn("T1 E2", pg.inner_text("#r-serie"))
-        self.assertEqual(pg.locator(".rel-bar.cor").count(), 1, "a categoria na cor dela")
+        self.assertEqual(pg.locator("#g-categorias .rel-bar.cor").count(), 1, "a categoria na cor dela")
         self.assertEqual(pg.locator("#g-categorias .rel-bar.sem").count(), 1, "o Sem categoria em cinza")
         self.padrao(pg, "Relatório no celular")
         pg.click("[data-a=rel-itens]")
