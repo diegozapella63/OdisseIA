@@ -137,7 +137,7 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - Apagar pela conversa tem Desfazer por 30 minutos (`desfazer_apagar`); capas apagadas vão para o lixo por um dia. (0.18.0, 0.10.0)
 - Buscar e listas misturam TMDB, IGDB e Open Library; uma fonte que falha fica de fora se outra deu certo; jogos só com a conta do IGDB posta. (0.4.0)
 - Numa casa nova, **Marcar quem vê** começa desligado; os testes começam como casa que já usava. (0.22.0)
-- **Guardar o que foi concluído** (`ajustes.historico`) começa ligado; desligado, `R.visiveis` esconde os vistos de tudo (tela, gráficos, IA, CorrerIA, sensores) sem apagar. O **Mostrar itens** do Relatório começa desligado (o aparelho lembra, `odisseia-rel-itens`). (0.49.0)
+- **Guardar o que foi concluído** (`ajustes.historico`) começa ligado; desligado, `R.visiveis` esconde os vistos de tudo (tela, gráficos, IA, CorrerIA, sensores) sem apagar. Desligado, nada oferece Visto, Jogado ou Lido (0.51.2): a ficha sem a Situação (o livro com o Andamento: Quero ler e Lendo), a lixeira diz «Terminou? Sai da lista.», e as ferramentas sem a `situacao` e com os textos do `SEM_HISTORICO_TROCA` e do `SEM_HISTORICO_DESC`. O **Mostrar itens** do Relatório começa desligado (o aparelho lembra, `odisseia-rel-itens`). (0.49.0)
 - No **Concluídos**, **Agrupar por Nenhum** é um grupo só ("Títulos") e o Abrir/Fechar tudo dos grupos aparece mesmo assim. (0.48.0)
 - Categorias com cor (uma das 12 da paleta); sem cor, `R.cor_livre`; escolher a categoria no título fecha a janela da escolha. (0.4.0, 0.5.0)
 

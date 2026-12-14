@@ -50,7 +50,8 @@ class TestConfiguracoes(unittest.TestCase):
         self.assertEqual(fs["categoria"]["entrada"]["properties"]["tipo"]["enum"], ["livro"])
         # sem guardar o que foi concluído, o buscar não filtra por visto
         pedir(self.base, "POST", "/api/ajustes", {"historico": False})
-        self.assertEqual(self.nomes()["buscar"]["entrada"]["properties"]["situacao"]["enum"], ["quero"])
+        fs = self.nomes()  # 0.51.2: sem a situacao (só sobraria o quero)
+        self.assertEqual([n for n, f in fs.items() if "situacao" in f["entrada"]["properties"]], [])
         # a Conversa daqui também
         with mock.patch.object(S.IA, "Agente") as ag:
             S.agente("person.ana")

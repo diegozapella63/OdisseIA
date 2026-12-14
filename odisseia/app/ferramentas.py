@@ -22,12 +22,35 @@ INSTRUCOES = ("OdisseIA: os filmes, as séries, os jogos e os livros da casa: o 
               "(0 volta para Quero ler); o que a casa está lendo, lendo.")
 SIT = list(R.SITUACOES)
 # 0.49.0: com Opções › Guardar o que foi concluído desligado, o que vale também (no GET das ferramentas e na Conversa)
-SEM_HISTORICO = (" O Guardar o que foi concluído está desligado na casa: o app serve só para o que está acontecendo agora. "
-                 "Concluir (situacao visto) tira o título da lista, e o que foi concluído antes não aparece nas ferramentas.")
+SEM_HISTORICO = (" O Guardar o que foi concluído está desligado na casa: o app serve só para o que está acontecendo agora, e o "
+                 "título só está na lista (sem situação: nada de Visto, Jogado ou Lido). Terminou um título: apagar tira da lista "
+                 "(o desfazer_apagar traz de volta). O que foi concluído antes não aparece nas ferramentas.")
+# 0.51.2 (o dono: «Não faz sentido mostrar a situação [se] eu desliguei o recurso de concluídos»): sem guardar o que foi
+# concluído, os textos não falam das situações e as ferramentas não têm a situacao (o livro continua com a página: Lendo)
+SEM_HISTORICO_TROCA = [
+    ("o que cada pessoa quer ver ou já viu (as duas situações, quero e visto; num jogo, quero é Quero jogar e visto é Jogado; num "
+     "livro, Quero ler e Lido)", "o que a casa quer ver, jogar e ler (o que está na lista agora)"),
+    ("; uma série inteira já vista é adicionar com situacao visto (marca até o último episódio que saiu)", ""),
+]
+SEM_SITUACAO = ("buscar", "adicionar", "adicionar_colecao", "marcar", "marcar_varios")
+SEM_HISTORICO_DESC = {
+    "resumo": ("Quantos títulos há em cada situação", "Quantos títulos de cada tipo há na lista"),
+    "adicionar_colecao": (" Com situacao visto, só os que já saíram, e os que já estavam na lista viram Visto (num jogo, Jogado).", ""),
+    "marcar": ("Muda a situação (quero ou visto), a categoria,", "Muda a categoria,"),
+    "marcar_varios": ("a categoria, quem vê e a situação de vários títulos", "a categoria e quem vê de vários títulos"),
+    "proximo_episodio": ("Marca como visto o episódio seguinte ao último visto de uma série.",
+                         "Marca o episódio seguinte ao último assistido de uma série (no último de uma série que acabou, ela sai da lista)."),
+    "graficos": ("em Quero ver, concluídos e séries em andamento; por tipo, concluídos por mês;", "em Quero ver e séries em andamento; por tipo;"),
+}
 
 
 def instrucoes(d):
-    return INSTRUCOES + ("" if R.guarda_concluidos(d) else SEM_HISTORICO)
+    if R.guarda_concluidos(d):
+        return INSTRUCOES
+    txt = INSTRUCOES
+    for a, b in SEM_HISTORICO_TROCA:
+        txt = txt.replace(a, b)
+    return txt + SEM_HISTORICO
 TIPOS = list(R.TIPOS)
 
 
@@ -174,10 +197,13 @@ def lista(d=None):
         for k, p in f["entrada"]["properties"].items():
             if k == "tipo" and "enum" in p:
                 p = dict(p, enum=[t for t in p["enum"] if t in lig])
-            elif k == "situacao" and f["nome"] == "buscar" and not guarda:
-                p = dict(p, enum=["quero"])
+            elif k == "situacao" and f["nome"] in SEM_SITUACAO and not guarda:
+                continue  # 0.51.2: sem guardar o que foi concluído, sem a situacao (só sobraria o quero)
             props[k] = p
-        out.append(dict(f, entrada=dict(f["entrada"], properties=props)))
+        g = dict(f, entrada=dict(f["entrada"], properties=props))
+        if not guarda and f["nome"] in SEM_HISTORICO_DESC:
+            g["descricao"] = f["descricao"].replace(*SEM_HISTORICO_DESC[f["nome"]])
+        out.append(g)
     return out
 
 
@@ -227,8 +253,9 @@ def nomes_de(ids, pessoas):
 
 
 def linha(t, pessoas, d=None):
-    s = f"{t['id']} | {t['nome']}" + (f" ({t['ano']})" if t["ano"] else "") + f" · {R.TIPOS[t['tipo']].lower()} · " + (
-        "lendo" if R.lendo(t) else R.nome_sit(t['tipo'], t['situacao']).lower())
+    sem = d is not None and not R.guarda_concluidos(d)  # 0.51.2: sem guardar o que foi concluído, só está na lista
+    sit = "lendo" if R.lendo(t) else "" if sem else R.nome_sit(t['tipo'], t['situacao']).lower()
+    s = f"{t['id']} | {t['nome']}" + (f" ({t['ano']})" if t["ano"] else "") + f" · {R.TIPOS[t['tipo']].lower()}" + (f" · {sit}" if sit else "")
     if t["tipo"] == "livro" and t.get("autores"):
         s += " · " + t["autores"][0]
     if R.lendo(t):
@@ -326,9 +353,11 @@ def resumo(d, pessoas, hoje=None):
     ts = d["titulos"]
     if not ts:
         return "A lista da casa está vazia."
-    sits = R.SITUACOES if R.guarda_concluidos(d) else ["quero"]  # 0.49.0: sem guardar o que foi concluído, só o Quero ver
-    cont = "; ".join(f"{R.PLURAIS[tp]}: " + ", ".join(f"{sum(1 for t in ts if t['tipo'] == tp and t['situacao'] == k)} {R.nome_sit(tp, k).lower()}" for k in sits)
-                     for tp in R.TIPOS if any(t["tipo"] == tp for t in ts))
+    if R.guarda_concluidos(d):
+        cont = "; ".join(f"{R.PLURAIS[tp]}: " + ", ".join(f"{sum(1 for t in ts if t['tipo'] == tp and t['situacao'] == k)} {R.nome_sit(tp, k).lower()}" for k in R.SITUACOES)
+                         for tp in R.TIPOS if any(t["tipo"] == tp for t in ts))
+    else:  # 0.49.0: sem guardar o que foi concluído, só o que está na lista (0.51.2: sem o nome da situação)
+        cont = "; ".join(f"{R.PLURAIS[tp]}: {sum(1 for t in ts if t['tipo'] == tp)}" for tp in R.TIPOS if any(t["tipo"] == tp for t in ts))
     out = [f"{len(ts)} títulos ({cont})."]
     vendo = [t for t in ts if R.em_andamento(t)]
     if vendo:
@@ -518,7 +547,8 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
             return texto_lendo(d, pessoas), False
         if nome == "proximo_episodio":
             R.proximo_ep(t, agora)
-            return f"Feito: {t['nome']} {R.ep_txt(t['temp'], t['ep'])} visto." + (" A série acabou: ficou como Visto." if t["situacao"] == "visto" else ""), True
+            fim = " A série acabou: ficou como Visto." if R.guarda_concluidos(d) else " A série acabou e sai da lista."  # 0.51.2
+            return f"Feito: {t['nome']} {R.ep_txt(t['temp'], t['ep'])} visto." + (fim if t["situacao"] == "visto" else ""), True
         if nome == "categoria":
             unicas = d["ajustes"].get("cat_unicas") is True
             tipo, acao = a.get("tipo") or (R.tipos_ligados(d)[0] if unicas else None), a["acao"]

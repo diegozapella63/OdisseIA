@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.51.2
+
+- Com **Guardar o que foi concluído** desligado, a ficha não mostra mais a **Situação**: nada de Visto, Jogado ou Lido, o título só está na lista. A série continua andando pelo episódio, e o livro fica com **Quero ler** e **Lendo**.
+- Terminou um título? A lixeira da ficha tira ele da lista e pergunta «Terminou? Sai da lista.».
+- A Conversa e o CorrerIA também deixam de oferecer Visto, Jogado e Lido. Com o recurso ligado, nada muda.
+
 ## 0.51.1
 
 - Com **Guardar o que foi concluído** desligado, os **Gráficos** ficam na barra de baixo, no lugar do **Concluídos**, e saem do **Mais**. O **Relatório da jornada** continua no **Mais**. Ligado, tudo fica como antes.

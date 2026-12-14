@@ -1059,7 +1059,8 @@
   function campoPagina(t) {
     const p = t.pagina || 0, tot = t.paginas || 0;
     const a = tot ? anel({ valor: p, de: tot, parte: Math.round(100 * p / tot) + '%' }) : '';
-    const txt = p ? `<b>${esc(paginaTxt(t))}</b>${tot ? `<small>${p >= tot ? 'Chegou ao fim: marque como Lido.' : `Faltam ${plural(tot - p, 'página', 'páginas')}.`}</small>` : ''}` : '<b>Ainda não começou</b><small>Marque a página para ficar em Lendo.</small>';
+    const fim = guarda() ? 'Chegou ao fim: marque como Lido.' : 'Chegou ao fim? A lixeira embaixo tira da lista.';  // 0.51.2: sem o Lido
+    const txt = p ? `<b>${esc(paginaTxt(t))}</b>${tot ? `<small>${p >= tot ? fim : `Faltam ${plural(tot - p, 'página', 'páginas')}.`}</small>` : ''}` : '<b>Ainda não começou</b><small>Marque a página para ficar em Lendo.</small>';
     return `<div class="campo">${lbl('book-open', 'Página', 'f-pagina')}<div class="pag-box">${a}<div class="pag-txt">${txt}</div></div>
       <div class="pag-sel"><input class="inp" id="f-pagina" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" value="${p || ''}" placeholder="0" aria-label="Página em que parou">
       <button class="btn pri" data-a="pagina">${ic('check', 'ic-s')}Marcar a página</button></div></div>`;
@@ -1071,10 +1072,14 @@
       t.tipo === 'serie' && t.fim ? 'terminou' : '', jg && t.data && t.data > hojeISO() ? 'sai ' + saiEm(t.data) : ''].filter(Boolean).join(' · ');
     let h = `<div class="topo-tit">${capa(t, true)}<div class="info">${t.original && t.original !== t.nome ? `<span class="orig">${esc(t.original)}</span>` : ''}<span class="meta">${esc(info)}</span>
       ${t.generos.length ? `<span class="gens">${t.generos.map(g => `<span class="tag">${esc(g)}</span>`).join('')}</span>` : ''}</div></div>`;
-    // 0.50.0: num livro, Quero ler, Lendo e Lido
-    const sits = lv ? [['quero', 'Quero ler', 'bookmark'], ['lendo', 'Lendo', 'book-open'], ['visto', 'Lido', 'visto']] : Object.entries(SIT).map(([k, [, i]]) => [k, sitN(t.tipo, k), i]);
+    // 0.50.0: num livro, Quero ler, Lendo e Lido. 0.51.2 (o dono, com o print da ficha de um jogo: «Não faz sentido mostrar a
+    // situação [se] eu desliguei o recurso de concluídos»): sem guardar o que foi concluído, nada de Visto, Jogado ou Lido; o
+    // título só está na lista. O que anda continua: a série pelo Parou em; o livro pelo Andamento (Quero ler ou Lendo, que põe
+    // a página e leva ao Lendo do Agora). No filme e no jogo só sobraria o Quero: a seção sai. Terminou: a lixeira tira da lista
+    const sits = (lv ? [['quero', 'Quero ler', 'bookmark'], ['lendo', 'Lendo', 'book-open'], ['visto', 'Lido', 'visto']] : Object.entries(SIT).map(([k, [, i]]) => [k, sitN(t.tipo, k), i]))
+      .filter(([k]) => k !== 'visto' || guarda());
     const sitOn = lv && lendoLivro(t) ? 'lendo' : t.situacao;
-    h += `<div class="campo">${lbl('layers', 'Situação')}<div class="escolhas">${sits.map(([k, n, i]) => `<button class="escolha${sitOn === k ? ' on' : ''}" data-a="sit" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div>`;
+    if (sits.length > 1) h += `<div class="campo">${lbl('layers', guarda() ? 'Situação' : 'Andamento')}<div class="escolhas">${sits.map(([k, n, i]) => `<button class="escolha${sitOn === k ? ' on' : ''}" data-a="sit" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div>`;
     if (lv && t.situacao === 'quero') h += campoPagina(t);
     if (t.tipo === 'serie' && t.temporadas.length) {
       const tempSel = S.tempEsc[t.id] != null ? S.tempEsc[t.id] : t.temp;
@@ -1111,7 +1116,7 @@
     }
     if (t.sinopse) h += `<div class="campo">${lbl('texto', 'Sinopse')}<p class="sinopse">${esc(t.sinopse)}</p></div>`;
     h += `<div class="campo">${lbl('nota', 'Notas', 'f-notas')}<textarea class="inp" id="f-notas" rows="3" placeholder="${jg || lv ? 'Onde parou, o que achou…' : 'O que a casa achou, quem indicou…'}">${esc(t.notas)}</textarea></div>`;
-    const pe = S.conf === 'apagar:' + t.id ? `<p class="conf">Apagar «${esc(t.nome)}» da lista?</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="apagar" data-id="${t.id}">${ic('trash', 'ic-s')}Apagar</button>`
+    const pe = S.conf === 'apagar:' + t.id ? `<p class="conf">${guarda() ? `Apagar «${esc(t.nome)}» da lista?` : `Terminou «${esc(t.nome)}»? Sai da lista.`}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="apagar" data-id="${t.id}">${ic('trash', 'ic-s')}Apagar</button>`
       : `${apagarPe('apagar:' + t.id)}<button class="btn out" data-a="atualizar" data-id="${t.id}"${ref(t) ? '' : ' disabled'}>${ic('refresh', 'ic-s')}Atualizar</button>`;
     return { titulo: t.nome, icone: TIPO[t.tipo][1], corpo: h, pe };
   }
@@ -2317,7 +2322,7 @@
         await api.post('titulo', { acao: 'apagar', id: el.dataset.id });
         S.e.titulos = S.e.titulos.filter(t => t.id !== el.dataset.id);
         S.conf = '';
-        toast('Apagado.');
+        toast(guarda() ? 'Apagado.' : 'Saiu da lista.');  // 0.51.2: sem guardar o que foi concluído, terminar é tirar da lista
         fecharFolha();
       } catch (err) { toast(err.message); }
     },

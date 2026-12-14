@@ -126,6 +126,23 @@ class TestGuardarConcluidosCorrerIA(unittest.TestCase):
     def usar(self, nome, argumentos=None):
         return self.ferr("POST", {"nome": nome, "argumentos": argumentos or {}, "pessoa": {"id": "person.ana", "nome": "Ana"}, "cliente": "WhatsApp"})
 
+    def test_ultimo_episodio_sem_guardar(self):
+        """0.51.2: o último episódio de uma série que acabou: sem guardar o que foi concluído, ela sai da lista (sem o Visto);
+        guardando, fica como Visto."""
+        for historico in (True, False):
+            apoio.limpar()
+            S.guardar_chave(apoio.CHAVE)
+            pedir(self.base, "POST", "/api/ajustes", {"correria": True})
+            S.adicionar({"tipo": "serie", "tmdb": 204, "situacao": "quero"}, "")
+            d = S.ler()
+            d["titulos"][0].update(temp=1, ep=1)
+            d["ajustes"]["historico"] = historico
+            S.salvar(d)
+            st, r = self.usar("proximo_episodio", {"titulo": "Casa no Morro"})
+            self.assertEqual(st, 200, r)
+            self.assertIn("A série acabou: ficou como Visto." if historico else "A série acabou e sai da lista.", r["texto"])
+            self.assertEqual(len(S.ler()["titulos"]), 1 if historico else 0)
+
     def test_ferramentas(self):
         S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "quero"}, "")
         S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "visto"}, "")
@@ -137,7 +154,20 @@ class TestGuardarConcluidosCorrerIA(unittest.TestCase):
         self.assertFalse(json.loads(self.usar("opcoes")[1]["texto"])["guardar_concluidos"])
         self.assertIn("Guardar o que foi concluído está desligado", self.ferr("GET")[1]["instrucoes"])
         resumo = self.usar("resumo")[1]["texto"]
-        self.assertTrue(resumo.startswith("1 títulos (filmes: 1 quero ver)"), resumo)
+        self.assertTrue(resumo.startswith("1 títulos (filmes: 1)."), resumo)
+        # 0.51.2 (o dono: «Não faz sentido mostrar a situação [se] eu desliguei o recurso de concluídos»): os textos e as
+        # ferramentas sem as situações; o título só está na lista
+        r = self.ferr("GET")[1]
+        self.assertNotIn("as duas situações", r["instrucoes"])
+        self.assertNotIn("uma série inteira já vista", r["instrucoes"])
+        self.assertIn("Terminou um título: apagar tira da lista", r["instrucoes"])
+        fs = {f["nome"]: f for f in r["ferramentas"]}
+        for n in ("buscar", "adicionar", "adicionar_colecao", "marcar", "marcar_varios"):
+            self.assertNotIn("situacao", fs[n]["entrada"]["properties"], n)
+        for n in ("resumo", "adicionar_colecao", "marcar", "marcar_varios", "proximo_episodio", "graficos"):
+            self.assertIsNone(S.re.search(r"situa|[Vv]isto|Jogado|Lido|conclu", fs[n]["descricao"]), (n, fs[n]["descricao"]))
+        self.assertNotIn("quero ver", self.usar("buscar", {})[1]["texto"])
+        self.assertRegex(self.usar("buscar", {})[1]["texto"], r"\| A Grande Viagem \(2019\) · filme($|\n| · )")
         self.assertIn("Nenhum", self.usar("buscar", {"situacao": "visto"})[1]["texto"])
         self.assertIn("não entra na lista", self.usar("adicionar", {"nome": "A Grande Viagem 2", "tipo": "filme", "situacao": "visto"})[1]["erro"])
         # concluir pela ferramenta: sai da lista, e o desfazer_apagar o traz de volta como estava

@@ -6,6 +6,7 @@ import json
 import re
 import unittest
 
+from tests import apoio
 from tests import test_tela as T
 from tests.apoio import S, pedir
 
@@ -271,19 +272,24 @@ class Graficos(unittest.TestCase):
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#nav .in > button')].map(b => b.dataset.v || 'add')"), ["agora", "buscar", "add", "graficos", "mais"], "0.51.1: os Gráficos no lugar do Concluídos")
         self.assertEqual(pg.get_attribute("#nav .in", "class"), "in n5")
         self.assertEqual(pg.locator("#lado [data-a=lado-sit]").count(), 1, "na lateral, só o Quero ver")
-        # concluir tira da lista, com o Desfazer
+        # 0.51.2 (o dono: «Não faz sentido mostrar a situação [se] eu desliguei o recurso de concluídos»): a ficha sem a
+        # Situação; terminar é a lixeira, que tira da lista
         pg.click("#nav [data-v=buscar]")
         self.assertEqual(pg.locator("#f-sit").count(), 0, "sem a Situação nos filtros")
         self.assertEqual(pg.locator("#resultado .tit").count(), 2, "o Farol Distante (visto) não aparece")
         pg.click("#resultado .tit:has-text('A Grande Viagem')")
         pg.wait_for_selector(".folha .topo-tit")
-        pg.click(".folha [data-a=sit][data-v=visto]")
-        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('concluído e fora da lista')")
+        self.assertEqual(pg.locator(".folha [data-a=sit]").count(), 0, "sem a Situação (só sobraria o Quero ver)")
+        for txt in ("Situação", "Andamento", "Visto", "Quero ver"):
+            self.assertNotIn(txt, pg.inner_text(".folha"))
+        pg.click(".folha [data-a=conf]")
+        self.assertEqual(pg.inner_text(".folha .conf"), "Terminou «A Grande Viagem»? Sai da lista.")
+        self.padrao(pg, "A ficha sem guardar o que foi concluído")
+        pg.click(".folha [data-a=apagar]")
+        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Saiu da lista.')")
         self.assertEqual(pg.locator(".folha").count(), 0, "a janela fecha")
         self.assertEqual(pg.locator("#resultado .tit").count(), 1)
-        pg.click("#toast .toast-a")
-        pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 2")
-        self.assertEqual(next(t for t in S.ler()["titulos"] if t["nome"] == "A Grande Viagem")["situacao"], "quero", "o Desfazer põe de volta")
+        self.assertNotIn("A Grande Viagem", [t["nome"] for t in S.ler()["titulos"]])
         # os Gráficos sem o que foi concluído (0.51.1: pela barra de baixo)
         pg.click("#nav [data-v=graficos]")
         pg.wait_for_selector(".g-nums")
@@ -299,6 +305,63 @@ class Graficos(unittest.TestCase):
         pg.click("#nav [data-v=vistos]")
         pg.click("[data-a=hist][data-v=filme]")
         self.assertIn("Farol Distante", pg.inner_text("#app"), "o que foi concluído antes volta")
+
+    def test_ficha_sem_situacao(self):
+        """0.51.2 (o dono, com o print da ficha de um jogo: «Não faz sentido mostrar a situação [se] eu desliguei o recurso de
+        concluídos»): sem guardar o que foi concluído, a ficha não tem a Situação em nenhum tipo (a série anda pelo Parou em;
+        o livro, pelo Andamento: Quero ler ou Lendo, sem o Lido) e o Alterar do Selecionar também não oferece Visto, Jogado
+        ou Lido; a lixeira diz que tira da lista. No celular e no computador. Ligado, tudo como antes."""
+        S.guardar_igdb(apoio.IGDB_ID, apoio.IGDB_SEGREDO)
+        d = S.ler()
+        d["ajustes"]["tipos"]["livro"] = True
+        S.salvar(d)
+        ts = [S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "quero"}, "person.ana")["titulo"],
+              S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "")["titulo"],
+              S.adicionar({"tipo": "jogo", "igdb": 705, "situacao": "quero"}, "")["titulo"],
+              S.adicionar({"tipo": "livro", "isbn": "9786500000078"}, "")["titulo"]]
+        sits = "[...document.querySelectorAll('.folha [data-a=sit]')].map(b => b.dataset.v)"
+
+        def ficha(pg, t):
+            pg.click(f"#resultado [data-a=abrir][data-id={t['id']}]")
+            pg.wait_for_selector(".folha .topo-tit")
+            return pg.inner_text(".folha")
+
+        def buscar(pg, largura):
+            pg.click("#nav [data-v=buscar]" if largura < 900 else "#lado [data-v=buscar]")
+            pg.wait_for_selector("#resultado [data-a=abrir]")
+        for historico in (False, True):
+            d = S.ler()
+            d["ajustes"]["historico"] = historico
+            S.salvar(d)
+            for largura in (390, 1280):
+                pg = self.abrir(largura, "dark" if largura < 900 else "light")
+                buscar(pg, largura)
+                for t in ts:
+                    txt = ficha(pg, t)
+                    if historico:
+                        self.assertEqual(pg.evaluate(sits), ["quero", "lendo", "visto"] if t["tipo"] == "livro" else ["quero", "visto"], t["tipo"])
+                        self.assertIn("Situação", txt)
+                    else:
+                        self.assertEqual(pg.evaluate(sits), ["quero", "lendo"] if t["tipo"] == "livro" else [], t["tipo"])
+                        for palavra in ("Situação", "Visto", "Jogado", "Lido", "Já vi"):
+                            self.assertNotIn(palavra, txt, (t["tipo"], palavra))
+                        self.assertEqual("Andamento" in txt, t["tipo"] == "livro")
+                        if t["tipo"] == "serie":
+                            self.assertIn("Parou em", txt, "a série anda pelo episódio")
+                    if t["tipo"] == "jogo":
+                        pg.click(".folha [data-a=conf]")
+                        self.assertEqual(pg.inner_text(".folha .conf"), "Apagar «Ilha dos Ventos» da lista?" if historico else "Terminou «Ilha dos Ventos»? Sai da lista.")
+                        self.padrao(pg, f"A ficha do jogo, {largura} px, guardando: {historico}")
+                        pg.click(".folha [data-a=conf-nao]")
+                    pg.keyboard.press("Escape")
+                    pg.wait_for_selector(".folha", state="detached")
+                if not historico and largura == 390:  # o Alterar do Selecionar (o segurar numa linha)
+                    pg.dispatch_event(f"#resultado .tit[data-a=abrir][data-id={ts[2]['id']}]", "contextmenu")
+                    pg.click("[data-a=sel-alterar]")
+                    pg.wait_for_selector(".folha [data-a=lote-aplicar]")
+                    for palavra in ("Situação", "Visto", "Jogado", "Lido"):
+                        self.assertNotIn(palavra, pg.inner_text(".folha"))
+                pg.close()
 
     def test_graficos_na_barra_sem_guardar(self):
         """0.51.1 (o dono: "Se eu desativo o concluídos, mostrar ali no menu de baixo a parte de gráficos"): desligado, os
@@ -373,6 +436,9 @@ class Graficos(unittest.TestCase):
         pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Casa no Morro: concluído e fora da lista')")
         self.assertNotIn("Continuar vendo", pg.inner_text("#app"))
         self.assertEqual(S.ler()["titulos"], [], "concluído, sai da lista (o Desfazer traz de volta)")
+        pg.click("#toast .toast-a")
+        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Desfeito.')")
+        self.assertEqual([(t["nome"], t["temp"], t["ep"]) for t in S.ler()["titulos"]], [("Casa no Morro", 1, 1)], "o Desfazer põe de volta como estava")
         pg.click("#nav .add")
         pg.wait_for_selector(".cartazes .cz")
         self.assertEqual(pg.locator(".cz [data-a=cz-visto], .cz [data-a=cz-col-todos][data-v=visto]").count(), 0, "sem o Já vi")
