@@ -373,9 +373,10 @@ class Lojas(unittest.TestCase):
             self.ver(pg, "#toast", "Falhou agora.")
         self.biblioteca(pg)
         pg.click("[data-a=bib-abrir][data-v='coral runner']")
+        pg.evaluate("document.querySelector('#toast').textContent = ''")  # 0.57.1: sem o aviso do passo de antes
         pg.click(".folha [data-a=bib-mover][data-v=quero]")
         self.ver(pg, "#toast", "Falhou agora.")
-        self.assertFalse(pg.locator(".folha [data-a=bib-mover][disabled]").count(), "os botões voltam")
+        pg.wait_for_selector(".folha [data-a=bib-mover][disabled]", state="detached", timeout=8000)  # os botões voltam
         self.erros.clear()
 
     def test_o_isthereanydeal_e_cada_parte_sozinha(self):

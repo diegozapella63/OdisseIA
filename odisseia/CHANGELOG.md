@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.57.1
+
+- Correção num teste da Biblioteca de jogos que falhava às vezes no GitHub (nada muda no app).
+
 ## 0.57.0
 
 - **EA** e **Ubisoft** na Biblioteca de jogos: agora as sete lojas. Na EA, entre no site da EA, toque em **Pegar o acesso da EA** e cole o texto da página (o acesso vale poucas horas: para ler de novo, repita). Na Ubisoft, o e-mail e a senha vão direto para a Ubisoft e não ficam guardados; com a verificação em 2 etapas, ponha o código e toque em **Conectar** de novo.
