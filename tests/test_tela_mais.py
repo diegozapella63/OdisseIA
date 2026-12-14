@@ -1389,6 +1389,26 @@ class Mais(unittest.TestCase):
             pg.click(col)
             espera()
 
+    def test_o_texto_marcado_continua_marcado(self):
+        """0.50.1: o Procurar com o texto marcado (para ser trocado) continua marcado quando a janela é pintada de novo (a busca
+        que chega, a lista do Em alta): o que se digita troca o texto. Antes só o cursor voltava, no começo, e no GitHub o
+        «viagem» escrito sobre o «vi» marcado virava «viagemvi» (o test_estados_e_respostas_de_cada_jeito)."""
+        presas = []
+        pg = self.abrir(antes=lambda p: p.route("**/api/busca?*", lambda r: presas.append(r)))
+        pg.click("#nav .add")
+        pg.fill("#add-q", "vi")
+        for _ in range(200):  # a busca sai 400 ms depois de escrever e fica presa aqui até a janela estar marcada
+            if presas:
+                break
+            pg.wait_for_timeout(25)
+        pg.eval_on_selector("#add-q", "e => e.setSelectionRange(0, e.value.length, 'backward')")
+        presas.pop().continue_()
+        pg.wait_for_selector("[data-a=cz-abrir][data-o=busca]")
+        self.assertEqual(pg.eval_on_selector("#add-q", "e => [document.activeElement === e, e.selectionStart, e.selectionEnd, e.selectionDirection]"),
+                         [True, 0, 2, "backward"], "a janela pintada de novo, o texto continua marcado")
+        pg.keyboard.insert_text("viagem")
+        self.assertEqual(pg.input_value("#add-q"), "viagem", "o que se digita troca o marcado")
+
     def test_perguntas_e_o_sim_da_conversa(self):
         """As perguntas prontas: mudar uma escrita, o rascunho vai junto no Pronto (as vazias saem), o ✨ abre e fecha, e uma
         pronta tocada com elas abertas fecha e envia. O Sim que o servidor recusa avisa; o Sim aceito lê a lista de novo."""

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.50.1
+
+- No **Procurar** do Adicionar e do Buscar, escrever por cima do texto marcado troca o texto, também quando a lista chega enquanto você escreve. Antes, o que se escrevia podia entrar antes do texto antigo.
+
 ## 0.50.0
 
 - **Livros pelo Google Books**: no **+**, em **Livros**, o nome ou o autor procura no Google Books, com os livros em português na frente; vêm a capa, a sinopse, o autor, as páginas e a editora. Sem resposta dele, a busca vai à Open Library, como antes.

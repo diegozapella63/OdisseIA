@@ -1162,6 +1162,12 @@
     return t;
   }
 
+  // 0.50.1: o campo pintado de novo volta com a mesma seleção (o começo, o fim e o lado), não só com o cursor no começo dela:
+  // com o texto marcado para ser trocado, a lista que chega no meio (o «Em alta» do Adicionar) fazia o que se digitava
+  // entrar antes do texto («viagemvi») em vez de trocar
+  function selecaoDe(a) { try { return a && a.selectionStart != null ? [a.selectionStart, a.selectionEnd, a.selectionDirection || 'none'] : null; } catch (e) { return null; } }
+  function voltarSelecao(x, s) { try { if (s) x.setSelectionRange(s[0], s[1], s[2]); } catch (e) { /* sem seleção */ } }
+
   /** 0.45.0: as janelas com campos (o Adicionar, a ficha do título, a categoria, o Alterar); a Conversa, os Backups, as
    *  Versões e a coleção ficam com os 600 px. */
   const FOLHAS_LARGAS = ['adicionar', 'titulo', 'cat-titulo', 'categoria', 'lote'];
@@ -1180,7 +1186,7 @@
     }
     const corpoAntes = el.querySelector('.folha-corpo'), rolou = corpoAntes && corpoAntes.dataset.k === (f.tipo + (f.id || '')) ? corpoAntes.scrollTop : 0;
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : '';
-    const sel = foco && document.activeElement.selectionStart;
+    const sel = foco && selecaoDe(document.activeElement);
     const focoBt = !foco ? focoDe(el) : null;  // 0.23.0: um botão com o foco do teclado continua com ele
     // a mesma janela pintada de novo (um toque, a lista que chegou) não sobe outra vez
     const fixa = corpoAntes && corpoAntes.dataset.k === (f.tipo + (f.id || ''));
@@ -1215,7 +1221,7 @@
     });
     if (rolou) corpo.scrollTop = rolou;
     if (j.conversa && S.ch.rolar) { corpo.scrollTop = corpo.scrollHeight; S.ch.rolar = false; }  // a mensagem nova à vista
-    if (foco && $('#' + foco)) { const x = $('#' + foco); x.focus({ preventScroll: true }); try { if (sel != null) x.setSelectionRange(sel, sel); } catch (e) { /* sem seleção */ } }
+    if (foco && $('#' + foco)) { const x = $('#' + foco); x.focus({ preventScroll: true }); voltarSelecao(x, sel); }
     else if (focoBt) voltarFoco(el, focoBt);
     else if (S.focarFolha) { S.focarFolha = false; const fo = el.querySelector('.folha'); if (fo) fo.focus({ preventScroll: true }); }
   }
@@ -1284,10 +1290,10 @@
     const h = S.tela === 'graficos' ? telaGraficos() : S.tela === 'relatorio' ? telaRelatorio() : S.tela === 'buscar' ? telaBuscar() : S.tela === 'vistos' ? telaVistos() : S.tela === 'mais' ? telaMais() : S.tela === 'categorias' ? telaCategorias() : S.tela === 'config' ? telaConfig() : S.tela === 'sobre' ? telaSobre() : telaAgora();
     const app = $('#app');
     const foco = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : '';
-    const sel = foco && document.activeElement.selectionStart;
+    const sel = foco && selecaoDe(document.activeElement);
     app.innerHTML = h;
     mosaicoG();
-    if (foco && $('#' + foco)) { const x = $('#' + foco); x.focus({ preventScroll: true }); try { if (sel != null) x.setSelectionRange(sel, sel); } catch (e) { /* sem seleção */ } }
+    if (foco && $('#' + foco)) { const x = $('#' + foco); x.focus({ preventScroll: true }); voltarSelecao(x, sel); }
     pintarNav();
     pintarJanela();
     aplicarBuscas();

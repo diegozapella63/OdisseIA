@@ -442,6 +442,9 @@ class TestTela(unittest.TestCase):
         # 0.50.0 (o dono: "Deleta o «Filmes vistos»… daí os cards de dentro viram os principais"): cada grupo é um cartão
         self.assertEqual(pg.locator("#app .card h2").all_inner_texts(), ["Favoritos 1", "Sem categoria 1"])
         self.assertEqual(pg.locator("#vistos .gcard > .rot .rot-ic.cor").count(), 1, "a categoria com o ícone na cor dela")
+        # o Concluídos não tem o Procurar: o Abrir tudo e o Fechar tudo na linha da contagem (0.38.0). O dobrartudo.js mostra o
+        # botão no quadro seguinte ao desenho da lista (requestAnimationFrame): ler antes dele, no GitHub, dava «2 filmes Selecionar»
+        pg.wait_for_selector("#vistos > .ssum .dobrar-tudo:not([hidden])")
         self.assertEqual(" ".join(pg.inner_text("#vistos > .ssum").split()), "2 filmes Fechar tudo Selecionar", "a contagem, o Fechar tudo e o Selecionar")
         pg.click(".agrupar-l")
         self.assertTrue(pg.is_hidden(".agrupar-seg") and pg.inner_text(".agrupar-val").strip() == "· Categoria", "o título fecha o bloco, com o escolhido ao lado")
