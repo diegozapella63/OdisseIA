@@ -1,7 +1,12 @@
 """Apoio dos testes: um TMDB e um IGDB de mentira (com títulos e jogos inventados), o servidor do OdisseIA numa porta
 livre e pedidos.
 
-Os títulos, os nomes e as capas são inventados: nada aqui é da casa do dono."""
+Os títulos, os nomes e as capas são inventados: nada aqui é da casa do dono.
+
+Os testes não deixam lixo na pasta temporária (o dono reclamou das sobras na Temp do Windows): tudo o que o tempfile cria
+(a pasta do app, as dos testes, os perfis do Chromium do Playwright e o que os processos filhos criam) fica numa pasta só
+deste processo (RAIZ_TEMP), que sai no fim, também quando um teste falha."""
+import atexit
 import base64
 import json
 import os
@@ -11,6 +16,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -332,6 +338,32 @@ def porta_livre():
     s.close()
     return p
 
+
+def apagar_pasta(pasta, prazo=5.0):
+    """Apaga a pasta e tudo o que há nela. No Windows, um arquivo que o servidor do teste acabou de fechar fica ocupado um
+    instante (WinError 32) e um só de leitura não sai: tenta de novo até ela sumir, no máximo `prazo` segundos."""
+    def liberar(func, caminho, _erro):
+        try:
+            os.chmod(caminho, 0o700)
+            func(caminho)
+        except OSError:
+            pass
+    fim = time.monotonic() + prazo
+    while True:
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(pasta, onexc=liberar)
+        else:  # pragma: no cover (o GitHub usa o 3.12)
+            shutil.rmtree(pasta, onerror=liberar)
+        if not os.path.exists(pasta) or time.monotonic() > fim:
+            return
+        time.sleep(0.05)
+
+
+RAIZ_TEMP = tempfile.mkdtemp(prefix="odisseia-testes-")
+tempfile.tempdir = RAIZ_TEMP
+for _k in ("TMPDIR", "TEMP", "TMP"):
+    os.environ[_k] = RAIZ_TEMP
+atexit.register(apagar_pasta, RAIZ_TEMP)
 
 TMDB = TMDBFalso()
 PASTA = tempfile.mkdtemp(prefix="odisseia-teste-")

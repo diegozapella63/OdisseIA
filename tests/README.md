@@ -10,6 +10,11 @@
   na pasta ao fechar; os caminhos são os blocos do V8, como o c8 e o `node --test` contam. No GitHub, o passo dos testes já
   mede (`COBERTURA_TELA`) e o `--juntar` só junta.
 
+Os testes não deixam lixo na pasta temporária: o `apoio.py` põe tudo o que o `tempfile` cria (a pasta do app, as dos
+testes, os perfis do Chromium do Playwright e o que os processos filhos criam) numa pasta só do processo (`RAIZ_TEMP`,
+`odisseia-testes-…`), apagada no fim, também quando um teste falha; o `tests/run.sh` ainda roda numa pasta da rodada
+(mktemp), apagada no fim (também com Ctrl+C).
+
 | Arquivo | O que confere |
 |---|---|
 | `apoio.py` | o TMDB de mentira (títulos e capas inventados) e o servidor numa porta livre |

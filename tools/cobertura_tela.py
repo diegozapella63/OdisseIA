@@ -11,6 +11,7 @@ em Python da família).
     python3 tools/cobertura_tela.py --resumo ARQ      também escreve a tabela em Markdown no ARQ (no GitHub: $GITHUB_STEP_SUMMARY)
 """
 import argparse
+import atexit
 import os
 import shutil
 import sys
@@ -36,6 +37,7 @@ def main():
     pasta = a.juntar
     if not pasta:
         pasta = tempfile.mkdtemp(prefix="cobertura-tela-")
+        atexit.register(shutil.rmtree, pasta, True)  # sai no fim também quando algo quebra no meio (nada fica na Temp)
         os.environ["COBERTURA_TELA"] = pasta
         from tests import cobertura_tela
         cobertura_tela.ligar(pasta)
