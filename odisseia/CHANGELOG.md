@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.58.0
+
+- **Episódios por mês**, nos Gráficos e no Relatório: os episódios vistos em cada mês, com a frase que diz se o último mês foi melhor ou pior que o de antes. As **Páginas lidas por mês** ganham a mesma frase.
+- **Fila × concluídos** não some mais quando ainda não tem dados: o cartão diz «Ainda juntando dados» e quando o gráfico aparece.
+- O CorrerIA recebe o que cada pessoa concluiu nos últimos 30 dias, para a **Carga por pessoa**.
+
 ## 0.57.1
 
 - Correção num teste da Biblioteca de jogos que falhava às vezes no GitHub (nada muda no app).

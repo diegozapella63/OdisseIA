@@ -12,6 +12,7 @@ import regras as R
 # o período: um título entra pela data dele, a de quando foi concluído (visto) ou, no Quero ver, a de quando entrou na lista
 PERIODOS = {"tudo": "Tudo", "mes": "Este mês", "90d": "Últimos 3 meses", "ano": "Este ano", "12m": "Últimos 12 meses"}
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
 TOP = 10  # as linhas de um gráfico (os gêneros, as plataformas)
 TIPO_IC = {"serie": "tv", "filme": "film", "jogo": "gamepad", "livro": "book-open"}
 NOMES = {"serie": "Séries", "filme": "Filmes", "jogo": "Jogos", "livro": "Livros"}
@@ -129,6 +130,31 @@ def episodios_por_mes(prog):
     return out
 
 
+AINDA_FILA = "Ainda juntando dados: o gráfico aparece quando um título entrar na lista ou for concluído."
+
+
+def ainda(k, icone, titulo, texto):
+    """0.58.0: o gráfico ainda sem dados, com o «Ainda juntando dados» da família no lugar do desenho."""
+    return {"k": k, "icone": icone, "titulo": titulo, "vazio": texto, "linhas": [], "total": 0, "sinal": "neutro"}
+
+
+def mes_a_mes(k, icone, titulo, por_mes, meses, unidade, ainda_txt):
+    """0.58.0: as colunas de um mês a mês (os episódios, as páginas) com o sinal de subir ou cair: o último mês fechado
+    contra o de antes (subiu: bom; caiu: ruim). Sem nada no período, o «Ainda juntando dados»."""
+    cols = [{"mes": m, "rotulo": MESES[int(m[5:7]) - 1], "ano": m[:4], "n": por_mes.get(m, 0)} for m in meses]
+    if not any(c["n"] for c in cols):
+        return ainda(k, icone, titulo, ainda_txt)
+    g = {"k": k, "icone": icone, "titulo": titulo, "total": sum(c["n"] for c in cols), "colunas": cols, "sinal": "neutro"}
+    if len(cols) >= 3:
+        a, b = cols[-2], cols[-3]
+        dif = a["n"] - b["n"]
+        nome = f"{MESES_LONGOS[int(a['mes'][5:7]) - 1]}"
+        g["frase"] = f"Em {nome}, {plural(a['n'], *unidade)}: " + (
+            f"{dif} a mais que no mês antes." if dif > 0 else f"{-dif} a menos que no mês antes." if dif < 0 else "o mesmo do mês antes.")
+        g["sinal"] = "bom" if dif > 0 else "ruim" if dif < 0 else "neutro"
+    return g
+
+
 def fila(base, meses):
     """Fila × concluídos: de cada mês, quantos entraram na lista e quantos foram concluídos. O que entrou já concluído (no
     mesmo dia) não passou pela fila. A frase: a fila cresceu (ruim), diminuiu (bom) ou ficou igual."""
@@ -143,8 +169,8 @@ def fila(base, meses):
         if v[:7] in sai:
             sai[v[:7]] += 1
     e, s = sum(ent.values()), sum(sai.values())
-    if not e and not s:
-        return None
+    if not e and not s:  # 0.58.0: sem nada no período, o «Ainda juntando dados» (antes, o gráfico sumia)
+        return ainda("fila", "calendar-days", "Fila × concluídos", AINDA_FILA)
     dif = e - s
     frase = f"{plural(e, 'entrou', 'entraram')} e {plural(s, 'foi concluído', 'foram concluídos')}: " + (
         f"a fila cresceu {dif}." if dif > 0 else f"a fila diminuiu {-dif}." if dif < 0 else "a fila ficou do mesmo tamanho.")
@@ -250,14 +276,16 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
             graficos.append(dict({"k": k, "icone": icone, "titulo": titulo, "linhas": linhas, "total": len(ts)}, **extra))
     base = [t for t in R.visiveis(d) if not tipo or t["tipo"] == tipo]  # 0.53.0: os sinais de agora, sem o período
     for g in (fila(base, meses) if guarda else None, parado(base, prog, hoje), idade(base, hoje, um)):
-        if g:  # a fila precisa do que foi concluído: sem guardar, não aparece
+        if g:  # a fila precisa do que foi concluído: sem guardar, não aparece (o PADROES.md, «Opção desligada some de tudo»)
             graficos.append(g)
+    if "serie" in lig and tipo in ("", "serie"):  # 0.58.0: os episódios vistos em cada mês (pelo log do andamento)
+        graficos.append(mes_a_mes("episodios", "tv", "Episódios por mês", episodios_por_mes(prog), meses, ("episódio", "episódios"),
+                                  "Ainda juntando dados: o gráfico aparece quando um episódio for marcado como visto."))
     if not tipo and len(lig) > 1:
         grafico("tipos", "layers", "Por tipo", [{"nome": NOMES[k], "n": n, "icone": TIPO_IC[k], "tipo": k}
                                                for k in lig for n in [sum(1 for t in ts if t["tipo"] == k)] if n])
-    if any(pags.values()):  # 0.50.0: o quanto a página andou nos livros em Lendo, mês a mês
-        graficos.append({"k": "paginas", "icone": "book-open", "titulo": "Páginas lidas por mês", "total": sum(pags.values()),
-                         "colunas": [{"mes": m, "rotulo": MESES[int(m[5:7]) - 1], "ano": m[:4], "n": pags[m]} for m in meses]})
+    if any(pags.values()):  # 0.50.0: o quanto a página andou nos livros em Lendo, mês a mês; 0.58.0: com o sinal
+        graficos.append(mes_a_mes("paginas", "book-open", "Páginas lidas por mês", pags, meses, ("página", "páginas"), ""))
     por_tipo = {k: [t for t in ts if t["tipo"] == k] for k in lig if not tipo or k == tipo}
     for k, xs in por_tipo.items():  # os gêneros, um cartão de cada tipo (em português: o regras.generos_pt)
         grafico("generos_" + k, TIPO_IC[k], "Gêneros " + DOS[k], _contar(g for t in xs for g in dict.fromkeys(t.get("generos") or []))[:TOP], total=len(xs))
@@ -321,6 +349,8 @@ def texto(r):
     for a in r.get("alertas") or []:
         linhas.append(f"Atenção: {a['texto']} ({', '.join(x['nome'] for x in a['titulos'])})")
     for g in r["graficos"]:
+        if g.get("vazio"):  # 0.58.0: o gráfico ainda sem dados fica só na tela (nada para a IA ler)
+            continue
         if g.get("dupla"):
             linhas.append(f"{g['titulo']} (entraram/concluídos): " + ", ".join(f"{c['rotulo']}/{c['ano'][2:]} {c['entrou']}/{c['n']}" for c in g["colunas"]))
         elif "colunas" in g:
@@ -339,6 +369,7 @@ PERGUNTAS = {"fila": "Se a lista cresce ou diminui: quantos títulos entraram e 
              "parado": "O que está em andamento (séries e livros) e não anda há mais de um mês, e há quantos dias",
              "idade": "Há quanto tempo os títulos da lista Quero esperam, por faixa (o que espera há mais de 6 meses talvez não interesse mais)",
              "tipos": "Quantos títulos de cada tipo há na lista", "paginas": "Quantas páginas a casa leu em cada mês",
+             "episodios": "Quantos episódios a casa viu em cada mês",
              "quem": "Quem da casa vê, joga ou lê mais"}
 
 
@@ -350,7 +381,7 @@ def graficos_compactos(r):
     """Os números de cada gráfico dos Gráficos (sem os do Relatório), curtos (até 24 pontos), para a Conversa analisar."""
     out = []
     for g in r["graficos"]:
-        if g["rel"]:
+        if g["rel"] or g.get("vazio"):
             continue
         if g.get("dupla"):
             serie = [{"mes": c["mes"], "entraram": c["entrou"], "concluidos": c["n"]} for c in g["colunas"]]
@@ -382,7 +413,7 @@ def indicadores(d, pessoas=(), hoje=None, prog=None, com_graficos=False):
     mes = hoje.isoformat()[:7]
     f = g.get("fila")
     if guarda:
-        c = f["colunas"][-1] if f else {"entrou": 0, "n": 0}
+        c = f["colunas"][-1] if f.get("colunas") else {"entrou": 0, "n": 0}
         dif = c["entrou"] - c["n"]
         itens.append({"id": "fila_mes", "titulo": "A fila neste mês", "valor": dif, "unidade": "títulos",
                       "sinal": "ruim" if dif > 0 else "bom" if dif < 0 else "neutro",
@@ -414,7 +445,7 @@ def indicadores(d, pessoas=(), hoje=None, prog=None, com_graficos=False):
     for m in _meses(None, hoje):
         x = {"mes": m}
         if guarda:
-            c = next((c for c in f["colunas"] if c["mes"] == m), None) if f else None
+            c = next((c for c in f.get("colunas") or [] if c["mes"] == m), None)
             x.update(entraram=c["entrou"] if c else 0, concluidos=c["n"] if c else 0)
         if "serie" in lig:
             x["episodios"] = eps.get(m, 0)
@@ -429,7 +460,10 @@ def indicadores(d, pessoas=(), hoje=None, prog=None, com_graficos=False):
     if d["ajustes"].get("quem") is not False and len(pessoas) > 1:
         nomes = {p["id"]: p["nome"].split(" ")[0] for p in pessoas}
         parado_ids = {x["id"] for x in xs}
-        out["pessoas"] = {n: {"fila": 0, "em_andamento": 0, "parados": 0} for n in nomes.values()}
+        # 0.58.0: o feitas_30_dias (o que cada um concluiu nos últimos 30 dias) divide a Carga por pessoa do CorrerIA;
+        # sem guardar o que foi concluído, não vai
+        out["pessoas"] = {n: dict({"fila": 0, "em_andamento": 0, "parados": 0}, **({"feitas_30_dias": 0} if guarda else {})) for n in nomes.values()}
+        desde = (hoje - timedelta(days=30)).isoformat()
         for t in base:
             for q in dict.fromkeys(t.get("quem") or []):
                 if q in nomes:
@@ -437,6 +471,8 @@ def indicadores(d, pessoas=(), hoje=None, prog=None, com_graficos=False):
                     p["fila"] += t["situacao"] == "quero" and t["id"] not in ids_andando
                     p["em_andamento"] += t["id"] in ids_andando
                     p["parados"] += t["id"] in parado_ids
+                    if guarda:
+                        p["feitas_30_dias"] += t["situacao"] == "visto" and (t.get("visto_em") or "") >= desde
     if com_graficos:
         out["graficos"] = graficos_compactos(r)
     return out
@@ -486,6 +522,8 @@ def frase_pdf(g, iw):
 def altura(g, iw=203.5):
     """A altura do cartão de um gráfico no PDF (iw: a largura de dentro do cartão)."""
     f = len(frase_pdf(g, iw)) * LIN_F + (4 if g.get("frase") else 0)
+    if g.get("vazio"):
+        return 34 + len(pdf.quebrar(g["vazio"], iw, 8.5)[:3]) * LIN_F + 8
     if "colunas" in g:
         return 34 + f + 104 + 6 + (14 if g.get("dupla") else 0)
     if "parados" in g:
@@ -602,6 +640,10 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
         for j, ln in enumerate(linhas_f):  # 0.53.0: a frase do bom ou do ruim, na cor do sinal
             doc.texto(ix, cy + 8 + j * LIN_F, ln, 8.5, g["sinal"] != "neutro", pdf.cor_rgb(SINAL[g["sinal"]]) if g["sinal"] in SINAL else MUT)
         cy += len(linhas_f) * LIN_F + (4 if linhas_f else 0)
+        if g.get("vazio"):  # 0.58.0: o gráfico ainda sem dados
+            for j, ln in enumerate(pdf.quebrar(g["vazio"], iw, 8.5)[:3]):
+                doc.texto(ix, cy + 8 + j * LIN_F, ln, 8.5, False, MUT)
+            return
         if "parados" in g:  # 0.53.0: o que está parado, o mais parado primeiro
             for x in g["parados"]:
                 lado = f"{x['onde']} · há {x['ha']}"
@@ -701,7 +743,7 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
         fundo = max(fundo, top + h + 12)
     if gs:
         y[0] = fundo + 6
-    elif not r.get("itens"):
+    if not r.get("itens") and all(g.get("vazio") for g in gs):  # 0.58.0: só os gráficos ainda sem dados: o aviso também
         doc.texto(M, y[0] + 12, "Nenhum título nesse período.", 11, False, MUT)
         y[0] += 30
 

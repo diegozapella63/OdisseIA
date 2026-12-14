@@ -46,7 +46,7 @@ class Graficos(unittest.TestCase):
         self.assertEqual(pg.inner_text(".g-num.com-anel .anel b"), "33%", "o Quantos de quantos: 1 de 3")
         # 0.50.0: os gêneros, onde a casa assiste e quem vê, um cartão de cada tipo, com o ícone do tipo
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#app .card h2')].map(x => x.textContent)"),
-                         ["Resumo", "Fila × concluídos", "Idade da lista Quero", "Por tipo", "Quem vê as séries", "Quem vê mais filmes"],
+                         ["Resumo", "Fila × concluídos", "Idade da lista Quero", "Episódios por mês", "Por tipo", "Quem vê as séries", "Quem vê mais filmes"],
                          "0.53.0: os gêneros e onde a casa assiste, só no Relatório")
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#g-quem_filme .rank-row')].map(r => [r.querySelector('.rank-nome').textContent, r.querySelector('.pav').textContent, r.classList.contains('lead')])"),
                          [["Ana", "A", False], ["Beto", "B", False]], "o placar: empatados, ninguém na frente")
@@ -70,6 +70,29 @@ class Graficos(unittest.TestCase):
         # o Voltar do celular volta para o Mais
         pg.go_back()
         pg.wait_for_selector(".linha-card")
+
+    def test_os_graficos_tambem_no_relatorio(self):
+        """0.58.0: todo cartão dos Gráficos está no Relatório; o gráfico ainda sem dados diz «Ainda juntando dados»."""
+        self.casa()
+        pg = self.abrir(1280, "dark")
+        pg.click("#lado [data-v=graficos]")
+        pg.wait_for_selector("#g-episodios")
+        self.assertEqual(pg.inner_text("#g-episodios .g-ainda"), "Ainda juntando dados: o gráfico aparece quando um episódio for marcado como visto.")
+        self.assertEqual(pg.locator("#g-episodios .g-cols").count(), 0, "sem as colunas vazias")
+        graficos = pg.evaluate("[...document.querySelectorAll('#app .card[id^=g-]')].map(c => c.id)")
+        pg.click("#lado [data-v=relatorio]")
+        pg.wait_for_selector(".rel-cab")
+        pg.wait_for_selector("#g-episodios")
+        relatorio = pg.evaluate("[...document.querySelectorAll('#app .card[id^=g-]')].map(c => c.id)")
+        self.assertEqual([k for k in graficos if k not in relatorio], [], (graficos, relatorio))
+        self.assertIn("Ainda juntando dados", pg.inner_text("#g-episodios"))
+        # um episódio marcado: as colunas e a frase
+        S._gravar(S.PROG_ARQ, json.dumps({"dias": {"2026-10-03": {"ep": {"t1": 3}}, "2026-11-02": {"ep": {"t1": 1}}}}))
+        pg.reload()
+        pg.click("#lado [data-v=relatorio]")
+        pg.wait_for_selector("#g-episodios .g-cols")
+        self.assertIn("episódio", pg.inner_text("#g-episodios .g-frase"))
+        self.padrao(pg, "Relatório com o Episódios por mês")
 
     def test_relatorio_no_computador(self):
         self.casa()

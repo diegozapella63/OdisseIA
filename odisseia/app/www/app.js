@@ -601,7 +601,8 @@
     return `<div class="g-cols dupla" role="img" aria-label="${esc(g.colunas.map(txt).join('; '))}">${g.colunas.map(c => `<div class="g-col" title="${esc(txt(c))}"><span class="g-col-t2"><i class="ent" style="height:${alt(c.entrou)}%"></i><i style="height:${alt(c.n)}%"></i></span><span class="g-col-m">${c.rotulo}</span></div>`).join('')}</div>
       <p class="g-legenda"><span><i class="ent"></i>Entraram ${g.entraram}</span><span><i></i>Concluídos ${g.total}</span></p>`;
   }
-  const grCorpo = (g, acoes) => grFrase(g) + (g.dupla ? grDupla(g) : g.parados ? grParados(g, acoes) : grCorpoAntes(g));
+  // 0.58.0: o gráfico ainda sem dados mostra o «Ainda juntando dados» da família no lugar do desenho
+  const grCorpo = (g, acoes) => grFrase(g) + (g.vazio ? `<p class="vazio g-ainda">${esc(g.vazio)}</p>` : g.dupla ? grDupla(g) : g.parados ? grParados(g, acoes) : grCorpoAntes(g));
   function grCorpoAntes(g) {
     // 0.50.0 (o dono: "Separar quem vê mais bonito. Quem vê mais série, quem joga mais, etc."; o placar do CronologIA): a
     // bolinha na cor da pessoa com a inicial, o nome, a barra e quantos; o da frente marcado. Uma pessoa só, sem placar

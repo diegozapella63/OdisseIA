@@ -3,6 +3,7 @@
 import json
 import unittest
 import zlib
+from unittest import mock
 from datetime import date, datetime
 
 from tests import apoio
@@ -131,7 +132,8 @@ class TestConta(unittest.TestCase):
         d["ajustes"]["tipos"] = {"serie": True, "filme": False, "jogo": False, "livro": False}
         d["ajustes"]["quem"] = False
         r = REL.dados(d, "tudo", "", PESSOAS, HOJE)
-        self.assertEqual([g["k"] for g in r["graficos"]], ["parado", "generos_serie", "plataformas_serie", "categorias"], "um tipo só: sem o Por tipo; sem o Marcar quem vê: sem o Quem vê")
+        self.assertEqual([g["k"] for g in r["graficos"]], ["parado", "episodios", "generos_serie", "plataformas_serie", "categorias"],
+                         "um tipo só: sem o Por tipo; sem o Marcar quem vê: sem o Quem vê; os episódios vêm do andamento, não do que foi concluído")
         self.assertEqual(r["numeros"][1]["nome"], "Quero ver")
 
 
@@ -168,6 +170,19 @@ class TestPdf(unittest.TestCase):
         # sem nada no período
         t = texto_pdf(REL.gerar_pdf(REL.dados(R.limpar_dados({}), "mes", "", [], HOJE)))
         self.assertIn("Nenhum t\xedtulo nesse per\xedodo.", t)
+
+    def test_os_itens_que_nao_cabem_no_fim_da_pagina(self):
+        """O Mostrar itens: o tipo que começaria colado no fim da página começa na seguinte."""
+        orig = REL.mosaico
+
+        def no_fim(alturas, topo, fim, ini, vao=12):  # o último gráfico encostado no fim da página
+            pos = orig(alturas, topo, fim, ini, vao)
+            p, c, _y, h = pos[-1]
+            return pos[:-1] + [(p, c, fim - h - 20, h)]
+        r = REL.dados(casa(), "tudo", "", PESSOAS, HOJE, itens=True)
+        n = REL.gerar_pdf(r).count(b"/Type /Page")
+        with mock.patch.object(REL, "mosaico", no_fim):
+            self.assertEqual(REL.gerar_pdf(r).count(b"/Type /Page"), n + 1)
 
     def test_mosaico(self):
         # cada um na coluna mais curta; no fim, o último de cada coluna estica até o fundo do outro

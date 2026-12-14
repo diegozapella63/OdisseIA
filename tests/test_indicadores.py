@@ -43,7 +43,8 @@ class TestSinais(unittest.TestCase):
                          "entraram o Rio Lua e os dois em Quero; concluídos o Rio Lua, o Cidade Sol e os três de 2025")
         d["ajustes"]["historico"] = False
         self.assertNotIn("fila", g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE)), "sem guardar o que foi concluído, sem a fila")
-        self.assertIsNone(REL.fila([], ["2026-11"]))
+        f = REL.fila([], ["2026-11"])  # 0.58.0: sem nada no período, o «Ainda juntando dados» (não some)
+        self.assertEqual((f["k"], f["vazio"], f["sinal"]), ("fila", REL.AINDA_FILA, "neutro"))
 
     def test_parado(self):
         d = casa()
@@ -100,7 +101,7 @@ class TestSinais(unittest.TestCase):
         d["titulos"].append(dict(d["titulos"][2], id="t00000071", nome="Ilha Inventada", situacao="quero", visto_em=None, plataforma="", plataformas=["PC"]))
         r = REL.dados(d, "tudo", "", PESSOAS, HOJE)
         self.assertEqual({g["k"]: g["rel"] for g in r["graficos"]}, {
-            "fila": False, "parado": False, "idade": False, "tipos": False, "generos_serie": True, "generos_filme": True, "generos_jogo": True,
+            "fila": False, "parado": False, "idade": False, "episodios": False, "tipos": False, "generos_serie": True, "generos_filme": True, "generos_jogo": True,
             "plataformas_serie": True, "plataformas_filme": True, "plataformas_jogo": True, "categorias": True, "quem_serie": False,
             "quem_filme": False, "quem_jogo": False})
         self.assertEqual(r["alertas"], [{"k": "sem_plataforma", "icone": "gamepad", "titulo": "Jogos sem plataforma", "n": 1,
@@ -234,10 +235,12 @@ class TestIndicadores(unittest.TestCase):
         self.assertEqual((i["sem_plataforma"]["valor"], i["sem_plataforma"]["sinal"]), (0, "bom"))
         self.assertEqual(r["mensal"][0]["mes"], "2026-03", "sem os meses antes do app")
         self.assertEqual(r["mensal"][-1], {"mes": "2026-11", "entraram": 1, "concluidos": 1, "episodios": 2, "paginas": 0, "parcial": True})
-        self.assertEqual(r["pessoas"], {"Ana": {"fila": 0, "em_andamento": 1, "parados": 0}, "Beto": {"fila": 0, "em_andamento": 0, "parados": 0}})
+        self.assertEqual(r["pessoas"], {"Ana": {"fila": 0, "em_andamento": 1, "parados": 0, "feitas_30_dias": 1},
+                                        "Beto": {"fila": 0, "em_andamento": 0, "parados": 0, "feitas_30_dias": 1}},
+                         "0.58.0: o Cidade Sol, visto dia 20 pelos dois (o Jogo Coral, de abril, não conta)")
         self.assertNotIn("graficos", r)
         r = json.loads(self.usar({"graficos": True}))
-        self.assertEqual([g["id"] for g in r["graficos"]], ["fila", "parado", "idade", "tipos", "quem_serie", "quem_filme", "quem_jogo"],
+        self.assertEqual([g["id"] for g in r["graficos"]], ["fila", "parado", "idade", "episodios", "tipos", "quem_serie", "quem_filme", "quem_jogo"],
                          "só os da tela Gráficos (os gêneros, as plataformas e as categorias ficam no Relatório)")
         g = {x["id"]: x for x in r["graficos"]}
         self.assertEqual(g["fila"]["serie"][-1], {"mes": "2026-11", "entraram": 1, "concluidos": 1})
@@ -258,6 +261,9 @@ class TestIndicadores(unittest.TestCase):
         self.assertNotIn("concluidos", r["mensal"][-1])
         self.assertNotIn("episodios", r["mensal"][-1])
         self.assertNotIn("fila", [g["id"] for g in r["graficos"]])
+        with mock.patch.object(S, "pessoas", return_value=PESSOAS):
+            r = json.loads(self.usar())
+        self.assertNotIn("feitas_30_dias", r["pessoas"]["Ana"], "sem guardar o que foi concluído, sem o feito")
         lista = pedir(self.base, "GET", "/api/integracao/ferramentas", cab={"Authorization": "Bearer " + S.CORRERIA.chave()})[1]["ferramentas"]
         desc = {f["nome"]: f["descricao"] for f in lista}
         self.assertEqual([n for n in ("graficos", "indicadores") if S.re.search("conclu|visto|Jogado|Lido", desc[n])], [], "sem falar do que foi concluído")
@@ -276,3 +282,66 @@ class TestPaginas(unittest.TestCase):
         self.assertEqual(next(g for g in i["graficos"] if g["id"] == "paginas")["serie"][-2:], [{"mes": "2026-10", "n": 20}, {"mes": "2026-11", "n": 40}])
         self.assertEqual([(m["mes"], m["paginas"]) for m in i["mensal"][-2:]], [("2026-10", 20), ("2026-11", 40)])
         self.assertEqual(next(x for x in i["itens"] if x["id"] == "em_andamento")["detalhe"], "1 série, 1 livro")
+
+
+class TestMesAMes(unittest.TestCase):
+    """0.58.0 (a rodada de melhorias dos gráficos): o Episódios por mês e as Páginas lidas por mês com o sinal do último mês
+    fechado contra o de antes, o «Ainda juntando dados» no lugar do gráfico vazio e os Gráficos dentro do Relatório."""
+
+    def test_episodios_por_mes(self):
+        d = casa()
+        prog = {"dias": {"2026-09-10": {"ep": {"t00000001": 5}}, "2026-10-03": {"ep": {"t00000001": 2, "tsumiu": 1}}, "2026-11-02": {"ep": {"t00000001": 2}}}}
+        g = g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE, prog=prog))["episodios"]
+        self.assertEqual((g["titulo"], g["icone"], g["total"], g["rel"]), ("Episódios por mês", "tv", 10, False))
+        self.assertEqual([(c["mes"], c["n"]) for c in g["colunas"] if c["n"]], [("2026-09", 5), ("2026-10", 3), ("2026-11", 2)])
+        self.assertEqual((g["frase"], g["sinal"]), ("Em outubro, 3 episódios: 2 a menos que no mês antes.", "ruim"), "novembro ainda não fechou")
+        prog["dias"]["2026-10-20"] = {"ep": {"t00000001": 4}}
+        g = g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE, prog=prog))["episodios"]
+        self.assertEqual((g["frase"], g["sinal"]), ("Em outubro, 7 episódios: 2 a mais que no mês antes.", "bom"))
+        prog["dias"]["2026-10-20"] = {"ep": {"t00000001": 2}}
+        g = g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE, prog=prog))["episodios"]
+        self.assertEqual((g["frase"], g["sinal"]), ("Em outubro, 5 episódios: o mesmo do mês antes.", "neutro"))
+        # este mês só: sem o mês de antes para comparar, sem a frase
+        g = g_de(REL.dados(d, "mes", "", PESSOAS, HOJE, prog=prog))["episodios"]
+        self.assertEqual(([c["mes"] for c in g["colunas"]], g.get("frase"), g["sinal"]), (["2026-11"], None, "neutro"))
+        # nada marcado: o «Ainda juntando dados»; num filme ou sem as séries, nem aparece
+        g = g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE))["episodios"]
+        self.assertEqual(g["vazio"], "Ainda juntando dados: o gráfico aparece quando um episódio for marcado como visto.")
+        self.assertNotIn("episodios", g_de(REL.dados(d, "tudo", "filme", PESSOAS, HOJE, prog=prog)))
+        d["ajustes"]["tipos"]["serie"] = False
+        self.assertNotIn("episodios", g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE, prog=prog)))
+
+    def test_paginas_com_o_sinal(self):
+        d = casa()
+        d["titulos"][3].update(paginas_mes={"2026-09": 10, "2026-10": 40}, atualizado="2026-11-20T10:00:00")
+        g = g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE))["paginas"]
+        self.assertEqual((g["titulo"], g["frase"], g["sinal"]), ("Páginas lidas por mês", "Em outubro, 40 páginas: 30 a mais que no mês antes.", "bom"))
+
+    def test_o_vazio_no_pdf_no_texto_e_nos_indicadores(self):
+        d = casa()
+        r = REL.dados(d, "tudo", "", PESSOAS, HOJE)
+        g = g_de(r)
+        self.assertIn("vazio", g["episodios"])
+        t = texto_pdf(REL.gerar_pdf(r))
+        self.assertIn("Epis\xf3dios por m\xeas", t)
+        self.assertIn("Ainda juntando dados", t)
+        self.assertNotIn("Episódios por mês", REL.texto(r), "o vazio não vai para a IA")
+        i = REL.indicadores(d, PESSOAS, HOJE, None, True)
+        self.assertNotIn("episodios", [x["id"] for x in i["graficos"]])
+        # a fila sem nada no período: o vazio na tela, e o indicadores lê o mês sem colunas
+        d["titulos"] = [t for t in d["titulos"] if t["criado"] < "2025-12" and (t["visto_em"] or "") < "2025-12"]
+        i = REL.indicadores(d, PESSOAS, HOJE, None, True)
+        f = next(x for x in i["itens"] if x["id"] == "fila_mes")
+        self.assertEqual((f["valor"], f["detalhe"]), (0, "0 entraram e 0 foram concluídos"))
+        self.assertEqual(g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE))["fila"]["vazio"], REL.AINDA_FILA)
+
+    def test_os_graficos_estao_todos_no_relatorio(self):
+        """Os Gráficos mostram os que não são só do Relatório; o Relatório mostra todos (a tela filtra pelo rel)."""
+        d = casa()
+        d["ajustes"]["quem"] = True
+        prog = {"dias": {"2026-10-03": {"ep": {"t00000001": 2}}}}
+        r = REL.dados(d, "tudo", "", PESSOAS, HOJE, prog=prog)
+        graficos = [g["k"] for g in r["graficos"] if not g["rel"]]
+        self.assertTrue({"fila", "idade", "episodios", "tipos"} <= set(graficos), graficos)
+        self.assertTrue(set(graficos) < {g["k"] for g in r["graficos"]}, "o Relatório tem todos e mais os só dele")
+
