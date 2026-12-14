@@ -29,7 +29,10 @@ Os cartões fecham num toque no título; **Fechar tudo** e **Abrir tudo**, à di
 
 - **Continuar vendo**: as séries em Quero ver com algum episódio visto, com o episódio em que parou e quantos já saíram e faltam. O botão com o episódio (**✓ T2 E6**) marca o seguinte como visto.
 - **Novos episódios**: as séries da lista com episódio saindo nos próximos 30 dias.
+- **Continuar jogando**: os jogos em **Jogando**.
 - **Jogos que vão sair**: os jogos em Quero jogar que ainda não saíram, com a data.
+- **Grátis na Epic** (com o Grátis na Epic ligado): os jogos grátis de agora na Epic Games Store, com a data de fim («até 28/11»); tocar abre a página da loja.
+- **Em promoção** (com o Menor preço ligado): os jogos que vocês querem que estão perto do menor preço de todos.
 - **Quero ver** e **Quero jogar**: o que a casa quer ver e jogar (os mais recentes; **Ver todos** abre o Buscar).
 
 ## Adicionar (o + no meio da barra)
@@ -59,7 +62,8 @@ As sagas de filmes e as séries de jogos aparecem na busca com a etiqueta **Cole
 
 Cada campo da janela (Situação, Categoria, Quem, Onde assistir, Sinopse…) fecha e abre pelo título, com a seta no canto; fechado, o escolhido aparece ao lado do título (**Situação · Quero ver**, **Parou em · Temporada 1 · Episódio 3**), e o aparelho lembra os fechados, em todos os títulos.
 
-- **Situação**: Quero ver ou Visto (num jogo, Quero jogar ou Jogado). Visto numa série marca até o último episódio que saiu. A série em Quero ver com algum episódio visto aparece em **Continuar vendo**, no Agora.
+- **Situação**: Quero ver ou Visto (num jogo, Quero jogar, **Jogando** ou Jogado). Visto numa série marca até o último episódio que saiu. A série em Quero ver com algum episódio visto aparece em **Continuar vendo**, no Agora; o jogo em Jogando, em **Continuar jogando**.
+- **Menor preço** (num jogo em Quero jogar, com o Menor preço ligado): o melhor preço de agora, a loja e o desconto, e o menor preço de todos.
 - **Parou em** (séries): a temporada e o último episódio visto. **Vi o T2 E6** marca o seguinte. No último episódio de uma série que acabou, ela vira **Visto** sozinha.
 - **Categoria**: Sem categoria ou uma das categorias da casa do tipo do título, com a bolinha na cor dela; **Nova** cria uma ali mesmo.
 - **Quem**: quem da casa quer ver ou viu (as pessoas do Home Assistant); **Todos** marca a casa toda. Liga e desliga em **Configurações › Opções › Quem vê** (numa instalação nova, começa desligado).
@@ -122,6 +126,25 @@ Em **Configurações › Opções › Novidades dos jogos** (desligada de iníci
 
 O que a IA achou fica em `/data/novidades.json`. Desligar as Novidades (ou o Usar IA, ou os Jogos) tira tudo isso da tela e do CorrerIA e não chama mais a IA; o que foi achado continua guardado.
 
+## As lojas de jogos e o Menor preço
+
+Em **Configurações › Integrações**, com os **Jogos** ligados: um cartão por loja, cada um com a sua chave (desligada de início). Desligada, a loja não é chamada: nada de laço, de ferramenta nem de busca lá fora. A senha nunca fica guardada; a chave ou a sessão de cada loja fica só em `/data/lojas.json` (só o app lê) e aparece só pelo fim (••••1234). As lojas só são lidas: o app nunca compra, muda ou instala nada.
+
+- **Steam**: a biblioteca, as horas, as conquistas e a lista de desejos. Crie a chave grátis em [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) (em Domínio, `localhost`), cole aqui com o endereço do seu perfil (ou o número, que começa com 7656119) e toque em **Conectar**. O perfil precisa mostrar os jogos: em Privacidade, **Detalhes do jogo** como **Público**.
+
+Conectada, a loja é lida uma vez por dia (e com **Ler de novo**). Se a chave ou a sessão acabar, o cartão pede para conectar de novo; se a loja mudar o acesso, aparece «A Steam mudou o acesso» só nela, e o resto continua funcionando. **Desconectar** esquece a sessão e os jogos daquela loja (a lista não muda).
+
+**Mais › Biblioteca de jogos** (com uma loja ligada): os jogos de todas as lojas, um por jogo (o mesmo nome ou o mesmo número da Steam viram um), com as lojas, as horas e quando jogou, os jogados por último primeiro; embaixo, a **Lista de desejos da Steam** com o preço. Nada entra sozinho na lista: tocar num jogo abre as horas de cada loja e o **Pôr na lista** (**Quero jogar**, **Jogando** ou **Jogado**; o jogo vem do IGDB pelo nome). O que já está na lista mostra onde está e **Abrir na lista**.
+
+**Preços dos jogos**, também em Integrações:
+
+- **Menor preço** (desligado de início): o melhor preço de agora e o menor de todos dos jogos em **Quero jogar** (sem os que a casa já tem numa loja nem os Jogando) e da lista de desejos da Steam. Com a chave grátis do [IsThereAnyDeal](https://isthereanydeal.com/apps/my/) (crie um app e copie a **API key**), as lojas do Brasil, em reais; sem ela, a [CheapShark](https://www.cheapshark.com), em dólar.
+- **Conferir a cada** (Só quando eu pedir, Todo dia, A cada 3 dias ou Toda semana; de início, Todo dia), o **Horário** e **Conferir agora**.
+- **Avisar no celular** (desligado de início): depois da conferência sozinha, um aviso com os jogos que entraram em promoção (com desconto e até 10% acima do menor preço de todos), um aviso por queda. **Quem recebe** e **Testar no meu celular** como nas Novidades dos jogos.
+- **Grátis na Epic** (desligado de início): os grátis da semana na Epic Games Store, no Agora, olhados de 6 em 6 horas. Com **Avisar no celular**, um aviso quando aparece um grátis novo, para quem estiver em **Quem recebe**.
+
+Os jogos lidos ficam em `/data/biblioteca.json` e os preços em `/data/precos.json` (só o app lê); nenhum deles vai no Exportar.
+
 ## A IA: Conversa e Falar
 
 Com uma IA no Home Assistant (uma tarefa de IA, como Google Gemini ou OpenAI, em **Configurações › Dispositivos e serviços**), o alto de toda tela tem a **Conversa** e o **Falar**:
@@ -156,8 +179,12 @@ O CorrerIA só recebe as ferramentas dos tipos ligados (0.51.0) e fica sabendo o
 | `historico` | **Opções › Concluídos › Guardar o que foi concluído** (a chave guardada se chama `historico`; não muda de nome) |
 | `ia` | **Integrações › Usar IA** |
 | `novidades` | **Opções › Novidades dos jogos** (vale `true` só com o Usar IA e os jogos ligados) |
+| `biblioteca` | Uma loja ligada em **Integrações** (com os jogos ligados) |
+| `precos` | **Integrações › Preços dos jogos**: o Menor preço ou o Grátis na Epic (com os jogos ligados) |
 
 Com as Novidades dos jogos ligadas, a ferramenta `novidades` mostra o que a IA achou (as novas desde a última olhada, a data e a fonte), de quanto em quanto tempo confere, o horário, quem recebe o aviso e se só as grandes; com um jogo e `buscar`, procura as dele na hora (o que foi conferido há menos de 3 dias vale). Ela só lê: não muda a lista.
+
+Com uma loja ligada, a ferramenta `biblioteca` mostra os jogos das lojas (`busca` por parte do nome, `loja` para uma só), com as horas, quando jogou e onde está na lista; com o Menor preço ou o Grátis na Epic, a ferramenta `precos` mostra o menor preço dos jogos que a casa quer (os em promoção primeiro; `jogo` para um só) e os grátis de agora na Epic. As duas só leem o que já foi lido (não chamam a loja). Para pôr um jogo em Jogando, `marcar` com `jogando: true`.
 
 Para uma análise («como estamos», «o que piorou»), a ferramenta `indicadores` (0.53.0; só lê) devolve, em JSON, `{app, em, itens, mensal, pessoas?, graficos?}`: os números que importam agora, cada um com o sinal (`ruim`, `bom` ou `neutro`), os 12 meses (desde o primeiro com algo) e, com o Marcar quem vê e mais de uma pessoa, os de cada pessoa (`fila`, `em_andamento`, `parados`). Com `graficos: true`, também `graficos: [{id, titulo, pergunta, sinal, serie}]`, os números de cada gráfico da tela Gráficos (`fila`, `parado`, `idade`, `tipos`, `paginas`, `quem_<tipo>`; até 24 pontos cada; tudo em menos de 6 KB). Ela segue o `recursos`: só os tipos ligados e, sem guardar o que foi concluído, nada concluído.
 
@@ -179,7 +206,7 @@ Também dá para ver os números dos **Gráficos**, ver e mudar as **opções** 
 
 Em **Configurações › Dados**, nesta ordem:
 
-- **Exportar**: **Baixar ZIP**, com a lista, as categorias e as capas. As chaves do TMDB e do IGDB não vão junto.
+- **Exportar**: **Baixar ZIP**, com a lista, as categorias e as capas. As chaves do TMDB e do IGDB, as sessões das lojas, a Biblioteca e os preços não vão junto.
 - **Backup na pasta share**: **Criar backup** grava em `share/odisseia/backups` (ficam os 10 últimos). **Ver backups** abre a lista deles, cada um com **Restaurar**.
 - **Importar**: o arquivo de um Exportar ou de um backup. Troca tudo o que há agora.
 - **Versões anteriores**: uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero; ficam as 3 automáticas e as 3 de antes mais recentes (uma cópia automática nunca tira a de antes de uma mudança). **Ver versões** abre a lista, cada uma com **Restaurar**.
@@ -188,7 +215,7 @@ Em **Configurações › Dados**, nesta ordem:
 
 ## Créditos
 
-Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Onde assistir: dados da [JustWatch](https://www.justwatch.com/br). Os jogos: dados do [IGDB](https://www.igdb.com/). Os livros: dados do [Google Books](https://books.google.com), da [BrasilAPI](https://brasilapi.com.br) e da [Open Library](https://openlibrary.org).
+Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Onde assistir: dados da [JustWatch](https://www.justwatch.com/br). Os jogos: dados do [IGDB](https://www.igdb.com/). Os livros: dados do [Google Books](https://books.google.com), da [BrasilAPI](https://brasilapi.com.br) e da [Open Library](https://openlibrary.org). Os preços: [IsThereAnyDeal](https://isthereanydeal.com) e [CheapShark](https://www.cheapshark.com). Os jogos das lojas: a Steam Web API (powered by Steam).
 
 **Atalhos no computador**: o **F2** abre o Adicionar; o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla. O **F1** põe o cursor no **Procurar** da janela aberta ou da tela; o **F3** abre a Conversa; o **Ctrl+>** é o **Abrir tudo**, o **Ctrl+<** é o **Fechar tudo** e o **F6** faz o que o botão diz. No computador, o clique numa aba já põe o cursor no **Procurar** dela. O Tab passa pelos campos e botões, mas não pelo **Abrir tudo**, pelo **Fechar tudo**, pelo X das janelas (o **Esc** fecha) nem pela lixeira de uma linha.
 

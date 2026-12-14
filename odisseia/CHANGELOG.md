@@ -1,5 +1,14 @@
 # Mudanças
 
+## 0.54.0
+
+- **As lojas de jogos**, em **Configurações › Integrações**: cada loja com a sua chave, desligada de início. Começa pela **Steam**: com a chave grátis e o endereço do seu perfil, ela traz a biblioteca, as horas, as conquistas e a lista de desejos. A senha nunca fica guardada, e a chave aparece só pelo fim.
+- **Mais › Biblioteca de jogos**: os jogos das lojas, com as horas e quando jogou. Nada entra sozinho na lista: você toca num jogo e escolhe **Quero jogar**, **Jogando** ou **Jogado**.
+- **Jogando**: os jogos têm agora Quero jogar, Jogando e Jogado. Os em Jogando aparecem em **Continuar jogando**, no Agora.
+- **Menor preço**: o melhor preço de agora e o menor de todos dos jogos que vocês querem, na ficha e na Biblioteca. Com a chave do IsThereAnyDeal, em reais; sem ela, pela CheapShark, em dólar. Com **Avisar no celular**, um aviso quando um jogo chega perto do menor preço de todos.
+- **Grátis na Epic**: os jogos grátis da semana, com a data de fim, no Agora, e um aviso quando aparece um novo.
+- O CorrerIA também vê a Biblioteca e os preços.
+
 ## 0.53.0
 
 - **Gráficos** que dizem se está bom ou ruim: cada um com uma frase, e a bolinha vermelha, verde ou cinza.

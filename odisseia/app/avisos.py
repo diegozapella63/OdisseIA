@@ -69,11 +69,11 @@ class Avisos:
         self.cache = (time.time(), out)
         return out
 
-    def enviar(self, alvos, texto, tag, caminho=""):
+    def enviar(self, alvos, texto, tag, caminho="", canal="Novidades dos jogos"):
         """Manda o aviso para estes celulares (notify.mobile_app_*); devolve quantos o Home Assistant aceitou."""
         url = endereco_app()
         url = url + caminho if url else None
-        dados = {"tag": tag, "group": "odisseia", "channel": "Novidades dos jogos", "notification_icon": ICONE,
+        dados = {"tag": tag, "group": "odisseia", "channel": canal, "notification_icon": ICONE,
                  **({"url": url, "clickAction": url} if url else {})}
         n = 0
         for alvo in alvos:

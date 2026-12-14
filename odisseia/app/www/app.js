@@ -49,6 +49,9 @@
     back: '<path d="m15 18-6-6 6-6"/>',
     'external-link': '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 11 5 12 8c1-3 2.5-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+    library: '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
+    percent: '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.7 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z"/>',
     mic: '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/>',
     send: '<path d="m21.5 2.5-9 19-2.5-8.5L1.5 10z"/><path d="m21.5 2.5-11.5 10.5"/>',
@@ -126,6 +129,7 @@
     add: { q: '', tipo: '', res: null, erro: '', buscando: false, lista: 'alta', listas: {} }, aband: false, tempEsc: {}, conf: '', dados: null, trocarChave: false,
     gr: { periodo: G_PER0(), tipo: '', dados: null, qs: '', rev: -1, lendo: false, erro: '' },  // 0.49.0: os Gráficos e o Relatório
     nov: null, novErro: '', novPedindo: false, novBusca: null, novSujo: false, novP: null, novPPedindo: false, novTimer: 0,  // 0.52.0: as Novidades dos jogos
+    bib: null, bibErro: '', bibPedindo: false, bibLoja: '', bibMovendo: false, pre: null, prePedindo: false, lojaTimer: 0, trocarITAD: false,  // 0.54.0
     ia: null, conv: null, ch: { texto: '', anexos: [], enviando: false, fala: '', rolar: false, rapidas: false, editando: null }, mem: null, uso: null,
   };
   const api = {
@@ -273,7 +277,7 @@
   const cab = (icone, titulo, chave, extra = '') => `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(chave || titulo)}" aria-expanded="${!fechadas().has(chave || titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
   const card = (id, icone, titulo, corpo, chave) => `<section class="card${fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
   const lbl = (icone, titulo, para) => para ? `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>` : `<span class="lbl">${ic(icone, 'ic-s')}${titulo}</span>`;
-  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório da jornada': 'arquivo', 'Pesquisas da IA': 'sparkles' };
+  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório da jornada': 'arquivo', 'Pesquisas da IA': 'sparkles', 'Biblioteca de jogos': 'library' };
   // 0.7.0: no alto de toda tela, como nos outros apps: a marca e o olá, a Conversa e o Falar (com a IA ligada e pronta)
   function barraTopo() {
     const eu = S.e && pessoa(S.e.eu);
@@ -295,6 +299,7 @@
   const emAndamento = t => t.tipo === 'serie' && t.situacao === 'quero' && !!t.temp;
   // 0.50.0 (o dono: «Google Books» e «brasilapi ISBN também»): Lendo é um livro em Quero ler com a página posta
   const lendoLivro = t => t.tipo === 'livro' && t.situacao === 'quero' && !!t.pagina;
+  const jogandoJogo = t => t.tipo === 'jogo' && t.situacao === 'quero' && !!t.jogando;  // 0.54.0: Jogando (como o Lendo)
   const paginaTxt = t => `página ${t.pagina}` + (t.paginas ? ` de ${t.paginas}` : '');  // só em Lendo (com a página)
   const fonteLivro = t => t.gb ? ['do', 'Google Books'] : t.ol ? ['da', 'Open Library'] : ['da', 'BrasilAPI'];
   const catDe = t => (S.e.categorias[t.tipo] || []).find(c => c.id === t.categoria);
@@ -312,7 +317,7 @@
       if ((t.autores || []).length) p.push(t.autores[0]);
       if (t.ano) p.push(t.ano);
     } else if (t.tipo === 'jogo') {
-      p.push('Jogo');
+      p.push(jogandoJogo(t) ? 'Jogando' : 'Jogo');
       if (t.ano) p.push(t.ano);
       if (t.plataforma || (t.plataformas || []).length) p.push(t.plataforma || t.plataformas.slice(0, 2).join(', '));  // 0.50.0: a escolhida, se houver
     } else {
@@ -433,6 +438,8 @@
     if (vendo.length) h += card('vendo', 'play', `Continuar vendo <span class="cont">${vendo.length}</span>`, lista(vendo, { mais1: true }), 'Continuar vendo');
     const lendo = ordem(ts.filter(lendoLivro));
     if (lendo.length) h += card('lendo', 'book-open', `Continuar lendo <span class="cont">${lendo.length}</span>`, lista(lendo), 'Continuar lendo');
+    const jogando = ordem(ts.filter(jogandoJogo));  // 0.54.0: os jogos em Jogando
+    if (jogando.length) h += card('jogando', 'gamepad', `Continuar jogando <span class="cont">${jogando.length}</span>`, lista(jogando), 'Continuar jogando');
     const ate = new Date(hojeISO() + 'T12:00:00'); ate.setDate(ate.getDate() + 30);
     const ateISO = ate.toISOString().slice(0, 10);
     const novos = ts.filter(t => t.tipo === 'serie' && t.proximo && t.proximo.data >= hojeISO() && t.proximo.data <= ateISO)
@@ -444,8 +451,9 @@
     if (saem.length) {
       h += card('saem', 'calendar', 'Jogos que vão sair', `<ul class="titulos">${saem.slice(0, 6).map(t => linhaTit(t, { dest: true, sub: 'sai ' + esc(saiEm(t.data)) })).join('')}</ul>`);
     }
+    h += cardsAgoraPre();  // 0.54.0: o Grátis na Epic e o Em promoção
     for (const [k, nome, icone, so, vt] of [['quero', 'Quero ver', 'bookmark', t => ehTV(t.tipo), ''], ['quero-jogar', 'Quero jogar', 'gamepad', t => t.tipo === 'jogo', 'jogo'], ['quero-ler', 'Quero ler', 'book-open', t => t.tipo === 'livro', 'livro']]) {
-      const quero = ordem(ts.filter(t => t.situacao === 'quero' && !emAndamento(t) && !lendoLivro(t) && so(t)));
+      const quero = ordem(ts.filter(t => t.situacao === 'quero' && !emAndamento(t) && !lendoLivro(t) && !jogandoJogo(t) && so(t)));
       if (quero.length) {
         h += card(k, icone, `${nome} <span class="cont">${quero.length}</span>`, lista(quero.slice(0, 6)) +
           (quero.length > 6 ? `<div class="acoes ver-todos"><button class="btn out" data-a="ver-quero" data-v="${vt}">${ic('list', 'ic-s')}Ver todos</button></div>` : ''), nome);
@@ -695,11 +703,12 @@
   const MAIS = [['graficos', 'ir-graficos', 'chart', 'Gráficos', 'O que pede atenção: a fila, o que está parado e o que espera há muito.'],
     ['relatorio', 'ir-relatorio', 'arquivo', 'Relatório da jornada', 'Os gráficos, os gêneros, as plataformas e os títulos, em PDF.'],
     ['pesquisas', 'ir-pesquisas', 'sparkles', 'Pesquisas da IA', 'Novidades dos jogos, pela internet.'],  // 0.52.0: só com as Novidades dos jogos
+    ['biblioteca', 'ir-biblioteca', 'library', 'Biblioteca de jogos', 'Os jogos das lojas, as horas e os preços.'],  // 0.54.0: só com uma loja ligada
     ['categorias', 'ir-categorias', 'tag', 'Categorias', 'Para agrupar os títulos, cada uma com a sua cor.'], ['config', 'ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.'], ['sobre', 'sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.']];
   function telaMais() {
     const linha = ([k, a, icone, titulo, txt]) => `<button class="linha" data-a="${a}" data-tela="${k}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
     const lado = comLado() ? telasDoLado() : new Set(navItens().map(([k]) => k));
-    return topo('Mais') + `<section class="card linha-card">${MAIS.filter(([k]) => !lado.has(k) && (k !== 'pesquisas' || novOn())).map(linha).join('')}</section>
+    return topo('Mais') + `<section class="card linha-card">${MAIS.filter(([k]) => !lado.has(k) && (k !== 'pesquisas' || novOn()) && (k !== 'biblioteca' || bibOn())).map(linha).join('')}</section>
       <p class="mais-ver"><b>Odisse<span class="ia">IA</span></b><small>v${esc(S.e.versao)} · Filmes, séries e jogos: o que ver, jogar e onde.</small></p>`;  // 0.23.2 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
   }
   /* ---------- 0.52.0 (o dono, com o print da ficha de um jogo: "Criar opção para novidades para que a IA veja as novidades do
@@ -800,20 +809,194 @@
     }
     return card('novidades', 'sparkles', 'Novidades dos jogos', h);
   }
-  function quemRecebe() {
+  // 0.54.0: o mesmo Quem recebe no Menor preço (pre) e no Grátis na Epic (gra); o Avisar de é só das Novidades
+  function quemRecebe(q = 'nov') {
     const a = S.e.ajustes, P = S.novP;
     if (!P) {
       if (!S.novPPedindo) { S.novPPedindo = true; api.get('novidades/pessoas').then(r => { S.novP = r.pessoas; }).catch(() => { S.novP = []; }).finally(() => { S.novPPedindo = false; render(); }); }
     }
-    const para = new Set(a.nov_para), eu = (P || []).find(p => p.eu);
+    const para = new Set(a[q + '_para']), eu = (P || []).find(p => p.eu);
     const sem = (P || []).filter(p => para.has(p.id) && !p.celular).map(p => p.nome);
     const por = !P ? '' : !eu ? 'Você não está entre as pessoas do Home Assistant.' : eu.celular ? '' : 'Sem celular ligado a você no Home Assistant.';
-    return `<div class="campo">${lbl('send', 'Avisar de')}<div class="escolhas">${[[true, 'Só as grandes', 'star'], [false, 'Todas', 'list']].map(([v, n, i]) => `<button class="escolha${a.nov_grandes === v ? ' on' : ''}" data-a="nov-grandes" data-v="${v ? 1 : 0}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>
-        <p class="nota">${a.nov_grandes ? 'Temporada nova, expansão e fim dos servidores.' : 'Toda novidade nova, também as atualizações e os eventos.'}</p></div>
+    return `${q !== 'nov' ? '' : `<div class="campo">${lbl('send', 'Avisar de')}<div class="escolhas">${[[true, 'Só as grandes', 'star'], [false, 'Todas', 'list']].map(([v, n, i]) => `<button class="escolha${a.nov_grandes === v ? ' on' : ''}" data-a="nov-grandes" data-v="${v ? 1 : 0}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>
+        <p class="nota">${a.nov_grandes ? 'Temporada nova, expansão e fim dos servidores.' : 'Toda novidade nova, também as atualizações e os eventos.'}</p></div>`}
       <div class="campo">${lbl('users', 'Quem recebe')}${!P ? '<p class="vazio">Procurando as pessoas da casa…</p>' : !P.length ? '<p class="vazio">Nenhuma pessoa da casa no Home Assistant.</p>'
-        : `<div class="escolhas" role="group" aria-label="Quem recebe">${P.map(p => `<button class="escolha${para.has(p.id) ? ' on' : ''}" data-a="nov-pessoa" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic(para.has(p.id) ? 'check' : 'user', 'ic-s')}${esc(p.nome.split(' ')[0])}${p.celular ? '' : ' <small>sem celular</small>'}</button>`).join('')}</div>`}
+        : `<div class="escolhas" role="group" aria-label="Quem recebe">${P.map(p => `<button class="escolha${para.has(p.id) ? ' on' : ''}" data-a="nov-pessoa" data-p="${q}" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic(para.has(p.id) ? 'check' : 'user', 'ic-s')}${esc(p.nome.split(' ')[0])}${p.celular ? '' : ' <small>sem celular</small>'}</button>`).join('')}</div>`}
         ${sem.length ? `<p class="nota">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>` : !para.size && P && P.length ? '<p class="nota">Ninguém escolhido: a conferência acontece, sem aviso.</p>' : ''}</div>
-      <div class="acoes"><button class="btn out" data-a="nov-testar"${por || !P ? ' disabled' : ''}>${ic('send', 'ic-s')}Testar no meu celular</button></div>${por ? `<p class="nota">${esc(por)}</p>` : ''}`;
+      <div class="acoes"><button class="btn out" data-a="nov-testar" data-p="${q}"${por || !P ? ' disabled' : ''}>${ic('send', 'ic-s')}Testar no meu celular</button></div>${por ? `<p class="nota">${esc(por)}</p>` : ''}`;
+  }
+  /* ---------- 0.54.0 (o dono: «E no odisseia fazer integrações já conhecidos, ea play, Ubisoft, steam, Xbox, etc»; «puxar os
+     jogos das bibliotecas da Steam, Epic, Xbox, GOG, Amazon Games, EA e Ubisoft»; «o menor preço e o aviso de promoção dos
+     jogos, e os jogos grátis da Epic»): em Integrações, uma chave por loja (desligada de início; ligada, conectar), os Preços
+     dos jogos e o Grátis na Epic; Mais › Biblioteca de jogos, onde nada entra sozinho na lista (a pessoa escolhe o Quero jogar
+     ou o Jogando); o Menor preço na ficha; o Continuar jogando, o Em promoção e o Grátis na Epic no Agora */
+  const LOJA_TRAZ = { steam: 'A biblioteca, as horas, as conquistas e a lista de desejos.' };
+  const LOJA_FORM = {
+    steam: { txt: `Crie a chave grátis na ${site('https://steamcommunity.com/dev/apikey', 'Steam')} (em Domínio, <code>localhost</code>) e cole aqui com o endereço do seu perfil. O perfil precisa mostrar os jogos: Privacidade › Detalhes do jogo, Público.`,
+      campos: [['chave', 'Chave da Steam Web API', 'key', 'password', 'Cole aqui'], ['perfil', 'Seu perfil', 'user', 'text', 'steamcommunity.com/id/…']] },
+  };
+  const NOME_LOJA = { steam: 'Steam', epic: 'Epic', gog: 'GOG', xbox: 'Xbox', amazon: 'Amazon', ea: 'EA', ubisoft: 'Ubisoft' };
+  const PRE_CADA = [[0, 'Só quando eu pedir'], [1, 'Todo dia'], [3, 'A cada 3 dias'], [7, 'Toda semana']];
+  const BIB_SIT = { quero: 'Quero jogar', jogando: 'Jogando', visto: 'Jogado' };
+  const lojasL = () => S.e.lojas.lojas;
+  const bibOn = () => !!(S.e && S.e.ajustes.tipos.jogo && lojasL().some(x => x.ligada));
+  const preOn = () => !!(S.e && S.e.ajustes.tipos.jogo && S.e.ajustes.precos);
+  const graOn = () => !!(S.e && S.e.ajustes.tipos.jogo && S.e.ajustes.gratis);
+  const horasTxt = m => m == null ? '' : m < 60 ? (m ? `${m} min` : 'não jogou') : m >= 600 ? `${Math.round(m / 60)} h` : `${(m / 60).toFixed(1).replace('.', ',')} h`;
+  const dinheiro = (v, moeda) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: moeda }).format(v);
+  const naLoja = x => (x.loja ? ` na ${x.loja}` : '');
+  const corteTxt = x => (x.corte ? ` (−${x.corte}%)` : '');
+  const ateTxt = iso => 'até ' + new Date(iso + ':00Z').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const mesAno = iso => new Date(iso.slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }).replace('.', '').replace(' de ', ' ');
+  const swAj = (k, nome, txt, icone) => `<div class="linha-sw"><div><b>${ic(icone, 'ic-s')}${nome}</b><span>${txt}</span></div>
+      <button class="sw${S.e.ajustes[k] ? ' on' : ''}" data-a="aj" data-k="${k}" role="switch" aria-checked="${!!S.e.ajustes[k]}" aria-label="${nome}"></button></div>`;
+  function cardLoja(x) {
+    const k = 'loja_' + x.id;
+    let h = swAj(k, x.nome, LOJA_TRAZ[x.id], 'library');
+    if (S.e.ajustes[k]) {
+      const st = x.atualizando ? `Lendo a biblioteca da ${x.nome}…` : x.erro ? x.erro
+        : x.em ? `${plural(x.jogos, 'jogo', 'jogos')}${x.desejos ? ` e ${x.desejos} na lista de desejos` : ''}, lidos ${quandoNov(x.em)}.` : 'Lendo a biblioteca…';
+      h += `<div class="sub-box">${x.conectada ? `<p class="lead">Conectada como <b>${esc(x.conta)}</b>${x.fim ? ` · ${esc(x.fim)}` : ''}</p>
+        <p class="status${x.atualizando ? ' manual' : x.erro ? ' erro' : ''}" role="status">${esc(st)}</p>
+        <div class="acoes dois"><button class="btn perigo" data-a="loja-sair" data-v="${x.id}">${ic('trash', 'ic-s')}Desconectar</button><button class="btn out" data-a="loja-atualizar" data-v="${x.id}"${x.atualizando ? ' disabled' : ''}>${ic('refresh', 'ic-s')}Ler de novo</button></div>`
+        : `${x.erro ? `<p class="status erro" role="status">${esc(x.erro)}</p>` : ''}${formLoja(x)}`}</div>`;
+    }
+    return card('loja-' + x.id, 'library', x.nome, h);
+  }
+  function formLoja(x) {
+    const f = LOJA_FORM[x.id];
+    return `<p class="lead">${f.txt}</p>
+      ${f.campos.map(([k, n, i, tp, ph]) => `<div class="campo">${lbl(i, n, `f-${x.id}-${k}`)}<input class="inp" id="f-${x.id}-${k}" data-loja="${x.id}" type="${tp}" autocomplete="${tp === 'password' ? 'new-password' : 'off'}" spellcheck="false" autocapitalize="off" placeholder="${ph}"></div>`).join('')}
+      <div class="acoes"><button class="btn pri" data-a="loja-conectar" data-v="${x.id}">${ic('check', 'ic-s')}Conectar</button></div>`;
+  }
+  function cardPrecos() {
+    const a = S.e.ajustes, it = S.e.lojas.itad, mostrar = !it.chave || S.trocarITAD;
+    let h = swAj('precos', 'Menor preço', 'O menor preço de agora e o de todos os tempos dos jogos em Quero jogar e na lista de desejos da Steam.', 'percent');
+    if (a.precos) {
+      carregarPre();
+      const P = S.pre, opt = (v, n, atual) => `<option value="${esc(v)}"${String(v) === String(atual) ? ' selected' : ''}>${esc(n)}</option>`;
+      const st = !P ? '' : P.ativo ? '<p class="status manual" role="status">Conferindo os preços…</p>' : P.erro ? `<p class="status erro" role="status">${esc(P.erro)}</p>`
+        : P.ultima.at ? `<p class="status" role="status">${esc(`Última conferência ${quandoNov(P.ultima.at)}: ${plural(P.ultima.jogos, 'jogo', 'jogos')}, ${P.ultima.promo ? plural(P.ultima.promo, 'em promoção', 'em promoção') : 'nenhum em promoção'}.`)}</p>` : '';
+      h += `<div class="sub-box"><p class="lead">Com a chave grátis do ${site('https://isthereanydeal.com/apps/my/', 'IsThereAnyDeal')}, as lojas do Brasil, em reais. Sem ela, a CheapShark, em dólar.</p>
+        ${mostrar ? `<div class="campo">${lbl('key', 'Chave do IsThereAnyDeal', 'f-itad')}<input class="inp" id="f-itad" type="password" autocomplete="new-password" spellcheck="false" placeholder="Cole aqui (se quiser)"></div>
+          <div class="acoes${it.chave ? ' dois' : ''}">${it.chave ? `<button class="btn out" data-a="itad-cancelar">${ic('x', 'ic-s')}Cancelar</button>` : ''}<button class="btn pri" data-a="itad-salvar">${ic('check', 'ic-s')}Salvar a chave</button></div>`
+        : `<p class="lead">Chave do IsThereAnyDeal ${esc(it.fim)}</p><div class="acoes dois"><button class="btn perigo" data-a="itad-apagar">${ic('trash', 'ic-s')}Apagar</button><button class="btn out" data-a="itad-trocar">${ic('key', 'ic-s')}Trocar</button></div>`}
+        <div class="nov-quando"><div class="campo">${lbl('refresh', 'Conferir a cada', 'pre-cada')}<select class="inp select" id="pre-cada" data-ic="refresh">${PRE_CADA.map(([k, n]) => opt(k, n, a.pre_cada)).join('')}</select></div>
+        ${a.pre_cada ? `<div class="campo">${lbl('clock', 'Horário', 'pre-hora')}<select class="inp select" id="pre-hora" data-ic="clock">${NOV_HORAS.map(x => opt(x, x, a.pre_hora)).join('')}</select></div>` : ''}</div>
+        ${st}<div class="acoes"><button class="btn out" data-a="pre-conferir"${P && P.ativo ? ' disabled' : ''}>${ic('refresh', 'ic-s')}Conferir agora</button></div>
+        ${a.pre_cada ? swAj('pre_aviso', 'Avisar no celular', 'Quando um jogo que vocês querem chega perto do menor preço de todos.', 'send') : ''}
+        ${a.pre_cada && a.pre_aviso ? `<div class="sub-box">${quemRecebe('pre')}</div>` : ''}</div>`;
+    }
+    return card('precos', 'percent', 'Preços dos jogos', h);
+  }
+  function cardGratis() {
+    const a = S.e.ajustes;
+    let h = swAj('gratis', 'Grátis na Epic', 'Os jogos grátis da semana na Epic Games Store, com a data de fim, no Agora.', 'gift');
+    if (a.gratis) h += `<div class="sub-box">${swAj('gra_aviso', 'Avisar no celular', 'Quando aparece um jogo grátis novo.', 'send')}${a.gra_aviso ? `<div class="sub-box">${quemRecebe('gra')}</div>` : ''}</div>`;
+    return card('gratis', 'gift', 'Grátis na Epic', h);
+  }
+  // as lojas, os preços e o grátis, só com os jogos ligados (o Opção desligada some de tudo)
+  const cardsLojas = () => (S.e.ajustes.tipos.jogo ? lojasL().map(cardLoja).join('') + cardPrecos() + cardGratis() : '');
+  function carregarPre(forcar) {
+    if (!(preOn() || graOn()) || S.prePedindo || (S.pre && !forcar)) return;
+    S.prePedindo = true;
+    api.get('precos').then(r => { S.pre = r; }).catch(() => { S.pre = S.pre || { jogos: {}, alvos: [], ultima: {}, gratis: { itens: [] }, erro: '' }; }).finally(() => { S.prePedindo = false; render(); vigiarLojas(); });
+  }
+  function carregarBib(forcar) {
+    if (!bibOn() || S.bibPedindo || (S.bib && !forcar)) return;
+    S.bibPedindo = true;
+    api.get('biblioteca').then(r => { S.bib = r; S.bibErro = ''; }).catch(err => { S.bibErro = err.message; }).finally(() => { S.bibPedindo = false; render(); });
+  }
+  // lendo uma loja ou conferindo os preços: a tela pergunta de 2 em 2 s
+  function vigiarLojas() {
+    if (S.lojaTimer || !(lojasL().some(x => x.atualizando) || (S.pre && S.pre.ativo))) return;
+    S.lojaTimer = setTimeout(async () => {
+      S.lojaTimer = 0;
+      const antes = lojasL().some(x => x.atualizando), preAntes = S.pre && S.pre.ativo;
+      try {
+        S.e.lojas = await api.get('lojas');
+        if (preAntes) S.pre = await api.get('precos');
+        if (antes && !lojasL().some(x => x.atualizando)) { S.bib = null; S.pre = null; }
+      } catch (e) { /* a próxima volta tenta de novo */ }
+      render();
+      vigiarLojas();
+    }, 2000);
+  }
+  const precoDe = k => (preOn() && S.pre && S.pre.jogos[k]) || null;
+  const precoCurto = p => (p.atual ? dinheiro(p.atual.valor, p.atual.moeda) + naLoja(p.atual) + corteTxt(p.atual) : 'Sem oferta agora');
+  function precoHtml(p) {
+    const a = p.atual, m = p.menor;
+    return `<dl class="onde"><div><dt>Agora</dt><dd>${a ? `${a.link ? site(esc(a.link), esc(dinheiro(a.valor, a.moeda))) : esc(dinheiro(a.valor, a.moeda))}${esc(naLoja(a) + corteTxt(a))}` : 'Sem oferta'}</dd></div>
+      ${m ? `<div><dt>Menor de todos</dt><dd>${esc(dinheiro(m.valor, m.moeda) + naLoja(m))}${m.em ? `, ${esc(mesAno(m.em))}` : ''}</dd></div>` : ''}</dl>
+      ${p.promo ? `<p class="pre-promo">${ic('zap', 'ic-s')}Em promoção: perto do menor preço de todos.</p>` : ''}`;
+  }
+  const creditoPre = () => (S.pre.fonte === 'itad' ? `Preços do ${site('https://isthereanydeal.com', 'IsThereAnyDeal')}, no Brasil` : `Preços da ${site('https://www.cheapshark.com', 'CheapShark')}, em dólar`);
+  // a ficha de um jogo em Quero jogar: o melhor preço de agora e o menor de todos (os que a casa já tem numa loja ficam de fora)
+  function campoPreco(t) {
+    if (!preOn() || t.tipo !== 'jogo') return '';
+    carregarPre();
+    const p = precoDe(t.id);
+    if (!p && !(S.pre && S.pre.alvos.includes(t.id))) return '';
+    return `<div class="campo">${lbl('percent', 'Menor preço')}${p ? precoHtml(p) : '<p class="vazio">Ainda sem preço: vem na próxima conferência.</p>'}
+      <p class="credito">${creditoPre()}${p && p.em ? `, de ${esc(dia(p.em.slice(0, 10)))}` : ''}.</p></div>`;
+  }
+  const subBib = j => [j.lojas.map(k => NOME_LOJA[k]).join(', '), horasTxt(j.min), j.ult ? 'jogou ' + dia(j.ult) : '', j.conq ? `${j.conq[0]} de ${j.conq[1]} conquistas` : ''].filter(Boolean).join(' · ');
+  const subDesejo = j => { const p = precoDe(j.k); return p ? precoCurto(p) : j.preco ? dinheiro(j.preco.valor, j.preco.moeda) + ' na Steam' + corteTxt(j.preco) : j.gratis ? 'Grátis' : 'Sem preço'; };
+  function telaBiblioteca() {
+    carregarBib();
+    if (preOn()) carregarPre();
+    const h = topo('Biblioteca de jogos', 'Mais'), B = S.bib, lojas = lojasL().filter(x => x.ligada);
+    const status = lojas.map(x => (x.atualizando ? `<p class="status manual" role="status">Lendo a ${esc(x.nome)}…</p>` : x.erro ? `<p class="status erro" role="status">${esc(x.nome)}: ${esc(x.erro)}</p>` : '')).join('');
+    if (!lojas.some(x => x.conectada || x.jogos)) {
+      return h + status + card('bib-vazia', 'library', 'Biblioteca de jogos', `<p class="lead">Conecte uma loja em Configurações › Integrações: os jogos dela aparecem aqui, e você escolhe o que vai para Quero jogar ou Jogando.</p>
+        <div class="acoes"><button class="btn pri" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}Conectar uma loja</button></div>`);
+    }
+    if (!B) return h + status + card('bib-jogos', 'library', 'Na biblioteca', S.bibErro ? `<p class="vazio">${esc(S.bibErro)}</p>` : SKEL);
+    const com = [...new Set(B.jogos.flatMap(j => j.lojas))], filtro = com.includes(S.bibLoja) ? S.bibLoja : '';
+    const chips = com.length > 1 ? `<div class="escolhas bib-lojas" role="group" aria-label="Loja">${[['', 'Todas'], ...com.map(k => [k, NOME_LOJA[k]])].map(([k, n]) => `<button class="escolha${filtro === k ? ' on' : ''}" data-a="bib-loja" data-v="${k}" aria-pressed="${filtro === k}">${n}</button>`).join('')}</div>` : '';
+    const js = B.jogos.filter(j => !filtro || j.lojas.includes(filtro));
+    const linha = (j, sub) => `<li class="linha-tit"><button class="tit" data-a="bib-abrir" data-v="${esc(j.k)}"><span class="t-txt"><span class="t-l1"><b>${esc(j.nome)}</b>${j.sit ? `<span class="bib-sit">${BIB_SIT[j.sit]}</span>` : ''}</span><small>${esc(sub(j))}</small></span></button></li>`;
+    return h + status + campoBusca('bib', 'Procurar na biblioteca', 'Nenhum jogo com isso.') + chips
+      + card('bib-jogos', 'library', `Na biblioteca <span class="cont">${js.length}</span>`, js.length ? `<ul class="titulos bib-lista">${js.map(j => linha(j, subBib)).join('')}</ul>` : '<p class="vazio">Nenhum jogo ainda.</p>', 'Na biblioteca')
+      + (B.desejos.length ? card('bib-desejos', 'star', `Lista de desejos da Steam <span class="cont">${B.desejos.length}</span>`, `<ul class="titulos bib-lista">${B.desejos.map(j => linha(j, subDesejo)).join('')}</ul>`, 'Lista de desejos da Steam') : '');
+  }
+  // um jogo da Biblioteca: as lojas (as horas, quando jogou, as conquistas), o preço e Pôr na lista (ou o que já está nela)
+  function folhaBib(f) {
+    const B = S.bib, j = B && [...B.jogos, ...B.desejos].find(x => x.k === f.id);
+    if (!j) return null;
+    let h = '';
+    if (j.por) {
+      h += `<div class="campo">${lbl('library', 'Nas lojas')}<dl class="onde">${j.lojas.map(k => { const p = j.por[k]; return `<div><dt>${NOME_LOJA[k]}</dt><dd>${esc([horasTxt(p.min), p.ult ? 'jogou ' + dia(p.ult) : '', p.conq ? `${p.conq[0]} de ${p.conq[1]} conquistas` : ''].filter(Boolean).join(' · ') || 'Sem as horas')}</dd></div>`; }).join('')}</dl></div>`;
+    } else {
+      const p = precoDe(j.k);
+      h += `<div class="campo">${lbl('percent', 'Preço')}${p ? precoHtml(p) + `<p class="credito">${creditoPre()}.</p>` : `<p class="sinopse">${esc(subDesejo(j))}</p>`}</div>`;
+    }
+    if (j.tid) {
+      h += `<div class="campo">${lbl('layers', 'Na lista')}<p class="sinopse">${BIB_SIT[j.sit]}</p><div class="acoes"><button class="btn out" data-a="abrir" data-id="${j.tid}">${ic('external-link', 'ic-s')}Abrir na lista</button></div></div>`;
+    } else {
+      const sits = [['quero', 'Quero jogar', 'bookmark'], ['jogando', 'Jogando', 'play'], ['visto', 'Jogado', 'visto']].filter(([k]) => k !== 'visto' || guarda());
+      h += `<div class="campo">${lbl('plus', 'Pôr na lista')}<div class="escolhas">${sits.map(([k, n, i]) => `<button class="escolha" data-a="bib-mover" data-k="${esc(j.k)}" data-v="${k}"${S.bibMovendo ? ' disabled' : ''}>${ic(i, 'ic-s')}${n}</button>`).join('')}</div>
+        <p class="nota">Nada entra sozinho na lista: escolha para onde ele vai.</p></div>`;
+    }
+    return { titulo: j.nome, icone: 'gamepad', corpo: h };
+  }
+  // no Agora: o Grátis na Epic (o link abre a página da loja) e o Em promoção (os que a casa quer, perto do menor de todos)
+  function cardsAgoraPre() {
+    if (!preOn() && !graOn()) return '';
+    carregarPre();
+    if (!S.pre) return '';
+    let h = '';
+    const g = graOn() ? S.pre.gratis.itens : [];
+    if (g.length) {
+      h += card('gratis-epic', 'gift', 'Grátis na Epic', `<ul class="titulos">${g.map(x => `<li class="linha-tit"><a class="tit" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer"><span class="t-txt"><span class="t-l1"><b>${esc(x.nome)}</b></span><small class="dest">${esc(ateTxt(x.ate))}</small></span>${ic('external-link', 'ic-s')}</a></li>`).join('')}</ul>`);
+    }
+    const promo = preOn() ? Object.entries(S.pre.jogos).filter(([, p]) => p.promo) : [];
+    if (promo.length) {
+      const porId = new Map(S.e.titulos.map(t => [t.id, t]));
+      h += card('promocao', 'zap', `Em promoção <span class="cont">${promo.length}</span>`, `<ul class="titulos">${promo.map(([k, p]) => (porId.has(k) ? linhaTit(porId.get(k), { dest: true, sub: esc(precoCurto(p)) })
+        : `<li class="linha-tit"><a class="tit" href="${esc(p.atual.link)}" target="_blank" rel="noopener noreferrer"><span class="t-txt"><span class="t-l1"><b>${esc(p.nome)}</b></span><small class="dest">${esc(precoCurto(p))}</small></span>${ic('external-link', 'ic-s')}</a></li>`)).join('')}</ul>`, 'Em promoção');
+    }
+    return h;
   }
   // 0.3.0 (o dono: "tirar a opção de nota e colocar um campo de categoria... vou poder definir categorias para filme, outra
   // para séries e outra para jogos"); 0.4.0 (o dono: "colocar cor, fazer no mesmo padrão dos outros apps"): uma lista por
@@ -1020,6 +1203,7 @@
     };
     if (document.getElementById('bq-config')) vale('config', document.querySelectorAll('#app > .cfg-grade > section.card'));
     if (document.getElementById('bq-mem')) vale('mem', document.querySelectorAll('.mem-lista > li'));
+    if (document.getElementById('bq-bib')) vale('bib', document.querySelectorAll('.bib-lista > li'));  // 0.54.0: a Biblioteca
     if (document.getElementById('bq-cat')) buscaCategorias();
     if (document.querySelector('#app .cfg-grade')) mosaico();  // 0.47.0: as Configurações em duas colunas (também depois da busca)
   }
@@ -1045,10 +1229,10 @@
       // 0.22.4 (o PADROES.md: a ordem de Integrações): CorrerIA › IA › Memória da IA › Falar › Uso da IA › as integrações
       // próprias do app (o TMDB e o IGDB) › Sensores
       : cardCorrerIA() + cardIA() + (S.e.ajustes.ia ? cardMemoria() + cardFalar() + cardUso() : '')
-        + (l.some(ehTV) ? cardTMDB() : '') + (l.includes('jogo') ? cardIGDB() : '') + (l.includes('livro') ? cardGB() : '') + cardSensores();
+        + (l.some(ehTV) ? cardTMDB() : '') + (l.includes('jogo') ? cardIGDB() : '') + (l.includes('livro') ? cardGB() : '') + cardsLojas() + cardSensores();
     if (semAcento(bq('config')) || S.cfgTodas) {  // 0.23.0: procurando, os cartões de todas as abas (0.26.0: e no Abrir tudo e no Fechar tudo)
       const tudo = cardCorrerIA() + cardIA() + (S.e.ajustes.ia ? cardMemoria() + cardFalar() + cardUso() : '') + (l.some(ehTV) ? cardTMDB() : '')
-        + (l.includes('jogo') ? cardIGDB() : '') + (l.includes('livro') ? cardGB() : '') + cardSensores() + abaDados() + abaAparencia() + abaOpcoes();
+        + (l.includes('jogo') ? cardIGDB() : '') + (l.includes('livro') ? cardGB() : '') + cardsLojas() + cardSensores() + abaDados() + abaAparencia() + abaOpcoes();
       return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + `<div class="cfg-grade">${tudo}</div>`;
     }
     return topo('Configurações', 'Mais') + campoBusca('config', 'Procurar nas configurações', 'Nenhuma configuração com isso.', DOBRAR_TUDO) + abas + `<div class="cfg-grade">${corpo}</div>`;
@@ -1211,9 +1395,11 @@
     // situação [se] eu desliguei o recurso de concluídos»): sem guardar o que foi concluído, nada de Visto, Jogado ou Lido; o
     // título só está na lista. O que anda continua: a série pelo Parou em; o livro pelo Andamento (Quero ler ou Lendo, que põe
     // a página e leva ao Lendo do Agora). No filme e no jogo só sobraria o Quero: a seção sai. Terminou: a lixeira tira da lista
-    const sits = (lv ? [['quero', 'Quero ler', 'bookmark'], ['lendo', 'Lendo', 'book-open'], ['visto', 'Lido', 'visto']] : Object.entries(SIT).map(([k, [, i]]) => [k, sitN(t.tipo, k), i]))
+    // 0.54.0: num jogo, Quero jogar, Jogando e Jogado (sem guardar o que foi concluído, o Andamento: Quero jogar e Jogando)
+    const sits = (lv ? [['quero', 'Quero ler', 'bookmark'], ['lendo', 'Lendo', 'book-open'], ['visto', 'Lido', 'visto']]
+      : jg ? [['quero', 'Quero jogar', 'bookmark'], ['jogando', 'Jogando', 'play'], ['visto', 'Jogado', 'visto']] : Object.entries(SIT).map(([k, [, i]]) => [k, sitN(t.tipo, k), i]))
       .filter(([k]) => k !== 'visto' || guarda());
-    const sitOn = lv && lendoLivro(t) ? 'lendo' : t.situacao;
+    const sitOn = lv && lendoLivro(t) ? 'lendo' : jogandoJogo(t) ? 'jogando' : t.situacao;
     if (sits.length > 1) h += `<div class="campo">${lbl('layers', guarda() ? 'Situação' : 'Andamento')}<div class="escolhas">${sits.map(([k, n, i]) => `<button class="escolha${sitOn === k ? ' on' : ''}" data-a="sit" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div>`;
     if (lv && t.situacao === 'quero') h += campoPagina(t);
     if (t.tipo === 'serie' && t.temporadas.length) {
@@ -1250,6 +1436,7 @@
         <p class="credito">Dados da ${o.link ? site(esc(o.link), 'JustWatch') : 'JustWatch'}${t.tmdb_em ? `, de ${esc(dia(t.tmdb_em.slice(0, 10)))}` : ''}.</p></div>`;
     }
     h += campoNovidades(t);  // 0.52.0: no jogo, com as Novidades dos jogos ligadas
+    h += campoPreco(t);  // 0.54.0: o Menor preço, num jogo em Quero jogar
     if (t.sinopse) h += `<div class="campo">${lbl('texto', 'Sinopse')}<p class="sinopse">${esc(t.sinopse)}</p></div>`;
     h += `<div class="campo">${lbl('nota', 'Notas', 'f-notas')}<textarea class="inp" id="f-notas" rows="3" placeholder="${jg || lv ? 'Onde parou, o que achou…' : 'O que a casa achou, quem indicou…'}">${esc(t.notas)}</textarea></div>`;
     const pe = S.conf === 'apagar:' + t.id ? `<p class="conf">${guarda() ? `Apagar «${esc(t.nome)}» da lista?` : `Terminou «${esc(t.nome)}»? Sai da lista.`}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="apagar" data-id="${t.id}">${ic('trash', 'ic-s')}Apagar</button>`
@@ -1319,7 +1506,7 @@
     const f = S.folha;
     const t = f && (f.tipo === 'titulo' || f.tipo === 'cat-titulo') ? S.e.titulos.find(x => x.id === f.id) : null;
     const j = !f || ((f.tipo === 'titulo' || f.tipo === 'cat-titulo') && !t) || (f.tipo === 'conversa' && !iaOn()) || (f.tipo === 'falar' && !S.add) ? null : f.tipo === 'conversa' ? folhaConversa() : f.tipo === 'falar' ? folhaFalar() : f.tipo === 'adicionar' ? folhaAdicionar() : f.tipo === 'colecao' ? folhaColecao(f)
-      : f.tipo === 'categoria' ? folhaCategoria(f) : f.tipo === 'lote' ? folhaLote() : f.tipo === 'cat-titulo' ? folhaCatTitulo(t)
+      : f.tipo === 'categoria' ? folhaCategoria(f) : f.tipo === 'bib' ? folhaBib(f) : f.tipo === 'lote' ? folhaLote() : f.tipo === 'cat-titulo' ? folhaCatTitulo(t)
         : f.tipo === 'backups' || f.tipo === 'versoes' ? folhaZips(f) : folhaTitulo(t);
     if (!j) {
       if (el.hasChildNodes()) el.replaceChildren();
@@ -1412,7 +1599,7 @@
   const NAV_GRAFICOS = ['graficos', 'Gráficos', 'chart'];
   const navItens = () => NAV.map(x => (x[0] === 'vistos' && !guarda() ? NAV_GRAFICOS : x));
   const sitsLado = () => Object.entries(SIT).filter(([k]) => k !== 'visto' || guarda());
-  const aba = () => (S.tela === 'graficos' && !guarda() ? 'graficos' : ['config', 'sobre', 'categorias', 'graficos', 'relatorio', 'pesquisas'].includes(S.tela) ? 'mais' : S.tela);
+  const aba = () => (S.tela === 'graficos' && !guarda() ? 'graficos' : ['config', 'sobre', 'categorias', 'graficos', 'relatorio', 'pesquisas', 'biblioteca'].includes(S.tela) ? 'mais' : S.tela);
   // 0.49.0: na barra lateral também os Gráficos e o Relatório (o PADROES.md, «Tela grande»), antes do Mais
   const LADO_MAIS = [['graficos', 'Gráficos', 'chart'], ['relatorio', 'Relatório da jornada', 'arquivo']];
   const ladoMais = () => LADO_MAIS.filter(([k]) => !navItens().some(x => x[0] === k));
@@ -1434,9 +1621,10 @@
     if (!S.e) return;
     if (S.tela === 'vistos' && !guarda()) S.tela = 'agora';  // 0.49.0: sem guardar o que foi concluído, não há o Concluídos
     if (S.tela === 'pesquisas' && !novOn()) S.tela = 'mais';  // 0.52.0: sem as Novidades dos jogos, não há as Pesquisas da IA
+    if (S.tela === 'biblioteca' && !bibOn()) S.tela = 'mais';  // 0.54.0: sem loja ligada, não há a Biblioteca
     if (S.novSujo && !S.folha) { S.novSujo = false; carregarNov(true); }  // abriu as novidades de um jogo: o Novo dele sai da lista
     document.body.dataset.tela = S.tela;
-    const h = S.tela === 'pesquisas' ? telaPesquisas() : S.tela === 'graficos' ? telaGraficos() : S.tela === 'relatorio' ? telaRelatorio() : S.tela === 'buscar' ? telaBuscar() : S.tela === 'vistos' ? telaVistos() : S.tela === 'mais' ? telaMais() : S.tela === 'categorias' ? telaCategorias() : S.tela === 'config' ? telaConfig() : S.tela === 'sobre' ? telaSobre() : telaAgora();
+    const h = S.tela === 'pesquisas' ? telaPesquisas() : S.tela === 'biblioteca' ? telaBiblioteca() : S.tela === 'graficos' ? telaGraficos() : S.tela === 'relatorio' ? telaRelatorio() : S.tela === 'buscar' ? telaBuscar() : S.tela === 'vistos' ? telaVistos() : S.tela === 'mais' ? telaMais() : S.tela === 'categorias' ? telaCategorias() : S.tela === 'config' ? telaConfig() : S.tela === 'sobre' ? telaSobre() : telaAgora();
     const app = $('#app');
     const foco = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : '';
     const sel = foco && selecaoDe(document.activeElement);
@@ -2406,6 +2594,7 @@
     },
     sit: el => {
       const v = el.dataset.v, t = S.e.titulos.find(x => x.id === S.folha.id) || {};
+      if (t.tipo === 'jogo' && v !== 'visto') return mudar(S.folha.id, { situacao: 'quero', jogando: v === 'jogando' });  // 0.54.0
       if (t.tipo !== 'livro' || v === 'visto') return mudar(S.folha.id, { situacao: v });
       return mudar(S.folha.id, { situacao: 'quero', pagina: v === 'lendo' ? Math.max(1, t.pagina || 0) : 0 });  // 0.50.0: o Lendo põe a página
     },
@@ -2499,19 +2688,53 @@
       try { S.nov = await api.post('novidades', { acao: 'conferir' }); vigiarNov(); render(); } catch (err) { toast(err.message); }
     },
     'nov-pessoa': async el => {
-      const para = new Set(S.e.ajustes.nov_para), v = el.dataset.v;
+      const q = el.dataset.p || 'nov', para = new Set(S.e.ajustes[q + '_para']), v = el.dataset.v;
       if (para.has(v)) para.delete(v); else para.add(v);
-      try { S.e.ajustes = (await api.post('ajustes', { nov_para: [...para] })).ajustes; render(); } catch (err) { toast(err.message); }
+      try { S.e.ajustes = (await api.post('ajustes', { [q + '_para']: [...para] })).ajustes; render(); } catch (err) { toast(err.message); }
     },
     'nov-grandes': async el => {
       try { S.e.ajustes = (await api.post('ajustes', { nov_grandes: el.dataset.v === '1' })).ajustes; render(); } catch (err) { toast(err.message); }
     },
     'nov-testar': async el => {
       el.disabled = true;
-      try { await api.post('novidades', { acao: 'testar' }); toast('Aviso mandado para o seu celular.'); } catch (err) { toast(err.message); }
+      const q = el.dataset.p || 'nov';
+      try { await (q === 'nov' ? api.post('novidades', { acao: 'testar' }) : api.post('precos', { acao: 'testar', qual: q })); toast('Aviso mandado para o seu celular.'); } catch (err) { toast(err.message); }
       el.disabled = false;
     },
     'ir-relatorio': () => ir('relatorio'),
+    // 0.54.0: as lojas, a Biblioteca e os preços
+    'ir-biblioteca': () => { S.bib = null; S.bibErro = ''; ir('biblioteca'); },
+    'loja-conectar': async el => {
+      const loja = el.dataset.v, campos = {};
+      document.querySelectorAll(`input[data-loja="${loja}"]`).forEach(x => { campos[x.id.slice(3 + loja.length)] = x.value.trim(); });
+      el.disabled = true;
+      try { S.e.lojas = await api.post('lojas', { acao: 'conectar', loja, campos }); S.bib = null; S.pre = null; toast(`${NOME_LOJA[loja]} conectada.`); render(); vigiarLojas(); } catch (err) { el.disabled = false; toast(err.message); }
+    },
+    'loja-sair': async el => {
+      try { S.e.lojas = await api.post('lojas', { acao: 'desconectar', loja: el.dataset.v }); S.bib = null; S.pre = null; toast(`${NOME_LOJA[el.dataset.v]} desconectada.`); render(); } catch (err) { toast(err.message); }
+    },
+    'loja-atualizar': async el => {
+      try { S.e.lojas = await api.post('lojas', { acao: 'atualizar', loja: el.dataset.v }); render(); vigiarLojas(); } catch (err) { toast(err.message); }
+    },
+    'itad-salvar': async el => {
+      const chave = $('#f-itad').value.trim();
+      if (!chave) { toast('Cole a chave do IsThereAnyDeal.'); return; }
+      el.disabled = true;
+      try { S.e.lojas.itad = (await api.post('lojas', { acao: 'itad', chave })).itad; S.trocarITAD = false; S.pre = null; toast('Chave do IsThereAnyDeal guardada.'); render(); } catch (err) { el.disabled = false; toast(err.message); }
+    },
+    'itad-trocar': () => { S.trocarITAD = true; render(); },
+    'itad-cancelar': () => { S.trocarITAD = false; render(); },
+    'itad-apagar': async () => { try { S.e.lojas.itad = (await api.post('lojas', { acao: 'itad', chave: '' })).itad; S.pre = null; render(); } catch (err) { toast(err.message); } },
+    'pre-conferir': async () => { try { S.pre = await api.post('precos', { acao: 'conferir' }); render(); vigiarLojas(); } catch (err) { toast(err.message); } },
+    'bib-loja': el => { S.bibLoja = el.dataset.v; render(); },
+    'bib-abrir': el => abrirFolha({ tipo: 'bib', id: el.dataset.v }),
+    'bib-mover': async el => {
+      S.bibMovendo = true;
+      render();
+      try { await api.post('biblioteca', { acao: 'mover', k: el.dataset.k, para: el.dataset.v }); S.bib = await api.get('biblioteca'); S.pre = null; await carregar(); toast(`Em ${BIB_SIT[el.dataset.v]}.`); } catch (err) { toast(err.message); }
+      S.bibMovendo = false;
+      render();
+    },
     'rel-itens': () => { guardar(REL_ITENS, relItens() ? '0' : '1'); render(); },  // 0.49.0: o Mostrar itens do Relatório
     hist: el => { S.hist = el.dataset.v; guardar('odisseia-vistos', S.hist); S.sel = null; if (history.state && history.state.sel) history.replaceState({ t: S.tela }, ''); render(); },
     modo: el => { guardar('odisseia-modo', el.dataset.v); render(); },
@@ -2575,6 +2798,12 @@
         if (k === 'ia') { if (!S.e.ajustes.ia && S.folha && S.folha.tipo === 'conversa') { pararFala(); fecharFolha(); } carregarIA(); }
         if (k === 'historico') await carregar();  // 0.49.0: o que foi concluído some (ou volta) da lista
         if (k === 'novidades' || k === 'historico') S.nov = null;  // 0.52.0: a lista das novidades de novo
+        if (/^(loja_|precos$|gratis$)/.test(k)) {  // 0.54.0: a loja ligada lê de novo; o Grátis na Epic olha já
+          S.bib = null; S.pre = null;
+          S.e.lojas = await api.get('lojas');
+          vigiarLojas();
+          if (k === 'gratis' && S.e.ajustes.gratis) setTimeout(() => carregarPre(true), 1500);
+        }
         aplicarCor();
         render();
       } catch (err) { toast(err.message); }
@@ -2695,6 +2924,8 @@
     if (ev.key === 'Enter' && ev.target.id === 'f-gb') { ev.preventDefault(); ACOES['gb-salvar']($('[data-a="gb-salvar"]')); }
     if (ev.key === 'Enter' && ev.target.id === 'f-pagina') { ev.preventDefault(); ACOES.pagina(); }
     if (ev.key === 'Enter' && ev.target.id === 'f-igdb-segredo') { ev.preventDefault(); ACOES['igdb-salvar']($('[data-a="igdb-salvar"]')); }
+    if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.loja) { ev.preventDefault(); ACOES['loja-conectar']($(`[data-a="loja-conectar"][data-v="${ev.target.dataset.loja}"]`)); }
+    if (ev.key === 'Enter' && ev.target.id === 'f-itad') { ev.preventDefault(); ACOES['itad-salvar']($('[data-a="itad-salvar"]')); }
     // o nome da categoria: um campo de uma linha só, o Enter salva
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'cat-nome') { ev.preventDefault(); ACOES['cat-salvar']($('[data-a="cat-salvar"]')); }
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'cat-nova-t') { ev.preventDefault(); ACOES['cat-nova-criar']($('[data-a="cat-nova-criar"]')); }
@@ -2739,6 +2970,10 @@
     // 0.52.0: o Conferir a cada e o Horário das Novidades dos jogos
     if (id === 'nov-cada' || id === 'nov-hora') {
       api.post('ajustes', id === 'nov-cada' ? { nov_cada: +ev.target.value } : { nov_hora: ev.target.value }).then(r => { S.e.ajustes = r.ajustes; render(); }).catch(err => toast(err.message));
+      return;
+    }
+    if (id === 'pre-cada' || id === 'pre-hora') {  // 0.54.0: o Conferir a cada e o Horário dos preços
+      api.post('ajustes', id === 'pre-cada' ? { pre_cada: +ev.target.value } : { pre_hora: ev.target.value }).then(r => { S.e.ajustes = r.ajustes; render(); }).catch(err => toast(err.message));
       return;
     }
     // 0.49.0: o período e o tipo dos Gráficos e do Relatório (o período, o aparelho lembra)
@@ -2816,7 +3051,7 @@
       const m = /^\/buscar\/([a-z]+)$/.exec(p), nv = /^\/novo\/([a-z_]{1,20})$/.exec(p);
       if (nv) abrirNovo(nv[1]);
       else if (m && SIT[m[1]]) { S.busca.texto = ''; S.busca.situacao = m[1]; salvarBusca(); S.tela === 'buscar' ? render() : ir('buscar'); }
-      else if (/^\/(agora|buscar|vistos|mais|config|sobre|categorias|graficos|relatorio|pesquisas)$/.test(p)) ir(p.slice(1));
+      else if (/^\/(agora|buscar|vistos|mais|config|sobre|categorias|graficos|relatorio|pesquisas|biblioteca)$/.test(p)) ir(p.slice(1));
     });
     try { window.parent.postMessage({ type: 'home-assistant/subscribe-properties' }, '*'); } catch (e) { /* fora do Home Assistant */ }
   }

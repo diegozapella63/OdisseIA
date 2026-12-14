@@ -20,6 +20,7 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 - **Buscar** e **Concluídos**, em capas ou em lista, agrupados por categoria ou gênero, com o Selecionar para mudar ou apagar vários de uma vez.
 - **O que controlar**: ligue só o que a casa usa (séries, filmes, jogos, livros). O resto some da tela, sem apagar nada.
 - **IA**: a **Conversa** no alto de toda tela, com a IA do Home Assistant. Pergunte o que ver ou peça para pôr um título; a mudança espera o **Sim**. Mande a foto de um pôster ou de um print e a IA acha os títulos. Ela também pesquisa na internet e usa a Memória da IA da casa. O Uso da IA mostra as chamadas.
+- **As lojas de jogos** (opcional): a biblioteca da Steam, com as horas e as conquistas, em **Biblioteca de jogos**; você escolhe o que vai para Quero jogar ou Jogando. O **Menor preço** (IsThereAnyDeal ou CheapShark) dos jogos que vocês querem, com o aviso de promoção, e o **Grátis na Epic**.
 - **Novidades dos jogos** (opcional, com a IA): a IA procura na internet as atualizações, as temporadas, as expansões e os eventos dos jogos acompanhados, em **Pesquisas da IA** e na ficha do jogo; confere sozinha de tempos em tempos e pode avisar no celular.
 - **Pelo CorrerIA**: no WhatsApp, em qualquer IA com MCP, na Ronda do lazer e nos Gráficos e quadros do CorrerIA (os episódios e os jogos que saem hoje).
 - **Sensores no Home Assistant**: Quero ver, as séries em andamento, o próximo episódio, o próximo jogo e o que foi concluído no mês.
@@ -47,4 +48,4 @@ python3 tools/prints_readme.py  # refaz as capturas deste README (docs/*.png)
 
 As instruções para quem mexe no código (pessoas ou IAs) estão em [AGENTS.md](AGENTS.md).
 
-Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Os jogos: dados do IGDB. Os livros: dados do Google Books, da BrasilAPI e da Open Library.
+Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Os jogos: dados do IGDB. Os livros: dados do Google Books, da BrasilAPI e da Open Library. Os preços: IsThereAnyDeal e CheapShark.

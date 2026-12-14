@@ -197,6 +197,7 @@ def limpar_titulo(t):
         o["link"] = str(t.get("link") or "")[:300] if str(t.get("link") or "").startswith("https://") else ""
         c = t.get("colecao") if isinstance(t.get("colecao"), dict) else {}
         o["colecao"] = {"id": _int(c.get("id"), 1, 10 ** 9), "nome": _txt(c.get("nome"), 160), "capa": str(c.get("capa") or "")[:40]} if _int(c.get("id"), 0, 10 ** 9) else None
+        o["jogando"] = t.get("jogando") is True and o["situacao"] == "quero"  # 0.54.0: Jogando (um jogo em Quero jogar)
         del o["onde"], o["capa_tmdb"], o["tmdb_em"]
     elif o["tipo"] == "filme":
         o["duracao"] = _int(t.get("duracao"), 0, 2000) or None
@@ -317,7 +318,18 @@ def limpar_dados(d):
                "nov_hora": aj["nov_hora"] if isinstance(aj.get("nov_hora"), str) and NOV_HORA_RE.match(aj["nov_hora"]) else "10:00",
                "nov_aviso": aj.get("nov_aviso") is True,
                "nov_para": pessoas_validas(aj.get("nov_para")),
-               "nov_grandes": aj.get("nov_grandes") is not False}
+               "nov_grandes": aj.get("nov_grandes") is not False,
+               # 0.54.0: as bibliotecas das lojas (uma chave por loja), o Menor preço (o Conferir a cada, o Horário, o
+               # Avisar no celular e Quem recebe) e o Grátis na Epic (com o aviso), tudo desligado de início
+               **{"loja_" + k: aj.get("loja_" + k) is True for k in LOJAS},
+               "precos": aj.get("precos") is True,
+               "pre_cada": aj["pre_cada"] if aj.get("pre_cada") in PRE_CADA and not isinstance(aj.get("pre_cada"), bool) else 1,
+               "pre_hora": aj["pre_hora"] if isinstance(aj.get("pre_hora"), str) and NOV_HORA_RE.match(aj["pre_hora"]) else "10:00",
+               "pre_aviso": aj.get("pre_aviso") is True,
+               "pre_para": pessoas_validas(aj.get("pre_para")),
+               "gratis": aj.get("gratis") is True,
+               "gra_aviso": aj.get("gra_aviso") is True,
+               "gra_para": pessoas_validas(aj.get("gra_para"))}
     return {"versao": 1, "rev": _int(d.get("rev"), 0, 10 ** 12), "titulos": titulos[:MAX_TITULOS], "categorias": categorias, "ajustes": ajustes}
 
 
@@ -470,7 +482,7 @@ def criar(d, det, situacao="quero", quem=(), agora=None):
         t.update(ol=det.get("ol"), gb=det.get("gb") or "", capa_ol="", ol_em="", autores=[], paginas=None, isbn="", link="", editora="", pagina=0, paginas_mes={})
         del t["onde"], t["capa_tmdb"], t["tmdb_em"], t["plataforma"]
     elif t["tipo"] == "jogo":
-        t.update(igdb=det.get("igdb"), capa_igdb="", igdb_em="", data="", plataformas=[], link="", colecao=None)
+        t.update(igdb=det.get("igdb"), capa_igdb="", igdb_em="", data="", plataformas=[], link="", colecao=None, jogando=False)
         del t["onde"], t["capa_tmdb"], t["tmdb_em"]
     elif t["tipo"] == "filme":
         t.update(duracao=None, colecao=None)
@@ -582,12 +594,20 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
             campos = dict(campos, situacao="quero")  # a página de um Lido: lendo de novo
         ler_paginas(t, p - (t.get("pagina") or 0), hoje[:7])
         t["pagina"] = p
+    if "jogando" in campos:  # 0.54.0: Jogando, um jogo em Quero jogar que a casa está jogando (como o Lendo do livro)
+        if t["tipo"] != "jogo" or not isinstance(campos["jogando"], bool):
+            raise ErroRegra("Jogando só num jogo: ligado ou desligado.")
+        if campos["jogando"] and t["situacao"] == "visto" and "situacao" not in campos:
+            campos = dict(campos, situacao="quero")  # jogando de novo um Jogado
+        t["jogando"] = campos["jogando"]
     if "situacao" in campos:
         s = campos["situacao"]
         if not isinstance(s, str) or s not in SITUACOES:  # a revisão: uma lista dava TypeError (a conexão caía sem resposta)
             raise ErroRegra("A situação vale quero ou visto.")
         antes = t["situacao"]
         t["situacao"] = s
+        if s == "visto" and t["tipo"] == "jogo":
+            t["jogando"] = False
         if s == "visto" and antes != "visto":
             t["visto_em"] = hoje
             if t["tipo"] == "livro":  # o que faltava ler conta no mês; o Lido não tem página
@@ -661,6 +681,29 @@ def guarda_concluidos(d):
     return d["ajustes"].get("historico") is not False
 
 
+LOJAS = ("steam",)  # 0.54.0: as lojas das bibliotecas de jogos, na ordem da tela (cada uma com a chave loja_<id>)
+PRE_CADA = (0, 1, 3, 7)  # o Conferir a cada dos preços (dias; 0: só quando pedir)
+
+
+def loja_ligada(d, loja):
+    """0.54.0: a loja vale com a chave dela (Integrações, desligada de início) e os jogos ligados."""
+    return d["ajustes"].get("loja_" + loja) is True and "jogo" in tipos_ligados(d)
+
+
+def lojas_ligadas(d):
+    return [k for k in LOJAS if loja_ligada(d, k)]
+
+
+def precos_ligados(d):
+    """0.54.0: o Menor preço (Integrações › Preços dos jogos), com os jogos ligados."""
+    return d["ajustes"].get("precos") is True and "jogo" in tipos_ligados(d)
+
+
+def gratis_ligado(d):
+    """0.54.0: o Grátis na Epic (Integrações), com os jogos ligados."""
+    return d["ajustes"].get("gratis") is True and "jogo" in tipos_ligados(d)
+
+
 def novidades_ligadas(d):
     """0.52.0: as Novidades dos jogos valem com a chave delas, o Usar IA e os jogos ligados."""
     a = d["ajustes"]
@@ -700,6 +743,11 @@ def lendo(t):
 def pagina_txt(t):
     """«página 120 de 320» (sem o total, se o livro não diz)."""
     return f"página {t.get('pagina') or 0}" + (f" de {t['paginas']}" if t.get("paginas") else "")
+
+
+def jogando(t):
+    """0.54.0: um jogo em Quero jogar marcado como Jogando (o Continuar jogando do Agora)."""
+    return t["tipo"] == "jogo" and t["situacao"] == "quero" and t.get("jogando") is True
 
 
 def em_andamento(t):

@@ -19,7 +19,8 @@ INSTRUCOES = ("OdisseIA: os filmes, as séries, os jogos e os livros da casa: o 
               "não têm listas prontas nem coleções; para só procurar um livro, buscar_livro); uma série inteira já vista é adicionar com situacao visto "
               "(marca até o último episódio que saiu). Uma coleção inteira de uma vez (uma saga de filmes ou uma série "
               "de jogos): adicionar_colecao. Num livro, Lendo é Quero ler com a página em que parou: marcar com pagina "
-              "(0 volta para Quero ler); o que a casa está lendo, lendo.")
+              "(0 volta para Quero ler); o que a casa está lendo, lendo. Num jogo, Jogando é Quero jogar marcado como jogando: "
+              "marcar com jogando true (false volta para Quero jogar).")
 SIT = list(R.SITUACOES)
 # 0.49.0: com Opções › Guardar o que foi concluído desligado, o que vale também (no GET das ferramentas e na Conversa)
 SEM_HISTORICO = (" O Guardar o que foi concluído está desligado na casa: o app serve só para o que está acontecendo agora, e o "
@@ -103,10 +104,12 @@ FERRAMENTAS = [
         "servico": {"type": "string", "description": "Só o que está nesse serviço (o nome ou parte dele)."},
         "quantos": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Padrão: 5."}}),
     _f("marcar", "Marcar", "Muda a situação (quero ou visto), a categoria, o episódio (temporada e episodio, numa série), "
-       "a página (num livro: põe em Lendo), onde a casa joga ou assiste (plataforma), quem vê e as notas de um título.",
+       "a página (num livro: põe em Lendo), o jogando (num jogo: põe em Jogando), onde a casa joga ou assiste (plataforma), quem "
+       "vê e as notas de um título.",
        {"titulo": _TIT, "situacao": _SIT, "categoria": _CAT,
         "temporada": {"type": "integer", "minimum": 0}, "episodio": {"type": "integer", "minimum": 0},
         "pagina": {"type": "integer", "minimum": 0, "description": "Num livro, a página em que parou (Lendo); 0 volta para Quero ler."},
+        "jogando": {"type": "boolean", "description": "Num jogo, true põe em Jogando; false volta para Quero jogar."},
         "plataforma": {"type": "string", "description": "Num jogo, a plataforma onde a casa joga; num filme ou série, o serviço onde assiste (uma das do título; vazio tira)."},
         "quem": _QUEM,
         "notas": {"type": "string"}}, ["titulo"], grava=True),
@@ -139,14 +142,17 @@ FERRAMENTAS = [
     # 0.18.0 (a auditoria da tela contra as ferramentas; o dono: "Segue"): o que só a tela fazia
     _f("opcoes", "Opções do app", "As opções de agora do OdisseIA: o que a casa controla (filmes, séries, jogos e livros), as "
        "Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, as Novidades dos jogos e se o TMDB e o "
-       "IGDB estão ligados. Mude com odisseia_mudar_opcoes."),
+       "IGDB estão ligados, as lojas das bibliotecas de jogos (ligada e conectada), o Menor preço e o Grátis na Epic. Mude com "
+       "odisseia_mudar_opcoes."),
     _f("mudar_opcoes", "Mudar opções", "Muda opções (só o que for mandado): o que controlar (filmes, series, jogos, livros; pelo "
        "menos um ligado), categorias_unicas (uma lista de categorias para todos os tipos), marcar_quem_ve, sensores e "
        "guardar_concluidos (desligado, concluir tira o título da lista e o que foi concluído antes fica guardado, escondido, até "
        "ligar de novo), novidades_dos_jogos (a IA procura na internet as novidades dos jogos acompanhados; precisa do Usar IA e "
-       "dos jogos), a cor do app e a cor_do_dia (uma cor por dia, a mesma em todos os apps).",
+       "dos jogos), menor_preco (o menor preço dos jogos que a casa quer, com o aviso de promoção), gratis_na_epic (os jogos "
+       "grátis da Epic), a cor do app e a cor_do_dia (uma cor por dia, a mesma em todos os apps). As lojas (Steam e as outras) só "
+       "se conectam pela tela.",
        {**{k: {"type": "boolean"} for k in ("filmes", "series", "jogos", "livros", "categorias_unicas", "marcar_quem_ve", "sensores", "guardar_concluidos",
-                                            "novidades_dos_jogos", "cor_do_dia")},
+                                            "novidades_dos_jogos", "menor_preco", "gratis_na_epic", "cor_do_dia")},
         "cor": {"type": "string", "enum": list(R.CORES), "description": "A cor do app (Aparência), da paleta; desliga a Cor do dia."}}, grava=True),
     # 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): o que a tela Gráficos mostra
     # 0.53.0 (o estudo dos gráficos; o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»)
@@ -172,6 +178,18 @@ FERRAMENTAS = [
        "muda a lista.",
        {"jogo": {"type": "string", "description": "O id do jogo (t…) ou o nome."},
         "buscar": {"type": "boolean", "description": "Procurar agora na internet as novidades do jogo (só com jogo)."}}),
+    # 0.54.0 (o dono: «puxar os jogos das bibliotecas da Steam, Epic, Xbox, GOG, Amazon Games, EA e Ubisoft»): só leem o que
+    # já foi lido (nada sai daqui para as lojas)
+    _f("biblioteca", "Biblioteca de jogos", "Os jogos que a casa tem nas lojas conectadas (Steam e as outras), um por jogo: as "
+       "lojas, as horas jogadas, o dia em que jogou por último, as conquistas e se já está na lista da casa (Quero jogar, "
+       "Jogando, Jogado). A Biblioteca não é a lista: para pôr um jogo nela, adicionar; para Jogando, marcar com jogando. Com "
+       "busca, os que têm o texto no nome; com loja, os de uma loja.",
+       {"busca": {"type": "string", "description": "Um pedaço do nome do jogo."},
+        "loja": {"type": "string", "enum": list(R.LOJAS), "description": "Só os jogos desta loja."}}),
+    _f("precos", "Menor preço e grátis", "O menor preço de agora e o menor de todos dos jogos em Quero jogar e na lista de "
+       "desejos da Steam (pelo IsThereAnyDeal, no Brasil, ou pela CheapShark, em dólar), os em promoção primeiro (com desconto "
+       "e até 10% acima do menor de todos), e os jogos grátis agora na Epic, com a data de fim. Com jogo, só os com o nome.",
+       {"jogo": {"type": "string", "description": "Um pedaço do nome do jogo."}}),
     _f("atualizar_titulo", "Atualizar os dados de um título", "Busca de novo no TMDB, no IGDB ou na Open Library os dados de um "
        "título (o próximo episódio, onde assistir, as plataformas, a capa), como o Atualizar da ficha.", {"titulo": _TIT}, ["titulo"], grava=True),
     _f("desfazer_apagar", "Desfazer o apagar", "Traz de volta, como estavam (com o episódio, quem viu e a categoria), os títulos "
@@ -179,7 +197,8 @@ FERRAMENTAS = [
     _f("fazer_backup", "Fazer backup", "Salva um backup do OdisseIA (os títulos, as categorias e as capas) na pasta share do Home "
        "Assistant (o Backup de Mais › Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.", grava=True),
 ]
-SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup", "graficos", "buscar_livro", "novidades", "indicadores")  # 0.18.0: rodam no server.py
+SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup", "graficos", "buscar_livro", "novidades", "indicadores",
+                  "biblioteca", "precos")  # 0.18.0: rodam no server.py
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
 
@@ -196,6 +215,10 @@ def ligada(nome, d):
     """0.51.0: a ferramenta vale com o que está ligado (Opções › O que controlar)."""
     if nome == "novidades":  # 0.52.0: com a chave delas, o Usar IA e os jogos
         return R.novidades_ligadas(d)
+    if nome == "biblioteca":  # 0.54.0: com uma loja ligada
+        return bool(R.lojas_ligadas(d))
+    if nome == "precos":  # 0.54.0: com o Menor preço ou o Grátis na Epic ligado
+        return R.precos_ligados(d) or R.gratis_ligado(d)
     so = SO_COM_TIPO.get(nome)
     return not so or any(t in R.tipos_ligados(d) for t in so)
 
@@ -204,6 +227,10 @@ def desligada(nome):
     if nome == "novidades":
         return ("As Novidades dos jogos estão desligadas no OdisseIA (Opções › Novidades dos jogos; precisam do Usar IA e dos "
                 "jogos ligados; ligue com odisseia_mudar_opcoes).")
+    if nome == "biblioteca":
+        return "Nenhuma loja ligada no OdisseIA (Configurações › Integrações: Steam e as outras; conecta-se pela tela)."
+    if nome == "precos":
+        return "O Menor preço e o Grátis na Epic estão desligados no OdisseIA (ligue com odisseia_mudar_opcoes)."
     tipos = " ou ".join(R.PLURAIS[t] for t in SO_COM_TIPO[nome])
     return f"Os {tipos} estão desligados no OdisseIA (Opções › O que controlar; ligue com odisseia_mudar_opcoes)."
 
@@ -280,7 +307,7 @@ def nomes_de(ids, pessoas):
 
 def linha(t, pessoas, d=None):
     sem = d is not None and not R.guarda_concluidos(d)  # 0.51.2: sem guardar o que foi concluído, só está na lista
-    sit = "lendo" if R.lendo(t) else "" if sem else R.nome_sit(t['tipo'], t['situacao']).lower()
+    sit = "lendo" if R.lendo(t) else "jogando" if R.jogando(t) else "" if sem else R.nome_sit(t['tipo'], t['situacao']).lower()
     s = f"{t['id']} | {t['nome']}" + (f" ({t['ano']})" if t["ano"] else "") + f" · {R.TIPOS[t['tipo']].lower()}" + (f" · {sit}" if sit else "")
     if t["tipo"] == "livro" and t.get("autores"):
         s += " · " + t["autores"][0]
@@ -538,7 +565,7 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
                 novo["categoria"] = cat
             return f"Adicionado: {linha(novo, pessoas, d)}", True
         if nome == "marcar":
-            campos = {k: a[k] for k in ("situacao", "notas", "pagina", "plataforma") if k in a}
+            campos = {k: a[k] for k in ("situacao", "notas", "pagina", "plataforma", "jogando") if k in a}
             if "categoria" in a:
                 campos["categoria"] = R.achar_categoria(d, t["tipo"], a["categoria"])
             if "temporada" in a or "episodio" in a:
@@ -549,7 +576,7 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
             if "quem" in a:
                 campos["quem"] = ids_de(a["quem"], pessoas)
             if not campos:
-                raise ErroFerramenta("Diga o que mudar: situacao, categoria, temporada e episodio, pagina, quem ou notas.")
+                raise ErroFerramenta("Diga o que mudar: situacao, categoria, temporada e episodio, pagina, jogando, quem ou notas.")
             R.mudar(t, campos, {p["id"] for p in pessoas}, agora)
             return f"Feito: {linha(t, pessoas, d)}", True
         if nome == "marcar_varios":

@@ -437,13 +437,14 @@ class Graficos(unittest.TestCase):
                 for t in ts:
                     txt = ficha(pg, t)
                     if historico:
-                        self.assertEqual(pg.evaluate(sits), ["quero", "lendo", "visto"] if t["tipo"] == "livro" else ["quero", "visto"], t["tipo"])
+                        self.assertEqual(pg.evaluate(sits), {"livro": ["quero", "lendo", "visto"], "jogo": ["quero", "jogando", "visto"]}.get(t["tipo"], ["quero", "visto"]), t["tipo"])
                         self.assertIn("Situação", txt)
                     else:
-                        self.assertEqual(pg.evaluate(sits), ["quero", "lendo"] if t["tipo"] == "livro" else [], t["tipo"])
+                        # 0.54.0: o jogo, como o livro, fica com o Andamento (Quero jogar e Jogando)
+                        self.assertEqual(pg.evaluate(sits), {"livro": ["quero", "lendo"], "jogo": ["quero", "jogando"]}.get(t["tipo"], []), t["tipo"])
                         for palavra in ("Situação", "Visto", "Jogado", "Lido", "Já vi"):
                             self.assertNotIn(palavra, txt, (t["tipo"], palavra))
-                        self.assertEqual("Andamento" in txt, t["tipo"] == "livro")
+                        self.assertEqual("Andamento" in txt, t["tipo"] in ("livro", "jogo"))
                         if t["tipo"] == "serie":
                             self.assertIn("Parou em", txt, "a série anda pelo episódio")
                     if t["tipo"] == "jogo":

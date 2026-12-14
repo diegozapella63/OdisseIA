@@ -1028,3 +1028,12 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .rel-bar.zero .rel-fill { display: none; }
 /* no computador, o Continuar e o Largar cabem no cartão de meia largura (como no .cfg-grade) */
 @media (min-width: 1000px) { .g-mosaico .card .acoes.dois { grid-template-columns: repeat(2, minmax(0, 280px)); } }
+
+/* 0.54.0: a Biblioteca de jogos (o que já está na lista) e o Em promoção do Menor preço */
+.bib-sit { flex: none; font-size: 12px; font-weight: 600; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 999px; padding: 2px 8px; }
+.bib-lojas { margin: 0 0 18px; }
+.bib-lista > li[hidden] { display: none; }
+.acoes + .nov-quando, .lead + .nov-quando { margin-top: 14px; }
+.acoes + .linha-sw { margin-top: 14px; }
+.pre-promo { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-weight: 600; color: var(--good); }
+a.tit { color: inherit; text-decoration: none; }

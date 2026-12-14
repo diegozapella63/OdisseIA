@@ -38,6 +38,9 @@ odisseia/app/ferramentas.py   as ferramentas do CorrerIA (a lista em `lista(d)`,
 odisseia/app/ia.py            a Conversa: a IA do Home Assistant com as ferramentas daqui (lê na hora, muda depois do Sim)
 odisseia/app/novidades.py     as regras das Novidades dos jogos (o pedido à IA, a conferência do que ela devolve, o Novo, quem é
                               acompanhado, a hora de conferir sozinho, o texto do aviso e o da ferramenta)
+odisseia/app/lojas.py         as lojas de jogos (0.54.0): o pedir de cada uma (sessão, mudou o acesso, rede), a Steam e o registro LOJAS
+odisseia/app/precos.py        o menor preço (IsThereAnyDeal, CheapShark), o em promoção, o Grátis na Epic e o nome para comparar (norm)
+odisseia/app/biblioteca.py    a Biblioteca: um por jogo entre as lojas (pelo nome ou pelo número da Steam) e o texto da ferramenta
 odisseia/app/avisos.py        os avisos no celular: as pessoas e os celulares delas (os rastreadores do app Home Assistant) e o envio
 odisseia/app/fala.py          o Falar: a fala para texto do Home Assistant (o arquivo do CorrerIA)
 odisseia/app/uso.py           o Uso da IA (o do CorrerIA); memoria_ia.py: a Memória da IA de todos os apps (a dos outros apps em Python)
@@ -55,7 +58,7 @@ tools/iguais.py               os arquivos iguais aos dos outros apps (o PADROES.
 
 Os dados ficam em `/data/odisseia.json` (`{versao, rev, titulos, categorias, ajustes}`; cada gravação soma 1 em `rev`, e a
 tela confere `/api/rev` a cada 20 s), as capas em `/data/capas/<id>.jpg`, a chave do TMDB e a conta do IGDB em
-`/data/segredos.json` (600; nunca voltam para a tela, só o fim `••••abcd`), as Novidades dos jogos em `/data/novidades.json` (600; 0.52.0), o log do andamento em `/data/andamento.json` (600; 0.53.0: `{versao, dias: {AAAA-MM-DD: {ep: {id: n}, pg: {id: n}}}}`, 400 dias, gravado pelo `salvar`), as versões em `/data/versoes` (a cada 10 minutos de uso e antes de
+`/data/segredos.json` (600; nunca voltam para a tela, só o fim `••••abcd`), as Novidades dos jogos em `/data/novidades.json` (600; 0.52.0), as sessões das lojas e a chave do IsThereAnyDeal em `/data/lojas.json`, os jogos lidos em `/data/biblioteca.json` e os preços em `/data/precos.json` (600; 0.54.0; nenhum vai no Exportar), o log do andamento em `/data/andamento.json` (600; 0.53.0: `{versao, dias: {AAAA-MM-DD: {ep: {id: n}, pg: {id: n}}}}`, 400 dias, gravado pelo `salvar`), as versões em `/data/versoes` (a cada 10 minutos de uso e antes de
 importar, restaurar ou apagar tudo) e os backups em `share/odisseia/backups` (os 10 últimos). Um título:
 `{id: t + 8 hex, tipo: filme|serie|jogo|livro (o livro: `ol` ou `gb` ou só o `isbn`, `autores`, `paginas`, `editora`, `pagina` (Lendo), `paginas_mes`; sem `tmdb`), tmdb, nome, original, ano, capa, capa_tmdb, sinopse, generos, situacao:
 quero|visto, quem: [person.*], categoria (c + 6 hex ou ""), notas, plataforma (onde a casa joga ou assiste; "" nenhuma; sem ela no livro), visto_em, tmdb_em, onde: {assinatura, gratis, alugar,
@@ -99,7 +102,7 @@ A lista fica em `tools/iguais.py` e as regras, em **Arquivos iguais** e **Os app
 - **CorrerIA → OdisseIA** (o contrato de todos os apps da família; ver o CONTRATO.md do CorrerIA): com **Mais ›
   Configurações › Integrações › CorrerIA** ligado (`ajustes.correria`, desligado de início), este app grava
   `share/odisseia/correria.json` (`app: odisseia`, `nome`, `assunto`, `versao`, `url`, `ip_url`, `chave`, `ferramentas`,
-  `gravado_em`, `tela` e `novos` (0.31.0), `recursos` (0.51.0: `filmes`, `series`, `jogos`, `livros`, `historico`, `ia`; 0.52.0: `novidades`; a ferramenta `indicadores`, 0.53.0, segue ele); 600; a chave em `/data/correria.key`) e responde, só com `Authorization: Bearer <chave>`, em
+  `gravado_em`, `tela` e `novos` (0.31.0), `recursos` (0.51.0: `filmes`, `series`, `jogos`, `livros`, `historico`, `ia`; 0.52.0: `novidades`; 0.54.0: `biblioteca`, `precos`; a ferramenta `indicadores`, 0.53.0, segue ele); 600; a chave em `/data/correria.key`) e responde, só com `Authorization: Bearer <chave>`, em
   `GET /api/integracao/ferramentas` → `{versao, instrucoes, ferramentas}` e `POST {nome, argumentos, pessoa, cliente}` →
   `{texto}` (400 `{erro}` com o que vale; 404 ferramenta desconhecida). O `adicionar` procura no TMDB pelo nome
   (`ferramentas.melhor`: o tipo e o ano mandam, depois o nome igual).
@@ -141,6 +144,7 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - Buscar e listas misturam TMDB, IGDB e Open Library; uma fonte que falha fica de fora se outra deu certo; jogos só com a conta do IGDB posta. (0.4.0)
 - Numa casa nova, **Marcar quem vê** começa desligado; os testes começam como casa que já usava. (0.22.0)
 - **Novidades dos jogos** (`ajustes.novidades`, desligada de início; só com o Usar IA e os jogos ligados: `R.novidades_ligadas`): a IA de pesquisar procura as dos jogos acompanhados (Quero jogar sozinhos; Jogado só com o Acompanhar e o histórico ligado), guarda em `/data/novidades.json` (600) e a tela, a ficha e a ferramenta `novidades` leem dali; 3 dias de cache, 8 jogos por conferência, o Conferir a cada (`nov_cada`, `nov_hora`) e o aviso (`nov_aviso`, `nov_para`: ninguém de início, `nov_grandes`) pelo `avisos.py`. (0.52.0)
+- **As lojas de jogos** (0.54.0): uma chave por loja (`loja_<id>`, desligada de início; só com os jogos ligados). Desligada, nada dela chama lá fora (nem laço, nem ferramenta, nem busca). A senha nunca fica guardada; a sessão ou a chave só em `/data/lojas.json`, nunca na tela (só o `fim`) nem no Registro. Só leitura: nunca comprar, mudar ou instalar. A sessão que acaba pede para conectar de novo; a loja que mudou o acesso mostra «A X mudou o acesso» só nela. Nada entra sozinho na lista: a Biblioteca mostra, a pessoa escolhe (`bib_mover`). Os preços (`precos`) e o Grátis na Epic (`gratis`) têm a chave deles e os avisos pelo `avisar_para`, como as Novidades. Testes só com `tests/lojas_falsas.py` e jogos inventados.
 - **Gráficos** (0.53.0): cada gráfico dos Gráficos traz `frase` e `sinal` (`ruim`, `bom`, `neutro`) e leva a uma ação; contagem parada não entra. Os de `rel: true` (`SO_RELATORIO`: gêneros, plataformas, categorias) só no Relatório. O que está parado usa o log do andamento (`prog_registrar` no `salvar`, nunca segura a gravação) e, antes dele, o `atualizado`. A ferramenta `indicadores` (`relatorio.indicadores`, os ids no DOCS) sai das mesmas funções da tela; com `graficos: true`, menos de 6 KB.
 - **Guardar o que foi concluído** (`ajustes.historico`) começa ligado; desligado, `R.visiveis` esconde os vistos de tudo (tela, gráficos, IA, CorrerIA, sensores) sem apagar. Desligado, nada oferece Visto, Jogado ou Lido (0.51.2): a ficha sem a Situação (o livro com o Andamento: Quero ler e Lendo), a lixeira diz «Terminou? Sai da lista.», e as ferramentas sem a `situacao` e com os textos do `SEM_HISTORICO_TROCA` e do `SEM_HISTORICO_DESC`. O **Mostrar itens** do Relatório começa desligado (o aparelho lembra, `odisseia-rel-itens`). (0.49.0)
 - No **Concluídos**, **Agrupar por Nenhum** é um grupo só ("Títulos") e o Abrir/Fechar tudo dos grupos aparece mesmo assim. (0.48.0)

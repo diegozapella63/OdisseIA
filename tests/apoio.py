@@ -93,6 +93,10 @@ JOGOS = {
     706: {"id": 706, "name": "Torre do Relógio Pacote", "game_type": 3, "collections": SAGA},
     707: {"id": 707, "name": "Torre do Relógio Trilha Sonora", "game_type": 1},
     708: {"id": 708, "name": "Torre do Relógio Deluxe", "game_type": 0, "version_parent": 701},
+    # 0.54.0: os jogos das lojas de mentira (tests/lojas_falsas.py), para pôr da Biblioteca na lista
+    709: {"id": 709, "name": "Rio de Pedra", "first_release_date": _quando("2024-08-20"), "game_type": 0, "platforms": [{"id": 6, "name": "PC (Microsoft Windows)"}]},
+    710: {"id": 710, "name": "Coral Runner", "first_release_date": _quando("2023-02-10"), "game_type": 0},
+    711: {"id": 711, "name": "Farol Distante", "first_release_date": _quando("2026-03-05"), "game_type": 0},
 }
 COLECOES_JOGOS = {501: {"id": 501, "name": "Saga da Torre"}}
 POPULARES = {1: [705, 707, 701, 702, 999], 3: [701]}

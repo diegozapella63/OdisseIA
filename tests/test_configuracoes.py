@@ -37,16 +37,17 @@ class TestConfiguracoes(unittest.TestCase):
     def test_a_lista_segue_o_que_esta_ligado(self):
         todas = [f["nome"] for f in S.ferramentas.lista()]
         fs = self.nomes()  # de início: filmes, séries e jogos; os livros desligados
-        self.assertEqual([n for n in todas if n not in fs], ["lendo", "buscar_livro", "novidades"], "as Novidades dos jogos começam desligadas")
+        self.assertEqual([n for n in todas if n not in fs], ["lendo", "buscar_livro", "novidades", "biblioteca", "precos"],
+                         "as Novidades dos jogos, as lojas e os preços começam desligados")
         self.assertEqual(fs["buscar"]["entrada"]["properties"]["tipo"]["enum"], ["filme", "serie", "jogo"])
         self.assertEqual(fs["buscar"]["entrada"]["properties"]["situacao"]["enum"], ["quero", "visto"])
         self.tipos(livro=True, serie=False)
         fs = self.nomes()
-        self.assertEqual([n for n in todas if n not in fs], ["proximo_episodio", "novidades"])
+        self.assertEqual([n for n in todas if n not in fs], ["proximo_episodio", "novidades", "biblioteca", "precos"])
         self.assertEqual(fs["adicionar"]["entrada"]["properties"]["tipo"]["enum"], ["filme", "jogo", "livro"])
         self.tipos(filme=False, jogo=False)
         fs = self.nomes()
-        self.assertEqual([n for n in todas if n not in fs], ["lista_pronta", "adicionar_colecao", "proximo_episodio", "novidades"])
+        self.assertEqual([n for n in todas if n not in fs], ["lista_pronta", "adicionar_colecao", "proximo_episodio", "novidades", "biblioteca", "precos"])
         self.assertEqual(fs["categoria"]["entrada"]["properties"]["tipo"]["enum"], ["livro"])
         # sem guardar o que foi concluído, o buscar não filtra por visto
         pedir(self.base, "POST", "/api/ajustes", {"historico": False})
@@ -122,11 +123,15 @@ class TestConfiguracoes(unittest.TestCase):
         arq = os.path.join(S.SHARE_DIR, "correria.json")
         ler = lambda: json.load(open(arq, encoding="utf-8"))["recursos"]  # noqa: E731
         pedir(self.base, "POST", "/api/ajustes", {"correria": True})
-        self.assertEqual(ler(), {"filmes": True, "series": True, "jogos": True, "livros": False, "historico": True, "ia": True, "novidades": False})
+        self.assertEqual(ler(), {"filmes": True, "series": True, "jogos": True, "livros": False, "historico": True, "ia": True, "novidades": False,
+                                 "biblioteca": False, "precos": False})
         self.tipos(livro=True, filme=False)
         pedir(self.base, "POST", "/api/ajustes", {"historico": False})
         pedir(self.base, "POST", "/api/ajustes", {"ia": False})
-        self.assertEqual(ler(), {"filmes": False, "series": True, "jogos": True, "livros": True, "historico": False, "ia": False, "novidades": False})
+        self.assertEqual(ler(), {"filmes": False, "series": True, "jogos": True, "livros": True, "historico": False, "ia": False, "novidades": False,
+                                 "biblioteca": False, "precos": False})
+        pedir(self.base, "POST", "/api/ajustes", {"loja_steam": True, "gratis": True})  # 0.54.0: a Biblioteca e os Preços dos jogos
+        self.assertEqual((ler()["biblioteca"], ler()["precos"]), (True, True))
 
     def test_a_chave_do_correria(self):
         with open(os.path.join(apoio.APP, "www", "app.js"), encoding="utf-8") as f:

@@ -33,13 +33,16 @@ from urllib.parse import parse_qs, urlparse
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import avisos  # noqa: E402
+import biblioteca as BIB  # noqa: E402
 import fala as FALA_M  # noqa: E402
 import ferramentas  # noqa: E402
 import ia as IA  # noqa: E402
 import igdb as G  # noqa: E402
 import livros as L  # noqa: E402
+import lojas as LJ  # noqa: E402
 import memoria_ia  # noqa: E402
 import novidades as NV  # noqa: E402
+import precos as PR  # noqa: E402
 import relatorio  # noqa: E402
 import seguranca  # noqa: E402
 import uso as USO_M  # noqa: E402
@@ -120,7 +123,14 @@ def _gravar(caminho, dado, modo=None):
             os.fsync(f.fileno())
         if modo:
             os.chmod(tmp, modo)
-        os.replace(tmp, caminho)
+        for vez in range(20):  # 0.54.0: no Windows (só no computador), a troca falha enquanto outro pedido lê o arquivo
+            try:
+                os.replace(tmp, caminho)
+                break
+            except PermissionError:
+                if os.name != "nt" or vez == 19:
+                    raise
+                time.sleep(0.02)
     except BaseException:
         try:
             os.remove(tmp)
@@ -1450,7 +1460,8 @@ def recursos(d):
     lá): os tipos de Opções › O que controlar, o Guardar o que foi concluído (historico) e o Usar IA."""
     lig = R.tipos_ligados(d)
     return {"filmes": "filme" in lig, "series": "serie" in lig, "jogos": "jogo" in lig, "livros": "livro" in lig,
-            "historico": R.guarda_concluidos(d), "ia": d["ajustes"].get("ia") is not False, "novidades": R.novidades_ligadas(d)}
+            "historico": R.guarda_concluidos(d), "ia": d["ajustes"].get("ia") is not False, "novidades": R.novidades_ligadas(d),
+            "biblioteca": bool(R.lojas_ligadas(d)), "precos": R.precos_ligados(d) or R.gratis_ligado(d)}  # 0.54.0
 
 
 def correria_ligada():
@@ -1519,6 +1530,10 @@ def ferramenta_do_servidor(nome, args):
             return nov_texto(a)
         except (ValueError, R.ErroRegra, IA.ErroIA) as e:
             raise ferramentas.ErroFerramenta(str(e)) from e
+    if nome == "biblioteca":  # 0.54.0: os jogos das lojas (só lê o que já foi lido)
+        return biblioteca_texto(a)
+    if nome == "precos":  # 0.54.0: o menor preço e o Grátis na Epic (só lê o que já foi conferido)
+        return precos_texto(a)
     if nome == "graficos":  # 0.49.0: a tela Gráficos (e o Relatório) para o CorrerIA
         return relatorio.texto(graficos({"periodo": [a.get("periodo") or ""], "tipo": [a.get("tipo") or ""]}))
     if nome == "indicadores":
@@ -1531,6 +1546,8 @@ def ferramenta_do_servidor(nome, args):
                            "categorias_unicas": aj.get("cat_unicas") is True, "marcar_quem_ve": aj.get("quem") is not False,
                            "sensores": aj.get("sensores") is True, "usar_ia": aj.get("ia") is not False,
                            "guardar_concluidos": R.guarda_concluidos(d), "novidades_dos_jogos": aj.get("novidades") is True,
+                           "lojas": {x["id"]: {"ligada": x["ligada"], "conectada": x["conectada"]} for x in estado_lojas(d)["lojas"]},
+                           "menor_preco": aj.get("precos") is True, "gratis_na_epic": aj.get("gratis") is True,
                            "cor": aj["cor"], "cor_do_dia": aj.get("cor_dia") is not False,
                            "tmdb": estado_tmdb()["chave"], "igdb": estado_igdb()["chave"]}, ensure_ascii=False)
     if nome == "mudar_opcoes":
@@ -1540,7 +1557,8 @@ def ferramenta_do_servidor(nome, args):
             corpo["tipos"] = tipos
             mud += [f"{R.PLURAIS[t].lower()} {'ligados' if v else 'desligados'}" for t, v in tipos.items()]
         for k, c, rot in (("categorias_unicas", "cat_unicas", "categorias únicas"), ("marcar_quem_ve", "quem", "marcar quem vê"), ("sensores", "sensores", "sensores"),
-                          ("guardar_concluidos", "historico", "guardar o que foi concluído"), ("novidades_dos_jogos", "novidades", "novidades dos jogos")):
+                          ("guardar_concluidos", "historico", "guardar o que foi concluído"), ("novidades_dos_jogos", "novidades", "novidades dos jogos"),
+                          ("menor_preco", "precos", "menor preço"), ("gratis_na_epic", "gratis", "grátis na Epic")):
             if k in a:
                 corpo[c] = a[k]
                 mud.append(f"{rot} {'ligado' if a[k] else 'desligado'}")
@@ -2114,6 +2132,495 @@ def nov_texto(a):
     return NV.texto(jogos, d["ajustes"], [nomes.get(p, p[7:]) for p in d["ajustes"]["nov_para"]])
 
 
+# ---------------------------------------------------------------- 0.54.0: as bibliotecas das lojas, o menor preço e o Grátis na Epic
+# (o dono: «E no odisseia fazer integrações já conhecidos, ea play, Ubisoft, steam, Xbox, etc»; «puxar os jogos das
+# bibliotecas da Steam, Epic, Xbox, GOG, Amazon Games, EA e Ubisoft»; «o menor preço e o aviso de promoção dos jogos, e os
+# jogos grátis da Epic»). Cada loja tem a sua chave em Integrações, desligada de início: desligada, nada dela sai daqui (nem
+# a volta do laço, nem a ferramenta). A senha nunca fica: só a sessão (ou a chave), em /data/lojas.json (600), e a tela só
+# vê o fim (••••1234). Os jogos ficam na Biblioteca (/data/biblioteca.json): nada entra sozinho na lista da casa.
+LOJAS_ARQ = os.path.join(DATA_DIR, "lojas.json")
+BIB_ARQ = os.path.join(DATA_DIR, "biblioteca.json")
+PRECOS_ARQ = os.path.join(DATA_DIR, "precos.json")
+LOJAS_TRAVA = threading.RLock()
+LOJAS_JOB = {}  # loja → True enquanto atualiza
+PRECOS_JOB = {"ativo": False}
+LOJAS_TICK = max(1, int(os.environ.get("ODISSEIA_LOJAS_TICK") or 600))  # de quanto em quanto tempo o laço olha (s)
+LOJA_CADA = timedelta(hours=20)    # a biblioteca de cada loja, uma vez por dia
+GRATIS_CADA = timedelta(hours=6)   # o Grátis na Epic, de 6 em 6 horas
+PRECOS_MAX = 200                   # jogos por conferência de preços
+
+
+def _ler_json(arq):
+    try:
+        with open(arq, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def _gravar_json(arq, d):
+    _gravar(arq, json.dumps(d, ensure_ascii=False, separators=(",", ":")), 0o600)
+
+
+def lojas_sessoes():
+    """{loja: sessão} e {"itad": {"chave"}}: só aqui, nunca na tela nem no Registro."""
+    return _ler_json(LOJAS_ARQ)
+
+
+def bib_ler():
+    b = _ler_json(BIB_ARQ)
+    if not isinstance(b.get("lojas"), dict):
+        b["lojas"] = {}
+    return b
+
+
+def precos_ler():
+    p = _ler_json(PRECOS_ARQ)
+    for k in ("jogos", "itad", "cs", "avisados", "gratis", "ultima"):
+        if not isinstance(p.get(k), dict):
+            p[k] = {}
+    return p
+
+
+def _quando_iso(v):
+    try:
+        return datetime.fromisoformat(str(v))
+    except ValueError:
+        return None
+
+
+def itad_chave():
+    return str((lojas_sessoes().get("itad") or {}).get("chave") or "")
+
+
+def estado_lojas(d=None):
+    """O que a tela vê das lojas (sem chave nem sessão: o fim, a conta, quantos jogos, quando e o erro de cada uma)."""
+    d = d or ler()
+    ss, b = lojas_sessoes(), bib_ler()
+    out = []
+    for loja in R.LOJAS:
+        s, x = ss.get(loja) or {}, b["lojas"].get(loja) or {}
+        out.append({"id": loja, "nome": LJ.NOMES[loja], "ligada": R.loja_ligada(d, loja), "conectada": s.get("ok") is True,
+                    "conta": str(s.get("conta") or ""), "fim": str(s.get("fim") or ""), "jogos": len(x.get("jogos") or []),
+                    "desejos": len(x.get("desejos") or []), "em": str(x.get("em") or ""), "erro": str(x.get("erro") or ""),
+                    "tipo": str(x.get("tipo") or ""), "atualizando": bool(LOJAS_JOB.get(loja))})
+    k = itad_chave()
+    return {"lojas": out, "itad": {"chave": bool(k), "fim": LJ.fim(k)}}
+
+
+def loja_conferir(loja, d=None):
+    if loja not in R.LOJAS:
+        raise ValueError("Loja desconhecida.")
+    if not R.loja_ligada(d or ler(), loja):
+        raise ValueError(f"{LJ.NOMES[loja]}: ligue em Configurações › Integrações.")
+
+
+def loja_conectar(corpo):
+    """Conecta uma loja com o que a pessoa colou (a chave, o código ou o endereço final; na Ubisoft, a senha só neste
+    pedido). O que foi colado nunca vai para o Registro nem volta para a tela."""
+    loja = str(corpo.get("loja") or "")
+    loja_conferir(loja)
+    campos = corpo.get("campos") if isinstance(corpo.get("campos"), dict) else {}
+    with LOJAS_TRAVA:
+        pend = (lojas_sessoes().get(loja) or {}).get("pendente")
+    try:
+        s = LJ.LOJAS[loja]["conectar"](dict(campos, _pendente=pend if isinstance(pend, dict) else {}))
+    except LJ.ErroLoja as e:
+        raise ValueError(str(e)) from None
+    with LOJAS_TRAVA:
+        ss = lojas_sessoes()
+        ss[loja] = dict(s, ok=True)
+        _gravar_json(LOJAS_ARQ, ss)
+        b = bib_ler()
+        b["lojas"][loja] = dict(b["lojas"].get(loja) or {}, erro="", tipo="")
+        _gravar_json(BIB_ARQ, b)
+    log(f"{LJ.NOMES[loja]}: conectada.")
+    loja_atualizar(loja)
+    return estado_lojas()
+
+
+def loja_entrar(loja):
+    """O endereço da página da loja onde a pessoa entra (na Amazon, com a chave nova deste aparelho, que fica guardada)."""
+    loja_conferir(loja)
+    try:
+        url, pend = LJ.url_entrar(loja)
+    except LJ.ErroLoja as e:
+        raise ValueError(str(e)) from None
+    if pend:
+        with LOJAS_TRAVA:
+            ss = lojas_sessoes()
+            ss[loja] = dict(ss.get(loja) or {}, pendente=pend)
+            _gravar_json(LOJAS_ARQ, ss)
+    return {"url": url}
+
+
+def loja_desconectar(loja):
+    """Esquece a sessão e os jogos dessa loja (os títulos da lista ficam)."""
+    if loja not in R.LOJAS:
+        raise ValueError("Loja desconhecida.")
+    with LOJAS_TRAVA:
+        ss = lojas_sessoes()
+        ss.pop(loja, None)
+        _gravar_json(LOJAS_ARQ, ss)
+        b = bib_ler()
+        b["lojas"].pop(loja, None)
+        _gravar_json(BIB_ARQ, b)
+    return estado_lojas()
+
+
+def loja_atualizar(loja):
+    """Lê a biblioteca da loja numa thread (a tela pergunta de 2 em 2 s); False se já está lendo."""
+    with LOJAS_TRAVA:
+        if LOJAS_JOB.get(loja):
+            return False
+        LOJAS_JOB[loja] = True
+    threading.Thread(target=loja_sinc_seguro, args=(loja,), daemon=True).start()
+    return True
+
+
+def loja_sinc_seguro(loja):
+    try:
+        loja_sinc(loja)
+    except Exception as e:  # noqa: BLE001 (a thread nunca cai sem dizer)
+        log(f"{LJ.NOMES.get(loja, loja)}:", e)
+    finally:
+        LOJAS_JOB.pop(loja, None)
+
+
+def loja_sinc(loja):
+    """Uma volta na loja: os jogos e a lista de desejos. A sessão que acabou é esquecida (a tela pede para entrar de novo);
+    a loja que mudou o acesso fica com o aviso, e as outras continuam."""
+    d = ler()
+    s = lojas_sessoes().get(loja) or {}
+    if not R.loja_ligada(d, loja) or s.get("ok") is not True:
+        return
+    antes = bib_ler()["lojas"].get(loja) or {}
+    try:
+        jogos, desejos, s2, cache = LJ.LOJAS[loja]["sinc"](dict(s), dict(antes.get("cache") or {}))
+    except LJ.ErroLoja as e:
+        with LOJAS_TRAVA:
+            b = bib_ler()
+            b["lojas"][loja] = dict(b["lojas"].get(loja) or {}, erro=str(e), tipo=e.tipo, tentativa=agora_iso())
+            _gravar_json(BIB_ARQ, b)
+            if e.tipo == "sessao":
+                ss = lojas_sessoes()
+                ss[loja] = {"conta": str((ss.get(loja) or {}).get("conta") or ""), "ok": False}
+                _gravar_json(LOJAS_ARQ, ss)
+        log(f"{LJ.NOMES[loja]}: {e}")
+        return
+    with LOJAS_TRAVA:
+        ss = lojas_sessoes()
+        if (ss.get(loja) or {}).get("ok") is not True:  # desconectou enquanto lia: nada fica
+            return
+        ss[loja] = dict(s2, ok=True)
+        _gravar_json(LOJAS_ARQ, ss)
+        b = bib_ler()
+        b["lojas"][loja] = {"jogos": jogos, "desejos": desejos, "cache": cache, "em": agora_iso(), "erro": "", "tipo": ""}
+        _gravar_json(BIB_ARQ, b)
+    log(f"{LJ.NOMES[loja]}: {len(jogos)} jogos.")
+
+
+def biblioteca_estado(d=None):
+    """A Biblioteca: os jogos das lojas ligadas, um por jogo, e a lista de desejos da Steam (cada um com o que já está na
+    lista da casa)."""
+    d = d or ler()
+    b, lig = bib_ler(), R.lojas_ligadas(d)
+    vis = R.visiveis(d)
+    jogos = BIB.juntar({k: (b["lojas"].get(k) or {}).get("jogos") or [] for k in lig}, vis)
+    lista = BIB.na_lista(vis)
+    desejos = []
+    if "steam" in lig:
+        for w in (b["lojas"].get("steam") or {}).get("desejos") or []:
+            t = lista.get(PR.norm(w["nome"]))
+            desejos.append({"k": "d:" + PR.norm(w["nome"]), "nome": w["nome"], "appid": w.get("appid"), "preco": w.get("preco"),
+                            "gratis": w.get("gratis") is True, "tid": t["id"] if t else "", "sit": BIB.situacao(t)})
+    return {"jogos": jogos, "desejos": desejos, **estado_lojas(d)}
+
+
+def bib_mover(corpo, usuario=""):
+    """Põe um jogo da Biblioteca na lista: em Quero jogar, Jogando ou Jogado. Já na lista: só muda. Fora dela: o jogo do
+    IGDB com o mesmo nome (sem ele, a pessoa procura pelo Adicionar)."""
+    k, para = str(corpo.get("k") or ""), corpo.get("para")
+    if para not in ("quero", "jogando", "visto"):
+        raise ValueError("para: quero, jogando ou visto.")
+    d = ler()
+    if para == "visto" and not R.guarda_concluidos(d):
+        raise ValueError(SEM_HISTORICO)
+    bib = biblioteca_estado(d)
+    e = next((x for x in bib["jogos"] + bib["desejos"] if x["k"] == k), None)
+    if not e:
+        raise ValueError("Esse jogo não está mais na Biblioteca.")
+    campos = {"situacao": "visto"} if para == "visto" else {"situacao": "quero", "jogando": para == "jogando"}
+    if not e["tid"]:
+        if not conta_igdb()[0]:
+            raise ValueError("Para pôr jogos na lista, ponha a conta do IGDB em Configurações › Integrações.")
+        alvo = PR.norm(e["nome"])
+        rs = [r for r in buscar(e["nome"], "jogo") if r.get("tipo") == "jogo"]
+        r = next((r for r in rs if alvo in (PR.norm(r.get("nome")), PR.norm(r.get("original")))), None) or (rs[0] if len(rs) == 1 else None)
+        if not r:
+            raise ValueError(f"Não achei «{e['nome']}» no IGDB. Procure pelo Adicionar.")
+        e["tid"] = adicionar({"tipo": "jogo", "igdb": r["igdb"], "situacao": "visto" if para == "visto" else "quero"}, eu(usuario))["titulo"]["id"]
+    return mudar_titulo({"acao": "mudar", "id": e["tid"], "campos": campos})
+
+
+# ---------------------------------------------------------------- o menor preço (IsThereAnyDeal; sem a chave, CheapShark)
+
+def salvar_itad(corpo):
+    chave = "".join(str(corpo.get("chave") or "").split())
+    with LOJAS_TRAVA:
+        ss = lojas_sessoes()
+        if not chave:
+            ss.pop("itad", None)
+        else:
+            if not PR.ITAD_CHAVE_RE.match(chave):
+                raise ValueError("A chave do IsThereAnyDeal tem só letras e números. Copie de novo.")
+            ss["itad"] = {"chave": chave}
+        _gravar_json(LOJAS_ARQ, ss)
+        p = precos_ler()
+        p.update(erro="", tipo="")
+        _gravar_json(PRECOS_ARQ, p)
+    return estado_lojas()["itad"]
+
+
+def precos_alvos(d, b=None):
+    """Os jogos dos preços: os de Quero jogar (sem os que a casa já tem numa loja nem os Jogando) e a lista de desejos da
+    Steam. O número da Steam, quando a biblioteca ou a lista de desejos dizem."""
+    b = b or bib_ler()
+    lig = R.lojas_ligadas(d)
+    tem, appid = set(), {}
+    for loja in lig:
+        x = b["lojas"].get(loja) or {}
+        for j in x.get("jogos") or []:
+            tem.add(PR.norm(j["nome"]))
+            if j.get("appid"):
+                appid[PR.norm(j["nome"])] = j["appid"]
+        for w in x.get("desejos") or []:
+            if w.get("appid"):
+                appid[PR.norm(w["nome"])] = w["appid"]
+    out, vistos = [], set()
+    for t in R.visiveis(d):
+        n = PR.norm(t["nome"])
+        if t["tipo"] == "jogo" and t["situacao"] == "quero" and not t.get("jogando") and n not in tem and n not in vistos:
+            vistos.add(n)
+            out.append({"k": t["id"], "nome": t["nome"], "appid": appid.get(n) or appid.get(PR.norm(t.get("original")))})
+    if "steam" in lig:
+        for w in (b["lojas"].get("steam") or {}).get("desejos") or []:
+            n = PR.norm(w["nome"])
+            if n not in vistos and not w.get("gratis"):
+                vistos.add(n)
+                out.append({"k": "d:" + n, "nome": w["nome"], "appid": w.get("appid")})
+    return out[:PRECOS_MAX]
+
+
+def precos_estado(d=None):
+    d = d or ler()
+    p = precos_ler()
+    pre, gra = R.precos_ligados(d), R.gratis_ligado(d)
+    nomes = {a["k"]: a["nome"] for a in precos_alvos(d)} if pre else {}
+    jogos = {k: dict(v, promo=PR.em_promocao(v), nome=nomes[k]) for k, v in p["jogos"].items() if k in nomes}
+    g = p["gratis"]
+    return {"precos": pre, "gratis_ligado": gra, "jogos": jogos, "alvos": list(nomes), "ultima": p["ultima"] if pre else {}, "erro": str(p.get("erro") or "") if pre else "",
+            "ativo": PRECOS_JOB["ativo"], "fonte": "itad" if itad_chave() else "cheapshark",
+            "gratis": {"itens": g.get("itens") or [], "em": g.get("em", ""), "erro": g.get("erro", "")} if gra else {"itens": []}}
+
+
+def precos_conferir(auto=False):
+    """Os preços de agora e o menor de todos dos jogos que a casa quer; os que entraram em promoção (com desconto e até 10%
+    acima do menor de todos) vão no aviso da conferência sozinha, uma vez por queda."""
+    d = ler()
+    if not R.precos_ligados(d):
+        return []
+    with LOJAS_TRAVA:
+        p = precos_ler()
+    alvos = precos_alvos(d)
+    agora, chave = agora_iso(), itad_chave()
+    try:
+        if chave:
+            novos = PR.itad_precos(chave, PR.itad_ids(chave, alvos, p["itad"]), agora)
+        else:
+            if not p.get("cs_lojas") or not str(p.get("cs_lojas_em") or "").startswith(agora[:7]):
+                p["cs_lojas"], p["cs_lojas_em"] = PR.cs_lojas(), agora
+            novos = PR.cs_precos(PR.cs_ids(alvos, p["cs"]), p["cs_lojas"], agora)
+    except LJ.ErroLoja as e:
+        msg = "A chave do IsThereAnyDeal não vale mais. Ponha de novo." if e.tipo == "sessao" else str(e)
+        with LOJAS_TRAVA:
+            p2 = precos_ler()
+            p2.update(erro=msg, tipo=e.tipo, itad=p["itad"], cs=p["cs"])
+            _gravar_json(PRECOS_ARQ, p2)
+        log("Preços:", msg)
+        return []
+    validos = {a["k"]: a["nome"] for a in alvos}
+    entraram = []
+    with LOJAS_TRAVA:
+        p2 = precos_ler()
+        jogos = {k: v for k, v in {**p2["jogos"], **novos}.items() if k in validos}
+        for k, pr in jogos.items():
+            if PR.em_promocao(pr):
+                v = pr["atual"]["valor"]
+                if k not in p2["avisados"] or v < p2["avisados"][k] - 0.005:
+                    entraram.append((validos[k], pr))
+                    p2["avisados"][k] = v
+            else:
+                p2["avisados"].pop(k, None)
+        p2.update(jogos=jogos, itad=dict(list(p["itad"].items())[-2000:]), cs=dict(list(p["cs"].items())[-2000:]), erro="", tipo="",
+                  cs_lojas=p.get("cs_lojas") or {}, cs_lojas_em=p.get("cs_lojas_em", ""),
+                  ultima={"at": agora, "jogos": len(alvos), "promo": sum(1 for v in jogos.values() if PR.em_promocao(v))})
+        _gravar_json(PRECOS_ARQ, p2)
+    if auto and entraram:
+        avisar_para("pre_para", "pre_aviso", PR.aviso_promocao(entraram), "odisseia-promocao", "/biblioteca", "Promoções dos jogos")
+    return entraram
+
+
+def precos_comecar():
+    with LOJAS_TRAVA:
+        if PRECOS_JOB["ativo"]:
+            return precos_estado()
+        PRECOS_JOB["ativo"] = True
+    threading.Thread(target=precos_seguro, daemon=True).start()
+    return precos_estado()
+
+
+def precos_seguro(auto=False):
+    try:
+        precos_conferir(auto)
+    except Exception as e:  # noqa: BLE001
+        log("Preços:", e)
+    finally:
+        PRECOS_JOB["ativo"] = False
+
+
+def gratis_atualizar():
+    """Os grátis de agora na Epic; os que apareceram depois da primeira olhada vão no aviso (com o Avisar ligado)."""
+    if not R.gratis_ligado(ler()):
+        return []
+    try:
+        itens = PR.epic_gratis(datetime.fromisoformat(agora_iso()).astimezone())
+    except LJ.ErroLoja as e:
+        with LOJAS_TRAVA:
+            p = precos_ler()
+            p["gratis"].update(erro=str(e), tipo=e.tipo, tentativa=agora_iso())
+            _gravar_json(PRECOS_ARQ, p)
+        log("Grátis na Epic:", e)
+        return []
+    with LOJAS_TRAVA:
+        p = precos_ler()
+        g = p["gratis"]
+        primeira = not isinstance(g.get("vistos"), list)
+        vistos = set(g.get("vistos") or [])
+        novos = [x for x in itens if x["id"] not in vistos]
+        g.update(itens=itens, em=agora_iso(), erro="", tipo="", vistos=list(dict.fromkeys([*(g.get("vistos") or []), *(x["id"] for x in itens)]))[-200:])
+        _gravar_json(PRECOS_ARQ, p)
+    if novos and not primeira:
+        avisar_para("gra_para", "gra_aviso", PR.aviso_gratis(novos), "odisseia-gratis", "/", "Grátis na Epic")
+    return novos
+
+
+def avisar_para(chave_para, chave_aviso, texto, tag, caminho, canal, para=None, teste=False):
+    """O aviso no celular de quem recebe (Quem recebe do Menor preço ou do Grátis na Epic); devolve quantos celulares."""
+    a = ler()["ajustes"]
+    if not teste and not a.get(chave_aviso):
+        return 0
+    para = para if para is not None else a.get(chave_para) or []
+    if not texto or not para:
+        return 0
+    try:
+        ps = {p["id"]: p for p in AVISOS.pessoas()}
+    except (*ERROS, IA.ErroIA, ValueError, TypeError) as e:
+        log("Avisos: sem as pessoas do Home Assistant:", e)
+        return 0
+    alvos = list(dict.fromkeys(c for pid in para for c in (ps.get(pid) or {}).get("celulares", [])))
+    return AVISOS.enviar(alvos, texto, tag, caminho, canal) if alvos else 0
+
+
+def avisos_precisa(d):
+    """Quem recebe: com as Novidades dos jogos, o Menor preço ou o Grátis na Epic ligados."""
+    if R.precos_ligados(d) or R.gratis_ligado(d):
+        return
+    nov_precisa(d)
+
+
+def precos_testar(qual, usuario):
+    """Testar no meu celular: o aviso de exemplo do Menor preço (pre) ou do Grátis na Epic (gra)."""
+    d = ler()
+    if not (R.precos_ligados(d) if qual == "pre" else R.gratis_ligado(d)):
+        raise ValueError("Ligue primeiro em Configurações › Integrações.")
+    eu_ = next((p for p in AVISOS.pessoas() if usuario and p["user_id"] == usuario), None)
+    if not eu_:
+        raise ValueError("Você não está entre as pessoas do Home Assistant.")
+    if not eu_["celulares"]:
+        raise ValueError("Sem celular ligado a você no Home Assistant (Configurações › Pessoas).")
+    texto = (PR.aviso_promocao([("Jogo de exemplo", {"atual": {"valor": 9.9, "moeda": "BRL", "loja": "Loja de exemplo", "corte": 80}, "menor": {"valor": 9.9, "moeda": "BRL"}})])
+             if qual == "pre" else PR.aviso_gratis([{"nome": "Jogo de exemplo", "ate": agora_iso()[:16]}]))
+    n = avisar_para(qual + "_para", qual + "_aviso", texto, "odisseia-teste", "/", "Promoções dos jogos" if qual == "pre" else "Grátis na Epic", [eu_["id"]], teste=True)
+    if not n:
+        raise ValueError("O Home Assistant não aceitou o aviso.")
+    return {"celulares": n}
+
+
+def lojas_volta(agora=None):
+    """O laço: cada loja ligada e conectada, uma vez por dia; o Grátis na Epic de 6 em 6 horas; os preços no Conferir a
+    cada (a partir do Horário), como as Novidades. O que está desligado não sai daqui."""
+    d = ler()
+    agora = agora or nov_agora()
+    b, ss = bib_ler(), lojas_sessoes()
+    for loja in R.lojas_ligadas(d):
+        x = b["lojas"].get(loja) or {}
+        ult = max(str(x.get("em") or ""), str(x.get("tentativa") or ""))
+        if (ss.get(loja) or {}).get("ok") is True and (not ult or agora - (_quando_iso(ult) or datetime.min) >= LOJA_CADA):
+            loja_atualizar(loja)
+    if R.gratis_ligado(d):
+        g = precos_ler()["gratis"]
+        ult = max(str(g.get("em") or ""), str(g.get("tentativa") or ""))
+        if not ult or agora - (_quando_iso(ult) or datetime.min) >= GRATIS_CADA:
+            gratis_atualizar()
+    if R.precos_ligados(d) and not PRECOS_JOB["ativo"]:
+        p = precos_ler()
+        if NV.devido({"nov_cada": d["ajustes"]["pre_cada"], "nov_hora": d["ajustes"]["pre_hora"]}, {"ultima": p["ultima"], "tentativa": p.get("tentativa")}, agora):
+            with LOJAS_TRAVA:
+                p = precos_ler()
+                p["tentativa"] = agora.isoformat(timespec="seconds")
+                _gravar_json(PRECOS_ARQ, p)
+                PRECOS_JOB["ativo"] = True
+            precos_seguro(auto=True)
+
+
+def laco_lojas():
+    while True:
+        time.sleep(LOJAS_TICK)
+        try:
+            lojas_volta()
+        except Exception as e:  # noqa: BLE001 (o laço nunca para)
+            log("Lojas:", e)
+
+
+def precos_texto(a):
+    """A ferramenta precos: o menor preço dos jogos que a casa quer (os em promoção primeiro) e o Grátis na Epic."""
+    d = ler()
+    st = precos_estado(d)
+    nomes = {k: v["nome"] for k, v in st["jogos"].items()}
+    alvo = PR.norm(a.get("jogo"))
+    linhas = []
+    if st["precos"]:
+        itens = sorted(((nomes[k], v) for k, v in st["jogos"].items() if k in nomes and (not alvo or alvo in PR.norm(nomes[k]))),
+                       key=lambda x: (not x[1]["promo"], x[0].lower()))
+        fonte = "IsThereAnyDeal, no Brasil" if st["fonte"] == "itad" else "CheapShark, em dólar"
+        linhas.append(f"Menor preço ({fonte}" + (f"; conferido em {st['ultima']['at'][:10]}" if st["ultima"].get("at") else "; ainda não conferido") + "):")
+        linhas += [f"- {n}: {PR.preco_txt(v)}" + (" — EM PROMOÇÃO" if v["promo"] else "") for n, v in itens[:40]] or ["- nenhum jogo" + (f" com «{a['jogo']}»" if alvo else "") + " com preço ainda."]
+        if st["erro"]:
+            linhas.append(f"Erro na última conferência: {st['erro']}")
+    if st["gratis_ligado"]:
+        g = st["gratis"]["itens"]
+        linhas.append("Grátis na Epic agora: " + ("; ".join(f"{x['nome']} ({PR.ate_txt(x['ate'])})" for x in g) if g else "nenhum no momento."))
+    return "\n".join(linhas)
+
+
+def biblioteca_texto(a):
+    d = ler()
+    b = biblioteca_estado(d)
+    return BIB.texto(b["jogos"], b["lojas"], a.get("busca") or "", a.get("loja") or "")
+
+
 def ler_conversa():
     try:
         with open(CONVERSA_ARQ, encoding="utf-8") as f:
@@ -2259,7 +2766,7 @@ def estado(usuario=""):
     d = ler()
     return {"versao": VERSAO, "rev": d["rev"], "titulos": R.visiveis(d), "categorias": d["categorias"], "ajustes": d["ajustes"], "hoje": agora_iso()[:10],
             "pessoas": [{"id": p["id"], "nome": p["nome"]} for p in pessoas()], "eu": eu(usuario), "tmdb": estado_tmdb(), "igdb": estado_igdb(), "gb": estado_gb(),
-            "correria": {"ligado": d["ajustes"]["correria"], "ultimo": CORRERIA.ultimo}}
+            "correria": {"ligado": d["ajustes"]["correria"], "ultimo": CORRERIA.ultimo}, "lojas": estado_lojas(d)}
 
 
 def mudar_ajustes(corpo):
@@ -2270,7 +2777,8 @@ def mudar_ajustes(corpo):
             if not isinstance(corpo["cor"], str) or not re.match(r"^[a-z]{2,12}$", corpo["cor"]):
                 raise ValueError("Cor desconhecida.")
             a["cor"], a["cor_dia"] = corpo["cor"], False
-        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico", "novidades", "nov_aviso", "nov_grandes"):
+        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico", "novidades", "nov_aviso", "nov_grandes",
+                  *("loja_" + x for x in R.LOJAS), "precos", "pre_aviso", "gratis", "gra_aviso"):  # 0.54.0: as lojas, os preços e o Grátis na Epic
             if k in corpo:
                 if not isinstance(corpo[k], bool):
                     raise ValueError(f"{k}: ligado ou desligado.")
@@ -2284,11 +2792,20 @@ def mudar_ajustes(corpo):
             if not isinstance(corpo["nov_hora"], str) or not R.NOV_HORA_RE.match(corpo["nov_hora"]):
                 raise ValueError("nov_hora: de meia em meia hora, como 10:00 ou 10:30.")
             a["nov_hora"] = corpo["nov_hora"]
-        if "nov_para" in corpo:
-            p = corpo["nov_para"]
-            if not isinstance(p, list) or R.pessoas_validas(p) != list(dict.fromkeys(p)):
-                raise ValueError("nov_para: as pessoas do Home Assistant (person.…).")
-            a["nov_para"] = R.pessoas_validas(p)
+        for k in ("nov_para", "pre_para", "gra_para"):  # 0.54.0: Quem recebe do Menor preço e do Grátis na Epic
+            if k in corpo:
+                p = corpo[k]
+                if not isinstance(p, list) or R.pessoas_validas(p) != list(dict.fromkeys(p)):
+                    raise ValueError(f"{k}: as pessoas do Home Assistant (person.…).")
+                a[k] = R.pessoas_validas(p)
+        if "pre_cada" in corpo:
+            if corpo["pre_cada"] not in R.PRE_CADA or isinstance(corpo["pre_cada"], bool):
+                raise ValueError("pre_cada: 0 (só pedindo), 1, 3 ou 7 dias.")
+            a["pre_cada"] = corpo["pre_cada"]
+        if "pre_hora" in corpo:
+            if not isinstance(corpo["pre_hora"], str) or not R.NOV_HORA_RE.match(corpo["pre_hora"]):
+                raise ValueError("pre_hora: de meia em meia hora, como 10:00 ou 10:30.")
+            a["pre_hora"] = corpo["pre_hora"]
         for k in ("ia_conversa", "ia_fotos", "ia_pesquisa"):  # 0.7.0: a IA de cada uso
             if k in corpo:
                 if not isinstance(corpo[k], str) or not R.IA_RE.match(corpo[k]):
@@ -2312,8 +2829,14 @@ def mudar_ajustes(corpo):
             a["tipos"] = novos
         salvar(d)
     # 0.31.0: o que o + cria (os novos do correria.json) segue os tipos ligados; 0.51.0: o recursos, também o histórico e a IA
-    if any(k in corpo for k in ("correria", "tipos", "historico", "ia", "novidades")):
+    if any(k in corpo for k in ("correria", "tipos", "historico", "ia", "novidades", "precos", "gratis", *("loja_" + x for x in R.LOJAS))):
         publicar_correria()
+    # 0.54.0: ligou uma loja já conectada, lê de novo; ligou o Grátis na Epic, olha já
+    for x in R.LOJAS:
+        if corpo.get("loja_" + x) is True and (lojas_sessoes().get(x) or {}).get("ok") is True:
+            loja_atualizar(x)
+    if corpo.get("gratis") is True:
+        threading.Thread(target=gratis_atualizar, daemon=True).start()
     if "sensores" in corpo:  # 0.9.0: ligou, publica já; desligou, tira do Home Assistant
         threading.Thread(target=publicar_sensores if a["sensores"] else remover_sensores, kwargs={"forcar": True} if a["sensores"] else {}, daemon=True).start()
     elif ("historico" in corpo or "tipos" in corpo) and a["sensores"]:
@@ -2517,8 +3040,14 @@ class Handler(BaseHTTPRequestHandler):
             if c == "/api/novidades":  # 0.52.0: as Novidades dos jogos (Pesquisas da IA e a ficha do jogo)
                 nov_precisa(ler())
                 return self.enviar(200, nov_estado())
-            if c == "/api/novidades/pessoas":
-                nov_precisa(ler())
+            if c == "/api/lojas":  # 0.54.0: as lojas, os preços e o Grátis na Epic
+                return self.enviar(200, estado_lojas())
+            if c == "/api/biblioteca":
+                return self.enviar(200, biblioteca_estado())
+            if c == "/api/precos":
+                return self.enviar(200, precos_estado())
+            if c == "/api/novidades/pessoas":  # 0.54.0: também o Quem recebe do Menor preço e do Grátis na Epic
+                avisos_precisa(ler())
                 return self.enviar(200, nov_pessoas(self.usuario()))
             if c.startswith("/api/"):
                 return self.enviar(404, {"erro": "Rota desconhecida."})
@@ -2631,6 +3160,34 @@ class Handler(BaseHTTPRequestHandler):
                 if acao == "testar":
                     return self.enviar(200, nov_testar(self.usuario()))
                 raise ValueError("acao: buscar, acompanhar, visto, conferir ou testar.")
+            if c == "/api/lojas":  # 0.54.0: conectar (o que foi colado nunca volta nem vai para o Registro), entrar, desconectar, atualizar
+                acao, loja = corpo.get("acao"), str(corpo.get("loja") or "")
+                if acao == "conectar":
+                    return self.enviar(200, loja_conectar(corpo))
+                if acao == "entrar":
+                    return self.enviar(200, loja_entrar(loja))
+                if acao == "desconectar":
+                    return self.enviar(200, loja_desconectar(loja))
+                if acao == "atualizar":
+                    loja_conferir(loja)
+                    loja_atualizar(loja)
+                    return self.enviar(200, estado_lojas())
+                if acao == "itad":
+                    return self.enviar(200, {"itad": salvar_itad(corpo)})
+                raise ValueError("acao: conectar, entrar, desconectar, atualizar ou itad.")
+            if c == "/api/biblioteca":
+                if corpo.get("acao") == "mover":
+                    return self.enviar(200, bib_mover(corpo, self.usuario()))
+                raise ValueError("acao: mover.")
+            if c == "/api/precos":
+                acao = corpo.get("acao")
+                if acao == "conferir":
+                    if not R.precos_ligados(ler()):
+                        raise ValueError("Ligue o Menor preço em Configurações › Integrações.")
+                    return self.enviar(200, precos_comecar())
+                if acao == "testar":
+                    return self.enviar(200, precos_testar("gra" if corpo.get("qual") == "gra" else "pre", self.usuario()))
+                raise ValueError("acao: conferir ou testar.")
             if c == "/api/dados/backup":
                 return self.enviar(200, {"nome": fazer_backup(), "backups": backups()})
             if c == "/api/dados/restaurar":
@@ -2661,6 +3218,7 @@ def main():
     threading.Thread(target=laco, daemon=True).start()
     threading.Thread(target=laco_sensores, daemon=True).start()
     threading.Thread(target=laco_novidades, daemon=True).start()
+    threading.Thread(target=laco_lojas, daemon=True).start()
     srv = _Servidor(("0.0.0.0", PORTA), Handler)
     log(f"OdisseIA {VERSAO} na porta {PORTA}")
     srv.serve_forever()
