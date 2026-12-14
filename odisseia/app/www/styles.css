@@ -978,3 +978,27 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .cfg-grade .card .acoes.dois { grid-template-columns: repeat(2, minmax(0, 280px)); }
   .cfg-grade .exp-linha .btn { margin-left: auto; max-width: 100%; }
 }
+
+/* 0.52.0: as Novidades dos jogos (Mais › Pesquisas da IA, a ficha do jogo e Opções › Novidades dos jogos) */
+.nov-lista { list-style: none; margin: 2px 0 0; padding: 0; }
+.nov-lista li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--line); }
+.nov-lista li:first-child { border-top: 0; padding-top: 4px; }
+.nov-lista b { font-weight: 600; overflow-wrap: anywhere; }
+.nov-lista p { margin: 0; color: var(--text-2); font-size: 14.5px; line-height: 1.4; }
+.nov-lista a { display: inline-flex; align-items: center; gap: 5px; width: fit-content; max-width: 100%; color: var(--accent-text); font-size: 13.5px; overflow-wrap: anywhere; }
+.nov-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nov-data { color: var(--muted); font-size: 13px; }
+.tag.novo { background: var(--accent); color: var(--on-accent); }
+.tag.grande { color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+.nov-campo .acoes { margin-top: 10px; }
+.nov-quando { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 10px; }
+.nov-quando .campo:only-child { grid-column: 1 / -1; }
+@media (max-width: 359px) { .nov-quando { grid-template-columns: minmax(0, 1fr); } }
+.nov-quando .campo { margin-bottom: 14px; }
+.nov-quando + .linha-sw { margin-top: 2px; }
+.escolha small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.nov-fora { margin-top: 12px; }
+.nov-fora summary { display: flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; font-weight: 600; color: var(--text-2); padding: 6px 0; }
+.nov-fora summary::-webkit-details-marker { display: none; }
+.nov-fora summary svg { transition: transform .15s; }
+.nov-fora[open] summary svg { transform: rotate(90deg); }

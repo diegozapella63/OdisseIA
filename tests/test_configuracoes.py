@@ -37,16 +37,16 @@ class TestConfiguracoes(unittest.TestCase):
     def test_a_lista_segue_o_que_esta_ligado(self):
         todas = [f["nome"] for f in S.ferramentas.lista()]
         fs = self.nomes()  # de início: filmes, séries e jogos; os livros desligados
-        self.assertEqual([n for n in todas if n not in fs], ["lendo", "buscar_livro"])
+        self.assertEqual([n for n in todas if n not in fs], ["lendo", "buscar_livro", "novidades"], "as Novidades dos jogos começam desligadas")
         self.assertEqual(fs["buscar"]["entrada"]["properties"]["tipo"]["enum"], ["filme", "serie", "jogo"])
         self.assertEqual(fs["buscar"]["entrada"]["properties"]["situacao"]["enum"], ["quero", "visto"])
         self.tipos(livro=True, serie=False)
         fs = self.nomes()
-        self.assertEqual([n for n in todas if n not in fs], ["proximo_episodio"])
+        self.assertEqual([n for n in todas if n not in fs], ["proximo_episodio", "novidades"])
         self.assertEqual(fs["adicionar"]["entrada"]["properties"]["tipo"]["enum"], ["filme", "jogo", "livro"])
         self.tipos(filme=False, jogo=False)
         fs = self.nomes()
-        self.assertEqual([n for n in todas if n not in fs], ["lista_pronta", "adicionar_colecao", "proximo_episodio"])
+        self.assertEqual([n for n in todas if n not in fs], ["lista_pronta", "adicionar_colecao", "proximo_episodio", "novidades"])
         self.assertEqual(fs["categoria"]["entrada"]["properties"]["tipo"]["enum"], ["livro"])
         # sem guardar o que foi concluído, o buscar não filtra por visto
         pedir(self.base, "POST", "/api/ajustes", {"historico": False})
@@ -122,11 +122,11 @@ class TestConfiguracoes(unittest.TestCase):
         arq = os.path.join(S.SHARE_DIR, "correria.json")
         ler = lambda: json.load(open(arq, encoding="utf-8"))["recursos"]  # noqa: E731
         pedir(self.base, "POST", "/api/ajustes", {"correria": True})
-        self.assertEqual(ler(), {"filmes": True, "series": True, "jogos": True, "livros": False, "historico": True, "ia": True})
+        self.assertEqual(ler(), {"filmes": True, "series": True, "jogos": True, "livros": False, "historico": True, "ia": True, "novidades": False})
         self.tipos(livro=True, filme=False)
         pedir(self.base, "POST", "/api/ajustes", {"historico": False})
         pedir(self.base, "POST", "/api/ajustes", {"ia": False})
-        self.assertEqual(ler(), {"filmes": False, "series": True, "jogos": True, "livros": True, "historico": False, "ia": False})
+        self.assertEqual(ler(), {"filmes": False, "series": True, "jogos": True, "livros": True, "historico": False, "ia": False, "novidades": False})
 
     def test_a_chave_do_correria(self):
         with open(os.path.join(apoio.APP, "www", "app.js"), encoding="utf-8") as f:

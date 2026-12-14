@@ -1,0 +1,400 @@
+"""0.52.0, o servidor: as Novidades dos jogos (o dono, com o print da ficha de um jogo: «Criar opção para novidades para que
+a IA veja as novidades do jogo, ter uma aba de pesquisas com ia… igual o pesquisar por ia do inventaria»; «E na tela de
+config poder definir a cada x tempo receber alerta as novidades e quem recebe»). A IA de mentira (ha_post) devolve
+novidades inventadas de jogos inventados (Torre do Relógio, Ilha dos Ventos); as pessoas são Ana e Beto."""
+import json
+import os
+import unittest
+from datetime import datetime, timedelta
+from unittest import mock
+
+from tests import apoio
+from tests.apoio import S
+
+NV, IA = S.NV, S.IA
+HOJE = datetime(2026, 11, 24, 10, 0)
+
+
+def resposta(*itens, jogo="Torre do Relógio"):
+    return {"jogo": jogo, "novidades": [dict({"resumo": "Um resumo curto.", "fonte_url": f"https://exemplo.com/{i}"}, **x) for i, x in enumerate(itens)]}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        apoio.limpar()
+        apoio.fixar_hoje(self)
+        self.base = apoio.Servidor.subir()
+        S.guardar_igdb(apoio.IGDB_ID, apoio.IGDB_SEGREDO)
+        S.NOV_JOB.update(ativo=False, feitos=0, total=0, com=0, erro="", fim="")
+        S.AVISOS.enviados.clear()
+        self.torre = S.adicionar({"tipo": "jogo", "igdb": 701, "situacao": "quero"}, "person.ana")["titulo"]["id"]
+        self.ilha = S.adicionar({"tipo": "jogo", "igdb": 705, "situacao": "visto"}, "person.beto")["titulo"]["id"]
+        self.pedidos = []
+
+    def pedir(self, metodo, rota, corpo=None, cab=None):
+        return apoio.pedir(self.base, metodo, rota, corpo, cab)
+
+    def ligar(self, **mais):
+        st, r = self.pedir("POST", "/api/ajustes", dict({"novidades": True}, **mais))
+        self.assertEqual(st, 200, r)
+        return r["ajustes"]
+
+    def ia(self, *respostas):
+        """A IA de verdade (pelo Home Assistant de mentira), com estas respostas em ordem."""
+        fila = list(respostas)
+
+        def post(caminho, payload, timeout=180):
+            self.pedidos.append((caminho, payload))
+            r = fila.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return {"service_response": {"data": r}}
+        for p in (mock.patch.object(S, "IA_MOCK", False), mock.patch.object(S, "ha_post", side_effect=post)):
+            p.start()
+            self.addCleanup(p.stop)
+
+
+class TestDesligado(Base):
+    def test_desligado_de_inicio_nada_aparece_e_nada_chama_a_ia(self):
+        aj = self.pedir("GET", "/api/estado")[1]["ajustes"]
+        self.assertEqual((aj["novidades"], aj["nov_cada"], aj["nov_hora"], aj["nov_aviso"], aj["nov_para"], aj["nov_grandes"]), (False, 7, "10:00", False, [], True))
+        self.ia()  # nenhuma resposta: um pedido à IA quebraria o teste
+        for metodo, rota, corpo in (("GET", "/api/novidades", None), ("GET", "/api/novidades/pessoas", None),
+                                    ("POST", "/api/novidades", {"acao": "buscar", "id": self.torre}),
+                                    ("POST", "/api/novidades", {"acao": "conferir"})):
+            st, r = self.pedir(metodo, rota, corpo)
+            self.assertEqual(st, 409, (rota, r))
+            self.assertIn("Novidades dos jogos estão desligadas", r["erro"])
+        self.assertNotIn("novidades", [f["nome"] for f in self.pedir("GET", "/api/integracao/ferramentas", cab=self.correria())[1]["ferramentas"]])
+        self.assertFalse(S.recursos(S.ler())["novidades"])
+        self.assertFalse(S.nov_volta(HOJE + timedelta(days=30)), "a conferência sozinha não roda")
+        self.assertEqual(self.pedidos, [])
+        self.assertFalse(os.path.exists(S.NOV_ARQ))
+
+    def correria(self):
+        self.pedir("POST", "/api/ajustes", {"correria": True})
+        return {"Authorization": "Bearer " + S.CORRERIA.chave()}
+
+    def test_sem_a_ia_ou_sem_os_jogos_fica_desligado(self):
+        self.ligar()
+        self.assertTrue(S.recursos(S.ler())["novidades"])
+        self.pedir("POST", "/api/ajustes", {"ia": False})
+        st, r = self.pedir("GET", "/api/novidades")
+        self.assertEqual(st, 409)
+        self.assertIn("IA está desligada", r["erro"])
+        self.assertFalse(S.recursos(S.ler())["novidades"])
+        self.pedir("POST", "/api/ajustes", {"ia": True, "tipos": {"jogo": False}})
+        self.assertEqual(self.pedir("GET", "/api/novidades")[0], 409)
+        self.assertFalse(S.recursos(S.ler())["novidades"])
+        st, r = self.pedir("POST", "/api/integracao/ferramentas", {"nome": "novidades", "argumentos": {}}, cab=self.correria())
+        self.assertEqual(st, 400)
+        self.assertIn("Novidades dos jogos", r["erro"])
+
+
+class TestBuscar(Base):
+    def test_a_ia_acha_confere_e_guarda(self):
+        self.ligar()
+        self.ia(json.dumps(resposta(
+            {"tipo": "temporada", "titulo": "Temporada 4 com mapa novo", "data": "2026-11-20"},
+            {"tipo": "expansao", "titulo": "Expansão anunciada", "data": ""},
+            {"tipo": "patch", "titulo": "Correção do online", "data": "2026-13-40"},  # tipo e data inventados: outro, sem data
+            {"tipo": "atualizacao", "titulo": "Atualização velha", "data": "2024-01-10"},  # de anos atrás: fora
+            {"tipo": "evento", "titulo": "Sem fonte", "fonte_url": "nao é endereço"},  # sem fonte: fora
+            {"tipo": "evento", "titulo": "Evento de inverno", "data": "2026-12"},
+            {"tipo": "evento", "titulo": "Mais um", "data": "2026-10-01"})))
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "buscar", "id": self.torre})
+        self.assertEqual(st, 200, r)
+        g = next(j for j in r["jogos"] if j["id"] == self.torre)["res"]
+        self.assertEqual([(n["tipo"], n["titulo"], n["data"]) for n in g["novidades"]],
+                         [("evento", "Evento de inverno", "2026-12"), ("temporada", "Temporada 4 com mapa novo", "2026-11-20"),
+                          ("evento", "Mais um", "2026-10-01"), ("expansao", "Expansão anunciada", "")], "as 4 mais novas, sem data no fim")
+        self.assertTrue(all(n["nova"] and n["site"] == "exemplo.com" and n["fonte_url"].startswith("https://") for n in g["novidades"]))
+        self.assertEqual(g["at"], apoio.HOJE)
+        caminho, p = self.pedidos[0]
+        self.assertEqual(caminho, "/services/ai_task/generate_data?return_response")
+        self.assertIn("Jogo: Torre do Relógio (2021)", p["instructions"])
+        self.assertIn("Use a busca na web agora", p["instructions"])
+        self.assertIn("Hoje é 2026-11-24.", p["instructions"])
+        self.assertTrue(p["instructions"].startswith(S.IA_SO_MATERIAL), "a guarda na frente")
+        u = self.pedir("GET", "/api/uso")[1]
+        self.assertEqual(u["hoje"]["tipos"], {"novidades": 1}, "contada no Uso da IA")
+        # guardado em /data, 600, gravado de uma vez
+        self.assertTrue(os.path.exists(S.NOV_ARQ))
+        if os.name != "nt":
+            self.assertEqual(os.stat(S.NOV_ARQ).st_mode & 0o777, 0o600)
+        self.assertEqual(S.nov_ler()["jogos"][self.torre]["nome"], "Torre do Relógio")
+
+    def test_a_ia_de_pesquisar_e_sem_busca_na_web(self):
+        self.ligar()
+        self.pedir("POST", "/api/ajustes", {"ia_pesquisa": "ai_task.busca"})
+        self.ia('{"erro": "sem_busca"}', "não é json nenhum")
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "buscar", "id": self.torre})
+        self.assertEqual(st, 502)
+        self.assertIn("sem usar a busca na web", r["erro"])
+        self.assertEqual(self.pedidos[0][1]["entity_id"], "ai_task.busca", "a IA de pesquisar na internet")
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "buscar", "id": self.torre})
+        self.assertEqual(st, 200, "texto sem JSON: nada achado")
+        self.assertEqual(next(j for j in r["jogos"] if j["id"] == self.torre)["res"]["novidades"], [])
+
+    def test_novo_desde_a_ultima_olhada_e_o_cache(self):
+        self.ligar()
+        a = {"tipo": "temporada", "titulo": "Temporada 4 com mapa novo", "data": "2026-11-20"}
+        b = {"tipo": "atualizacao", "titulo": "Atualização 4.1", "data": "2026-11-23"}
+        self.ia(json.dumps(resposta(a)), json.dumps(resposta(dict(a, titulo="Temporada 4 com mapa novo!"), b)))
+        self.pedir("POST", "/api/novidades", {"acao": "buscar", "id": self.torre})
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "visto", "id": self.torre})
+        self.assertEqual(st, 200)
+        self.assertNotIn("nova", next(j for j in r["jogos"] if j["id"] == self.torre)["res"]["novidades"][0], "abriu: deixa de ser nova")
+        # buscar de novo (sem forcar, há menos de 3 dias): o guardado, sem a IA
+        r = self.pedir("POST", "/api/novidades", {"acao": "buscar", "id": self.torre, "forcar": False})[1]
+        self.assertEqual(len(self.pedidos), 1, "o guardado: sem chamar a IA")
+        # forçado (o Buscar de novo): a mesma temporada, escrita de outro jeito, não é nova; a atualização é
+        r = self.pedir("POST", "/api/novidades", {"acao": "buscar", "id": self.torre, "forcar": True})[1]
+        g = next(j for j in r["jogos"] if j["id"] == self.torre)["res"]
+        self.assertEqual([(n["titulo"], n.get("nova", False)) for n in g["novidades"]], [("Atualização 4.1", True), ("Temporada 4 com mapa novo!", False)])
+        self.assertEqual(g["novas_agora"], 1)
+        self.assertEqual(g["novidades"][1]["desde"], apoio.HOJE, "desde quando aparece")
+
+    def test_acompanhar_e_deixar_de_fora(self):
+        self.ligar()
+        r = self.pedir("GET", "/api/novidades")[1]
+        jogos = {j["id"]: j["acompanhado"] for j in r["jogos"]}
+        self.assertEqual(jogos, {self.torre: True, self.ilha: False}, "em Quero jogar, sim; jogado, só pedindo")
+        r = self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.ilha, "sim": True})[1]
+        self.assertTrue(next(j for j in r["jogos"] if j["id"] == self.ilha)["acompanhado"])
+        r = self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.torre, "sim": False})[1]
+        j = next(j for j in r["jogos"] if j["id"] == self.torre)
+        self.assertEqual((j["acompanhado"], j["escolha"]), (False, False))
+        self.assertEqual(self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.torre, "sim": "x"})[0], 400)
+        self.assertEqual(self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": "t00000000", "sim": True})[0], 400)
+        self.assertEqual(self.pedir("POST", "/api/novidades", {"acao": "nada", "id": self.torre})[0], 400)
+        # sem guardar o que foi concluído, o jogado some (também das novidades), mesmo acompanhado
+        self.pedir("POST", "/api/ajustes", {"historico": False})
+        r = self.pedir("GET", "/api/novidades")[1]
+        self.assertEqual([j["id"] for j in r["jogos"]], [self.torre])
+        self.assertEqual(S.nov_jogos(S.ler()), [])
+        self.assertEqual(self.pedir("POST", "/api/novidades", {"acao": "buscar", "id": self.ilha})[0], 400)
+
+
+class TestConferir(Base):
+    def esperar(self):
+        for _ in range(200):
+            if not S.NOV_JOB["ativo"]:
+                return
+            import time
+            time.sleep(0.05)
+        self.fail("a conferência não acabou")
+
+    def test_conferir_todos_com_limite_e_cache(self):
+        self.ligar()
+        self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.ilha, "sim": True})
+        self.ia(json.dumps(resposta({"tipo": "evento", "titulo": "Evento", "data": "2026-11-01"})), json.dumps(resposta()))
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "conferir"})
+        self.assertEqual(st, 200, r)
+        self.esperar()
+        r = self.pedir("GET", "/api/novidades")[1]
+        self.assertEqual((r["job"]["feitos"], r["job"]["total"], r["job"]["com"]), (2, 2, 1))
+        self.assertEqual((r["ultima"]["jogos"], r["ultima"]["com"]), (2, 1))
+        # logo depois: todos conferidos há menos de 3 dias, nada a fazer (sem a IA)
+        self.pedir("POST", "/api/novidades", {"acao": "conferir"})
+        self.esperar()
+        self.assertEqual(len(self.pedidos), 2)
+        self.assertEqual(S.NOV_JOB["total"], 0)
+        # o limite por vez: os mais antigos primeiro
+        with mock.patch.object(NV, "LIMITE", 1):
+            lista = NV.fila(S.nov_jogos(S.ler()), S.nov_ler()["jogos"], HOJE + timedelta(days=4))
+        self.assertEqual(len(lista), 1)
+
+    def test_a_cota_para_a_conferencia(self):
+        self.ligar()
+        self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.ilha, "sim": True})
+        self.ia(IA.ErroIA("429 quota exceeded"))
+        S.nov_conferir()
+        self.assertEqual(len(self.pedidos), 1, "sem a IA agora: os outros ficam para a próxima")
+        self.assertIn("cota", S.NOV_JOB["erro"])
+        self.ia(IA.ErroIA("outro erro"), json.dumps(resposta()))
+        S.nov_conferir()
+        self.assertEqual(S.NOV_JOB["feitos"], 2, "um erro qualquer: segue para o próximo")
+
+    def test_conferir_ja_em_andamento(self):
+        self.ligar()
+        S.NOV_JOB["ativo"] = True
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "conferir"})
+        self.assertEqual(st, 400)
+        self.assertIn("Já estou conferindo", r["erro"])
+        self.assertFalse(S.nov_volta(HOJE + timedelta(days=30)))
+
+
+class TestSozinhoEAviso(Base):
+    def test_a_hora_de_conferir_sozinho(self):
+        aj = {"nov_cada": 7, "nov_hora": "10:00"}
+        self.assertTrue(NV.devido(aj, {}, datetime(2026, 11, 24, 10, 0)), "nunca conferido: hoje, a partir do horário")
+        self.assertFalse(NV.devido(aj, {}, datetime(2026, 11, 24, 9, 30)))
+        ult = {"ultima": {"at": "2026-11-20T10:05:00"}}
+        self.assertFalse(NV.devido(aj, ult, datetime(2026, 11, 26, 12, 0)))
+        self.assertTrue(NV.devido(aj, ult, datetime(2026, 11, 27, 10, 0)), "7 dias depois do dia da última")
+        self.assertTrue(NV.devido({"nov_cada": 1, "nov_hora": "08:30"}, ult, datetime(2026, 11, 21, 8, 30)))
+        self.assertFalse(NV.devido(dict(aj, nov_cada=0), {}, datetime(2026, 11, 24, 23, 0)), "Só quando eu pedir")
+        self.assertFalse(NV.devido(aj, {"tentativa": "2026-11-24T08:00:00"}, datetime(2026, 11, 24, 10, 0)), "6 horas depois de tentar")
+
+    def test_sozinho_respeita_o_periodo_e_avisa_so_quem_recebe(self):
+        self.ligar(nov_cada=3, nov_hora="09:00", nov_aviso=True, nov_para=["person.ana", "person.beto"])
+        self.ia(json.dumps(resposta({"tipo": "temporada", "titulo": "Temporada 4", "data": "2026-11-20"},
+                                    {"tipo": "atualizacao", "titulo": "Atualização 4.1", "data": "2026-11-21"})))
+        self.assertFalse(S.nov_volta(datetime(2026, 11, 24, 8, 59)), "antes do horário")
+        with mock.patch.dict(os.environ, {"ODISSEIA_HOST": "a1b2c3d4-odisseia"}):
+            self.assertTrue(S.nov_volta(datetime(2026, 11, 24, 9, 0)))
+        self.assertEqual(len(self.pedidos), 1)
+        self.assertEqual(len(S.AVISOS.enviados), 1, "só o celular da Ana: o Beto não tem")
+        alvo, titulo, msg, dados = S.AVISOS.enviados[0]
+        self.assertEqual((alvo, titulo), ("mobile_app_celular_da_ana", "OdisseIA · 🎮 Novidade de jogo"))
+        self.assertEqual(msg, "• Torre do Relógio: Temporada 4")
+        self.assertEqual(dados["url"], "/app/a1b2c3d4_odisseia/pesquisas", "o toque abre as Pesquisas da IA")
+        d = S.nov_ler()
+        self.assertEqual(d["tentativa"], "2026-11-24T09:00:00")
+        # o período: 3 dias depois do dia da última conferência
+        self.assertFalse(S.nov_volta(datetime(2026, 11, 26, 23, 0)))
+        self.assertFalse(NV.devido(S.ler()["ajustes"], dict(d, tentativa=""), datetime(2026, 11, 26, 23, 0)))
+        self.assertTrue(NV.devido(S.ler()["ajustes"], dict(d, tentativa=""), datetime(2026, 11, 27, 9, 0)))
+
+    def test_ninguem_escolhido_ou_so_as_grandes_sem_aviso(self):
+        self.ligar(nov_cada=1, nov_aviso=True, nov_para=[])
+        self.ia(json.dumps(resposta({"tipo": "temporada", "titulo": "Temporada 4", "data": "2026-11-20"})),
+                json.dumps(resposta({"tipo": "atualizacao", "titulo": "Atualização 4.1", "data": "2026-11-21"})))
+        self.assertTrue(S.nov_volta(datetime(2026, 11, 24, 10, 0)))
+        self.assertEqual(S.AVISOS.enviados, [], "ninguém escolhido: confere, sem aviso")
+        self.assertEqual(len(self.pedidos), 1)
+        # Ana escolhida, só as grandes: uma atualização não avisa
+        self.pedir("POST", "/api/ajustes", {"nov_para": ["person.ana"]})
+        self.assertTrue(S.nov_volta(datetime(2026, 11, 28, 10, 0)))
+        self.assertEqual(S.AVISOS.enviados, [])
+        self.assertEqual(S.nov_avisar([("Torre do Relógio", [{"tipo": "atualizacao", "titulo": "Atualização 4.1"}])]), 0)
+        self.pedir("POST", "/api/ajustes", {"nov_grandes": False})
+        self.assertEqual(S.nov_avisar([("Torre do Relógio", [{"tipo": "atualizacao", "titulo": "Atualização 4.1"}]),
+                                        ("Ilha dos Ventos", [{"tipo": "evento", "titulo": "Evento"}])]), 1)
+        self.assertEqual(S.AVISOS.enviados[-1][1:3], ("OdisseIA · 🎮 Novidades em 2 jogos", "• Torre do Relógio: Atualização 4.1\n• Ilha dos Ventos: Evento"))
+        self.pedir("POST", "/api/ajustes", {"nov_aviso": False})
+        self.assertEqual(S.nov_avisar([("Torre do Relógio", [{"tipo": "temporada", "titulo": "T"}])]), 0, "Avisar desligado")
+
+    def test_pessoas_e_testar_no_meu_celular(self):
+        self.ligar()
+        r = self.pedir("GET", "/api/novidades/pessoas")[1]
+        self.assertEqual(r["pessoas"], [{"id": "person.ana", "nome": "Ana", "celular": True, "eu": True},
+                                        {"id": "person.beto", "nome": "Beto", "celular": False, "eu": False}])
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "testar"})
+        self.assertEqual((st, r["celulares"]), (200, 1))
+        self.assertEqual(S.AVISOS.enviados[-1][:2], ("mobile_app_celular_da_ana", "OdisseIA · 🎮 Novidade de jogo"))
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "testar"}, cab={"X-Remote-User-Id": "u-beto"})
+        self.assertEqual(st, 400)
+        self.assertIn("Sem celular ligado a você", r["erro"])
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "testar"}, cab={"X-Remote-User-Id": "u-outro"})
+        self.assertIn("não está entre as pessoas", r["erro"])
+
+    def test_os_ajustes_conferidos(self):
+        self.ligar()
+        for corpo in ({"nov_cada": 2}, {"nov_cada": True}, {"nov_hora": "10:15"}, {"nov_para": ["ana"]}, {"nov_para": "person.ana"},
+                      {"nov_aviso": "sim"}, {"novidades": 1}):
+            self.assertEqual(self.pedir("POST", "/api/ajustes", corpo)[0], 400, corpo)
+        aj = self.ligar(nov_cada=30, nov_hora="23:30", nov_para=["person.beto", "person.beto"], nov_grandes=False)
+        self.assertEqual((aj["nov_cada"], aj["nov_hora"], aj["nov_para"], aj["nov_grandes"]), (30, "23:30", ["person.beto"], False))
+
+
+class TestAvisos(unittest.TestCase):
+    """O avisos.py com o Home Assistant de mentira: as pessoas e os celulares delas, e o envio."""
+
+    def test_pessoas_celulares_e_envio(self):
+        pedidos = []
+
+        def rest(metodo, caminho, corpo=None):
+            pedidos.append((metodo, caminho, corpo))
+            if caminho == "/services":
+                return [{"domain": "light", "services": {}}, {"domain": "notify", "services": {"mobile_app_celular_da_ana": {}, "alexa": {}}}]
+            if caminho == "/states":
+                return [{"entity_id": "person.ana", "attributes": {"friendly_name": "Ana", "user_id": "u1", "device_trackers": ["device_tracker.celular_da_ana", "device_tracker.roteador"]}},
+                        {"entity_id": "person.beto", "attributes": {"device_trackers": "nenhum"}}, {"entity_id": "sun.sun"}]
+            if caminho.endswith("quebrado"):
+                raise OSError("fora do ar")
+            return None
+        av = S.avisos.Avisos(rest, lambda *a: None)
+        ps = av.pessoas()
+        self.assertEqual([(p["id"], p["nome"], p["celulares"]) for p in ps], [("person.ana", "Ana", ["mobile_app_celular_da_ana"]), ("person.beto", "beto", [])])
+        n = len(pedidos)
+        av.pessoas()
+        self.assertEqual(len(pedidos), n, "guardadas por um minuto")
+        with mock.patch.dict(os.environ, {"ODISSEIA_HOST": "maquina-qualquer"}):
+            self.assertEqual(av.enviar(["mobile_app_celular_da_ana", "mobile_app_quebrado"], {"title": "Teste", "message": "Oi"}, "tag"), 1)
+        metodo, caminho, corpo = pedidos[-2]
+        self.assertEqual((metodo, caminho, corpo["title"]), ("POST", "/services/notify/mobile_app_celular_da_ana", "OdisseIA · Teste"))
+        self.assertNotIn("url", corpo["data"], "fora do Home Assistant, sem o endereço")
+        self.assertEqual(S.avisos.titulo_do_app("OdisseIA · X"), "OdisseIA · X")
+        self.assertEqual(S.avisos.titulo_do_app(""), "OdisseIA")
+
+
+class TestFerramenta(Base):
+    def usar(self, args, st_esperado=200):
+        self.pedir("POST", "/api/ajustes", {"correria": True})
+        st, r = self.pedir("POST", "/api/integracao/ferramentas", {"nome": "novidades", "argumentos": args},
+                           cab={"Authorization": "Bearer " + S.CORRERIA.chave()})
+        self.assertEqual(st, st_esperado, r)
+        return r.get("texto") or r.get("erro")
+
+    def test_le_o_que_foi_achado_e_as_opcoes(self):
+        self.ligar(nov_cada=3, nov_hora="08:30", nov_aviso=True, nov_para=["person.ana"])
+        self.pedir("POST", "/api/ajustes", {"correria": True})
+        lista = self.pedir("GET", "/api/integracao/ferramentas", cab={"Authorization": "Bearer " + S.CORRERIA.chave()})[1]["ferramentas"]
+        f = next(f for f in lista if f["nome"] == "novidades")
+        self.assertFalse(f["grava"], "só lê")
+        self.assertTrue(S.recursos(S.ler())["novidades"])
+        t = self.usar({})
+        self.assertIn("conferir a cada 3 dias, às 08:30; aviso no celular para Ana (só as grandes).", t)
+        self.assertIn(f"- Torre do Relógio ({self.torre}): ainda não conferido.", t)
+        self.assertNotIn("Ilha dos Ventos", t, "o jogado não é acompanhado")
+        # com jogo e buscar: procura agora (a IA), e o guardado há menos de 3 dias vale depois
+        self.ia(json.dumps(resposta({"tipo": "expansao", "titulo": "Expansão do deserto", "data": "2026-11-18", "resumo": "Duas regiões novas."})))
+        t = self.usar({"jogo": "torre do relogio", "buscar": True})
+        self.assertIn("conferido em 24/11/2026): 1 novidade(s), 1 nova(s)", t)
+        self.assertIn("· [nova] Expansão, 18 nov. 2026: Expansão do deserto. Duas regiões novas. (fonte: https://exemplo.com/0)", t)
+        self.usar({"jogo": self.torre, "buscar": True})
+        self.assertEqual(len(self.pedidos), 1, "o guardado: sem chamar a IA de novo")
+        self.assertIn("Diga qual jogo", self.usar({"buscar": True}, 400))
+        self.assertIn("Nenhum título", self.usar({"jogo": "Jogo que não existe"}, 400))
+        # sem ninguém para avisar e só pedindo
+        self.pedir("POST", "/api/ajustes", {"nov_cada": 0})
+        self.assertIn("conferir só quando eu pedir; sem aviso no celular.", self.usar({}))
+        self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.torre, "sim": False})
+        self.assertIn("Nenhum jogo acompanhado", self.usar({}))
+        # as opções pela conversa
+        self.assertIn('"novidades_dos_jogos": true', self.usar_ferr("opcoes", {}))
+        self.assertIn("novidades dos jogos desligado", self.usar_ferr("mudar_opcoes", {"novidades_dos_jogos": False}))
+        self.assertNotIn("novidades", [f["nome"] for f in self.pedir("GET", "/api/integracao/ferramentas", cab={"Authorization": "Bearer " + S.CORRERIA.chave()})[1]["ferramentas"]])
+
+    def usar_ferr(self, nome, args):
+        return self.pedir("POST", "/api/integracao/ferramentas", {"nome": nome, "argumentos": args}, cab={"Authorization": "Bearer " + S.CORRERIA.chave()})[1]["texto"]
+
+    def test_a_ia_simulada_conta_no_uso(self):
+        self.ligar()
+        self.pedir("POST", "/api/novidades", {"acao": "buscar", "id": self.torre})
+        g = S.nov_ler()["jogos"][self.torre]
+        self.assertEqual([n["tipo"] for n in g["novidades"]], ["evento", "temporada", "atualizacao"])
+        self.assertEqual(g["novidades"][0]["data"], "2026-12-04", "as datas contadas de hoje")
+        self.assertEqual(self.pedir("GET", "/api/uso")[1]["hoje"]["tipos"], {"novidades": 1})
+
+    def test_arquivo_estragado_e_falha_das_pessoas(self):
+        self.ligar(nov_aviso=True, nov_para=["person.ana"])
+        with open(S.NOV_ARQ, "w", encoding="utf-8") as f:
+            f.write("[1, 2")
+        self.assertEqual(S.nov_ler(), {"jogos": {}, "acompanhar": {}})
+        with open(S.NOV_ARQ, "w", encoding="utf-8") as f:
+            f.write('["lista"]')
+        self.assertEqual(S.nov_ler()["jogos"], {})
+        with mock.patch.object(S.AVISOS, "pessoas", side_effect=ValueError("sem o Home Assistant")):
+            self.assertEqual(S.nov_avisar([("Torre do Relógio", [{"tipo": "temporada", "titulo": "T"}])]), 0)
+        with mock.patch.object(S.AVISOS, "pessoas", return_value=[{"id": "person.ana", "nome": "Ana", "user_id": "u-ana", "celulares": []}]):
+            self.assertEqual(S.nov_avisar([("Torre do Relógio", [{"tipo": "temporada", "titulo": "T"}])]), 0, "sem celular")
+        with mock.patch.object(S.AVISOS, "enviar", return_value=0):
+            st, r = self.pedir("POST", "/api/novidades", {"acao": "testar"})
+        self.assertIn("não aceitou o aviso", r["erro"])
+        # a conferência numa thread que cai diz o erro
+        with mock.patch.object(S, "nov_conferir", side_effect=RuntimeError("quebrou")):
+            S.nov_conferir_seguro()
+        self.assertEqual((S.NOV_JOB["ativo"], S.NOV_JOB["erro"]), (False, "quebrou"))

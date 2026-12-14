@@ -32,12 +32,14 @@ from urllib.parse import parse_qs, urlparse
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
+import avisos  # noqa: E402
 import fala as FALA_M  # noqa: E402
 import ferramentas  # noqa: E402
 import ia as IA  # noqa: E402
 import igdb as G  # noqa: E402
 import livros as L  # noqa: E402
 import memoria_ia  # noqa: E402
+import novidades as NV  # noqa: E402
 import relatorio  # noqa: E402
 import seguranca  # noqa: E402
 import uso as USO_M  # noqa: E402
@@ -1381,7 +1383,7 @@ def recursos(d):
     lá): os tipos de Opções › O que controlar, o Guardar o que foi concluído (historico) e o Usar IA."""
     lig = R.tipos_ligados(d)
     return {"filmes": "filme" in lig, "series": "serie" in lig, "jogos": "jogo" in lig, "livros": "livro" in lig,
-            "historico": R.guarda_concluidos(d), "ia": d["ajustes"].get("ia") is not False}
+            "historico": R.guarda_concluidos(d), "ia": d["ajustes"].get("ia") is not False, "novidades": R.novidades_ligadas(d)}
 
 
 def correria_ligada():
@@ -1445,6 +1447,11 @@ def ferramenta_do_servidor(nome, args):
             return ferramentas.texto_livros(marcar_ja(buscar_livros(a["nome"])))
         except (*ERROS, ValueError) as e:
             raise ferramentas.ErroFerramenta(str(e)) from e
+    if nome == "novidades":  # 0.52.0: o que a IA achou dos jogos (só lê; com buscar, um jogo agora)
+        try:
+            return nov_texto(a)
+        except (ValueError, R.ErroRegra, IA.ErroIA) as e:
+            raise ferramentas.ErroFerramenta(str(e)) from e
     if nome == "graficos":  # 0.49.0: a tela Gráficos (e o Relatório) para o CorrerIA
         return relatorio.texto(graficos({"periodo": [a.get("periodo") or ""], "tipo": [a.get("tipo") or ""]}))
     if nome == "opcoes":
@@ -1454,7 +1461,8 @@ def ferramenta_do_servidor(nome, args):
         return json.dumps({"filmes": "filme" in tl, "series": "serie" in tl, "jogos": "jogo" in tl, "livros": "livro" in tl,
                            "categorias_unicas": aj.get("cat_unicas") is True, "marcar_quem_ve": aj.get("quem") is not False,
                            "sensores": aj.get("sensores") is True, "usar_ia": aj.get("ia") is not False,
-                           "guardar_concluidos": R.guarda_concluidos(d), "cor": aj["cor"], "cor_do_dia": aj.get("cor_dia") is not False,
+                           "guardar_concluidos": R.guarda_concluidos(d), "novidades_dos_jogos": aj.get("novidades") is True,
+                           "cor": aj["cor"], "cor_do_dia": aj.get("cor_dia") is not False,
                            "tmdb": estado_tmdb()["chave"], "igdb": estado_igdb()["chave"]}, ensure_ascii=False)
     if nome == "mudar_opcoes":
         corpo, mud = {}, []
@@ -1463,7 +1471,7 @@ def ferramenta_do_servidor(nome, args):
             corpo["tipos"] = tipos
             mud += [f"{R.PLURAIS[t].lower()} {'ligados' if v else 'desligados'}" for t, v in tipos.items()]
         for k, c, rot in (("categorias_unicas", "cat_unicas", "categorias únicas"), ("marcar_quem_ve", "quem", "marcar quem vê"), ("sensores", "sensores", "sensores"),
-                          ("guardar_concluidos", "historico", "guardar o que foi concluído")):
+                          ("guardar_concluidos", "historico", "guardar o que foi concluído"), ("novidades_dos_jogos", "novidades", "novidades dos jogos")):
             if k in a:
                 corpo[c] = a[k]
                 mud.append(f"{rot} {'ligado' if a[k] else 'desligado'}")
@@ -1784,6 +1792,259 @@ def agente(pid):
                      pesquisar=pesquisar_internet, simulada=IA_MOCK, instrucoes=lambda: ferramentas.instrucoes(ler()))
 
 
+# ---------------------------------------------------------------- as Novidades dos jogos (0.52.0)
+# o dono: «Criar opção para novidades para que a IA veja as novidades do jogo, ter uma aba de pesquisas com ia… igual o
+# pesquisar por ia do inventaria»; «E na tela de config poder definir a cada x tempo receber alerta as novidades e quem
+# recebe». As regras no novidades.py; aqui, o arquivo (/data/novidades.json, 600, gravado de uma vez), a IA (a de
+# pesquisar na internet, contada no Uso da IA), a conferência de todos (numa thread, com o limite por vez), a sozinha
+# (Conferir a cada) e o aviso no celular (avisos.py).
+
+NOV_ARQ = os.path.join(DATA_DIR, "novidades.json")
+NOV_TRAVA = threading.Lock()
+NOV_TICK = max(1, int(os.environ.get("ODISSEIA_NOV_TICK") or 1800))  # de quanto em quanto tempo olha se está na hora (s)
+NOV_JOB = {"ativo": False, "feitos": 0, "total": 0, "com": 0, "erro": "", "fim": ""}
+AVISOS = avisos.Avisos(lambda metodo, caminho, corpo=None: ha_get(caminho, timeout=15) if metodo == "GET" else ha_post(caminho, corpo, timeout=15),
+                       log, simulado=not TOKEN)
+
+
+def nov_agora():
+    return datetime.fromisoformat(agora_iso())
+
+
+def nov_ler():
+    try:
+        with open(NOV_ARQ, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    for k in ("jogos", "acompanhar"):
+        if not isinstance(d.get(k), dict):
+            d[k] = {}
+    return d
+
+
+def nov_gravar(d):
+    d["versao"] = 1
+    _gravar(NOV_ARQ, json.dumps(d, ensure_ascii=False), 0o600)
+
+
+def nov_precisa(d):
+    if not d["ajustes"]["ia"]:
+        raise ia_erro("A IA está desligada no OdisseIA (Configurações › Integrações › IA).", 409)
+    if not R.novidades_ligadas(d):
+        raise ia_erro("As Novidades dos jogos estão desligadas (Configurações › Opções › Novidades dos jogos).", 409)
+
+
+def nov_jogos(d, dados=None):
+    """Os jogos acompanhados (à vista: os tipos ligados e, sem guardar o que foi concluído, sem os jogados)."""
+    esc = (dados or nov_ler())["acompanhar"]
+    guarda = R.guarda_concluidos(d)
+    return [t for t in R.visiveis(d) if NV.acompanhado(t, esc.get(t["id"]), guarda)]
+
+
+def nov_pedir(t):
+    """O que a IA (com a busca na web) acha das novidades do jogo, conferido. Simulada: as novidades de exemplo."""
+    hoje = nov_agora().date()
+    instr = NV.prompt(t, hoje)
+    if IA_MOCK:
+        dados = NV.mock(hoje)
+        USO.registrar("novidades", len(instr), len(json.dumps(dados)), 0.0, None, ia="ai_task.simulada")
+    else:
+        dados = IA.extrair_json(ia_chamar("novidades", instr, "pesquisa"))
+    try:
+        return NV.limpar(dados, hoje)
+    except NV.SemBusca:
+        raise ia_erro("A IA respondeu sem usar a busca na web. Escolha em Integrações › IA, «Para pesquisar na internet», uma IA que pesquisa (como o Google Gemini).") from None
+
+
+def nov_buscar(tid, forcar=False):
+    """As novidades de um jogo: as guardadas, se conferidas há menos de 3 dias (sem forcar), ou as da IA agora."""
+    d = ler()
+    nov_precisa(d)
+    t = next((x for x in R.visiveis(d) if x["id"] == tid and x["tipo"] == "jogo"), None)
+    if not t:
+        raise ValueError("Esse jogo não está na lista.")
+    g = nov_ler()["jogos"].get(tid)
+    if g and not forcar and NV.fresco(g, nov_agora()):
+        return g
+    achou = nov_pedir(t)
+    agora = agora_iso()
+    with NOV_TRAVA:
+        dados = nov_ler()
+        g = NV.marcar(dados["jogos"].get(tid), achou, agora)
+        g.update(at=agora, nome=t["nome"])
+        dados["jogos"][tid] = g
+        nov_gravar(dados)
+    return g
+
+
+def nov_mudar(corpo):
+    """Acompanhar ou Deixar de fora um jogo (sim: true ou false) e o visto (abriu as novidades dele)."""
+    d = ler()
+    nov_precisa(d)
+    tid, acao = str(corpo.get("id") or ""), corpo.get("acao")
+    if not any(t["id"] == tid and t["tipo"] == "jogo" for t in R.visiveis(d)):
+        raise ValueError("Esse jogo não está na lista.")
+    with NOV_TRAVA:
+        dados = nov_ler()
+        if acao == "acompanhar":
+            if not isinstance(corpo.get("sim"), bool):
+                raise ValueError("sim: true (Acompanhar) ou false (Deixar de fora).")
+            dados["acompanhar"][tid] = corpo["sim"]
+        elif tid in dados["jogos"]:
+            NV.visto(dados["jogos"][tid])
+        nov_gravar(dados)
+    return nov_estado()
+
+
+def nov_estado():
+    """A tela (Pesquisas da IA › Novidades e a ficha do jogo): cada jogo à vista, se é acompanhado e o que foi achado."""
+    d = ler()
+    dados = nov_ler()
+    guarda = R.guarda_concluidos(d)
+    jogos = [{"id": t["id"], "acompanhado": NV.acompanhado(t, dados["acompanhar"].get(t["id"]), guarda),
+              "escolha": dados["acompanhar"].get(t["id"]), "res": dados["jogos"].get(t["id"])}
+             for t in R.visiveis(d) if t["tipo"] == "jogo"]
+    return {"ligada": R.novidades_ligadas(d), "jogos": jogos, "job": dict(NOV_JOB), "ultima": dados.get("ultima"),
+            "limite": NV.LIMITE, "cache_dias": NV.CACHE_DIAS}
+
+
+def nov_conferir(auto=False):
+    """A conferência dos acompanhados (Conferir todos, ou a sozinha): os que não foram conferidos há 3 dias, até o limite,
+    os mais antigos primeiro. No fim, a sozinha avisa no celular quem recebe (com o Avisar ligado)."""
+    d = ler()
+    nov_precisa(d)
+    dados = nov_ler()
+    lista = NV.fila(nov_jogos(d, dados), dados["jogos"], nov_agora())
+    NOV_JOB.update(ativo=True, feitos=0, total=len(lista), com=0, erro="", fim="")
+    achados = []
+    try:
+        for t in lista:
+            try:
+                g = nov_buscar(t["id"], forcar=True)
+            except IA.ErroIA as e:
+                NOV_JOB["erro"] = str(e)
+                if e.args and e.args[0] in (IA_COTA, IA_FORA) or getattr(e, "status", 0) == 409:
+                    break  # sem a IA agora: os outros ficam para a próxima
+                continue
+            finally:
+                NOV_JOB["feitos"] += 1
+            novas = [n for n in g["novidades"] if n.get("nova") and n["desde"] == g["at"]]
+            if novas:
+                NOV_JOB["com"] += 1
+                achados.append((t["nome"], novas))
+        with NOV_TRAVA:
+            dados = nov_ler()
+            dados["ultima"] = {"at": agora_iso(), "jogos": NOV_JOB["feitos"], "com": NOV_JOB["com"], "auto": auto}
+            nov_gravar(dados)
+        if auto:
+            nov_avisar(achados)
+    finally:
+        NOV_JOB.update(ativo=False, fim=agora_iso())
+    return dict(NOV_JOB)
+
+
+def nov_comecar():
+    """O Conferir todos da tela: a conferência numa thread (a tela pergunta como vai)."""
+    nov_precisa(ler())
+    with NOV_TRAVA:
+        if NOV_JOB["ativo"]:
+            raise ValueError("Já estou conferindo: espere terminar.")
+        NOV_JOB.update(ativo=True, feitos=0, total=0, com=0, erro="", fim="")
+    threading.Thread(target=nov_conferir_seguro, daemon=True).start()
+    return nov_estado()
+
+
+def nov_conferir_seguro(auto=False):
+    try:
+        nov_conferir(auto)
+    except Exception as e:  # noqa: BLE001 (a thread nunca cai sem dizer)
+        NOV_JOB.update(ativo=False, erro=str(e), fim=agora_iso())
+        log("Novidades:", e)
+
+
+def nov_avisar(achados, para=None, teste=False):
+    """Um aviso por conferência, para quem recebe (Quem recebe), com os jogos que tiveram novidade nova (com o Só as grandes,
+    só temporada, expansão e fim dos servidores). Ninguém escolhido ou o Avisar desligado: nada. Devolve quantos celulares."""
+    a = ler()["ajustes"]
+    if not teste and not a["nov_aviso"]:
+        return 0
+    texto = NV.aviso(achados, a["nov_grandes"] and not teste)
+    para = para if para is not None else a["nov_para"]
+    if not texto or not para:
+        return 0
+    try:
+        ps = {p["id"]: p for p in AVISOS.pessoas()}
+    except (*ERROS, IA.ErroIA, ValueError, TypeError) as e:
+        log("Avisos: sem as pessoas do Home Assistant:", e)
+        return 0
+    alvos = list(dict.fromkeys(c for pid in para for c in (ps.get(pid) or {}).get("celulares", [])))
+    return AVISOS.enviar(alvos, texto, "odisseia-novidades", "/pesquisas") if alvos else 0
+
+
+def nov_pessoas(usuario):
+    """Quem recebe: as pessoas da casa, quem tem celular e quem está na tela (o Testar no meu celular)."""
+    return {"pessoas": [{"id": p["id"], "nome": p["nome"], "celular": bool(p["celulares"]), "eu": bool(usuario) and p["user_id"] == usuario}
+                        for p in AVISOS.pessoas()]}
+
+
+def nov_testar(usuario):
+    """Testar no meu celular: o aviso de exemplo para quem está na tela."""
+    nov_precisa(ler())
+    eu_ = next((p for p in AVISOS.pessoas() if usuario and p["user_id"] == usuario), None)
+    if not eu_:
+        raise ValueError("Você não está entre as pessoas do Home Assistant.")
+    if not eu_["celulares"]:
+        raise ValueError("Sem celular ligado a você no Home Assistant (Configurações › Pessoas).")
+    n = nov_avisar([("Jogo de exemplo", [{"tipo": "temporada", "titulo": "Temporada nova (teste)"}])], [eu_["id"]], teste=True)
+    if not n:
+        raise ValueError("O Home Assistant não aceitou o aviso.")
+    return {"celulares": n}
+
+
+def nov_volta(agora=None):
+    """Conferir sozinho: na hora (Conferir a cada, a partir do Horário), confere os acompanhados e avisa."""
+    d = ler()
+    if not R.novidades_ligadas(d) or NOV_JOB["ativo"]:
+        return False
+    agora = agora or nov_agora()
+    with NOV_TRAVA:
+        dados = nov_ler()
+        if not NV.devido(d["ajustes"], dados, agora):
+            return False
+        dados["tentativa"] = agora.isoformat(timespec="seconds")
+        nov_gravar(dados)
+    nov_conferir_seguro(auto=True)
+    return True
+
+
+def laco_novidades():
+    while True:
+        time.sleep(NOV_TICK)
+        try:
+            nov_volta()
+        except Exception as e:  # noqa: BLE001 (o laço nunca para)
+            log("Novidades:", e)
+
+
+def nov_texto(a):
+    """A ferramenta novidades (o CorrerIA e a Conversa): as opções e o que foi achado; com jogo, só o dele, e com buscar,
+    procura agora (o conferido nos últimos 3 dias vale)."""
+    d = ler()
+    nov_precisa(d)
+    dados = nov_ler()
+    if a.get("jogo"):
+        t = R.achar({"titulos": [x for x in R.visiveis(d) if x["tipo"] == "jogo"]}, a["jogo"])
+        jogos = [(t, nov_buscar(t["id"], forcar=False) if a.get("buscar") else dados["jogos"].get(t["id"]))]
+    elif a.get("buscar"):
+        raise ValueError("Diga qual jogo buscar (o id ou o nome).")
+    else:
+        jogos = [(t, dados["jogos"].get(t["id"])) for t in nov_jogos(d, dados)]
+    nomes = {p["id"]: p["nome"] for p in pessoas()}
+    return NV.texto(jogos, d["ajustes"], [nomes.get(p, p[7:]) for p in d["ajustes"]["nov_para"]])
+
+
 def ler_conversa():
     try:
         with open(CONVERSA_ARQ, encoding="utf-8") as f:
@@ -1934,11 +2195,25 @@ def mudar_ajustes(corpo):
             if not isinstance(corpo["cor"], str) or not re.match(r"^[a-z]{2,12}$", corpo["cor"]):
                 raise ValueError("Cor desconhecida.")
             a["cor"], a["cor_dia"] = corpo["cor"], False
-        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico"):
+        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico", "novidades", "nov_aviso", "nov_grandes"):
             if k in corpo:
                 if not isinstance(corpo[k], bool):
                     raise ValueError(f"{k}: ligado ou desligado.")
                 a[k] = corpo[k]
+        # 0.52.0: as Novidades dos jogos: o Conferir a cada, o Horário e Quem recebe
+        if "nov_cada" in corpo:
+            if corpo["nov_cada"] not in R.NOV_CADA or isinstance(corpo["nov_cada"], bool):
+                raise ValueError("nov_cada: 0 (só pedindo), 1, 3, 7, 15 ou 30 dias.")
+            a["nov_cada"] = corpo["nov_cada"]
+        if "nov_hora" in corpo:
+            if not isinstance(corpo["nov_hora"], str) or not R.NOV_HORA_RE.match(corpo["nov_hora"]):
+                raise ValueError("nov_hora: de meia em meia hora, como 10:00 ou 10:30.")
+            a["nov_hora"] = corpo["nov_hora"]
+        if "nov_para" in corpo:
+            p = corpo["nov_para"]
+            if not isinstance(p, list) or R.pessoas_validas(p) != list(dict.fromkeys(p)):
+                raise ValueError("nov_para: as pessoas do Home Assistant (person.…).")
+            a["nov_para"] = R.pessoas_validas(p)
         for k in ("ia_conversa", "ia_fotos", "ia_pesquisa"):  # 0.7.0: a IA de cada uso
             if k in corpo:
                 if not isinstance(corpo[k], str) or not R.IA_RE.match(corpo[k]):
@@ -1962,7 +2237,7 @@ def mudar_ajustes(corpo):
             a["tipos"] = novos
         salvar(d)
     # 0.31.0: o que o + cria (os novos do correria.json) segue os tipos ligados; 0.51.0: o recursos, também o histórico e a IA
-    if any(k in corpo for k in ("correria", "tipos", "historico", "ia")):
+    if any(k in corpo for k in ("correria", "tipos", "historico", "ia", "novidades")):
         publicar_correria()
     if "sensores" in corpo:  # 0.9.0: ligou, publica já; desligou, tira do Home Assistant
         threading.Thread(target=publicar_sensores if a["sensores"] else remover_sensores, kwargs={"forcar": True} if a["sensores"] else {}, daemon=True).start()
@@ -2164,6 +2439,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, USO.resumo())
             if c == "/api/memoria-ia":
                 return self.enviar(200, {"lista": memoria_ia.ler(MEMORIA_ARQ), "max": memoria_ia.MAX_FRASES})
+            if c == "/api/novidades":  # 0.52.0: as Novidades dos jogos (Pesquisas da IA e a ficha do jogo)
+                nov_precisa(ler())
+                return self.enviar(200, nov_estado())
+            if c == "/api/novidades/pessoas":
+                nov_precisa(ler())
+                return self.enviar(200, nov_pessoas(self.usuario()))
             if c.startswith("/api/"):
                 return self.enviar(404, {"erro": "Rota desconhecida."})
             return self.arquivo(c)
@@ -2263,6 +2544,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, nova_conversa())
             if c == "/api/memoria-ia":
                 return self.enviar(200, memoria_mudar(corpo, self.usuario()))
+            if c == "/api/novidades":  # 0.52.0: buscar um jogo, acompanhar, visto, conferir todos e testar o aviso
+                acao = corpo.get("acao")
+                if acao == "buscar":
+                    nov_buscar(str(corpo.get("id") or ""), corpo.get("forcar") is not False)
+                    return self.enviar(200, nov_estado())
+                if acao in ("acompanhar", "visto"):
+                    return self.enviar(200, nov_mudar(corpo))
+                if acao == "conferir":
+                    return self.enviar(200, nov_comecar())
+                if acao == "testar":
+                    return self.enviar(200, nov_testar(self.usuario()))
+                raise ValueError("acao: buscar, acompanhar, visto, conferir ou testar.")
             if c == "/api/dados/backup":
                 return self.enviar(200, {"nome": fazer_backup(), "backups": backups()})
             if c == "/api/dados/restaurar":
@@ -2292,6 +2585,7 @@ def main():
     publicar_correria()
     threading.Thread(target=laco, daemon=True).start()
     threading.Thread(target=laco_sensores, daemon=True).start()
+    threading.Thread(target=laco_novidades, daemon=True).start()
     srv = _Servidor(("0.0.0.0", PORTA), Handler)
     log(f"OdisseIA {VERSAO} na porta {PORTA}")
     srv.serve_forever()

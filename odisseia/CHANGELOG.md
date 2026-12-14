@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.52.0
+
+- **Novidades dos jogos**: ligue em **Configurações › Opções** (precisa do Usar IA). A IA procura na internet as atualizações, as temporadas, as expansões, os eventos, o fim dos servidores e os anúncios dos jogos que vocês acompanham, cada uma com um resumo, a data e o link da fonte.
+- **Mais › Pesquisas da IA**: os jogos com novidade, as novas primeiro, e o **Conferir todos**. Na ficha de cada jogo, a seção **Novidades**, com **Buscar novidades**, **Acompanhar** e **Deixar de fora**. Os jogos em Quero jogar são acompanhados sozinhos.
+- **Conferir a cada** (de todo dia a todo mês) e o **Horário**: a IA confere sozinha. Com **Avisar no celular**, um aviso com os jogos que tiveram novidade, para quem você escolher em **Quem recebe**; de início, só as novidades grandes (temporada nova, expansão, fim dos servidores).
+- O CorrerIA também vê as novidades dos jogos e pode procurar as de um jogo quando você pedir.
+
 ## 0.51.2
 
 - Com **Guardar o que foi concluído** desligado, a ficha não mostra mais a **Situação**: nada de Visto, Jogado ou Lido, o título só está na lista. A série continua andando pelo episódio, e o livro fica com **Quero ler** e **Lendo**.

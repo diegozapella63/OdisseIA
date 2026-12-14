@@ -137,20 +137,29 @@ FERRAMENTAS = [
     _f("apagar", "Apagar", "Tira um título da lista da casa.", {"titulo": _TIT}, ["titulo"], grava=True, apaga=True),
     # 0.18.0 (a auditoria da tela contra as ferramentas; o dono: "Segue"): o que só a tela fazia
     _f("opcoes", "Opções do app", "As opções de agora do OdisseIA: o que a casa controla (filmes, séries, jogos e livros), as "
-       "Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído e se o TMDB e o IGDB estão ligados. "
-       "Mude com odisseia_mudar_opcoes."),
+       "Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, as Novidades dos jogos e se o TMDB e o "
+       "IGDB estão ligados. Mude com odisseia_mudar_opcoes."),
     _f("mudar_opcoes", "Mudar opções", "Muda opções (só o que for mandado): o que controlar (filmes, series, jogos, livros; pelo "
        "menos um ligado), categorias_unicas (uma lista de categorias para todos os tipos), marcar_quem_ve, sensores e "
        "guardar_concluidos (desligado, concluir tira o título da lista e o que foi concluído antes fica guardado, escondido, até "
-       "ligar de novo), a cor do app e a cor_do_dia (uma cor por dia, a mesma em todos os apps).",
+       "ligar de novo), novidades_dos_jogos (a IA procura na internet as novidades dos jogos acompanhados; precisa do Usar IA e "
+       "dos jogos), a cor do app e a cor_do_dia (uma cor por dia, a mesma em todos os apps).",
        {**{k: {"type": "boolean"} for k in ("filmes", "series", "jogos", "livros", "categorias_unicas", "marcar_quem_ve", "sensores", "guardar_concluidos",
-                                            "cor_do_dia")},
+                                            "novidades_dos_jogos", "cor_do_dia")},
         "cor": {"type": "string", "enum": list(R.CORES), "description": "A cor do app (Aparência), da paleta; desliga a Cor do dia."}}, grava=True),
     # 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): o que a tela Gráficos mostra
     _f("graficos", "Gráficos", "Os números e os gráficos da tela Gráficos (e do Relatório da jornada): quantos na lista, em Quero ver, "
        "concluídos e séries em andamento; por tipo, concluídos por mês; de cada tipo, os gêneros, onde a casa assiste ou joga "
        "(o serviço ou a plataforma escolhida, nunca todas onde saiu) e quem vê mais; as categorias e as páginas lidas por mês (os livros em Lendo). Num período (tudo, mes, 90d, ano ou 12m) e num tipo.",
        {"periodo": {"type": "string", "enum": ["tudo", "mes", "90d", "ano", "12m"]}, "tipo": {"type": "string", "enum": TIPOS}}),
+    # 0.52.0 (o dono: «Criar opção para novidades para que a IA veja as novidades do jogo…»): só lê (e, pedindo, busca um jogo)
+    _f("novidades", "Novidades dos jogos", "As novidades dos jogos acompanhados que a IA achou na internet (atualizações, "
+       "temporadas, expansões, eventos, fim dos servidores, anúncios), com a data, a fonte e as novas desde a última olhada, e as "
+       "opções delas (de quanto em quanto tempo confere, o horário, quem recebe o aviso no celular e se só as grandes). Com jogo, "
+       "só as dele; com buscar: true, procura agora as desse jogo na internet (o que foi conferido nos últimos 3 dias vale). Não "
+       "muda a lista.",
+       {"jogo": {"type": "string", "description": "O id do jogo (t…) ou o nome."},
+        "buscar": {"type": "boolean", "description": "Procurar agora na internet as novidades do jogo (só com jogo)."}}),
     _f("atualizar_titulo", "Atualizar os dados de um título", "Busca de novo no TMDB, no IGDB ou na Open Library os dados de um "
        "título (o próximo episódio, onde assistir, as plataformas, a capa), como o Atualizar da ficha.", {"titulo": _TIT}, ["titulo"], grava=True),
     _f("desfazer_apagar", "Desfazer o apagar", "Traz de volta, como estavam (com o episódio, quem viu e a categoria), os títulos "
@@ -158,7 +167,7 @@ FERRAMENTAS = [
     _f("fazer_backup", "Fazer backup", "Salva um backup do OdisseIA (os títulos, as categorias e as capas) na pasta share do Home "
        "Assistant (o Backup de Mais › Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.", grava=True),
 ]
-SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup", "graficos", "buscar_livro")  # 0.18.0: rodam no server.py
+SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup", "graficos", "buscar_livro", "novidades")  # 0.18.0: rodam no server.py
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
 
@@ -173,11 +182,16 @@ SO_COM_TIPO = {"lendo": ("livro",), "buscar_livro": ("livro",), "proximo_episodi
 
 def ligada(nome, d):
     """0.51.0: a ferramenta vale com o que está ligado (Opções › O que controlar)."""
+    if nome == "novidades":  # 0.52.0: com a chave delas, o Usar IA e os jogos
+        return R.novidades_ligadas(d)
     so = SO_COM_TIPO.get(nome)
     return not so or any(t in R.tipos_ligados(d) for t in so)
 
 
 def desligada(nome):
+    if nome == "novidades":
+        return ("As Novidades dos jogos estão desligadas no OdisseIA (Opções › Novidades dos jogos; precisam do Usar IA e dos "
+                "jogos ligados; ligue com odisseia_mudar_opcoes).")
     tipos = " ou ".join(R.PLURAIS[t] for t in SO_COM_TIPO[nome])
     return f"Os {tipos} estão desligados no OdisseIA (Opções › O que controlar; ligue com odisseia_mudar_opcoes)."
 

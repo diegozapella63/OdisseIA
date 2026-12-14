@@ -125,6 +125,7 @@
     folha: null, folhas: [], col: null, hist: guardada('odisseia-vistos') || 'serie', vcat: lerJSON('odisseia-vistos-cat', {}), sel: null, lote: null, catf: null, busca: Object.assign({ texto: '', tipo: '', situacao: '', quem: '', categoria: '' }, lerJSON('odisseia-busca', {})),
     add: { q: '', tipo: '', res: null, erro: '', buscando: false, lista: 'alta', listas: {} }, aband: false, tempEsc: {}, conf: '', dados: null, trocarChave: false,
     gr: { periodo: G_PER0(), tipo: '', dados: null, qs: '', rev: -1, lendo: false, erro: '' },  // 0.49.0: os Gráficos e o Relatório
+    nov: null, novErro: '', novPedindo: false, novBusca: null, novSujo: false, novP: null, novPPedindo: false, novTimer: 0,  // 0.52.0: as Novidades dos jogos
     ia: null, conv: null, ch: { texto: '', anexos: [], enviando: false, fala: '', rolar: false, rapidas: false, editando: null }, mem: null, uso: null,
   };
   const api = {
@@ -272,7 +273,7 @@
   const cab = (icone, titulo, chave, extra = '') => `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(chave || titulo)}" aria-expanded="${!fechadas().has(chave || titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
   const card = (id, icone, titulo, corpo, chave) => `<section class="card${fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
   const lbl = (icone, titulo, para) => para ? `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>` : `<span class="lbl">${ic(icone, 'ic-s')}${titulo}</span>`;
-  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório da jornada': 'arquivo' };
+  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório da jornada': 'arquivo', 'Pesquisas da IA': 'sparkles' };
   // 0.7.0: no alto de toda tela, como nos outros apps: a marca e o olá, a Conversa e o Falar (com a IA ligada e pronta)
   function barraTopo() {
     const eu = S.e && pessoa(S.e.eu);
@@ -673,12 +674,126 @@
   }
   const MAIS = [['graficos', 'ir-graficos', 'chart', 'Gráficos', 'Os números da lista: tipos, gêneros, plataformas e categorias.'],
     ['relatorio', 'ir-relatorio', 'arquivo', 'Relatório da jornada', 'Os números e os gráficos, com os títulos, para baixar em PDF.'],
+    ['pesquisas', 'ir-pesquisas', 'sparkles', 'Pesquisas da IA', 'Novidades dos jogos, pela internet.'],  // 0.52.0: só com as Novidades dos jogos
     ['categorias', 'ir-categorias', 'tag', 'Categorias', 'Para agrupar os títulos, cada uma com a sua cor.'], ['config', 'ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.'], ['sobre', 'sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.']];
   function telaMais() {
     const linha = ([k, a, icone, titulo, txt]) => `<button class="linha" data-a="${a}" data-tela="${k}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
     const lado = comLado() ? telasDoLado() : new Set(navItens().map(([k]) => k));
-    return topo('Mais') + `<section class="card linha-card">${MAIS.filter(([k]) => !lado.has(k)).map(linha).join('')}</section>
+    return topo('Mais') + `<section class="card linha-card">${MAIS.filter(([k]) => !lado.has(k) && (k !== 'pesquisas' || novOn())).map(linha).join('')}</section>
       <p class="mais-ver"><b>Odisse<span class="ia">IA</span></b><small>v${esc(S.e.versao)} · Filmes, séries e jogos: o que ver, jogar e onde.</small></p>`;  // 0.23.2 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é
+  }
+  /* ---------- 0.52.0 (o dono, com o print da ficha de um jogo: "Criar opção para novidades para que a IA veja as novidades do
+     jogo, ter uma aba de pesquisas com ia e lá vai aparecer lá os jogos com novidades e opção de buscar as novidades, igual o
+     pesquisar por ia do inventaria"): Mais › Pesquisas da IA › Novidades, a seção Novidades na ficha do jogo e, em Opções, as
+     Novidades dos jogos ("E na tela de config poder definir a cada x tempo receber alerta as novidades e quem recebe"). O
+     modelo é o das Novidades do InventarIA: o que a IA achou fica no servidor, e a lista e a ficha leem dali, sem chamar a IA */
+  const novOn = () => !!(S.e && S.e.ajustes.ia && S.e.ajustes.novidades && S.e.ajustes.tipos.jogo);
+  const NOV_TIPO = { atualizacao: 'Atualização', temporada: 'Temporada', expansao: 'Expansão', evento: 'Evento', servidores: 'Fim dos servidores', anuncio: 'Anúncio', outro: 'Novidade' };
+  const NOV_GRANDES = ['temporada', 'expansao', 'servidores'];
+  const NOV_CADA = [[0, 'Só quando eu pedir'], [1, 'Todo dia'], [3, 'A cada 3 dias'], [7, 'Toda semana'], [15, 'A cada 15 dias'], [30, 'Todo mês']];
+  const NOV_HORAS = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, '0')}:${k % 2 ? '30' : '00'}`);
+  const MES = ['jan.', 'fev.', 'mar.', 'abr.', 'maio', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
+  const novData = d => { const [y, m, dd] = String(d).split('-'); return dd ? `${+dd} ${MES[+m - 1]} ${y}` : m ? `${MES[+m - 1]} ${y}` : y; };
+  const novDe = id => (S.nov && S.nov.jogos.find(j => j.id === id)) || null;
+  const novNovas = r => ((r && r.novidades) || []).filter(x => x.nova).length;
+  const novTotal = r => ((r && r.novidades) || []).length;
+  const quandoNov = iso => (iso ? dia(iso.slice(0, 10)) : '');
+  const SKEL = '<p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:86%"></div></div>';
+  function carregarNov(forcar) {
+    // deu erro: fica o erro (sem pedir de novo a cada desenho); abrir as Pesquisas da IA de novo tenta outra vez
+    if (!novOn() || S.novPedindo || ((S.nov || S.novErro) && !forcar)) return;
+    S.novPedindo = true;
+    api.get('novidades').then(r => { S.nov = r; S.novErro = ''; }).catch(err => { S.novErro = err.message; })
+      .finally(() => { S.novPedindo = false; vigiarNov(); render(); });
+  }
+  // a conferência de todos roda no servidor: a tela pergunta como vai, de 2 em 2 segundos, até acabar
+  function vigiarNov() {
+    clearTimeout(S.novTimer);
+    if (S.nov && S.nov.job.ativo) S.novTimer = setTimeout(() => carregarNov(true), 2000);
+  }
+  // abriu um jogo com novidade nova: ela deixa de ser nova (a ficha aberta ainda mostra o Novo desta vez; a lista, ao fechar)
+  function novVisto(id) {
+    const j = novDe(id);
+    if (!j || !novNovas(j.res)) return;
+    api.post('novidades', { acao: 'visto', id }).then(() => { S.novSujo = true; }).catch(() => {});
+  }
+  function listaNov(r) {
+    const l = r.novidades || [];
+    return (l.length ? `<ul class="nov-lista">${l.map(x => `<li><div class="nov-meta">${x.nova ? '<span class="tag novo">Novo</span>' : ''}<span class="tag${NOV_GRANDES.includes(x.tipo) ? ' grande' : ''}">${esc(NOV_TIPO[x.tipo] || 'Novidade')}</span>${x.data ? `<span class="nov-data">${esc(novData(x.data))}</span>` : ''}</div>
+        <b>${esc(x.titulo)}</b>${x.resumo ? `<p>${esc(x.resumo)}</p>` : ''}${site(esc(x.fonte_url), `${ic('globe', 'ic-s')}${esc(x.site)}`)}</li>`).join('')}</ul>`
+      : '<p class="vazio">Nada novo nos últimos 6 meses.</p>') + `<p class="credito">Buscado ${esc(quandoNov(r.at))}, pela IA na internet.</p>`;
+  }
+  // na ficha do jogo: o que já foi achado aparece direto; Buscar novidades (ou Buscar de novo) procura ali mesmo, e o
+  // Acompanhar ou o Deixar de fora diz se a conferência de todos olha para ele
+  function campoNovidades(t) {
+    if (t.tipo !== 'jogo' || !novOn()) return '';
+    carregarNov();
+    const j = novDe(t.id), r = j && j.res, busy = S.novBusca === t.id;
+    const corpo = busy ? `<p class="vazio">Procurando novidades na internet…</p>${SKEL}` : !S.nov ? (S.novErro ? `<p class="vazio">${esc(S.novErro)}</p>` : SKEL)
+      : r ? listaNov(r) : `<p class="vazio">${j && j.acompanhado ? 'Ainda não conferido.' : 'Fora das novidades: toque em Acompanhar para a conferência de todos olhar este jogo.'}</p>`;
+    const acomp = j && j.acompanhado;
+    const botao = !S.nov ? '' : acomp ? `<button class="btn out" data-a="nov-acomp" data-id="${t.id}" data-v="0">${ic('archive', 'ic-s')}Deixar de fora</button>`
+      : `<button class="btn out" data-a="nov-acomp" data-id="${t.id}" data-v="1">${ic('plus', 'ic-s')}Acompanhar</button>`;
+    return `<div class="campo nov-campo">${lbl('sparkles', 'Novidades')}${corpo}
+      <div class="acoes"><button class="btn out" data-a="nov-buscar" data-id="${t.id}"${busy || !S.nov ? ' disabled' : ''}>${ic('refresh', 'ic-s')}${r ? 'Buscar de novo' : 'Buscar novidades'}</button>${botao}</div></div>`;
+  }
+  // Mais › Pesquisas da IA: a aba Novidades (a única por enquanto: sem a barra das abas, como no InventarIA com uma só)
+  function telaPesquisas() {
+    carregarNov();
+    const h = topo('Pesquisas da IA', 'Mais'), N = S.nov;
+    if (!N) return h + card('nov-jogos', 'gamepad', 'Novidades dos jogos', S.novErro ? `<p class="vazio">${esc(S.novErro)}</p>` : SKEL);
+    const porId = new Map(S.e.titulos.map(t => [t.id, t]));
+    const rank = j => (novNovas(j.res) ? 0 : novTotal(j.res) ? 1 : !j.res ? 2 : 3);
+    const ordem = (a, b) => rank(a) - rank(b) || novNovas(b.res) - novNovas(a.res) || porId.get(a.id).nome.localeCompare(porId.get(b.id).nome, 'pt-BR');
+    const seg = N.jogos.filter(j => j.acompanhado && porId.has(j.id)).sort(ordem);
+    const fora = N.jogos.filter(j => !j.acompanhado && j.escolha === false && porId.has(j.id)).sort(ordem);
+    const sub = j => {
+      const r = j.res, k = novNovas(r), n = novTotal(r);
+      return esc(`${!r ? 'Ainda não conferido' : k ? `${plural(k, 'nova', 'novas')} de ${n}` : n ? plural(n, 'novidade', 'novidades') : 'Nada novo'}${r ? ` · ${quandoNov(r.at)}` : ''}`);
+    };
+    const linha = j => linhaTit(porId.get(j.id), { sub: sub(j), dest: novNovas(j.res) > 0 });
+    const lista = (seg.length ? `<ul class="titulos">${seg.map(linha).join('')}</ul>` : '<p class="vazio">Nenhum jogo acompanhado. Os jogos em Quero jogar entram sozinhos; na ficha de um jogo, Acompanhar.</p>')
+      + (fora.length ? `<details class="nov-fora"><summary>${ic('chev', 'ic-s')}Deixados de fora (${fora.length})</summary><ul class="titulos">${fora.map(linha).join('')}</ul></details>` : '');
+    const job = N.job, u = N.ultima;
+    const status = job.ativo ? `<p class="status manual" role="status">Conferindo… ${job.feitos} de ${job.total || '…'}</p>`
+      : job.erro ? `<p class="status erro" role="status">${esc(job.erro)}</p>`
+      : u ? `<p class="status" role="status">${esc(`Última conferência ${quandoNov(u.at)}: ${plural(u.jogos, 'jogo', 'jogos')}, ${u.com ? plural(u.com, 'com novidade nova', 'com novidade nova') : 'nada novo'}.`)}</p>` : '';
+    return h + card('nov-jogos', 'gamepad', `Novidades dos jogos <span class="cont">${seg.length}</span>`, lista, 'Novidades dos jogos')
+      + card('nov-conferir', 'sparkles', 'Conferir novidades', `<p class="lead">Atualizações, temporadas, expansões, eventos e fim dos servidores dos jogos acompanhados. Até ${N.limite} por vez; os conferidos há menos de ${N.cache_dias} dias ficam para a próxima.</p>
+        ${status}<div class="acoes"><button class="btn pri" data-a="nov-conferir"${job.ativo || !seg.length ? ' disabled' : ''}>${ic('sparkles', 'ic-s')}Conferir todos</button></div>`);
+  }
+  // Opções › Novidades dos jogos: a chave (só com o Usar IA e os Jogos ligados) e, embaixo dela, o Conferir a cada e o
+  // Horário, lado a lado, e o Avisar no celular, com o Avisar de, o Quem recebe (um botão por pessoa) e o Testar no meu
+  // celular (o componente dos avisos da família, o PADROES.md, «Pessoas, não aparelhos»)
+  function cardNovidades() {
+    const a = S.e.ajustes;
+    if (!a.ia || !a.tipos.jogo) return '';
+    const opt = (v, n, atual) => `<option value="${esc(v)}"${String(v) === String(atual) ? ' selected' : ''}>${esc(n)}</option>`;
+    const sw = (k, nome, txt, icone) => `<div class="linha-sw"><div><b>${ic(icone, 'ic-s')}${nome}</b><span>${txt}</span></div>
+      <button class="sw${a[k] ? ' on' : ''}" data-a="aj" data-k="${k}" role="switch" aria-checked="${!!a[k]}" aria-label="${nome}"></button></div>`;
+    let h = sw('novidades', 'Novidades dos jogos', 'A IA procura na internet as atualizações, as temporadas, as expansões e os eventos dos jogos que vocês acompanham.', 'sparkles');
+    if (a.novidades) {
+      h += `<div class="sub-box"><div class="nov-quando"><div class="campo">${lbl('refresh', 'Conferir a cada', 'nov-cada')}<select class="inp select" id="nov-cada" data-ic="refresh">${NOV_CADA.map(([k, n]) => opt(k, n, a.nov_cada)).join('')}</select></div>
+        ${a.nov_cada ? `<div class="campo">${lbl('clock', 'Horário', 'nov-hora')}<select class="inp select" id="nov-hora" data-ic="clock">${NOV_HORAS.map(x => opt(x, x, a.nov_hora)).join('')}</select></div>` : ''}</div>
+        ${a.nov_cada ? sw('nov_aviso', 'Avisar no celular', 'Um aviso com os jogos que tiveram novidade, depois de cada conferência.', 'send') : ''}
+        ${a.nov_cada && a.nov_aviso ? `<div class="sub-box">${quemRecebe()}</div>` : ''}</div>`;
+    }
+    return card('novidades', 'sparkles', 'Novidades dos jogos', h);
+  }
+  function quemRecebe() {
+    const a = S.e.ajustes, P = S.novP;
+    if (!P) {
+      if (!S.novPPedindo) { S.novPPedindo = true; api.get('novidades/pessoas').then(r => { S.novP = r.pessoas; }).catch(() => { S.novP = []; }).finally(() => { S.novPPedindo = false; render(); }); }
+    }
+    const para = new Set(a.nov_para), eu = (P || []).find(p => p.eu);
+    const sem = (P || []).filter(p => para.has(p.id) && !p.celular).map(p => p.nome);
+    const por = !P ? '' : !eu ? 'Você não está entre as pessoas do Home Assistant.' : eu.celular ? '' : 'Sem celular ligado a você no Home Assistant.';
+    return `<div class="campo">${lbl('send', 'Avisar de')}<div class="escolhas">${[[true, 'Só as grandes', 'star'], [false, 'Todas', 'list']].map(([v, n, i]) => `<button class="escolha${a.nov_grandes === v ? ' on' : ''}" data-a="nov-grandes" data-v="${v ? 1 : 0}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>
+        <p class="nota">${a.nov_grandes ? 'Temporada nova, expansão e fim dos servidores.' : 'Toda novidade nova, também as atualizações e os eventos.'}</p></div>
+      <div class="campo">${lbl('users', 'Quem recebe')}${!P ? '<p class="vazio">Procurando as pessoas da casa…</p>' : !P.length ? '<p class="vazio">Nenhuma pessoa da casa no Home Assistant.</p>'
+        : `<div class="escolhas" role="group" aria-label="Quem recebe">${P.map(p => `<button class="escolha${para.has(p.id) ? ' on' : ''}" data-a="nov-pessoa" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic(para.has(p.id) ? 'check' : 'user', 'ic-s')}${esc(p.nome.split(' ')[0])}${p.celular ? '' : ' <small>sem celular</small>'}</button>`).join('')}</div>`}
+        ${sem.length ? `<p class="nota">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>` : !para.size && P && P.length ? '<p class="nota">Ninguém escolhido: a conferência acontece, sem aviso.</p>' : ''}</div>
+      <div class="acoes"><button class="btn out" data-a="nov-testar"${por || !P ? ' disabled' : ''}>${ic('send', 'ic-s')}Testar no meu celular</button></div>${por ? `<p class="nota">${esc(por)}</p>` : ''}`;
   }
   // 0.3.0 (o dono: "tirar a opção de nota e colocar um campo de categoria... vou poder definir categorias para filme, outra
   // para séries e outra para jogos"); 0.4.0 (o dono: "colocar cor, fazer no mesmo padrão dos outros apps"): uma lista por
@@ -834,7 +949,7 @@
         ${S.importar ? confirma(`Trocar tudo pelo arquivo ${S.importar.nome}?`, 'importar', 'subir', 'Importar') : `<div class="acoes"><button class="btn out" data-a="escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}`)
       + card('versoes', 'archive-restore', 'Versões anteriores', `<p class="lead">Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.</p>
         <div class="acoes"><button class="btn out" data-a="ver-zips" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div>`)
-      + card('onde', 'database', 'Onde ficam os dados', '<p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant: <code>odisseia.json</code> (a lista), <code>capas</code>, <code>segredos.json</code> (as chaves do TMDB e do IGDB), <code>conversa.json</code> (a Conversa) e <code>uso_ia.json</code> (o Uso da IA). A Memória da IA, de todos os apps, fica em <code>share/familia</code>.</p>')
+      + card('onde', 'database', 'Onde ficam os dados', '<p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant: <code>odisseia.json</code> (a lista), <code>capas</code>, <code>segredos.json</code> (as chaves do TMDB e do IGDB), <code>conversa.json</code> (a Conversa), <code>novidades.json</code> (as Novidades dos jogos) e <code>uso_ia.json</code> (o Uso da IA). A Memória da IA, de todos os apps, fica em <code>share/familia</code>.</p>')
       + card('zerar', 'trash', 'Começar do zero', `<p class="lead">Apaga tudo, menos as configurações: os títulos, as capas e a Conversa. Ficam as categorias, as chaves e as opções. Uma cópia fica em Versões anteriores.</p>
         ${S.conf === 'zerar' ? confirma('Apagar tudo agora?', 'zerar', 'trash', 'Apagar tudo', '', 'perigo') : `<div class="acoes"><button class="btn perigo" data-a="conf" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}`);
   }
@@ -861,7 +976,7 @@
       <button class="sw${guarda() ? ' on' : ''}" data-a="aj" data-k="historico" role="switch" aria-checked="${guarda()}" aria-label="Guardar o que foi concluído"></button></div>`)
       + card('cat-unicas', 'tag', 'Categorias', `<div class="linha-sw"><div><b>${ic('tag', 'ic-s')}Categorias únicas</b><span>Uma lista só de categorias, para todos os tipos.</span></div>
       <button class="sw${a.cat_unicas ? ' on' : ''}" data-a="aj-cat" role="switch" aria-checked="${!!a.cat_unicas}" aria-label="Categorias únicas"></button></div>`) + card('quem-ve', 'users', 'Quem vê', `<div class="linha-sw"><div><b>${ic('users', 'ic-s')}Marcar quem vê</b><span>Cada título diz quem da casa está vendo ou já viu.</span></div>
-      <button class="sw${a.quem ? ' on' : ''}" data-a="aj" data-k="quem" role="switch" aria-checked="${a.quem}" aria-label="Marcar quem vê"></button></div>`);
+      <button class="sw${a.quem ? ' on' : ''}" data-a="aj" data-k="quem" role="switch" aria-checked="${a.quem}" aria-label="Marcar quem vê"></button></div>`) + cardNovidades();
   }
   /* 0.23.0 (o PADROES.md, «Busca rápida»; o dono: "busca rápida de uma config, vale para todos os apps"; "busca rápida de
      memórias cadastradas"): o campo no alto, sempre à vista; filtra enquanto se escreve, sem acento nem maiúscula. Nas
@@ -1114,6 +1229,7 @@
       h += `<div class="campo">${lbl('tv', 'Onde assistir')}${partes.length ? `<dl class="onde">${partes.map(([k, n]) => `<div><dt>${n}</dt><dd>${esc(o[k].join(', '))}</dd></div>`).join('')}</dl>` : '<p class="vazio">Nada no Brasil, pelo que a JustWatch sabe.</p>'}${escolhasOnde(t)}
         <p class="credito">Dados da ${o.link ? site(esc(o.link), 'JustWatch') : 'JustWatch'}${t.tmdb_em ? `, de ${esc(dia(t.tmdb_em.slice(0, 10)))}` : ''}.</p></div>`;
     }
+    h += campoNovidades(t);  // 0.52.0: no jogo, com as Novidades dos jogos ligadas
     if (t.sinopse) h += `<div class="campo">${lbl('texto', 'Sinopse')}<p class="sinopse">${esc(t.sinopse)}</p></div>`;
     h += `<div class="campo">${lbl('nota', 'Notas', 'f-notas')}<textarea class="inp" id="f-notas" rows="3" placeholder="${jg || lv ? 'Onde parou, o que achou…' : 'O que a casa achou, quem indicou…'}">${esc(t.notas)}</textarea></div>`;
     const pe = S.conf === 'apagar:' + t.id ? `<p class="conf">${guarda() ? `Apagar «${esc(t.nome)}» da lista?` : `Terminou «${esc(t.nome)}»? Sai da lista.`}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="apagar" data-id="${t.id}">${ic('trash', 'ic-s')}Apagar</button>`
@@ -1276,7 +1392,7 @@
   const NAV_GRAFICOS = ['graficos', 'Gráficos', 'chart'];
   const navItens = () => NAV.map(x => (x[0] === 'vistos' && !guarda() ? NAV_GRAFICOS : x));
   const sitsLado = () => Object.entries(SIT).filter(([k]) => k !== 'visto' || guarda());
-  const aba = () => (S.tela === 'graficos' && !guarda() ? 'graficos' : ['config', 'sobre', 'categorias', 'graficos', 'relatorio'].includes(S.tela) ? 'mais' : S.tela);
+  const aba = () => (S.tela === 'graficos' && !guarda() ? 'graficos' : ['config', 'sobre', 'categorias', 'graficos', 'relatorio', 'pesquisas'].includes(S.tela) ? 'mais' : S.tela);
   // 0.49.0: na barra lateral também os Gráficos e o Relatório (o PADROES.md, «Tela grande»), antes do Mais
   const LADO_MAIS = [['graficos', 'Gráficos', 'chart'], ['relatorio', 'Relatório da jornada', 'arquivo']];
   const ladoMais = () => LADO_MAIS.filter(([k]) => !navItens().some(x => x[0] === k));
@@ -1297,8 +1413,10 @@
   function render() {
     if (!S.e) return;
     if (S.tela === 'vistos' && !guarda()) S.tela = 'agora';  // 0.49.0: sem guardar o que foi concluído, não há o Concluídos
+    if (S.tela === 'pesquisas' && !novOn()) S.tela = 'mais';  // 0.52.0: sem as Novidades dos jogos, não há as Pesquisas da IA
+    if (S.novSujo && !S.folha) { S.novSujo = false; carregarNov(true); }  // abriu as novidades de um jogo: o Novo dele sai da lista
     document.body.dataset.tela = S.tela;
-    const h = S.tela === 'graficos' ? telaGraficos() : S.tela === 'relatorio' ? telaRelatorio() : S.tela === 'buscar' ? telaBuscar() : S.tela === 'vistos' ? telaVistos() : S.tela === 'mais' ? telaMais() : S.tela === 'categorias' ? telaCategorias() : S.tela === 'config' ? telaConfig() : S.tela === 'sobre' ? telaSobre() : telaAgora();
+    const h = S.tela === 'pesquisas' ? telaPesquisas() : S.tela === 'graficos' ? telaGraficos() : S.tela === 'relatorio' ? telaRelatorio() : S.tela === 'buscar' ? telaBuscar() : S.tela === 'vistos' ? telaVistos() : S.tela === 'mais' ? telaMais() : S.tela === 'categorias' ? telaCategorias() : S.tela === 'config' ? telaConfig() : S.tela === 'sobre' ? telaSobre() : telaAgora();
     const app = $('#app');
     const foco = document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : '';
     const sel = foco && selecaoDe(document.activeElement);
@@ -2186,7 +2304,7 @@
     'sair-nada': () => {},
     'sair-descartar': () => { S.sair = false; fecharFolha(); },
     'sair-salvar': () => { S.sair = false; const b = $(`#janela [data-a="${S.folha && S.folha.tipo === 'lote' ? 'lote-aplicar' : 'cat-salvar'}"]`); if (b) ACOES[b.dataset.a](b); else render(); },
-    abrir: el => abrirFolha({ tipo: 'titulo', id: el.dataset.id }),
+    abrir: el => { novVisto(el.dataset.id); abrirFolha({ tipo: 'titulo', id: el.dataset.id }); },
     'add-tipo': el => { S.add.tipo = el.dataset.v; if (S.add.q.trim().length >= 2) { S.add.res = null; buscarTMDB(); } render(); },
     'add-lista': el => { S.add.lista = el.dataset.v; guardar('odisseia-lista', S.add.lista); render(); },
     'add-mais': () => carregarLista(true),
@@ -2334,6 +2452,35 @@
     'ir-config': el => { if (el.dataset.v) { S.aba = el.dataset.v; guardar('odisseia-aba', S.aba); } if (S.folha) { S.folha = null; S.folhas = []; history.replaceState({ t: S.tela }, ''); } ir('config'); },
     sobre: () => ir('sobre'),
     'ir-graficos': () => ir('graficos'),
+    // 0.52.0: as Novidades dos jogos (Pesquisas da IA, a ficha do jogo e Opções)
+    'ir-pesquisas': () => { S.nov = null; S.novErro = ''; ir('pesquisas'); },
+    'nov-buscar': async el => {
+      S.novBusca = el.dataset.id;
+      render();
+      try { S.nov = await api.post('novidades', { acao: 'buscar', id: el.dataset.id }); const j = novDe(el.dataset.id); toast(j && j.res && novNovas(j.res) ? plural(novNovas(j.res), 'novidade nova', 'novidades novas') : 'Nada novo.'); } catch (err) { toast(err.message); }
+      S.novBusca = null;
+      render();
+    },
+    'nov-acomp': async el => {
+      const sim = el.dataset.v === '1';
+      try { S.nov = await api.post('novidades', { acao: 'acompanhar', id: el.dataset.id, sim }); toast(sim ? 'Acompanhando as novidades.' : 'Deixado de fora das novidades.'); render(); } catch (err) { toast(err.message); }
+    },
+    'nov-conferir': async () => {
+      try { S.nov = await api.post('novidades', { acao: 'conferir' }); vigiarNov(); render(); } catch (err) { toast(err.message); }
+    },
+    'nov-pessoa': async el => {
+      const para = new Set(S.e.ajustes.nov_para), v = el.dataset.v;
+      if (para.has(v)) para.delete(v); else para.add(v);
+      try { S.e.ajustes = (await api.post('ajustes', { nov_para: [...para] })).ajustes; render(); } catch (err) { toast(err.message); }
+    },
+    'nov-grandes': async el => {
+      try { S.e.ajustes = (await api.post('ajustes', { nov_grandes: el.dataset.v === '1' })).ajustes; render(); } catch (err) { toast(err.message); }
+    },
+    'nov-testar': async el => {
+      el.disabled = true;
+      try { await api.post('novidades', { acao: 'testar' }); toast('Aviso mandado para o seu celular.'); } catch (err) { toast(err.message); }
+      el.disabled = false;
+    },
     'ir-relatorio': () => ir('relatorio'),
     'rel-itens': () => { guardar(REL_ITENS, relItens() ? '0' : '1'); render(); },  // 0.49.0: o Mostrar itens do Relatório
     hist: el => { S.hist = el.dataset.v; guardar('odisseia-vistos', S.hist); S.sel = null; if (history.state && history.state.sel) history.replaceState({ t: S.tela }, ''); render(); },
@@ -2397,6 +2544,7 @@
         if (k === 'correria') S.e.correria.ligado = S.e.ajustes.correria;
         if (k === 'ia') { if (!S.e.ajustes.ia && S.folha && S.folha.tipo === 'conversa') { pararFala(); fecharFolha(); } carregarIA(); }
         if (k === 'historico') await carregar();  // 0.49.0: o que foi concluído some (ou volta) da lista
+        if (k === 'novidades' || k === 'historico') S.nov = null;  // 0.52.0: a lista das novidades de novo
         aplicarCor();
         render();
       } catch (err) { toast(err.message); }
@@ -2558,6 +2706,11 @@
     // as notas ficam na hora (antes da resposta do servidor): um toque no título de um campo desenha a janela de novo, e o
     // texto escrito sumia até a resposta chegar
     if (id === 'f-notas' && t && ev.target.value !== t.notas) { t.notas = ev.target.value; mudar(t.id, { notas: ev.target.value }); }
+    // 0.52.0: o Conferir a cada e o Horário das Novidades dos jogos
+    if (id === 'nov-cada' || id === 'nov-hora') {
+      api.post('ajustes', id === 'nov-cada' ? { nov_cada: +ev.target.value } : { nov_hora: ev.target.value }).then(r => { S.e.ajustes = r.ajustes; render(); }).catch(err => toast(err.message));
+      return;
+    }
     // 0.49.0: o período e o tipo dos Gráficos e do Relatório (o período, o aparelho lembra)
     if (id === 'g-periodo' || id === 'g-tipo') {
       if (id === 'g-periodo') { S.gr.periodo = ev.target.value; guardar('odisseia-g-periodo', S.gr.periodo); } else S.gr.tipo = ev.target.value;
@@ -2633,7 +2786,7 @@
       const m = /^\/buscar\/([a-z]+)$/.exec(p), nv = /^\/novo\/([a-z_]{1,20})$/.exec(p);
       if (nv) abrirNovo(nv[1]);
       else if (m && SIT[m[1]]) { S.busca.texto = ''; S.busca.situacao = m[1]; salvarBusca(); S.tela === 'buscar' ? render() : ir('buscar'); }
-      else if (/^\/(agora|buscar|vistos|mais|config|sobre|categorias|graficos|relatorio)$/.test(p)) ir(p.slice(1));
+      else if (/^\/(agora|buscar|vistos|mais|config|sobre|categorias|graficos|relatorio|pesquisas)$/.test(p)) ir(p.slice(1));
     });
     try { window.parent.postMessage({ type: 'home-assistant/subscribe-properties' }, '*'); } catch (e) { /* fora do Home Assistant */ }
   }

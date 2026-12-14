@@ -108,6 +108,18 @@ No **Mais** (no computador, na barra lateral):
 - **Onde a casa joga ou assiste**: na janela do jogo, toque na plataforma em que a casa joga (num filme ou série, no serviço em que assiste; tocar de novo tira). Os Gráficos contam por ela, nunca por todas as plataformas em que o jogo saiu; com uma só, vale ela. Sem nenhuma, o título conta em **Sem plataforma** (jogos) ou **Sem serviço** (filmes e séries).
 - **Relatório da jornada**: o mesmo, com o cabeçalho dos relatórios dos apps e a marca da CorrerIA Code. No alto, um cartão com o período, o tipo, **Mostrar itens** (desligado de início; o aparelho lembra: lista os títulos de cada tipo, com a situação e a data) e **Baixar PDF** (o relatório igual ao da tela, `relatorio-da-jornada-<data>.pdf`).
 
+## Novidades dos jogos
+
+Em **Configurações › Opções › Novidades dos jogos** (desligada de início; aparece com o **Usar IA** e os **Jogos** ligados). Ligada, a IA procura na internet as novidades dos jogos que a casa acompanha: atualizações, temporadas, expansões, eventos, o fim dos servidores e anúncios, cada uma com um resumo curto, a data que a fonte diz (sem data, fica sem) e o link da fonte. Só as dos últimos 6 meses e as já anunciadas para a frente, até 4 por jogo. A busca vai pela IA **Para pesquisar na internet** (Integrações › IA) e conta no **Uso da IA**.
+
+- **Quem é acompanhado**: os jogos em **Quero jogar** entram sozinhos. Na ficha de um jogo, **Deixar de fora** tira ele das conferências e **Acompanhar** põe de volta; um **Jogado** só entra com o **Acompanhar** e com o **Guardar o que foi concluído** ligado.
+- **Mais › Pesquisas da IA**: os jogos acompanhados, primeiro os que têm novidade **Nova** (as que apareceram desde a última vez que você abriu o jogo); embaixo, os **Deixados de fora**. Tocar num jogo abre a ficha. **Conferir todos** procura de uma vez, até 8 jogos por vez, os mais antigos primeiro; os conferidos há menos de 3 dias ficam para a próxima.
+- **Na ficha do jogo**, a seção **Novidades**: o que foi achado, **Buscar novidades** (ou **Buscar de novo**) e **Acompanhar** ou **Deixar de fora**.
+- **Conferir a cada** (Só quando eu pedir, Todo dia, A cada 3 dias, Toda semana, A cada 15 dias ou Todo mês; de início, Toda semana) e o **Horário**: a conferência sozinha dos jogos acompanhados.
+- **Avisar no celular** (desligado de início): depois de cada conferência sozinha, um aviso só, com os jogos que tiveram novidade nova, uma linha de cada; tocar abre as **Pesquisas da IA**. **Avisar de**: **Só as grandes** (temporada nova, expansão e fim dos servidores; de início) ou **Todas**. **Quem recebe**: as pessoas da casa (os celulares de cada uma são os do app Home Assistant ligados a ela em Configurações › Pessoas); ninguém escolhido de início, e sem ninguém não há aviso (a conferência acontece). **Testar no meu celular** manda um aviso de exemplo para quem está na tela.
+
+O que a IA achou fica em `/data/novidades.json`. Desligar as Novidades (ou o Usar IA, ou os Jogos) tira tudo isso da tela e do CorrerIA e não chama mais a IA; o que foi achado continua guardado.
+
 ## A IA: Conversa e Falar
 
 Com uma IA no Home Assistant (uma tarefa de IA, como Google Gemini ou OpenAI, em **Configurações › Dispositivos e serviços**), o alto de toda tela tem a **Conversa** e o **Falar**:
@@ -141,8 +153,11 @@ O CorrerIA só recebe as ferramentas dos tipos ligados (0.51.0) e fica sabendo o
 | `filmes`, `series`, `jogos`, `livros` | **Opções › O que controlar** |
 | `historico` | **Opções › Concluídos › Guardar o que foi concluído** (a chave guardada se chama `historico`; não muda de nome) |
 | `ia` | **Integrações › Usar IA** |
+| `novidades` | **Opções › Novidades dos jogos** (vale `true` só com o Usar IA e os jogos ligados) |
 
-Também dá para ver os números dos **Gráficos**, ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, a cor do app e a Cor do dia), mudar a cor de uma categoria, **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
+Com as Novidades dos jogos ligadas, a ferramenta `novidades` mostra o que a IA achou (as novas desde a última olhada, a data e a fonte), de quanto em quanto tempo confere, o horário, quem recebe o aviso e se só as grandes; com um jogo e `buscar`, procura as dele na hora (o que foi conferido há menos de 3 dias vale). Ela só lê: não muda a lista.
+
+Também dá para ver os números dos **Gráficos**, ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, as Novidades dos jogos, a cor do app e a Cor do dia), mudar a cor de uma categoria, **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
 
 ## Dados
 

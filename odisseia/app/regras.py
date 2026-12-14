@@ -309,7 +309,15 @@ def limpar_dados(d):
                "fala": aj["fala"] if isinstance(aj.get("fala"), str) and STT_RE.match(aj["fala"]) else "",
                "sensores": aj.get("sensores") is True,
                # 0.49.0: Opções › Guardar o que foi concluído (ligado de início; a casa que já usava fica como estava)
-               "historico": aj.get("historico") is not False}
+               "historico": aj.get("historico") is not False,
+               # 0.52.0: Opções › Novidades dos jogos (desligadas de início): o Conferir a cada (dias; 0, só pedindo), o Horário,
+               # o Avisar no celular, Quem recebe (ninguém de início) e o Só as grandes
+               "novidades": aj.get("novidades") is True,
+               "nov_cada": aj["nov_cada"] if aj.get("nov_cada") in NOV_CADA and not isinstance(aj.get("nov_cada"), bool) else 7,
+               "nov_hora": aj["nov_hora"] if isinstance(aj.get("nov_hora"), str) and NOV_HORA_RE.match(aj["nov_hora"]) else "10:00",
+               "nov_aviso": aj.get("nov_aviso") is True,
+               "nov_para": pessoas_validas(aj.get("nov_para")),
+               "nov_grandes": aj.get("nov_grandes") is not False}
     return {"versao": 1, "rev": _int(d.get("rev"), 0, 10 ** 12), "titulos": titulos[:MAX_TITULOS], "categorias": categorias, "ajustes": ajustes}
 
 
@@ -625,6 +633,9 @@ def data_br(iso):
 
 IA_RE = re.compile(r"^(?:ai_task\.[a-z0-9_]{1,80})?$")
 STT_RE = re.compile(r"^(?:stt\.[a-z0-9_]{1,80})?$")
+NOV_CADA = (0, 1, 3, 7, 15, 30)  # 0.52.0: o Conferir a cada das Novidades dos jogos (dias); o novidades.py usa os mesmos
+NOV_HORA_RE = re.compile(r"^(?:[01]\d|2[0-3]):(?:00|30)$")
+PESSOA_RE = re.compile(r"^person\.[a-z0-9_]{1,80}$")
 
 
 def tipos_ligados(d):
@@ -636,6 +647,17 @@ def guarda_concluidos(d):
     """0.49.0 (o dono: "Criar parâmetro para desligar o recurso de histórico, quando isso acontece daí só serve o odisseia
     para o que está acontecendo agora… o concluir simplesmente some com ele"): Opções › Guardar o que foi concluído."""
     return d["ajustes"].get("historico") is not False
+
+
+def novidades_ligadas(d):
+    """0.52.0: as Novidades dos jogos valem com a chave delas, o Usar IA e os jogos ligados."""
+    a = d["ajustes"]
+    return a.get("novidades") is True and a.get("ia") is not False and "jogo" in tipos_ligados(d)
+
+
+def pessoas_validas(v):
+    """Uma lista de pessoas do Home Assistant (person.*), sem repetir."""
+    return list(dict.fromkeys(p for p in v if isinstance(p, str) and PESSOA_RE.match(p)))[:20] if isinstance(v, list) else []
 
 
 def visiveis(d):
