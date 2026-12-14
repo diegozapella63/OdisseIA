@@ -1,4 +1,4 @@
-"""As lojas de mentira (0.54.0): a Steam, o IsThereAnyDeal, a CheapShark e as promoções da Epic, com jogos, pessoas e
+"""As lojas de mentira (0.54.0): a Steam, o IsThereAnyDeal, a CheapShark e as promoções da Epic (0.55.0: a Epic e a GOG), com jogos, pessoas e
 chaves inventados. Liga no lugar do lojas.PEDIR; guarda cada pedido (o teste confere que o desligado não pede nada).
 
     falsas = Falsas(); falsas.ligar(teste)   # troca o PEDIR até o fim do teste
@@ -42,7 +42,28 @@ CS_PRECOS = {"5001": {"info": {"title": "Farol Distante"}, "cheapestPriceEver": 
 CS_LOJAS = [{"storeID": "1", "storeName": "Steam"}, {"storeID": "7", "storeName": "GOG"}]
 
 
-def _epic(hoje):
+# 0.55.0: a Epic e a GOG de mentira (o código colado, a biblioteca, os nomes e as horas)
+EPIC_CODIGO = "e" + "0" * 30 + "1"
+EPIC_PAGINAS = {
+    "0": {"records": [{"namespace": "n-coral", "catalogItemId": "c-coral", "appName": "CoralApp", "sandboxName": "Live"},
+                      {"namespace": "ue", "catalogItemId": "c-asset", "appName": "UmPacote"},
+                      {"namespace": "n-coral", "catalogItemId": "c-coral-trajes", "appName": "CoralTrajes"}],
+          "responseMetadata": {"nextCursor": "1"}},
+    "1": {"records": [{"namespace": "n-farol", "catalogItemId": "c-farol", "appName": "FarolApp"}], "responseMetadata": {}},
+}
+EPIC_CATALOGO = {
+    "c-coral": {"id": "c-coral", "title": "Coral Runner", "categories": [{"path": "games"}]},
+    "c-coral-trajes": {"id": "c-coral-trajes", "title": "Coral Runner: Trajes", "categories": [{"path": "addons"}], "mainGameItem": {"id": "c-coral"}},
+    "c-farol": {"id": "c-farol", "title": "Farol Distante", "categories": [{"path": "games"}]},
+}
+GOG_CODIGO = "gogcodigo" + "0" * 20
+GOG_PRODUTOS = {"1207000001": {"id": 1207000001, "title": "Ventos de Sal", "game_type": "game"},
+                "1207000002": {"id": 1207000002, "title": "Ilha dos Ventos", "game_type": "game"},
+                "1207000003": {"id": 1207000003, "title": "Ventos de Sal: Trilha", "game_type": "dlc"}}
+GOG_HORAS = {"1207000001": {"time_sum": 125, "last_session_date": "2026-11-02T20:00:00+00:00"}}
+
+
+def _promocoes_epic(hoje):
     """As promoções da Epic: Coral Runner e um jogo misterioso grátis agora; Farol Distante grátis na semana que vem."""
     ini, fim = (hoje - timedelta(days=2)).strftime("%Y-%m-%dT16:00:00.000Z"), (hoje + timedelta(days=4)).strftime("%Y-%m-%dT16:00:00.000Z")
     prox = (hoje + timedelta(days=4)).strftime("%Y-%m-%dT16:00:00.000Z"), (hoje + timedelta(days=11)).strftime("%Y-%m-%dT16:00:00.000Z")
@@ -67,6 +88,9 @@ class Falsas:
         self.privado = False  # o perfil da Steam fechado
         self.hoje = datetime(2026, 11, 24, 10, tzinfo=timezone.utc)
         self.gratis = None    # troca a lista do Grátis na Epic (os elementos)
+        self.epic_volta = self.gog_volta = 1  # o refresh que vale agora (a Epic e a GOG dão um novo a cada volta)
+        self.falha_host = {}    # 0.55.0: um endereço só que falha (host → status)
+        self.mudou_host = set()  # e um que responde outra coisa
 
     def ligar(self, teste):
         import lojas
@@ -81,12 +105,17 @@ class Falsas:
     @staticmethod
     def loja(url):
         h = urlparse(url).netloc
-        return {"api.steampowered.com": "steam", "api.isthereanydeal.com": "itad", "www.cheapshark.com": "cheapshark",
-                "store-site-backend-static-ipv4.ak.epicgames.com": "epic_gratis"}.get(h, h)
+        h = {"api.steampowered.com": "steam", "api.isthereanydeal.com": "itad", "www.cheapshark.com": "cheapshark",
+             "store-site-backend-static-ipv4.ak.epicgames.com": "epic_gratis"}.get(h, h)
+        return "epic" if h.endswith("epicgames.com") else "gog" if h.endswith("gog.com") else h
 
     def pedir(self, metodo, url, cab, corpo, tempo):
         self.chamadas.append((metodo, url))
-        loja = self.loja(url)
+        loja, h = self.loja(url), urlparse(url).netloc
+        if h in self.falha_host:
+            return self.falha_host[h], b"{}"
+        if h in self.mudou_host:
+            return 200, b'{"outra": "coisa"}'
         if loja in self.falha:
             return self.falha[loja], b'{"erro": "falso"}'
         if loja in self.mudou:
@@ -94,8 +123,18 @@ class Falsas:
         r = getattr(self, "_" + loja.replace(".", "_"), None)
         if not r:
             return 404, b""
-        st, dado = r(metodo, urlparse(url), parse_qs(urlparse(url).query), json.loads(corpo) if corpo else None, cab)
+        st, dado = r(metodo, urlparse(url), parse_qs(urlparse(url).query), self.corpo(corpo), cab)
         return st, json.dumps(dado).encode("utf-8")
+
+    @staticmethod
+    def corpo(c):
+        """O corpo do pedido: o JSON ou, no formulário (a Epic), o texto."""
+        if not c:
+            return None
+        try:
+            return json.loads(c)
+        except ValueError:
+            return c.decode("utf-8")
 
     # a Steam
     def _steam(self, metodo, u, q, corpo, cab):
@@ -145,7 +184,56 @@ class Falsas:
 
     # as promoções da Epic
     def _epic_gratis(self, metodo, u, q, corpo, cab):
-        r = _epic(self.hoje)
+        r = _promocoes_epic(self.hoje)
         if self.gratis is not None:
             r["data"]["Catalog"]["searchStore"]["elements"] = self.gratis
         return 200, r
+
+
+    # a Epic (0.55.0): a sessão, a biblioteca (com um pacote da Unreal e um DLC, que ficam de fora), os nomes e as horas
+    def _epic(self, metodo, u, q, corpo, cab):
+        h, p = u.netloc, u.path
+        if h.startswith("account-public-service"):
+            f = parse_qs(corpo if isinstance(corpo, str) else "")
+            if f.get("grant_type") == ["authorization_code"] and f.get("code") != [EPIC_CODIGO]:
+                return 400, {"errorCode": "errors.com.epicgames.account.oauth.authorization_code_not_found"}
+            if f.get("grant_type") == ["refresh_token"] and f.get("refresh_token") != ["epic-renovar-" + str(self.epic_volta)]:
+                return 400, {"errorCode": "errors.com.epicgames.account.auth_token.invalid_refresh_token"}
+            self.epic_volta += 1
+            return 200, {"access_token": "epic-acesso", "refresh_token": "epic-renovar-" + str(self.epic_volta), "account_id": "conta-epic-1",
+                         "displayName": "AnaJoga", "token_type": "bearer"}
+        if cab.get("Authorization") != "bearer epic-acesso":
+            return 401, {}
+        if "/bulk/items" in p:
+            cid = q["id"][0]
+            return 200, {cid: EPIC_CATALOGO[cid]} if cid in EPIC_CATALOGO else {}
+        if p.endswith("/items"):
+            pag = q.get("cursor", ["0"])[0]
+            return 200, EPIC_PAGINAS[pag]
+        if "/playtime/" in p:
+            return 200, [{"accountId": "conta-epic-1", "artifactId": "CoralApp", "totalTime": 10800}, {"artifactId": "RioApp", "totalTime": 600}]
+        return 404, {}
+
+    # a GOG (0.55.0): a sessão (um refresh novo a cada volta), os jogos, os nomes e as horas
+    def _gog(self, metodo, u, q, corpo, cab):
+        h, p = u.netloc, u.path
+        if h == "auth.gog.com":
+            if q.get("grant_type") == ["authorization_code"] and q.get("code") != [GOG_CODIGO]:
+                return 400, {"error": "invalid_grant"}
+            if q.get("grant_type") == ["refresh_token"] and q.get("refresh_token") != ["gog-renovar-" + str(self.gog_volta)]:
+                return 400, {"error": "invalid_grant"}
+            self.gog_volta += 1
+            return 200, {"access_token": "gog-acesso", "refresh_token": "gog-renovar-" + str(self.gog_volta), "user_id": "4800000001", "expires_in": 3600}
+        if h == "api.gog.com":
+            i = p.rsplit("/", 1)[1]
+            return (200, GOG_PRODUTOS[i]) if i in GOG_PRODUTOS else (404, {})
+        if cab.get("Authorization") != "bearer gog-acesso":
+            return 401, {}
+        if p == "/userData.json":
+            return 200, {"username": "ana_gog", "galaxyUserId": "4800000001"}
+        if p == "/user/data/games":
+            return 200, {"owned": [int(i) for i in GOG_PRODUTOS] + [1207000009]}
+        if h == "gameplay.gog.com":
+            i = p.split("/")[2]
+            return (200, GOG_HORAS[i]) if i in GOG_HORAS else (404, {})
+        return 404, {}

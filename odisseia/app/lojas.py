@@ -8,6 +8,7 @@ loja e cola de volta o código ou o endereço final; daqui só sai a sessão (a 
 /data (600). O acesso que não é oficial pode quebrar: a loja que muda responde «mudou» e o resto continua.
 
 Todo pedido passa por PEDIR (os testes trocam por uma loja de mentira). Só biblioteca padrão."""
+import base64
 import json
 import re
 import urllib.error
@@ -17,9 +18,9 @@ from datetime import datetime, timezone
 
 UA = "OdisseIA (Home Assistant)"
 TEMPO = 25
-NOMES = {"steam": "Steam", "itad": "IsThereAnyDeal", "cheapshark": "CheapShark", "epic_gratis": "Epic Games"}
+NOMES = {"steam": "Steam", "epic": "Epic", "gog": "GOG", "itad": "IsThereAnyDeal", "cheapshark": "CheapShark", "epic_gratis": "Epic Games"}
 # o artigo de cada uma («A Steam mudou o acesso»)
-ARTIGO = {"steam": "A Steam", "itad": "O IsThereAnyDeal", "cheapshark": "A CheapShark", "epic_gratis": "A Epic"}
+ARTIGO = {"steam": "A Steam", "epic": "A Epic", "gog": "A GOG", "itad": "O IsThereAnyDeal", "cheapshark": "A CheapShark", "epic_gratis": "A Epic"}
 
 
 class ErroLoja(Exception):
@@ -117,6 +118,16 @@ def fim(segredo):
     """O fim que a tela pode ver (••••1234); nunca o resto."""
     s = str(segredo or "")
     return "••••" + s[-4:] if len(s) >= 8 else ("••••" if s else "")
+
+
+def com_sessao(s, ler, cache):
+    """0.55.0: o resto da volta depois de renovar a sessão. Se falhar, a sessão renovada vai junto no erro: a loja que troca
+    o refresh a cada volta (a Epic, a GOG) não perde a sessão por causa de um pedaço que não respondeu."""
+    try:
+        return ler(s, cache)
+    except ErroLoja as e:
+        e.sessao_nova = s
+        raise
 
 
 def codigo_da_url(texto, chave="code"):
@@ -268,10 +279,193 @@ def steam_conectar(campos):
 
 # ---------------------------------------------------------------- o registro das lojas
 
+
+
+# ---------------------------------------------------------------- a Epic (0.55.0): entrar no site da Epic e colar o código
+
+# o cliente do launcher da Epic (público: é o que os launchers abertos usam); só a sessão da pessoa fica guardada
+EPIC_CLIENTE = ("34a02cf8f4414e29b15921876da36f9a", "daafbccc737745039dffe53d94fc76cf")
+EPIC_TOKEN = "https://account-public-service-prod03.ol.epicgames.com/account/api/oauth/token"
+EPIC_BIB = "https://library-service.live.use1a.on.epicgames.com/library/api/public"
+EPIC_CAT = "https://catalog-public-service-prod06.ol.epicgames.com/catalog/api/shared/namespace"
+EPIC_CODIGO_RE = re.compile(r'"authorizationCode"\s*:\s*"([0-9a-fA-F]{32})"')
+TITULOS_POR_VEZ = 60   # os nomes novos por volta (os outros na próxima)
+PAGINAS_MAX = 40       # as páginas da biblioteca da Epic (100 por página)
+
+
+def epic_entrar():
+    volta = "https://www.epicgames.com/id/api/redirect?" + urllib.parse.urlencode({"clientId": EPIC_CLIENTE[0], "responseType": "code"})
+    return "https://www.epicgames.com/id/login?" + urllib.parse.urlencode({"redirectUrl": volta}), None
+
+
+def epic_codigo(texto):
+    """O código do que foi colado: o texto todo da página (com o authorizationCode) ou só o código."""
+    t = str(texto or "").strip()
+    m = EPIC_CODIGO_RE.search(t)
+    if m:
+        return m.group(1)
+    t = t.strip('"')
+    if re.fullmatch(r"[0-9a-fA-F]{32}", t):
+        return t
+    raise ErroLoja("Cole o texto que a página da Epic mostrou (o authorizationCode).", "dados")
+
+
+def epic_token(form):
+    basic = base64.b64encode(f"{EPIC_CLIENTE[0]}:{EPIC_CLIENTE[1]}".encode()).decode()
+    r = dic(pedir("epic", "POST", EPIC_TOKEN, {"Authorization": "basic " + basic, "Content-Type": "application/x-www-form-urlencoded"},
+                  urllib.parse.urlencode(dict(form, token_type="eg1")), sessao_em=(400, 401)), "epic")
+    if not r.get("access_token") or not r.get("refresh_token") or not r.get("account_id"):
+        raise mudou("epic")
+    return {"acesso": str(r["access_token"]), "renovar": str(r["refresh_token"]), "conta_id": str(r["account_id"]),
+            "conta": str(r.get("displayName") or "")[:60], "fim": fim(str(r["refresh_token"]))}
+
+
+def epic_conectar(campos):
+    codigo = epic_codigo(campos.get("codigo"))
+    try:
+        s = epic_token({"grant_type": "authorization_code", "code": codigo})
+    except ErroLoja as e:
+        if e.tipo == "sessao":
+            raise ErroLoja("Esse código da Epic não vale mais (ele dura poucos minutos). Entre de novo e cole o novo.", "dados") from None
+        raise
+    s["conta"] = s["conta"] or "Epic"
+    return s
+
+
+def _bearer(s, chave="acesso"):
+    return {"Authorization": "bearer " + s[chave]}
+
+
+def epic_sinc(sessao_, cache):
+    """A biblioteca da Epic (sem os pacotes da Unreal e sem os DLCs) e as horas. A sessão é renovada a cada volta."""
+    s = dict(sessao_, **{k: v for k, v in epic_token({"grant_type": "refresh_token", "refresh_token": sessao_["renovar"]}).items() if v})
+    return com_sessao(s, _epic_ler, cache)
+
+
+def _epic_ler(s, cache):
+    itens, cursor = [], None
+    for _ in range(PAGINAS_MAX):
+        q = {"includeMetadata": "true", **({"cursor": cursor} if cursor else {})}
+        r = dic(pedir("epic", "GET", f"{EPIC_BIB}/items?" + urllib.parse.urlencode(q), _bearer(s)), "epic")
+        recs = r.get("records")
+        if not isinstance(recs, list):
+            raise mudou("epic")
+        itens += [x for x in recs if isinstance(x, dict) and x.get("catalogItemId") and x.get("namespace") and x.get("namespace") != "ue"]
+        cursor = (r.get("responseMetadata") or {}).get("nextCursor") if isinstance(r.get("responseMetadata"), dict) else None
+        if not cursor:
+            break
+    nomes = dict(cache.get("titulos") or {})
+    novos = 0
+    for x in itens:
+        cid = str(x["catalogItemId"])
+        if cid in nomes or novos >= TITULOS_POR_VEZ:
+            continue
+        novos += 1
+        q = urllib.parse.urlencode({"id": cid, "includeDLCDetails": "true", "includeMainGameDetails": "true", "country": "BR", "locale": "pt-BR"})
+        r = dic(pedir("epic", "GET", f"{EPIC_CAT}/{urllib.parse.quote(str(x['namespace']))}/bulk/items?{q}", _bearer(s)), "epic")
+        it = r.get(cid) if isinstance(r.get(cid), dict) else {}
+        cats = {str((c or {}).get("path") or "") for c in it.get("categories") or [] if isinstance(c, dict)}
+        dlc = bool(it.get("mainGameItem")) or "addons" in cats or any(c.startswith("addons/") for c in cats)
+        nomes[cid] = "" if dlc else str(it.get("title") or "")
+    horas = {}
+    r = pedir("epic", "GET", f"{EPIC_BIB}/playtime/account/{urllib.parse.quote(s['conta_id'])}/all", _bearer(s))
+    for p in r if isinstance(r, list) else []:
+        if isinstance(p, dict) and p.get("artifactId") and _int(p.get("totalTime")) is not None:
+            horas[str(p["artifactId"])] = horas.get(str(p["artifactId"]), 0) + _int(p["totalTime"]) // 60
+    jogos, vistos = [], set()
+    for x in itens:
+        cid = str(x["catalogItemId"])
+        if nomes.get(cid) and cid not in vistos:
+            vistos.add(cid)
+            jogos.append(jogo(f"epic:{cid}", nomes[cid], horas.get(str(x.get("appName") or "")), ""))
+    return jogos, [], s, {"titulos": nomes}
+
+
+# ---------------------------------------------------------------- a GOG (0.55.0): entrar no site da GOG e colar o endereço final
+
+GOG_CLIENTE = ("46899977096215655", "9d85c43b1482497dbbce61f6e4aa173a433796eeae2ca8c5f6129f2dc4de46d9")  # o do GOG Galaxy (público)
+GOG_VOLTA = "https://embed.gog.com/on_login_success?origin=client"
+GOG_EMBED = "https://embed.gog.com"
+HORAS_POR_VEZ = 20     # as horas de até 20 jogos da GOG por volta (os mais antigos primeiro)
+
+
+def gog_entrar():
+    return "https://auth.gog.com/auth?" + urllib.parse.urlencode({"client_id": GOG_CLIENTE[0], "redirect_uri": GOG_VOLTA,
+                                                                  "response_type": "code", "layout": "galaxy"}), None
+
+
+def gog_token(q):
+    r = dic(pedir("gog", "GET", "https://auth.gog.com/token?" + urllib.parse.urlencode(dict(q, client_id=GOG_CLIENTE[0], client_secret=GOG_CLIENTE[1])),
+                  sessao_em=(400, 401)), "gog")
+    if not r.get("access_token") or not r.get("refresh_token"):
+        raise mudou("gog")
+    return {"acesso": str(r["access_token"]), "renovar": str(r["refresh_token"]), "conta_id": str(r.get("user_id") or ""),
+            "fim": fim(str(r["refresh_token"]))}
+
+
+def gog_conectar(campos):
+    t = str(campos.get("codigo") or "").strip()
+    if "on_login_success" not in t and not re.fullmatch(r"[\w\-]{20,}", t):
+        raise ErroLoja("Cole o endereço da página em branco do fim (começa com embed.gog.com/on_login_success).", "dados")
+    codigo = codigo_da_url(t)
+    if not codigo:
+        raise ErroLoja("Esse endereço não tem o código. Entre de novo e copie o endereço do fim.", "dados")
+    try:
+        s = gog_token({"grant_type": "authorization_code", "code": codigo, "redirect_uri": GOG_VOLTA})
+    except ErroLoja as e:
+        if e.tipo == "sessao":
+            raise ErroLoja("Esse código da GOG não vale mais. Entre de novo e cole o endereço novo.", "dados") from None
+        raise
+    u = dic(pedir("gog", "GET", f"{GOG_EMBED}/userData.json", _bearer(s)), "gog")
+    s["conta"] = str(u.get("username") or "")[:60] or "GOG"
+    s["conta_id"] = s["conta_id"] or str(u.get("galaxyUserId") or u.get("userId") or "")
+    return s
+
+
+def gog_sinc(sessao_, cache):
+    """A biblioteca da GOG (só os jogos, sem DLC nem pacote) e as horas de até 20 por volta. A sessão renova a cada volta."""
+    s = dict(sessao_, **gog_token({"grant_type": "refresh_token", "refresh_token": sessao_["renovar"]}))
+    return com_sessao(s, _gog_ler, cache)
+
+
+def _gog_ler(s, cache):
+    r = dic(pedir("gog", "GET", f"{GOG_EMBED}/user/data/games", _bearer(s)), "gog")
+    if not isinstance(r.get("owned"), list):
+        raise mudou("gog")
+    ids = [str(i) for i in r["owned"] if _int(i)]
+    nomes, horas = dict(cache.get("titulos") or {}), dict(cache.get("horas") or {})
+    novos = 0
+    for i in ids:
+        if i in nomes or novos >= TITULOS_POR_VEZ:
+            continue
+        novos += 1
+        try:
+            p = dic(pedir("gog", "GET", f"https://api.gog.com/products/{i}", sessao_em=()), "gog")
+        except ErroLoja as e:
+            if e.tipo != "mudou":
+                raise
+            p = {}  # o produto que a GOG tirou do catálogo responde 404
+        nomes[i] = str(p.get("title") or "") if p.get("game_type") in (None, "game") else ""
+    quais = sorted((i for i in ids if nomes.get(i)), key=lambda i: (horas.get(i) or {}).get("em", ""))[:HORAS_POR_VEZ]
+    hoje = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for i in quais:
+        try:
+            h = dic(pedir("gog", "GET", f"https://gameplay.gog.com/games/{i}/users/{urllib.parse.quote(s['conta_id'])}/sessions", _bearer(s), sessao_em=(401,)), "gog")
+        except ErroLoja as e:
+            if e.tipo != "mudou":
+                raise
+            h = {}  # o jogo que nunca foi aberto pelo Galaxy não tem as sessões
+        horas[i] = {"min": _int(h.get("time_sum")), "ult": dia_iso(h.get("last_session_date")), "em": hoje}
+    jogos = [jogo(f"gog:{i}", nomes[i], (horas.get(i) or {}).get("min"), (horas.get(i) or {}).get("ult") or "") for i in ids if nomes.get(i)]
+    return jogos, [], s, {"titulos": nomes, "horas": {i: v for i, v in horas.items() if i in nomes}}
+
+
 # conectar(campos) -> sessao (com "conta" e "fim", para a tela); sinc(sessao, cache) -> (jogos, desejos, sessao, cache);
 # entrar() -> (o endereço da página da loja, o que fica guardado até colar a volta)
 LOJAS = {
     "steam": {"conectar": steam_conectar, "sinc": steam_sinc},
+    "epic": {"conectar": epic_conectar, "sinc": epic_sinc, "entrar": epic_entrar},
+    "gog": {"conectar": gog_conectar, "sinc": gog_sinc, "entrar": gog_entrar},
 }
 
 

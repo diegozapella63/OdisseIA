@@ -81,7 +81,7 @@ class Lojas(unittest.TestCase):
         self.assertEqual(pg.locator("[data-a=ir-biblioteca]").count(), 0, "sem a Biblioteca no Mais")
         pg.click("[data-a=ir-config]")
         pg.click("[data-a=aba][data-v=integracoes]")
-        for sw in ("loja_steam", "precos", "gratis"):
+        for sw in (*("loja_" + k for k in S.R.LOJAS), "precos", "gratis"):
             self.assertEqual(pg.get_attribute(f"[data-a=aj][data-k={sw}]", "aria-checked"), "false", sw)
         self.assertEqual(pg.locator("#loja-steam .sub-box, #precos .sub-box, #gratis .sub-box").count(), 0)
         self.assertIn("A biblioteca, as horas, as conquistas", pg.inner_text("#loja-steam"))
@@ -439,6 +439,55 @@ class Lojas(unittest.TestCase):
         pg.wait_for_selector("#app .card")
         time.sleep(0.5)
         self.assertEqual(pg.locator("#gratis-epic, #promocao").count(), 0, "sem os preços, o Agora segue")
+
+    def test_epic_e_gog_pelo_site_da_loja(self):
+        """0.55.0: o Entrar na X abre a página da loja numa aba nova (a senha fica lá); colar o que ela mostrou conecta."""
+        pg = self.abrir(1280, "light")
+        pg.context.route("https://www.epicgames.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Epic</p>"))
+        pg.context.route("https://auth.gog.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>GOG</p>"))
+        self.integracoes(pg)
+        pg.click("[data-a=aj][data-k=loja_epic]")
+        pg.wait_for_selector("#f-epic-codigo")
+        self.assertIn("authorizationCode", pg.inner_text("#loja-epic"))
+        with pg.context.expect_page() as nova:
+            pg.click("[data-a=loja-entrar][data-v=epic]")
+        aba = nova.value
+        aba.wait_for_url("https://www.epicgames.com/id/login**", timeout=8000)
+        aba.close()
+        self.padrao(pg, "Epic sem conectar")
+        pg.fill("#f-epic-codigo", "nada")
+        pg.click("[data-a=loja-conectar][data-v=epic]")
+        self.ver(pg, "#toast", "authorizationCode")
+        pg.fill("#f-epic-codigo", '{"redirectUrl":"https://localhost/","authorizationCode":"%s","sid":null}' % F.EPIC_CODIGO)
+        pg.press("#f-epic-codigo", "Enter")
+        pg.wait_for_selector("#loja-epic [data-a=loja-sair]")
+        self.ver(pg, "#loja-epic", "Conectada como AnaJoga")
+        self.ver(pg, "#loja-epic", "2 jogos")
+        self.assertNotIn(F.EPIC_CODIGO, pg.content())
+        # a GOG: o endereço do fim
+        pg.click("[data-a=aj][data-k=loja_gog]")
+        pg.wait_for_selector("#f-gog-codigo")
+        pg.route("**/api/lojas", lambda r: r.fulfill(status=502, content_type="application/json", body=json.dumps({"erro": "Sem resposta agora."}))
+                 if r.request.method == "POST" and "entrar" in (r.request.post_data or "") else r.continue_())
+        with pg.context.expect_page() as nova:
+            pg.click("[data-a=loja-entrar][data-v=gog]")
+        self.ver(pg, "#toast", "Sem resposta agora.")
+        for _ in range(100):  # o wait_for_timeout deixa o Playwright receber o fechamento
+            if nova.value.is_closed():
+                break
+            pg.wait_for_timeout(50)
+        self.assertTrue(nova.value.is_closed(), "a aba fechada no erro")
+        pg.unroute("**/api/lojas")
+        pg.fill("#f-gog-codigo", f"https://embed.gog.com/on_login_success?origin=client&code={F.GOG_CODIGO}")
+        pg.click("[data-a=loja-conectar][data-v=gog]")
+        pg.wait_for_selector("#loja-gog [data-a=loja-sair]")
+        self.ver(pg, "#loja-gog", "Conectada como ana_gog")
+        self.padrao(pg, "Epic e GOG conectadas")
+        self.sem_threads(10 ** 6)
+        self.biblioteca(pg)
+        self.ver(pg, "#bib-jogos", "Ventos de Sal")
+        self.assertIn("Epic", pg.inner_text("#bib-jogos"))
+        self.erros.clear()
 
 
 if __name__ == "__main__":

@@ -972,7 +972,7 @@ class TestTela(unittest.TestCase):
         self.assertIn("Sem dados de uso ainda.", pg.inner_text("#uso-ia"), "a IA simulada não conta")
         ids = pg.evaluate("[...document.querySelectorAll('#app .card')].map(c => c.id)")
         fontes = [x for x in ("tmdb", "igdb") if x in ids]  # o TMDB e o IGDB, com o tipo deles ligado
-        lojas = ["loja-steam", "precos", "gratis"] if "igdb" in ids else []  # 0.54.0: as lojas e os preços, com os jogos ligados
+        lojas = [*("loja-" + k for k in S.R.LOJAS), "precos", "gratis"] if "igdb" in ids else []  # 0.54.0: as lojas e os preços, com os jogos ligados
         self.assertEqual(ids[ids.index("correria"):], ["correria", "ia", "memoria-ia", "falar", "uso-ia", *fontes, *lojas, "sensores"])
         self.assertIn("Pronta. Usando a padrão do Home Assistant.", pg.inner_text("#ia"))
         self.assertIn("Pronto para ouvir", pg.inner_text("#falar"))

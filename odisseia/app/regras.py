@@ -681,7 +681,7 @@ def guarda_concluidos(d):
     return d["ajustes"].get("historico") is not False
 
 
-LOJAS = ("steam",)  # 0.54.0: as lojas das bibliotecas de jogos, na ordem da tela (cada uma com a chave loja_<id>)
+LOJAS = ("steam", "epic", "gog")  # 0.54.0 (0.55.0: a Epic e a GOG): as lojas das bibliotecas de jogos, na ordem da tela (cada uma com a chave loja_<id>)
 PRE_CADA = (0, 1, 3, 7)  # o Conferir a cada dos preços (dias; 0: só quando pedir)
 
 

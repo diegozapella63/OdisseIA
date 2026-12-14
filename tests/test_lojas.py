@@ -74,6 +74,21 @@ class Base(unittest.TestCase):
     def steam(self):
         return next(x for x in self.pedir("GET", "/api/lojas")[1]["lojas"] if x["id"] == "steam")
 
+    def conectar_loja(self, loja, codigo="", **outros):
+        """0.55.0: liga e conecta uma loja com o que a pessoa colou (o código, o endereço do fim ou, na Ubisoft, o e-mail)."""
+        self.ajustar(**{"loja_" + loja: True})
+        st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": loja, "campos": dict(outros, codigo=codigo)})
+        self.esperar()
+        return st, r
+
+    def loja(self, k):
+        return next(x for x in self.pedir("GET", "/api/lojas")[1]["lojas"] if x["id"] == k)
+
+    @staticmethod
+    def arquivo(p):
+        with open(p, encoding="utf-8") as f:
+            return f.read()
+
 
 class TestDesligado(Base):
     def test_de_inicio_tudo_desligado_e_nada_chama_as_lojas(self):
@@ -622,6 +637,138 @@ class TestModulos(unittest.TestCase):
     def test_a_biblioteca_sem_jogo_invalido(self):
         js = BIB.juntar({"steam": [{"id": "x", "nome": "", "min": None, "ult": "", "conq": None, "appid": None}, LJ.jogo(1, "Rio de Pedra")]}, [], ["steam"])
         self.assertEqual([j["nome"] for j in js], ["Rio de Pedra"])
+
+
+
+class TestEpicGog(Base):
+    """0.55.0: a Epic e a GOG, pelo código colado (a pessoa entra no site da loja; a senha nunca passa por aqui)."""
+
+    def test_entrar_abre_a_pagina_da_loja(self):
+        self.ajustar(loja_epic=True, loja_gog=True)
+        u = self.pedir("POST", "/api/lojas", {"acao": "entrar", "loja": "epic"})[1]["url"]
+        self.assertTrue(u.startswith("https://www.epicgames.com/id/login?redirectUrl="))
+        self.assertIn("responseType%3Dcode", u)
+        u = self.pedir("POST", "/api/lojas", {"acao": "entrar", "loja": "gog"})[1]["url"]
+        self.assertTrue(u.startswith("https://auth.gog.com/auth?client_id="))
+        self.assertIn("on_login_success", u)
+        self.assertEqual(self.f.chamadas, [], "entrar só monta o endereço")
+
+    def test_a_epic(self):
+        st, r = self.conectar_loja("epic", '{"redirectUrl":"https://localhost/","authorizationCode":"%s","sid":null}' % F.EPIC_CODIGO)
+        self.assertEqual(st, 200, r)
+        e = self.loja("epic")
+        self.assertEqual((e["conectada"], e["conta"], e["jogos"], e["erro"]), (True, "AnaJoga", 2, ""))
+        por = {j["nome"]: j for j in self.pedir("GET", "/api/biblioteca")[1]["jogos"]}
+        self.assertEqual(sorted(por), ["Coral Runner", "Farol Distante"], "sem o pacote da Unreal nem o DLC")
+        self.assertEqual((por["Coral Runner"]["lojas"], por["Coral Runner"]["min"]), (["epic"], 180))
+        with open(S.LOJAS_ARQ, encoding="utf-8") as f:
+            s = json.load(f)["epic"]
+        self.assertEqual(s["renovar"], "epic-renovar-3", "a sessão renovada na primeira leitura")
+        self.assertNotIn("epic-renovar", json.dumps(self.pedir("GET", "/api/estado")[1]))
+        self.assertNotIn(F.EPIC_CODIGO, "\n".join(self.logs))
+        n = len([u for _, u in self.f.chamadas if "/bulk/items" in u])
+        S.loja_sinc("epic")
+        self.assertEqual(len([u for _, u in self.f.chamadas if "/bulk/items" in u]), n, "os nomes do cache")
+        self.assertEqual(self.loja("epic")["jogos"], 2)
+
+    def test_a_epic_com_o_codigo_errado_ou_velho(self):
+        self.ajustar(loja_epic=True)
+        for codigo, msg in (("nada", "authorizationCode"), ("0" * 32, "não vale mais")):
+            st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": "epic", "campos": {"codigo": codigo}})
+            self.assertEqual(st, 400)
+            self.assertIn(msg, r["erro"])
+
+    def test_a_sessao_da_epic_que_acabou(self):
+        self.conectar_loja("epic", F.EPIC_CODIGO)
+        self.f.epic_volta = 99  # o refresh guardado não vale mais
+        S.loja_sinc("epic")
+        e = self.loja("epic")
+        self.assertEqual((e["conectada"], e["conta"], e["erro"]), (False, "AnaJoga", "A sessão da Epic acabou. Entre de novo."))
+
+    def test_a_gog(self):
+        st, r = self.conectar_loja("gog", f"https://embed.gog.com/on_login_success?origin=client&code={F.GOG_CODIGO}")
+        self.assertEqual(st, 200, r)
+        g = self.loja("gog")
+        self.assertEqual((g["conectada"], g["conta"], g["jogos"]), (True, "ana_gog", 2))
+        por = {j["nome"]: j for j in self.pedir("GET", "/api/biblioteca")[1]["jogos"]}
+        self.assertEqual(sorted(por), ["Ilha dos Ventos", "Ventos de Sal"], "sem o DLC e sem o que saiu do catálogo")
+        self.assertEqual((por["Ventos de Sal"]["min"], por["Ventos de Sal"]["ult"]), (125, "2026-11-02"))
+        self.assertEqual(por["Ilha dos Ventos"]["min"], None, "sem as sessões do Galaxy")
+        S.loja_sinc("gog")
+        with open(S.LOJAS_ARQ, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["gog"]["renovar"], "gog-renovar-4", "a GOG dá um refresh novo a cada volta")
+
+    def test_a_gog_com_o_endereco_errado(self):
+        self.ajustar(loja_gog=True)
+        casos = (("https://exemplo.com/x", "on_login_success"), ("https://embed.gog.com/on_login_success?origin=client", "não tem o código"),
+                 ("https://embed.gog.com/on_login_success?origin=client&code=velho", "não vale mais"))
+        for codigo, msg in casos:
+            st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": "gog", "campos": {"codigo": codigo}})
+            self.assertEqual(st, 400, codigo)
+            self.assertIn(msg, r["erro"])
+
+    def test_tres_lojas_um_jogo_so(self):
+        self.conectar()
+        self.conectar_loja("epic", F.EPIC_CODIGO)
+        self.conectar_loja("gog", F.GOG_CODIGO)
+        b = self.pedir("GET", "/api/biblioteca")[1]
+        por = {j["nome"]: j for j in b["jogos"]}
+        self.assertEqual(por["Coral Runner"]["lojas"], ["steam", "epic"])
+        self.assertEqual(por["Coral Runner"]["min"], 95 + 180, "as horas somadas")
+        self.assertEqual(por["Ventos de Sal"]["lojas"], ["steam", "gog"])
+        self.ajustar(precos=True)
+        self.assertNotIn("Ilha dos Ventos", [a["nome"] for a in S.precos_alvos(S.ler())], "já tem na GOG: sem preço")
+        txt = self.ferramenta("biblioteca", {"loja": "gog"})
+        self.assertIn("Ventos de Sal", txt)
+        self.assertNotIn("Coral Runner", txt)
+        self.ajustar(loja_epic=False)
+        por = {j["nome"]: j for j in self.pedir("GET", "/api/biblioteca")[1]["jogos"]}
+        self.assertEqual(por["Coral Runner"]["lojas"], ["steam"], "a Epic desligada sai da Biblioteca")
+
+    def test_a_epic_e_a_gog_que_nao_respondem_ou_mudaram(self):
+        self.ajustar(loja_epic=True, loja_gog=True)
+        for loja, como, msg in (("epic", 503, "A Epic não respondeu"), ("epic", "mudou", "A Epic mudou o acesso"),
+                                ("gog", 503, "A GOG não respondeu"), ("gog", "mudou", "A GOG mudou o acesso")):
+            self.f.falha.clear()
+            self.f.mudou.clear()
+            if como == "mudou":
+                self.f.mudou.add(loja)
+            else:
+                self.f.falha[loja] = como
+            codigo = F.EPIC_CODIGO if loja == "epic" else F.GOG_CODIGO
+            st, r = self.pedir("POST", "/api/lojas", {"acao": "conectar", "loja": loja, "campos": {"codigo": codigo}})
+            self.assertEqual(st, 400, (loja, como))
+            self.assertIn(msg, r["erro"])
+
+    def test_um_pedaco_da_loja_que_falha(self):
+        """A biblioteca da Epic que mudou, os nomes e as horas da GOG que não respondem: o aviso só naquela loja."""
+        self.conectar_loja("epic", F.EPIC_CODIGO)
+        self.conectar_loja("gog", F.GOG_CODIGO)
+        self.f.mudou_host.add("library-service.live.use1a.on.epicgames.com")
+        S.loja_sinc("epic")
+        self.assertEqual(self.loja("epic")["erro"], "A Epic mudou o acesso. O resto continua funcionando.")
+        self.f.falha_host["gameplay.gog.com"] = 503
+        S.loja_sinc("gog")
+        self.assertEqual(self.loja("gog")["erro"], "A GOG não respondeu. Tente mais tarde.")
+        self.assertTrue(self.loja("gog")["conectada"], "o refresh novo ficou guardado mesmo com o erro")
+        S._gravar_json(S.BIB_ARQ, dict(S.bib_ler(), lojas={}))  # sem os nomes guardados
+        self.f.falha_host = {"api.gog.com": 503}
+        S.loja_sinc("gog")
+        self.assertEqual(self.loja("gog")["erro"], "A GOG não respondeu. Tente mais tarde.")
+        self.f.falha_host = {}
+        self.f.mudou_host.add("embed.gog.com")
+        S.loja_sinc("gog")
+        self.assertEqual(self.loja("gog")["erro"], "A GOG mudou o acesso. O resto continua funcionando.")
+        self.assertEqual(self.loja("steam")["erro"], "")
+
+    def test_a_loja_que_mudou_so_nela(self):
+        self.conectar()
+        self.conectar_loja("gog", F.GOG_CODIGO)
+        self.f.mudou.add("gog")
+        S.loja_sinc("gog")
+        S.loja_sinc("steam")
+        self.assertEqual(self.loja("gog")["erro"], "A GOG mudou o acesso. O resto continua funcionando.")
+        self.assertEqual(self.loja("steam")["erro"], "")
 
 
 if __name__ == "__main__":

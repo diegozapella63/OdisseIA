@@ -830,10 +830,15 @@
      jogos, e os jogos grátis da Epic»): em Integrações, uma chave por loja (desligada de início; ligada, conectar), os Preços
      dos jogos e o Grátis na Epic; Mais › Biblioteca de jogos, onde nada entra sozinho na lista (a pessoa escolhe o Quero jogar
      ou o Jogando); o Menor preço na ficha; o Continuar jogando, o Em promoção e o Grátis na Epic no Agora */
-  const LOJA_TRAZ = { steam: 'A biblioteca, as horas, as conquistas e a lista de desejos.' };
+  const LOJA_TRAZ = { steam: 'A biblioteca, as horas, as conquistas e a lista de desejos.', epic: 'A biblioteca e as horas.', gog: 'A biblioteca e as horas.' };
   const LOJA_FORM = {
     steam: { txt: `Crie a chave grátis na ${site('https://steamcommunity.com/dev/apikey', 'Steam')} (em Domínio, <code>localhost</code>) e cole aqui com o endereço do seu perfil. O perfil precisa mostrar os jogos: Privacidade › Detalhes do jogo, Público.`,
       campos: [['chave', 'Chave da Steam Web API', 'key', 'password', 'Cole aqui'], ['perfil', 'Seu perfil', 'user', 'text', 'steamcommunity.com/id/…']] },
+    // 0.55.0: a Epic e a GOG pelo site delas (a senha fica lá): a pessoa entra e cola o código ou o endereço do fim
+    epic: { entrar: 'Entrar na Epic', txt: 'Toque em <b>Entrar na Epic</b> e entre com a sua conta, no site da Epic. A página mostra um texto com o <code>authorizationCode</code>: copie tudo e cole aqui. Ele vale por poucos minutos.',
+      campos: [['codigo', 'O texto da Epic', 'key', 'text', 'Cole aqui']] },
+    gog: { entrar: 'Entrar na GOG', txt: 'Toque em <b>Entrar na GOG</b> e entre com a sua conta, no site da GOG. No fim, a página fica em branco: copie o endereço dela (começa com <code>embed.gog.com/on_login_success</code>) e cole aqui.',
+      campos: [['codigo', 'O endereço do fim', 'globe', 'text', 'https://embed.gog.com/on_login_success…']] },
   };
   const NOME_LOJA = { steam: 'Steam', epic: 'Epic', gog: 'GOG', xbox: 'Xbox', amazon: 'Amazon', ea: 'EA', ubisoft: 'Ubisoft' };
   const PRE_CADA = [[0, 'Só quando eu pedir'], [1, 'Todo dia'], [3, 'A cada 3 dias'], [7, 'Toda semana']];
@@ -865,7 +870,7 @@
   }
   function formLoja(x) {
     const f = LOJA_FORM[x.id];
-    return `<p class="lead">${f.txt}</p>
+    return `<p class="lead">${f.txt}</p>${f.entrar ? `<div class="acoes"><button class="btn out" data-a="loja-entrar" data-v="${x.id}">${ic('external-link', 'ic-s')}${f.entrar}</button></div>` : ''}
       ${f.campos.map(([k, n, i, tp, ph]) => `<div class="campo">${lbl(i, n, `f-${x.id}-${k}`)}<input class="inp" id="f-${x.id}-${k}" data-loja="${x.id}" type="${tp}" autocomplete="${tp === 'password' ? 'new-password' : 'off'}" spellcheck="false" autocapitalize="off" placeholder="${ph}"></div>`).join('')}
       <div class="acoes"><button class="btn pri" data-a="loja-conectar" data-v="${x.id}">${ic('check', 'ic-s')}Conectar</button></div>`;
   }
@@ -2709,6 +2714,10 @@
       document.querySelectorAll(`input[data-loja="${loja}"]`).forEach(x => { campos[x.id.slice(3 + loja.length)] = x.value.trim(); });
       el.disabled = true;
       try { S.e.lojas = await api.post('lojas', { acao: 'conectar', loja, campos }); S.bib = null; S.pre = null; toast(`${NOME_LOJA[loja]} conectada.`); render(); vigiarLojas(); } catch (err) { el.disabled = false; toast(err.message); }
+    },
+    'loja-entrar': async el => {  // 0.55.0: a página da loja numa aba nova (a senha fica no site da loja)
+      const w = window.open('', '_blank');
+      try { const r = await api.post('lojas', { acao: 'entrar', loja: el.dataset.v }); w.location = r.url; } catch (err) { w.close(); toast(err.message); }
     },
     'loja-sair': async el => {
       try { S.e.lojas = await api.post('lojas', { acao: 'desconectar', loja: el.dataset.v }); S.bib = null; S.pre = null; toast(`${NOME_LOJA[el.dataset.v]} desconectada.`); render(); } catch (err) { toast(err.message); }

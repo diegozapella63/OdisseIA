@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.55.0
+
+- **Epic** e **GOG** na Biblioteca de jogos: toque em **Entrar na Epic** (ou **Entrar na GOG**), entre com a sua conta no site da loja e cole aqui o que a página mostrar no fim. A senha fica no site da loja; aqui fica só a sessão.
+- O jogo que está em mais de uma loja aparece uma vez, com as lojas e as horas somadas.
+- O Menor preço não confere o desejo da Steam que vocês já têm em outra loja.
+
 ## 0.54.0
 
 - **As lojas de jogos**, em **Configurações › Integrações**: cada loja com a sua chave, desligada de início. Começa pela **Steam**: com a chave grátis e o endereço do seu perfil, ela traz a biblioteca, as horas, as conquistas e a lista de desejos. A senha nunca fica guardada, e a chave aparece só pelo fim.

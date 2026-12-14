@@ -2303,9 +2303,12 @@ def loja_sinc(loja):
             b = bib_ler()
             b["lojas"][loja] = dict(b["lojas"].get(loja) or {}, erro=str(e), tipo=e.tipo, tentativa=agora_iso())
             _gravar_json(BIB_ARQ, b)
+            ss = lojas_sessoes()
             if e.tipo == "sessao":
-                ss = lojas_sessoes()
                 ss[loja] = {"conta": str((ss.get(loja) or {}).get("conta") or ""), "ok": False}
+                _gravar_json(LOJAS_ARQ, ss)
+            elif isinstance(getattr(e, "sessao_nova", None), dict) and (ss.get(loja) or {}).get("ok") is True:
+                ss[loja] = dict(e.sessao_nova, ok=True)  # 0.55.0: a sessão renovada antes do erro fica (o refresh velho não vale mais)
                 _gravar_json(LOJAS_ARQ, ss)
         log(f"{LJ.NOMES[loja]}: {e}")
         return
@@ -2407,7 +2410,7 @@ def precos_alvos(d, b=None):
     if "steam" in lig:
         for w in (b["lojas"].get("steam") or {}).get("desejos") or []:
             n = PR.norm(w["nome"])
-            if n not in vistos and not w.get("gratis"):
+            if n not in vistos and n not in tem and not w.get("gratis"):  # 0.55.0: o desejo que a casa já tem em outra loja fica de fora
                 vistos.add(n)
                 out.append({"k": "d:" + n, "nome": w["nome"], "appid": w.get("appid")})
     return out[:PRECOS_MAX]
