@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.64.0
+
+- **Pesquisar na internet pelo CorrerIA**: em **Integrações › IA**, a caixa **Para pesquisar na internet** mostra também o **Claude pelo CorrerIA** e o **Gemini pelo CorrerIA**. As Novidades dos jogos e as pesquisas da Conversa podem usar a chave que já está no CorrerIA.
+
 ## 0.63.1
 
 - **Testar no meu celular** (no **Avisar no celular** das Novidades, do Menor preço e do Grátis na Epic) ocupa a largura toda também no computador.

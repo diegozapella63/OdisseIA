@@ -1872,7 +1872,9 @@ _IA_FORA_RE = re.compile(r'"code"\s*:\s*5\d\d\b|\b(?:UNAVAILABLE|overloaded|Serv
 # 0.59.0 (o dono: «tem que ter como configurar os dois [Claude e Gemini] e em todos os apps… lá nas caixas de seleção das
 # IAs»; «só no correria»): com Usar com o CorrerIA ligado e o share/correria/central.json de lá, o Claude e o Gemini do
 # CorrerIA entram nas caixas Para conversar e Para ler fotos; as chaves ficam só lá (central_ia.py, igual nos apps em
-# Python). A de pesquisar não: pelo CorrerIA, a IA não busca na web.
+# Python). A de pesquisar não: pelo CorrerIA, a IA não busca na web. 0.64.0 (o dono: «nao aparece a opção no pesquisar na
+# internet para o claude direto pelo correria»): com o CorrerIA que pesquisa (o pesquisar do central.json, o central_ia do
+# GerencIA 1.173.0), também na de pesquisar, com a busca na web do Claude ou a Busca do Google do Gemini.
 CENTRAL_ARQ = central_ia.arquivo(SHARE_DIR)
 SEM_BUSCA_CENTRAL = "O {nome} não pesquisa na internet: escolha a IA Para pesquisar na internet em Configurações › Integrações › IA."
 STATUS_CENTRAL = {"gone": 409, "cota": 429, "invalid_format": 400}  # o status de cada erro da central (o texto é o do central_ia)
@@ -1904,10 +1906,13 @@ def ha_post(caminho, corpo, timeout=180):
 def ia_ent(d, uso="conversa"):
     """A IA de cada uso, como nos outros apps: Para conversar (vazia, a padrão do Home Assistant), Para ler fotos e Para
     pesquisar na internet (vazias, a de conversar). 0.59.0: a de conversar pelo CorrerIA não busca na web: a pesquisa
-    para, com o texto que diz para escolher a de pesquisar (nunca outra no lugar)."""
+    para, com o texto que diz para escolher a de pesquisar (nunca outra no lugar). 0.64.0: a de pesquisar escolhida pelo
+    CorrerIA sempre vai (sem o pesquisar no central.json, é a que saiu: o erro do central_ia); a vazia, com a de conversar
+    pelo CorrerIA, só quando o CorrerIA pesquisa."""
     a = d["ajustes"]
     ent = (a.get("ia_fotos") if uso == "fotos" else a.get("ia_pesquisa") if uso == "pesquisa" else "") or a.get("ia_conversa") or ""
-    if uso == "pesquisa" and central_ia.eh_central(ent):
+    if uso == "pesquisa" and central_ia.eh_central(ent) and not a.get("ia_pesquisa") \
+            and not any(e["id"] == ent and e.get("pesquisar") for e in ia_centrais(d)):
         raise ia_erro(SEM_BUSCA_CENTRAL.format(nome=central_ia.IAS[ent]), 409)
     return ent
 
@@ -1932,7 +1937,7 @@ def ia_chamar(tipo, instrucoes, uso="conversa", foto=None):
     t0, saida, erro, uso_real, cota = time.time(), 0, None, None, False
     fotos = [foto] if isinstance(foto, tuple) else list(foto or [])
     try:
-        dados, uso_real = _ia_pedir(d, ent, payload, fotos)
+        dados, uso_real = _ia_pedir(d, ent, payload, fotos, uso == "pesquisa")
         if dados is None:
             raise IA.ErroIA("A IA não devolveu resposta.")
         saida = len(dados if isinstance(dados, str) else json.dumps(dados, ensure_ascii=False))
@@ -1955,12 +1960,13 @@ def ia_chamar(tipo, instrucoes, uso="conversa", foto=None):
             log("Uso da IA:", e)
 
 
-def _ia_pedir(d, ent, payload, fotos):
+def _ia_pedir(d, ent, payload, fotos, pesquisar=False):
     """Um pedido à IA -> (data, uso). Com correria.claude e correria.gemini, a central do CorrerIA (as fotos em base64, a
-    chave do correria.json daqui; uso: os tokens e o custo de lá); senão, a tarefa de IA do Home Assistant
-    (ai_task.generate_data; as fotos vão pela pasta media e são apagadas depois; uso: None)."""
+    chave do correria.json daqui; uso: os tokens e o custo de lá; 0.64.0, pesquisar: a busca na web de lá); senão, a tarefa
+    de IA do Home Assistant (ai_task.generate_data; as fotos vão pela pasta media e são apagadas depois; uso: None)."""
     if central_ia.eh_central(ent):
-        r = central_ia.gerar(CENTRAL_ARQ if d["ajustes"]["correria"] else None, ent, CORRERIA.chave(), "odisseia", payload, fotos, log=log)
+        r = central_ia.gerar(CENTRAL_ARQ if d["ajustes"]["correria"] else None, ent, CORRERIA.chave(), "odisseia", payload, fotos, log=log,
+                             pesquisar=pesquisar)
         return r["data"], r["uso"]
     if ent:
         payload["entity_id"] = ent
@@ -2036,7 +2042,10 @@ def ia_info(novo=False):
     # opção CorrerIA desligada aqui) fica escolhido, sem outra no lugar, e o cartão diz por quê (saiu)
     conversa = a["ia_conversa"]
     pronta = conversa in ids if central_ia.eh_central(conversa) else bool(ha)
-    saiu = next((central_ia.saiu(x) for x in (conversa, a["ia_fotos"]) if central_ia.eh_central(x) and x not in ids), "")
+    # 0.64.0: a de pesquisar pelo CorrerIA só enquanto o CorrerIA pesquisa (sem: a escolhida que saiu)
+    ids_pesq = {e["id"] for e in ents if e.get("pesquisar")}
+    saiu = next((central_ia.saiu(x) for x, vale in ((conversa, ids), (a["ia_fotos"], ids), (a["ia_pesquisa"], ids_pesq))
+                 if central_ia.eh_central(x) and x not in vale), "")
     if central_ia.eh_central(conversa) and not pronta:
         motivo = saiu
     return {"ligada": a["ia"], "pronta": pronta, "motivo": motivo, "entidades": ents, "conversa": conversa, "saiu": saiu,
@@ -3011,11 +3020,10 @@ def mudar_ajustes(corpo):
             a["pre_hora"] = corpo["pre_hora"]
         for k in ("ia_conversa", "ia_fotos", "ia_pesquisa"):  # 0.7.0: a IA de cada uso
             if k in corpo:
-                # 0.59.0: o Claude e o Gemini do CorrerIA para conversar e para ler fotos (para pesquisar, não: não buscam na web)
-                rx = R.IA_RE if k == "ia_pesquisa" else R.IA_CENTRAL_RE
-                if not isinstance(corpo[k], str) or not rx.match(corpo[k]):
-                    raise ValueError(f"{k}: uma tarefa de IA do Home Assistant (ai_task.…)"
-                                     f"{'' if k == 'ia_pesquisa' else ', o Claude ou o Gemini pelo CorrerIA (correria.claude, correria.gemini)'} ou vazio.")
+                # 0.59.0: o Claude e o Gemini do CorrerIA para conversar e para ler fotos; 0.64.0: também para pesquisar
+                if not isinstance(corpo[k], str) or not R.IA_CENTRAL_RE.match(corpo[k]):
+                    raise ValueError(f"{k}: uma tarefa de IA do Home Assistant (ai_task.…), o Claude ou o Gemini pelo CorrerIA "
+                                     "(correria.claude, correria.gemini) ou vazio.")
                 a[k] = corpo[k]
         if "fala" in corpo:  # 0.9.0: a Fala para texto
             if not isinstance(corpo["fala"], str) or not R.STT_RE.match(corpo["fala"]):

@@ -69,12 +69,13 @@ class CorreriaFalso:
         self.srv.server_close()
 
 
-def central(arq, url, ip_url=None, ia=("correria.claude", "correria.gemini"), rota="/api/central/gerar"):
-    """O share/correria/central.json que o CorrerIA grava (inventado: as chaves ficam lá; aqui, nada)."""
+def central(arq, url, ip_url=None, ia=("correria.claude", "correria.gemini"), rota="/api/central/gerar", pesquisar=False):
+    """O share/correria/central.json que o CorrerIA grava (inventado: as chaves ficam lá; aqui, nada). pesquisar (0.64.0):
+    o CorrerIA que pesquisa na internet."""
     os.makedirs(os.path.dirname(arq), exist_ok=True)
     nomes = {"correria.claude": "Claude (pelo CorrerIA)", "correria.gemini": "Gemini (pelo CorrerIA)"}
     with open(arq, "w", encoding="utf-8") as f:
-        json.dump({"versao": 1, "url": url, "ip_url": ip_url, "gerar": {"rota": rota},
+        json.dump({"versao": 1, "url": url, "ip_url": ip_url, "gerar": {"rota": rota, **({"pesquisar": True} if pesquisar else {})},
                    "ia": [{"id": i, "nome": nomes.get(i, i), "modelo": "modelo-" + i[9:]} for i in ia]}, f)
     return arq
 
@@ -254,20 +255,21 @@ class TestNoServidor(ComCorreria):
         os.remove(S.CENTRAL_ARQ)
         self.assertEqual(self.ids(), ["ai_task.simulada"], "sem o central.json (o CorrerIA sem chave nenhuma)")
 
-    def test_a_ia_de_cada_uso_aceita_o_correria_menos_a_de_pesquisar(self):
-        self.ajustar(ia_conversa="correria.claude", ia_fotos="correria.gemini", ia_pesquisa="ai_task.busca")
+    def test_a_ia_de_cada_uso_aceita_o_correria(self):
+        # 0.64.0: a de pesquisar também (antes, só a de conversar e a de ler fotos)
+        self.ajustar(ia_conversa="correria.claude", ia_fotos="correria.gemini", ia_pesquisa="correria.claude")
         a = S.ler()["ajustes"]
-        self.assertEqual((a["ia_conversa"], a["ia_fotos"], a["ia_pesquisa"]), ("correria.claude", "correria.gemini", "ai_task.busca"))
-        for k, v in (("ia_pesquisa", "correria.claude"), ("ia_conversa", "correria.outro"), ("ia_fotos", "correria.")):
+        self.assertEqual((a["ia_conversa"], a["ia_fotos"], a["ia_pesquisa"]), ("correria.claude", "correria.gemini", "correria.claude"))
+        for k, v in (("ia_pesquisa", "correria.outro"), ("ia_conversa", "correria.outro"), ("ia_fotos", "correria.")):
             st, r = self.pedir("POST", "/api/ajustes", {k: v})
             self.assertEqual(st, 400, (k, v))
-        self.assertIn("o Claude ou o Gemini pelo CorrerIA", self.pedir("POST", "/api/ajustes", {"ia_conversa": "x"})[1]["erro"])
-        self.assertNotIn("CorrerIA", self.pedir("POST", "/api/ajustes", {"ia_pesquisa": "x"})[1]["erro"])
-        # o arquivo com um valor que não vale (à mão): a de pesquisar volta para vazia
+        for k in ("ia_conversa", "ia_pesquisa"):
+            self.assertIn("o Claude ou o Gemini pelo CorrerIA", self.pedir("POST", "/api/ajustes", {k: "x"})[1]["erro"])
+        # o arquivo com um valor que não vale (à mão): volta para vazia; o do CorrerIA fica
         d = S.ler()
-        d["ajustes"].update(ia_pesquisa="correria.gemini", ia_fotos="correria.gemini")
+        d["ajustes"].update(ia_pesquisa="correria.gemini", ia_fotos="correria.outro")
         a = S.R.limpar_dados(d)["ajustes"]
-        self.assertEqual((a["ia_pesquisa"], a["ia_fotos"]), ("", "correria.gemini"))
+        self.assertEqual((a["ia_pesquisa"], a["ia_fotos"]), ("correria.gemini", ""))
 
     def test_a_conversa_pelo_claude(self):
         self.ajustar(correria=True, ia_conversa="correria.claude")
@@ -366,6 +368,38 @@ class TestNoServidor(ComCorreria):
         self.assertEqual(self.cr.pedidos, [], "nada foi ao CorrerIA")
         self.ajustar(ia_pesquisa="ai_task.simulada")
         self.assertEqual(S.ia_ent(S.ler(), "pesquisa"), "ai_task.simulada")
+
+    def test_pesquisar_pelo_correria_que_pesquisa(self):
+        """0.64.0 (o dono: «nao aparece a opção no pesquisar na internet para o claude direto pelo correria»): com o
+        pesquisar no central.json, a de pesquisar pelo CorrerIA vai com o pesquisar (a busca na web de lá), sem fotos."""
+        central(S.CENTRAL_ARQ, self.cr.url, pesquisar=True)
+        self.ajustar(correria=True, ia_conversa="correria.claude")
+        ents = self.pedir("GET", "/api/ia")[1]["entidades"]
+        self.assertTrue(all(e.get("pesquisar") for e in ents if e.get("central")), "as do CorrerIA dizem que pesquisam")
+        self.assertEqual(S.ia_ent(S.ler(), "pesquisa"), "correria.claude", "a vazia é a de conversar, que agora pesquisa")
+        self.cr.responder = lambda c: (200, {"data": "Saiu a temporada nova.", "ia": c["ia"], "modelo": "m", "uso": USO}, {})
+        self.assertEqual(S.pesquisar_internet("a série da Ana"), "Saiu a temporada nova.")
+        caminho, cab, corpo = self.cr.pedidos[-1]
+        self.assertEqual((corpo["ia"], corpo.get("pesquisar"), corpo.get("arquivos", [])), ("correria.claude", True, []), "com o pesquisar, sem anexos")
+        self.assertIn("Pesquisa: a série da Ana", corpo["instructions"])
+        # a conversa não vai com o pesquisar
+        self.cr.responder = lambda c: (200, {"data": {"resposta": "Oi, Ana!"}, "ia": c["ia"], "modelo": "m", "uso": USO}, {})
+        self.falar("Oi")
+        self.assertNotIn("pesquisar", self.cr.pedidos[-1][2])
+        # a escolhida para pesquisar, o Gemini: vai a ele
+        self.ajustar(ia_pesquisa="correria.gemini")
+        self.cr.responder = lambda c: (200, {"data": "Achei.", "ia": c["ia"], "modelo": "m", "uso": USO}, {})
+        S.pesquisar_internet("críticas")
+        self.assertEqual((self.cr.pedidos[-1][2]["ia"], self.cr.pedidos[-1][2]["pesquisar"]), ("correria.gemini", True))
+        self.assertEqual(self.pedir("GET", "/api/ia")[1]["saiu"], "")
+        # o CorrerIA que deixou de pesquisar: a escolhida para pesquisar saiu, com o texto, e nada vai para lá
+        central(S.CENTRAL_ARQ, self.cr.url)
+        n = len(self.cr.pedidos)
+        with self.assertRaises(IA.ErroIA) as e:
+            S.pesquisar_internet("críticas")
+        self.assertEqual(str(e.exception), C.saiu("correria.gemini"))
+        self.assertEqual(len(self.cr.pedidos), n, "nada foi ao CorrerIA")
+        self.assertEqual(self.pedir("GET", "/api/ia")[1]["saiu"], C.saiu("correria.gemini"), "o cartão diz por quê")
 
     def test_a_simulada_e_so_a_do_home_assistant(self):
         self.assertTrue(S.simulada())

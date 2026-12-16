@@ -1,6 +1,6 @@
 """0.59.0: o Claude e o Gemini pelo CorrerIA na tela (Mais › Configurações › Integrações › IA), com o servidor de verdade e o
 CorrerIA de mentira do tests/test_central_ia.py: ligar «Usar com o CorrerIA» põe os dois nas caixas Para conversar e Para
-ler fotos (não na de pesquisar); a escolhida que saiu fica na caixa só com o nome, que cabe fechada no celular de 390 px,
+ler fotos (na de pesquisar, 0.64.0, só com o CorrerIA que pesquisa); a escolhida que saiu fica na caixa só com o nome, que cabe fechada no celular de 390 px,
 e o porquê vai no alto do cartão; o Uso da IA mostra os tokens de verdade, o custo e onde ficam o consumo e o limite."""
 import os
 import unittest
@@ -77,6 +77,28 @@ class TelaCentral(unittest.TestCase):
         pg.wait_for_function("() => document.querySelectorAll('#ia-fotos option').length === 2")
         self.status(pg, SAIU)
         self.assertEqual(self.opcoes(pg, "#ia-conversa"), ["Padrão do Home Assistant", "IA simulada (teste)", "Claude pelo CorrerIA"])
+
+    def test_pesquisar_pelo_correria_que_pesquisa(self):
+        """0.64.0 (o dono: «nao aparece a opção no pesquisar na internet para o claude direto pelo correria»): com o CorrerIA
+        que pesquisa, o Claude e o Gemini de lá também na caixa Para pesquisar na internet, e a nota fala só das do Home
+        Assistant."""
+        central(S.CENTRAL_ARQ, self.cr.url, pesquisar=True)
+        pg = self.abrir()
+        pg.click("#correria [data-a=aj][data-k=correria]")
+        pg.wait_for_function("() => document.querySelectorAll('#ia-pesquisa option').length === 4")
+        self.assertEqual(self.opcoes(pg, "#ia-pesquisa"), ["Igual à de conversar", "IA simulada (teste)", "Claude pelo CorrerIA", "Gemini pelo CorrerIA"])
+        pg.select_option("#ia-conversa", "correria.claude")
+        self.status(pg, "Pronta. Usando Claude pelo CorrerIA.")
+        self.assertEqual(pg.inner_text("#ia .nota"), "Para pesquisar, as IAs do Home Assistant precisam da busca na web ligada lá.",
+                         "a de conversar pelo CorrerIA pesquisa: sem o aviso de antes")
+        pg.select_option("#ia-pesquisa", "correria.gemini")
+        pg.wait_for_function("() => document.querySelector('#ia-pesquisa').value === 'correria.gemini'")
+        for _ in range(50):
+            if S.ler()["ajustes"]["ia_pesquisa"] == "correria.gemini":
+                break
+            pg.wait_for_timeout(100)
+        self.assertEqual(S.ler()["ajustes"]["ia_pesquisa"], "correria.gemini", "a de pesquisar pelo CorrerIA, guardada")
+        self.padrao(pg, "pesquisar pelo CorrerIA")
 
     def test_a_de_fotos_que_saiu_e_o_uso_da_ia(self):
         central(S.CENTRAL_ARQ, self.cr.url, ia=("correria.claude",))

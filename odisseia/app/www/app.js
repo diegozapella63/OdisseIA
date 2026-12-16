@@ -2511,14 +2511,18 @@
     // 0.59.0: o Claude ou o Gemini do CorrerIA que saiu: o porquê no alto do cartão (i.saiu), e ele fica na caixa
     const st = !i ? ['manual', 'Verificando a IA do Home Assistant…'] : i.pronta ? ['', `Pronta. Usando ${esc(nomeIA(i.conversa))}.`] : ['erro', esc(i.motivo || 'A IA não está pronta.')];
     const saiu = i && i.pronta && i.saiu ? `<p class="status erro">${esc(i.saiu)}</p>` : '';
-    // a de pesquisar «Igual à de conversar» com a de conversar pelo CorrerIA: ela não busca na web
-    const nota = IA_CENTRAL[a.ia_conversa] && !a.ia_pesquisa ? `O ${IA_CENTRAL[a.ia_conversa]} não pesquisa na internet: escolha aqui uma do Home Assistant com a busca na web.`
-      : 'Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.';
     const ents = (i && i.entidades) || [];
-    // 0.59.0: com o CorrerIA ligado, o Claude e o Gemini de lá também (não na de pesquisar: pelo CorrerIA, a IA não busca na
-    // web); o que saiu fica escolhido, só com o nome (um sufixo cortava na caixa do celular de 390 px), nunca outra no lugar
-    const op = (k, primeira, soImagem, semCentral) => {
-      const lista = semCentral ? ents.filter(e => !e.central) : ents, sel = a[k] || '';
+    // a de pesquisar «Igual à de conversar» com a de conversar pelo CorrerIA que não pesquisa: ela não busca na web.
+    // 0.64.0: com o CorrerIA que pesquisa, a nota fala só das do Home Assistant (a frase do GerencIA 1.173.0)
+    const nota = IA_CENTRAL[a.ia_conversa] && !a.ia_pesquisa && !ents.some(e => e.id === a.ia_conversa && e.pesquisar)
+      ? `O ${IA_CENTRAL[a.ia_conversa]} não pesquisa na internet: escolha aqui uma do Home Assistant com a busca na web.`
+      : ents.some(e => e.central && e.pesquisar) ? 'Para pesquisar, as IAs do Home Assistant precisam da busca na web ligada lá.'
+      : 'Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.';
+    // 0.59.0: com o CorrerIA ligado, o Claude e o Gemini de lá também; o que saiu fica escolhido, só com o nome (um sufixo
+    // cortava na caixa do celular de 390 px), nunca outra no lugar. 0.64.0 (o dono: «nao aparece a opção no pesquisar na
+    // internet para o claude direto pelo correria»): na de pesquisar, os de lá só com o CorrerIA que pesquisa
+    const op = (k, primeira, soImagem, pesquisa) => {
+      const lista = pesquisa ? ents.filter(e => !e.central || e.pesquisar) : ents, sel = a[k] || '';
       return `<option value="">${primeira}</option>${lista.map(e => `<option value="${esc(e.id)}"${e.id === sel ? ' selected' : ''}${soImagem && !e.imagens ? ' disabled' : ''}>${esc(e.nome)}${soImagem && !e.imagens ? ' (só texto)' : ''}</option>`).join('')}`
         + (IA_CENTRAL[sel] && !lista.some(e => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(IA_CENTRAL[sel])}</option>` : '');
     };
