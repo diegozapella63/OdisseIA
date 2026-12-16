@@ -23,7 +23,7 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 - **As lojas de jogos** (opcional): as bibliotecas da Steam (com as horas e as conquistas), da Epic, da GOG, do Xbox, da Amazon Games, da EA e da Ubisoft, juntas em **Biblioteca de jogos**; você escolhe o que vai para Quero jogar ou Jogando. O **Menor preço** (IsThereAnyDeal ou CheapShark) dos jogos que vocês querem, com o aviso de promoção, e o **Grátis na Epic**.
 - **Novidades dos jogos** (opcional, com a IA): a IA procura na internet as atualizações, as temporadas, as expansões e os eventos dos jogos acompanhados, em **Pesquisas da IA** e na ficha do jogo; confere sozinha de tempos em tempos e pode avisar no celular.
 - **Pelo CorrerIA**: na Conversa do CorrerIA, no WhatsApp, em outra IA, na Ronda do lazer e nos Gráficos e quadros do CorrerIA (os episódios e os jogos que saem hoje).
-- **Sensores no Home Assistant**: Quero ver, as séries em andamento, o próximo episódio, o próximo jogo e o que foi concluído no mês.
+- **Sensores no Home Assistant**: Quero ver, as séries em andamento, o próximo episódio, o próximo jogo, o que foi concluído no mês, o que sai hoje e os jogos em promoção.
 - **Dados**: exportar, backup na pasta share, importar, versões anteriores e começar do zero; tema claro e escuro e a cor da casa.
 
 ## Instalação

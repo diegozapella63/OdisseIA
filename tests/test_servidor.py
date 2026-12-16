@@ -996,7 +996,8 @@ class TestNovidades090(unittest.TestCase):
         e = S.estados_sensores(d, date(2026, 11, 24))
         self.assertEqual(e["sensor.odisseia_quero_ver"]["state"], 2, "um tipo desligado sai das contas")
         self.assertNotIn("sensor.odisseia_proximo_jogo", e, "0.51.0: e o sensor dele sai (antes ficava «unknown»)")
-        # publicar: desligado, nada; ligado, os cinco; o mesmo de novo, nada; forçado, de novo
+        # publicar: desligado, nada; ligado, os seis (0.63.0: com o sai hoje; o da promoção só com o Menor preço); o mesmo de
+        # novo, nada; forçado, de novo
         enviados = []
         with mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S, "ha_post", lambda c, corpo, timeout=0: enviados.append(c)), \
                 mock.patch.object(S, "sensores_depois", lambda d: None):
@@ -1005,17 +1006,17 @@ class TestNovidades090(unittest.TestCase):
             d["ajustes"]["sensores"] = True
             S.salvar(d)
             S._sensores.update(sig=None)
-            self.assertEqual(S.publicar_sensores(), 5)
-            self.assertEqual(enviados[-5:], ["/states/" + x for x in S.SENSORES])
+            self.assertEqual(S.publicar_sensores(), 6)
+            self.assertEqual(enviados[-6:], ["/states/" + x for x in S.SENSORES[:6]])
             self.assertEqual(S.publicar_sensores(), 0, "nada mudou")
-            self.assertEqual(S.publicar_sensores(forcar=True), 5)
+            self.assertEqual(S.publicar_sensores(forcar=True), 6)
         with mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S, "ha_post", side_effect=S.IA.ErroIA("fora")):
             self.assertEqual(S.publicar_sensores(forcar=True), 0)
         self.assertEqual(S.publicar_sensores(), 0, "fora do Home Assistant")
         apagados = []
         with mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S.urllib.request, "urlopen", lambda req, timeout=0: apagados.append(req.get_method()) or io.BytesIO(b"")):
             S.remover_sensores()
-        self.assertEqual(apagados, ["DELETE"] * 5)
+        self.assertEqual(apagados, ["DELETE"] * 7)
         S.remover_sensores()  # sem o token, nada
         corridas = []
         with mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S.threading, "Thread", lambda target, **k: mock.Mock(start=lambda: corridas.append(target))):

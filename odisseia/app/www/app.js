@@ -1241,6 +1241,9 @@
       l.includes('serie') && ['sensor.odisseia_proximo_episodio', 'a data do próximo episódio, com a série'],
       l.includes('jogo') && ['sensor.odisseia_proximo_jogo', 'a data do próximo jogo que vai sair'],
       guarda() && ['sensor.odisseia_concluidos_no_mes', 'quantos foram vistos ou jogados neste mês'],
+      // 0.63.0 (a revisão dos sensores, SE-OD1 e SE-OD2)
+      (l.includes('serie') || l.includes('jogo')) && ['sensor.odisseia_sai_hoje', 'os episódios e os jogos que saem hoje'],
+      preOn() && ['binary_sensor.odisseia_promocao', 'ligado com um jogo da lista em promoção'],
     ].filter(Boolean);
     return card('sensores', 'gauge', 'Sensores no Home Assistant', `<div class="linha-sw"><div><b>${ic('gauge', 'ic-s')}Criar sensores</b><span>O que a casa quer ver e já viu aparece no Home Assistant, para usar em painéis e automações.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="aj" data-k="sensores" role="switch" aria-checked="${on}" aria-label="Criar sensores"></button></div>

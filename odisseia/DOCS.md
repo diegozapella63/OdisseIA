@@ -172,7 +172,24 @@ Em **Mais › Configurações › Integrações**:
 - **Memória da IA**: uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.
 - **Falar**: quem transforma a fala em texto. Em **Fala para texto**, **Automático** (o do Home Assistant Cloud, senão o primeiro que entende o microfone) ou um dos motores do Home Assistant; se o escolhido sumir, o app usa o automático e avisa. Sem nenhum, o **Como configurar**: com o Home Assistant Cloud, a fala para texto já vem pronta; sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer.
 - **Uso da IA**: quantas vezes o app usou a IA, dia a dia, nesta ordem (a do CorrerIA). Primeiro, os números: os pedidos de **Hoje**, dos **7 dias** e **Este mês**. Embaixo, as barras dos 7 dias: um toque numa barra mostra o dia na linha de baixo («Hoje: 3 pedidos.»). Depois, **Em 7 dias**, os tipos de pedido da semana (Conversa, Conversa com foto, Pesquisar na internet). O **Custo pelo CorrerIA** só aparece quando há custo: os quadros de hoje, dos 7 dias e do mês e a lista do mês por tipo. Os tokens são estimados; os do Claude e do Gemini pelo CorrerIA são os de verdade, com o custo estimado lá (0.59.0), e o limite do dia de lá conta como recusado pelo limite. Em seguida, as notas de onde ver o consumo de cada IA em uso: com todas pelo CorrerIA, só a nota do CorrerIA (o consumo e o custo no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps); a nota do Gemini, do Claude ou da OpenAI só para a IA que o app chama pelo Home Assistant. No fim, **Últimos pedidos**, recolhidos, com o motivo de cada erro.
-- **Sensores no Home Assistant** (desligados de início; não dependem da IA): para usar em painéis e automações. `sensor.odisseia_quero_ver` (quantos em Quero ver, por tipo), `sensor.odisseia_em_andamento` (as séries em andamento e onde cada uma parou), `sensor.odisseia_proximo_episodio` (a data do próximo episódio de uma série da lista, também das que estão em Concluídos, com a série e o episódio), `sensor.odisseia_proximo_jogo` (a data do próximo jogo em Quero jogar) e `sensor.odisseia_concluidos_no_mes` (quantos foram vistos ou jogados neste mês). Mudam a cada gravação; desligar tira os sensores do Home Assistant.
+- **Sensores no Home Assistant** (desligados de início; não dependem da IA): para usar em painéis e automações. `sensor.odisseia_quero_ver` (quantos em Quero ver, por tipo), `sensor.odisseia_em_andamento` (as séries em andamento e onde cada uma parou), `sensor.odisseia_proximo_episodio` (a data do próximo episódio de uma série da lista, também das que estão em Concluídos, com a série e o episódio), `sensor.odisseia_proximo_jogo` (a data do próximo jogo em Quero jogar), `sensor.odisseia_concluidos_no_mes` (quantos foram vistos ou jogados neste mês), `sensor.odisseia_sai_hoje` (0.63.0: quantos episódios e jogos da lista saem hoje, unidade `itens`; no atributo `itens`, até 30, cada um com `titulo`, `episodio` e `tipo`, `serie` ou `jogo`) e `binary_sensor.odisseia_promocao` (0.63.0, com o **Menor preço** ligado: liga quando um jogo de Quero jogar ou da lista de desejos da Steam está em promoção, os mesmos do aviso; atributos `quantidade` e `itens`, o maior desconto primeiro, cada um com `nome`, `loja`, `preco`, `moeda` e `desconto`). Mudam a cada gravação e vão de novo a cada 15 minutos; quando o Home Assistant reinicia, ele esquece os sensores, e o OdisseIA confere a cada 5 minutos e manda todos de novo. Desligar tira os sensores do Home Assistant.
+
+  Um exemplo: às 19:00, se sai alguma coisa hoje, o celular de Ana avisa.
+
+  ```yaml
+  triggers:
+    - trigger: time
+      at: "19:00:00"
+  conditions:
+    - condition: numeric_state
+      entity_id: sensor.odisseia_sai_hoje
+      above: 0
+  actions:
+    - action: notify.mobile_app_celular_da_ana
+      data:
+        title: "OdisseIA · Sai hoje"
+        message: "{{ state_attr('sensor.odisseia_sai_hoje', 'itens') | map(attribute='titulo') | join(', ') }}"
+  ```
 
 ## Pelo CorrerIA
 

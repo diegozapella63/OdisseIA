@@ -106,11 +106,11 @@ class TestConfiguracoes(unittest.TestCase):
 
     def test_os_sensores_do_que_esta_desligado_saem(self):
         d = S.ler()
-        self.assertEqual(S.sensores_fora(d), [])
+        self.assertEqual(S.sensores_fora(d), [S.SENSOR_PROMOCAO], "0.63.0: o da promoção, sem o Menor preço")
         d["ajustes"]["tipos"].update(serie=False, jogo=False)
         d["ajustes"]["historico"] = False
         self.assertEqual(S.sensores_fora(d), ["sensor.odisseia_em_andamento", "sensor.odisseia_proximo_episodio",
-                                              "sensor.odisseia_proximo_jogo", S.SENSOR_CONCLUIDOS])
+                                              "sensor.odisseia_proximo_jogo", S.SENSOR_CONCLUIDOS, S.SENSOR_SAI_HOJE, S.SENSOR_PROMOCAO])
         self.assertEqual(list(S.estados_sensores(d)), ["sensor.odisseia_quero_ver"])
         # publicado: o que acabou de desligar sai do Home Assistant uma vez; o que voltou, volta
         d = S.ler()
@@ -121,20 +121,21 @@ class TestConfiguracoes(unittest.TestCase):
         with mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S, "ha_post", lambda p, c, timeout=0: postados.append(p)), \
                 mock.patch.object(S.urllib.request, "urlopen", urlopen):
             S._sensores.update(sig=None, tirados=set())
-            self.assertEqual(S.publicar_sensores(), 5)
-            self.assertEqual(apagados, [])
+            self.assertEqual(S.publicar_sensores(), 6)
+            self.assertEqual(apagados, [("DELETE", S.SENSOR_PROMOCAO)], "o que já estava desligado ao começar sai, uma vez")
+            del apagados[:]
             # (o Thread trocado é o do módulo threading inteiro: a mudança direto, sem o servidor HTTP no meio)
             with mock.patch.object(S.threading, "Thread", lambda target, **k: mock.Mock(start=lambda: target(**k.get("kwargs", {})))):
                 S.mudar_ajustes({"tipos": {"jogo": False}})
             self.assertEqual(apagados, [("DELETE", "sensor.odisseia_proximo_jogo")])
-            self.assertNotIn("/states/sensor.odisseia_proximo_jogo", postados[5:])
-            self.assertEqual(S.publicar_sensores(forcar=True), 4)
+            self.assertNotIn("/states/sensor.odisseia_proximo_jogo", postados[6:])
+            self.assertEqual(S.publicar_sensores(forcar=True), 5)
             self.assertEqual(len(apagados), 1, "uma vez")
             with mock.patch.object(S.threading, "Thread", lambda target, **k: mock.Mock(start=lambda: target(**k.get("kwargs", {})))):
                 S.mudar_ajustes({"historico": False})
                 S.mudar_ajustes({"tipos": {"jogo": True}})
             self.assertEqual(apagados[1:], [("DELETE", S.SENSOR_CONCLUIDOS)])
-            self.assertEqual(postados[-1], "/states/sensor.odisseia_proximo_jogo")
+            self.assertIn("/states/sensor.odisseia_proximo_jogo", postados[-5:])
 
     def test_o_recursos_no_correria_json(self):
         arq = os.path.join(S.SHARE_DIR, "correria.json")

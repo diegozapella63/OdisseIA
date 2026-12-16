@@ -102,7 +102,7 @@ class TestGuardarConcluidos(unittest.TestCase):
         self.assertEqual(S.tirar_concluidos(d, None), [], "guardando (sem a cópia de antes), nada sai")
         # trocar o Guardar com os sensores ligados: publica de novo na hora (0.51.0: o publicar_sensores tira do Home
         # Assistant o dos concluídos, pelo sensores_fora; o test_configuracoes confere)
-        self.assertEqual(S.sensores_fora(d), [S.SENSOR_CONCLUIDOS])
+        self.assertEqual(S.sensores_fora(d), [S.SENSOR_CONCLUIDOS, S.SENSOR_PROMOCAO], "0.63.0: e o da promoção, sem o Menor preço")
         corridas = []
         from unittest import mock
         with mock.patch.object(S.threading, "Thread", lambda target, **k: mock.Mock(start=lambda: corridas.append((target, k.get("kwargs"))))):

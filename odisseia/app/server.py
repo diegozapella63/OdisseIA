@@ -1150,8 +1150,14 @@ def uma_volta(agora=None):
 # criar também sensores do Home Assistant"): com Integrações › Sensores ligado, publicados pela API REST a cada mudança
 # (e a cada 15 minutos, para voltarem depois de o Home Assistant reiniciar); desligado, saem uma vez.
 SENSORES = ("sensor.odisseia_quero_ver", "sensor.odisseia_em_andamento", "sensor.odisseia_proximo_episodio",
-            "sensor.odisseia_proximo_jogo", "sensor.odisseia_concluidos_no_mes")
-_sensores = {"sig": None, "em": 0.0, "tirados": set()}
+            "sensor.odisseia_proximo_jogo", "sensor.odisseia_concluidos_no_mes", "sensor.odisseia_sai_hoje",
+            "binary_sensor.odisseia_promocao")
+# 0.63.0: pub, os que foram ao Home Assistant na última vez; visto, quando o laço conferiu se ainda estão lá (SE-VA2)
+_sensores = {"sig": None, "em": 0.0, "tirados": set(), "pub": set(), "visto": 0.0}
+SENSOR_SAI_HOJE = "sensor.odisseia_sai_hoje"
+SENSOR_PROMOCAO = "binary_sensor.odisseia_promocao"
+SENSOR_ITENS = 30  # até 30 em cada lista dos sensores novos, o formato da família
+CONFERIR_SENSORES = 300  # 5 minutos
 _sensores_trava = threading.Lock()
 
 
@@ -1190,9 +1196,30 @@ def estados_sensores(d, hoje=None):
             "friendly_name": "OdisseIA: concluídos no mês", "icon": "mdi:check-decagram", "unit_of_measurement": "títulos", "state_class": "measurement",
             **por_tipo(mes), "titulos": [t["nome"] for t in mes[:20]]}},
     }
+    # 0.63.0 (a revisão _revisao/sensores.md, SE-OD1): os episódios (das mesmas séries do próximo episódio) e os jogos de
+    # Quero jogar que saem hoje, todos (o proximo_episodio só vê o primeiro)
+    sai = [{"titulo": t["nome"], "episodio": R.ep_txt(t["proximo"]["temp"], t["proximo"]["ep"]), "tipo": "serie"} for t in eps if t["proximo"]["data"] == hoje] + \
+          [{"titulo": t["nome"], "episodio": None, "tipo": "jogo"} for t in jogos if t["data"] == hoje]
+    sens[SENSOR_SAI_HOJE] = {"state": len(sai), "attributes": {
+        "friendly_name": "OdisseIA: sai hoje", "icon": "mdi:calendar-star" if sai else "mdi:calendar-blank", "unit_of_measurement": "itens",
+        "state_class": "measurement", "itens": sai[:SENSOR_ITENS]}}
+    if R.precos_ligados(d):  # SE-OD2: os jogos em promoção, com o Menor preço ligado
+        promo = promocoes(d)
+        sens[SENSOR_PROMOCAO] = {"state": "on" if promo else "off", "attributes": {
+            "friendly_name": "OdisseIA: jogo em promoção", "icon": "mdi:sale" if promo else "mdi:tag-outline",
+            "quantidade": len(promo), "itens": promo[:SENSOR_ITENS]}}
     for ent in sensores_fora(d):
-        del sens[ent]
+        sens.pop(ent, None)
     return sens
+
+
+def promocoes(d):
+    """0.63.0 (SE-OD2): os jogos que a casa quer em promoção, os mesmos do aviso (Quero jogar e a lista de desejos da Steam;
+    precos_estado), o maior desconto primeiro: [{nome, loja, preco, moeda, desconto}]."""
+    est = precos_estado(d)
+    lista = [{"nome": v["nome"], "loja": a.get("loja") or "", "preco": a["valor"], "moeda": a.get("moeda") or "BRL", "desconto": a.get("corte") or 0}
+             for v in est["jogos"].values() if v["promo"] for a in [v["atual"]]]
+    return sorted(lista, key=lambda x: (-x["desconto"], R.sem_acento(x["nome"])))
 
 
 def sensores_fora(d):
@@ -1201,7 +1228,8 @@ def sensores_fora(d):
     concluídos. O Quero ver fica: sempre há um tipo ligado."""
     lig = R.tipos_ligados(d)
     return ([] if "serie" in lig else ["sensor.odisseia_em_andamento", "sensor.odisseia_proximo_episodio"]) + \
-        ([] if "jogo" in lig else ["sensor.odisseia_proximo_jogo"]) + ([] if R.guarda_concluidos(d) else [SENSOR_CONCLUIDOS])
+        ([] if "jogo" in lig else ["sensor.odisseia_proximo_jogo"]) + ([] if R.guarda_concluidos(d) else [SENSOR_CONCLUIDOS]) + \
+        ([] if "serie" in lig or "jogo" in lig else [SENSOR_SAI_HOJE]) + ([] if R.precos_ligados(d) else [SENSOR_PROMOCAO])  # 0.63.0
 
 
 def publicar_sensores(forcar=False):
@@ -1223,12 +1251,30 @@ def publicar_sensores(forcar=False):
             fora = set(sensores_fora(d))
             for ent in sorted(fora - _sensores["tirados"]):
                 _apagar_estado(ent)
-            _sensores.update(sig=sig, em=time.time(), tirados=fora)
+            _sensores.update(sig=sig, em=time.time(), tirados=fora, pub=set(corpos))
             return len(corpos)
         except IA.ErroIA as e:
             log("Sensores:", e)
             _sensores.update(sig=None)
             return 0
+
+
+def rodada_sensores(agora=None):
+    """Uma volta do laço (a cada minuto). 0.63.0 (sensores.md, SE-VA2, como o rodada_sensores do CorrerIA 1.138.0): o Home
+    Assistant que reinicia esquece os sensores mandados pela API; a cada 5 minutos, o primeiro dos mandados (em ordem
+    alfabética) sumido (404) manda todos de novo na hora, sem esperar os 15 minutos."""
+    agora = agora or time.time()
+    forcar = False
+    if TOKEN and agora - _sensores["visto"] >= CONFERIR_SENSORES:
+        _sensores["visto"] = agora
+        if _sensores["pub"]:
+            try:
+                ha_get("/states/" + sorted(_sensores["pub"])[0])
+            except urllib.error.HTTPError as e:
+                forcar = e.code == 404
+            except (urllib.error.URLError, OSError, ValueError):
+                pass  # fora do ar: a volta seguinte vê
+    publicar_sensores(forcar)
 
 
 SENSOR_CONCLUIDOS = "sensor.odisseia_concluidos_no_mes"
@@ -1246,7 +1292,7 @@ def remover_sensores(quais=None):
     if not TOKEN:
         return
     with _sensores_trava:
-        _sensores.update(sig=None, em=0.0, tirados=set())
+        _sensores.update(sig=None, em=0.0, tirados=set(), pub=set())
         for ent in quais or SENSORES:
             _apagar_estado(ent)
 
@@ -1261,7 +1307,7 @@ def laco_sensores():
     while True:
         time.sleep(60)
         try:
-            publicar_sensores()
+            rodada_sensores()
         except Exception as e:  # noqa: BLE001 (o laço nunca para)
             log("Sensores:", e)
 
@@ -3004,9 +3050,9 @@ def mudar_ajustes(corpo):
         threading.Thread(target=gratis_atualizar, daemon=True).start()
     if "sensores" in corpo:  # 0.9.0: ligou, publica já; desligou, tira do Home Assistant
         threading.Thread(target=publicar_sensores if a["sensores"] else remover_sensores, kwargs={"forcar": True} if a["sensores"] else {}, daemon=True).start()
-    elif ("historico" in corpo or "tipos" in corpo) and a["sensores"]:
+    elif ("historico" in corpo or "tipos" in corpo or "precos" in corpo) and a["sensores"]:
         # 0.49.0: sem guardar o que foi concluído, o sensor dos concluídos sai; 0.51.0: um tipo desligado, os dele (o
-        # sensores_fora, no publicar_sensores)
+        # sensores_fora, no publicar_sensores); 0.63.0: o Menor preço, o da promoção
         threading.Thread(target=publicar_sensores, kwargs={"forcar": True}, daemon=True).start()
     return a
 

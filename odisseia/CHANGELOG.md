@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.63.0
+
+- **Sensores no Home Assistant**: dois sensores novos, para painéis e automações:
+  - **Sai hoje**: os episódios e os jogos da lista que saem hoje, todos de uma vez;
+  - **Jogo em promoção**: liga quando um jogo da lista está em promoção (com o **Menor preço** ligado).
+- Quando o Home Assistant reinicia, os sensores voltam em até 5 minutos.
+
 ## 0.62.2
 
 - **Biblioteca**: os botões das lojas (**Todas** e cada loja) ganharam o ícone, como os outros botões.
