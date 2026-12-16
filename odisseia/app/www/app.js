@@ -2463,6 +2463,9 @@
   // 0.60.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de
   // cima, e a lista do mês por tipo, como o custoUso do CorrerIA; sem custo, nada
   const usdCurto = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+  // 0.60.2 (o dono: «Pode colocar o mês»): «com os preços de novembro de 2026», o mês da tabela de preços do CorrerIA
+  const MES_LONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const precosDe = p => { const [a, m] = String(p || '').split('-'); return MES_LONGO[+m - 1] && /^\d{4}$/.test(a) ? ` com os preços de ${MES_LONGO[+m - 1]} de ${a}` : ''; };
   function custoUso(u) {
     const v = [u.hoje, u.semana, u.mes].map(t => (t && t.custo_usd) || 0);
     if (!v.some(n => n > 0)) return '';
@@ -2471,7 +2474,7 @@
     return `<div class="uso-sec">${ic('wallet', 'ic-s')}Custo pelo CorrerIA</div>
       <div class="uso-tiles">${quadro('Hoje', v[0])}${quadro('7 dias', v[1])}${quadro('Este mês', v[2])}</div>
       ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc(USO_TIPO[k] || k)}</b><span class="v">${usdCurto(t.usd)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join('')}</ul>
-      <p class="nota uso-nota custo-nota">A lista é deste mês. O CorrerIA estima o custo.</p>` : ''}`;
+      <p class="nota uso-nota custo-nota">A lista é deste mês. O CorrerIA estima o custo${precosDe(u.mes && u.mes.precos_de)}.</p>` : ''}`;
   }
   const milTokens = n => n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.', ',')} mil` : String(Math.round(n || 0));
   // 0.10.0 (o padrão da família): onde ver o consumo e o saldo de cada IA em uso, uma linha por provedor, com o site

@@ -159,6 +159,10 @@ class TestModulo(unittest.TestCase):
         self.assertEqual(len(self.cr.pedidos), 1, "nada mais foi")
         self.cr.responder = lambda c: (200, {"data": "texto", "uso": {"entrada": "x", "saida": -3, "custo_usd": "0.5"}}, {})
         self.assertEqual(self.gerar(), {"data": "texto", "ia": "correria.claude", "modelo": "", "uso": {"entrada": 0, "saida": 0, "custo_usd": 0.5}})
+        # 0.60.2: o mês da tabela de preços do CorrerIA passa quando vale
+        for pd, esperado in (("2026-11", {"precos_de": "2026-11"}), ("2026-13", {}), ("novembro", {}), (202611, {})):
+            self.cr.responder = lambda c, pd=pd: (200, {"data": "texto", "uso": {"custo_usd": 0.5, "precos_de": pd}}, {})
+            self.assertEqual(self.gerar()["uso"], dict({"entrada": 0, "saida": 0, "custo_usd": 0.5}, **esperado), pd)
         self.assertFalse(any("chave-de-teste" in x for x in self.logs), "o log nunca tem a chave")
 
     def test_url_ip_url_e_o_tempo(self):
@@ -379,6 +383,14 @@ class TestUsoIA(unittest.TestCase):
     def setUp(self):
         self.u = S.UsoIA(os.path.join(pasta(self), "uso_ia.json"))
 
+    def test_0_60_2_o_mes_da_tabela_de_precos(self):
+        # 0.60.2 (o dono: «Pode colocar o mês»): o mês da tabela de preços do último dia deste mês que trouxe um
+        self.u.registrar("conversa", 0, 0, 1.0, None, datetime(2026, 11, 2, 9, 0), ia="correria.claude", uso=dict(USO, precos_de="2026-10"))
+        self.u.registrar("conversa", 0, 0, 1.0, None, datetime(2026, 11, 20, 9, 0), ia="correria.claude", uso=dict(USO, precos_de="2026-11"))
+        self.u.registrar("conversa", 0, 0, 1.0, None, datetime(2026, 11, 5, 9, 0), ia="correria.claude", uso=USO)
+        self.assertEqual(self.u.resumo(date(2026, 11, 24))["mes"]["precos_de"], "2026-11")
+        self.assertNotIn("precos_de", self.u.resumo(date(2026, 12, 1))["mes"], "o de novembro não vale em dezembro")
+
     def test_os_tokens_de_verdade_o_custo_e_a_cota(self):
         agora = datetime(2026, 11, 24, 10, 0)
         self.u.registrar("conversa", 4000, 400, 1.0, None, agora, ia="ai_task.x")
@@ -392,6 +404,7 @@ class TestUsoIA(unittest.TestCase):
         # 0.60.0: o custo e os tokens de cada tipo no mês, para a lista do Uso da IA (outubro e os sem custo não entram)
         self.assertEqual(r["mes"]["custo_tipos"], {"conversa": {"usd": 0.5042, "tokens": 1515}})
         self.assertEqual(self.u.resumo(date(2026, 12, 1))["mes"]["custo_tipos"], {})
+        self.assertNotIn("precos_de", r["mes"], "0.60.2: sem o mês da tabela de preços, a nota fica sem ele")
         ult = self.u.ler()["ultimas"]
         self.assertEqual([(x["tokens"], x.get("custo_usd"), x["resultado"]) for x in ult],
                          [(10, None, "ok"), (15, 0.5, "ok"), (100, None, "cota"), (1500, 0.0042, "ok"), (1100, None, "ok")])

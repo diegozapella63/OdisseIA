@@ -238,7 +238,7 @@ class Mais(unittest.TestCase):
         cada parte na ordem do CorrerIA, com o título dela e o seu vão; o custo em quadros e a lista do mês em linhas."""
         uso = {"hoje": {"chamadas": 3, "cota": 1, "custo_usd": 0.004}, "semana": {"chamadas": 5, "erros": 2, "custo_usd": 0.09, "tipos": {"conversa": 4, "foto": 1}},
                "mes": {"chamadas": 40, "tokens": 12500, "custo_usd": 0.25,
-                       "custo_tipos": {"foto": {"usd": 0.004, "tokens": 1900}, "conversa": {"usd": 0.246, "tokens": 27300}}},
+                       "custo_tipos": {"foto": {"usd": 0.004, "tokens": 1900}, "conversa": {"usd": 0.246, "tokens": 27300}}, "precos_de": "2026-11"},
                "dias": [{"dia": f"2026-11-{d}", "chamadas": d % 4} for d in range(18, 25)],
                "ultimas": [{"tipo": "foto", "ia": "ai_task.gemini", "resultado": "cota", "segundos": 2.5, "tokens": 1200, "quando": "2026-11-24T09:30:00", "erro": "Sem cota agora"},
                            {"tipo": "novo", "ia": "ai_task.openai", "resultado": "ok", "segundos": 1, "tokens": 300}]}
@@ -262,6 +262,8 @@ class Mais(unittest.TestCase):
                   "OpenAI: o consumo e o custo ficam em platform.openai.com/usage.", "Hoje: 0 pedidos."):
             self.assertIn(x, t)
         self.assertNotIn("o site é em inglês", t)
+        # 0.60.2 (o dono: «Pode colocar o mês»): o mês da tabela de preços do CorrerIA
+        self.assertEqual(pg.text_content("#uso-ia .custo-nota"), "A lista é deste mês. O CorrerIA estima o custo com os preços de novembro de 2026.")
         self.assertIn("Sem cota agora", pg.text_content("#uso-ia details"))
         # os Últimos pedidos: o último do cartão, depois das notas
         self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult", "d => [d.previousElementSibling.className, d.nextElementSibling]"), ["nota uso-nota", None])

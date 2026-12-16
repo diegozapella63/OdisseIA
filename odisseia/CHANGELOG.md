@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.60.2
+
+- **Uso da IA**: a nota do custo diz com os preços de que mês o CorrerIA estimou o custo, como «com os preços de novembro de 2026». Precisa do CorrerIA 1.141.0.
+
 ## 0.60.1
 
 - **Testar no meu celular** e os avisos no celular acham o celular pelo aparelho do app Home Assistant, como nos outros apps. Antes, o aviso podia ir para um celular antigo ou não chegar.

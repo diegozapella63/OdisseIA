@@ -1787,6 +1787,8 @@ class UsoIA(USO_M.Uso):
                     # mês do Uso da IA (como a do CorrerIA)
                     ct = d.setdefault("custo_tipos", {}).setdefault(tipo, {"usd": 0, "tokens": 0})
                     ct["usd"], ct["tokens"] = round(ct["usd"] + custo, 6), ct["tokens"] + tokens
+                if uso.get("precos_de"):  # 0.60.2 (o dono: «Pode colocar o mês»): o mês da tabela de preços do CorrerIA
+                    d["precos_de"] = uso["precos_de"]
             if cota and ult["resultado"] != "cota":
                 d["erros"], d["cota"], ult["resultado"] = d["erros"] - 1, (d.get("cota") or 0) + 1, "cota"
             _gravar(self.arquivo, json.dumps(u, ensure_ascii=False))
@@ -1806,6 +1808,10 @@ class UsoIA(USO_M.Uso):
                     y = tipos.setdefault(t, {"usd": 0, "tokens": 0})
                     y["usd"], y["tokens"] = round(y["usd"] + float(c.get("usd") or 0), 6), y["tokens"] + int(c.get("tokens") or 0)
         r["mes"]["custo_tipos"] = tipos
+        # 0.60.2: o mês da tabela de preços do último dia deste mês que trouxe um, para a nota do custo
+        pd = [v["precos_de"] for x, v in sorted(dias.items()) if x[:7] == hoje.isoformat()[:7] and isinstance(v, dict) and isinstance(v.get("precos_de"), str)]
+        if pd:
+            r["mes"]["precos_de"] = pd[-1]
         return r
 
 
