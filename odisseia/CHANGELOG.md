@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.62.2
+
+- **Biblioteca**: os botões das lojas (**Todas** e cada loja) ganharam o ícone, como os outros botões.
+- O **Relatório da jornada** agora se chama só **Relatório**: no alto da tela, no PDF, no **Mais** e na barra lateral.
+
 ## 0.62.1
 
 - **Falar**: quando o Home Assistant não tem fala para texto, o cartão volta a dizer «Veja abaixo como ligar.», com os passos embaixo.

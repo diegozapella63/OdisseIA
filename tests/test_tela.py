@@ -858,7 +858,7 @@ class TestTela(unittest.TestCase):
         todas = ["Adicionar", "adicionar", "Adicionar", "Adicionar", 1]
         for como, titulo, esperado in (
                 (None, "Agora", todas), ("#lado [data-v=buscar]", "Buscar", todas), ("#lado [data-v=vistos]", "Concluídos", todas),
-                ("#lado [data-v=graficos]", "Gráficos", todas), ("#lado [data-v=relatorio]", "Relatório da jornada", todas),
+                ("#lado [data-v=graficos]", "Gráficos", todas), ("#lado [data-v=relatorio]", "Relatório", todas),
                 ("#lado [data-v=mais]", "Mais", todas),
                 (".linha[data-tela=categorias]", "Categorias", ["Adicionar", "adicionar", "Adicionar: nova categoria", "Nova categoria", 1]),
                 ("#lado [data-v=mais]", "Mais", todas), (".linha[data-tela=config]", "Configurações", todas),

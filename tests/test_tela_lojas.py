@@ -310,6 +310,10 @@ class Lojas(unittest.TestCase):
             pg.click("[data-a=ir-biblioteca]")
             pg.wait_for_selector(".bib-lojas")
             self.assertEqual(pg.locator(".bib-lojas .escolha").count(), 3, "Todas, Steam e Epic")
+            # 0.62.2 (o dono: «nao temos algum padrão que todos os botões tem que ter icones?»): cada uma com o ícone
+            sv = pg.locator(".bib-lojas .escolha").evaluate_all("(bs) => bs.map(b => (b.querySelector('svg') || {}).innerHTML || '')")
+            self.assertTrue(all(sv), "o ícone em cada uma")
+            self.assertEqual((sv[0] != sv[1], sv[1] == sv[2]), (True, True), "o Todas com o da biblioteca; as lojas com o do jogo")
             pg.click(".bib-lojas [data-v=epic]")
             pg.wait_for_selector(".bib-lojas [data-v=epic].on")
             self.assertEqual(pg.locator("#bib-jogos .bib-lista > li").count(), 1)

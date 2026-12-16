@@ -565,7 +565,7 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
     A = pdf.cor_rgb(cor if re.fullmatch(r"#[0-9a-fA-F]{6}", cor or "") else "#B99BFF")
     T = pdf.cor_rgb(tinta) if re.fullmatch(r"#[0-9a-fA-F]{6}", tinta or "") else tuple(c * 0.55 for c in A)
     FG, MUT, LIN, LIN2, CARD = pdf.cor_rgb("#141a22"), pdf.cor_rgb("#5b6573"), pdf.cor_rgb("#e3e7ec"), pdf.cor_rgb("#eef1f4"), pdf.cor_rgb("#f6f7f9")
-    titulo = "Relatório da jornada"
+    titulo = "Relatório"  # 0.62.2 (o dono: «nesses titulos chamar só de Relatório, vale para todos os apps»)
     doc = pdf.Documento(titulo + " · OdisseIA", "OdisseIA")
     M = 40
     W = doc.largura_pagina - 2 * M

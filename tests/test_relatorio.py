@@ -154,7 +154,8 @@ class TestPdf(unittest.TestCase):
         b = REL.gerar_pdf(r, "#FF5A4F", "#C42A1F")
         self.assertTrue(b.startswith(b"%PDF-1.4"))
         t = texto_pdf(b)
-        for s in ("Relat\xf3rio da jornada", "Na lista", "Fila \xd7 conclu\xeddos", "Drama", "DESENVOLVIMENTO DE SOFTWARES", "G\xeaneros dos filmes",
+        self.assertNotIn("Relat\xf3rio da jornada", t, "0.62.2: o título é só Relatório")
+        for s in ("Relat\xf3rio", "Na lista", "Fila \xd7 conclu\xeddos", "Drama", "DESENVOLVIMENTO DE SOFTWARES", "G\xeaneros dos filmes",
                   "Onde assisto os filmes", "Quem v\xea mais filmes", "Quem joga"):
             self.assertIn(s, t)
         self.assertNotIn("p\xe1gina 1 de", texto_pdf(REL.gerar_pdf(REL.dados(casa(), "tudo", "serie", PESSOAS, HOJE))), "uma página só: sem o número")

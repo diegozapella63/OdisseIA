@@ -156,7 +156,7 @@ FERRAMENTAS = [
         "cor": {"type": "string", "enum": list(R.CORES), "description": "A cor do app (Aparência), da paleta; desliga a Cor do dia."}}, grava=True),
     # 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): o que a tela Gráficos mostra
     # 0.53.0 (o estudo dos gráficos; o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»)
-    _f("graficos", "Gráficos", "Os números e os gráficos da tela Gráficos e do Relatório da jornada, em texto: quantos na lista, "
+    _f("graficos", "Gráficos", "Os números e os gráficos da tela Gráficos e do Relatório, em texto: quantos na lista, "
        "em Quero ver, concluídos e em andamento; a fila × concluídos por mês, o que está parado e a idade da lista Quero (cada um "
        "com a frase do bom ou do ruim); os jogos sem plataforma; por tipo; de cada tipo, os gêneros, onde a casa assiste ou joga "
        "(o serviço ou a plataforma escolhida, nunca todas onde saiu) e quem vê mais; as categorias e as páginas lidas por mês (os "

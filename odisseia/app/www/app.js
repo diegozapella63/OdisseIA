@@ -284,7 +284,7 @@
   const cab = (icone, titulo, chave, extra = '') => semDobra ? `<div class="rot"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}</div>` : `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(chave || titulo)}" aria-expanded="${!fechadas().has(chave || titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
   const card = (id, icone, titulo, corpo, chave) => `<section class="card${!semDobra && fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
   const lbl = (icone, titulo, para) => para ? `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>` : `<span class="lbl">${ic(icone, 'ic-s')}${titulo}</span>`;
-  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório da jornada': 'arquivo', 'Pesquisas da IA': 'sparkles', 'Biblioteca de jogos': 'library' };
+  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório': 'arquivo', 'Pesquisas da IA': 'sparkles', 'Biblioteca de jogos': 'library' };
   // 0.60.0 (o dono: "na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve sempre
   // se chamar Adicionar"): o laranja do alto e o + da barra dizem sempre Adicionar, com a ação da tela (o adicionar das
   // ACOES). Como o botaoAdicionar do CorrerIA: quando cria uma coisa só (a categoria, em Mais › Categorias), o aria-label
@@ -763,17 +763,17 @@
     const d = S.gr.dados, h = topo('Gráficos', comLado() || !guarda() ? '' : 'Mais') + grFiltros(false);  // 0.51.1: na barra, sem o Voltar
     return h + (d ? lendo(grAba(d)) : grEsperando());
   }
-  // o Relatório da jornada (o modelo é o #/relatorio do InventarIA): o cabeçalho dos relatórios dos apps, os números, os
+  // o Relatório (0.62.2; antes «Relatório da jornada»; o modelo é o #/relatorio do InventarIA): o cabeçalho dos relatórios dos apps, os números, os
   // gráficos, os títulos de cada tipo (o Mostrar itens) e a marca da CorrerIA Code; o PDF sai igual
   function telaRelatorio() { semDobra = true; try { return telaRelatorioCorpo(); } finally { semDobra = false; } }
   function telaRelatorioCorpo() {
     carregarGr();
-    const d = S.gr.dados, h = topo('Relatório da jornada', comLado() ? '' : 'Mais') + grFiltros(true);
+    const d = S.gr.dados, h = topo('Relatório', comLado() ? '' : 'Mais') + grFiltros(true);
     if (!d) return h + grEsperando();
     // os títulos vêm só com o Mostrar itens ligado (desligado, os de antes ficam apagados até a resposta)
     const itens = (d.itens || []).map(s => card('r-' + s.tipo, s.icone, `${esc(s.nome)} <span class="cont">${s.titulos.length}</span>`, `<ul class="rel-list">${s.titulos.map(t => `<li><span class="rel-m"><b>${esc(t.nome)}${t.ano ? ` <span class="ano">${esc(t.ano)}</span>` : ''}</b>${t.categoria ? `<small><span class="cat-dot" style="${estiloCor(t.cor)}"></span>${esc(t.categoria)}</small>` : ''}</span><span class="rel-r${t.visto ? ' visto' : ''}">${esc(t.situacao)}${t.ep ? ` · ${esc(t.ep)}` : ''}<small>${esc(t.data)}</small></span></li>`).join('')}</ul>`, 'r-' + s.tipo)).join('');
     return h + lendo(`<header class="rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Odisse<span>IA</span></span> · filmes, séries, jogos e livros</p>
-        <h2 class="rel-tit">Relatório da jornada</h2><p class="rel-meta">${esc(d.contagem)} · ${esc(d.quando)}</p></div></header>
+        <h2 class="rel-tit">Relatório</h2><p class="rel-meta">${esc(d.contagem)} · ${esc(d.quando)}</p></div></header>
       ${grTudo(d, true)}
       ${itens}
       <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`);
@@ -808,7 +808,7 @@
     });
   }
   const MAIS = [['graficos', 'ir-graficos', 'chart', 'Gráficos', 'O que pede atenção: a fila, o que está parado e o que espera há muito.'],
-    ['relatorio', 'ir-relatorio', 'arquivo', 'Relatório da jornada', 'Os gráficos, os gêneros, as plataformas e os títulos, em PDF.'],
+    ['relatorio', 'ir-relatorio', 'arquivo', 'Relatório', 'Os gráficos, os gêneros, as plataformas e os títulos, em PDF.'],
     ['pesquisas', 'ir-pesquisas', 'sparkles', 'Pesquisas da IA', 'Novidades dos jogos, pela internet.'],  // 0.52.0: só com as Novidades dos jogos
     ['biblioteca', 'ir-biblioteca', 'library', 'Biblioteca de jogos', 'Os jogos das lojas, as horas e os preços.'],  // 0.54.0: só com uma loja ligada
     ['categorias', 'ir-categorias', 'tag', 'Categorias', 'Para agrupar os títulos, cada uma com a sua cor.'], ['config', 'ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.'], ['sobre', 'sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.']];
@@ -1077,7 +1077,7 @@
     }
     if (!B) return h + status + card('bib-jogos', 'library', 'Na biblioteca', S.bibErro ? `<p class="vazio">${esc(S.bibErro)}</p>` : SKEL);
     const com = [...new Set(B.jogos.flatMap(j => j.lojas))], filtro = com.includes(S.bibLoja) ? S.bibLoja : '';
-    const chips = com.length > 1 ? `<div class="escolhas bib-lojas" role="group" aria-label="Loja">${[['', 'Todas'], ...com.map(k => [k, NOME_LOJA[k]])].map(([k, n]) => `<button class="escolha${filtro === k ? ' on' : ''}" data-a="bib-loja" data-v="${k}" aria-pressed="${filtro === k}">${n}</button>`).join('')}</div>` : '';
+    const chips = com.length > 1 ? `<div class="escolhas bib-lojas" role="group" aria-label="Loja">${[['', 'Todas'], ...com.map(k => [k, NOME_LOJA[k]])].map(([k, n]) => `<button class="escolha${filtro === k ? ' on' : ''}" data-a="bib-loja" data-v="${k}" aria-pressed="${filtro === k}">${ic(k ? 'gamepad' : 'library', 'ic-s')}${n}</button>`).join('')}</div>` : '';
     const js = B.jogos.filter(j => !filtro || j.lojas.includes(filtro));
     const linha = (j, sub) => `<li class="linha-tit"><button class="tit" data-a="bib-abrir" data-v="${esc(j.k)}"><span class="t-txt"><span class="t-l1"><b>${esc(j.nome)}</b>${j.sit ? `<span class="bib-sit">${BIB_SIT[j.sit]}</span>` : ''}</span><small>${esc(sub(j))}</small></span></button></li>`;
     return h + status + campoBusca('bib', 'Procurar na biblioteca', 'Nenhum jogo com isso.') + chips
@@ -1732,7 +1732,7 @@
   const sitsLado = () => Object.entries(SIT).filter(([k]) => k !== 'visto' || guarda());
   const aba = () => (S.tela === 'graficos' && !guarda() ? 'graficos' : ['config', 'sobre', 'categorias', 'graficos', 'relatorio', 'pesquisas', 'biblioteca'].includes(S.tela) ? 'mais' : S.tela);
   // 0.49.0: na barra lateral também os Gráficos e o Relatório (o PADROES.md, «Tela grande»), antes do Mais
-  const LADO_MAIS = [['graficos', 'Gráficos', 'chart'], ['relatorio', 'Relatório da jornada', 'arquivo']];
+  const LADO_MAIS = [['graficos', 'Gráficos', 'chart'], ['relatorio', 'Relatório', 'arquivo']];
   const ladoMais = () => LADO_MAIS.filter(([k]) => !navItens().some(x => x[0] === k));
   // a barra lateral à vista: o mesmo @media do styles.css (#lado); as telas que ela lista (as situações abrem o Buscar)
   const LADO_MQ = '(min-width: 1000px)';
