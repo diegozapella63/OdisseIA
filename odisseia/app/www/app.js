@@ -930,7 +930,7 @@
       <div class="campo">${lbl('users', 'Quem recebe')}${!P ? '<p class="vazio">Procurando as pessoas da casa…</p>' : !P.length ? '<p class="vazio">Nenhuma pessoa da casa no Home Assistant.</p>'
         : `<div class="escolhas" role="group" aria-label="Quem recebe">${P.map(p => `<button class="escolha${para.has(p.id) ? ' on' : ''}" data-a="nov-pessoa" data-p="${q}" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic(para.has(p.id) ? 'check' : 'user', 'ic-s')}${esc(p.nome.split(' ')[0])}${p.celular ? '' : ' <small>sem celular</small>'}</button>`).join('')}</div>`}
         ${sem.length ? `<p class="nota">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>` : !para.size && P && P.length ? '<p class="nota">Ninguém escolhido: o app confere, mas ninguém recebe o aviso.</p>' : ''}</div>
-      <div class="acoes"><button class="btn out" data-a="nov-testar" data-p="${q}"${por || !P ? ' disabled' : ''}>${ic('send', 'ic-s')}Testar no meu celular</button></div>${por ? `<p class="nota">${esc(por)}</p>` : ''}`;
+      <div class="acoes larga"><button class="btn out" data-a="nov-testar" data-p="${q}"${por || !P ? ' disabled' : ''}>${ic('send', 'ic-s')}Testar no meu celular</button></div>${por ? `<p class="nota">${esc(por)}</p>` : ''}`;
   }
   /* ---------- 0.54.0 (o dono: «E no odisseia fazer integrações já conhecidos, ea play, Ubisoft, steam, Xbox, etc»; «puxar os
      jogos das bibliotecas da Steam, Epic, Xbox, GOG, Amazon Games, EA e Ubisoft»; «o menor preço e o aviso de promoção dos

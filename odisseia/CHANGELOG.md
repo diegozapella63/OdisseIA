@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.63.1
+
+- **Testar no meu celular** (no **Avisar no celular** das Novidades, do Menor preço e do Grátis na Epic) ocupa a largura toda também no computador.
+- **Uso da IA** no visual do InventarIA: os quadros com a borda, as barras em cinza e a do dia escolhido na cor do app.
+
 ## 0.63.0
 
 - **Sensores no Home Assistant**: dois sensores novos, para painéis e automações:

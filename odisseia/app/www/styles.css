@@ -154,6 +154,8 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .acoes .btn { width: 100%; min-width: 0; }
 .acoes + .acoes, .campo + .acoes, .status + .acoes { margin-top: 10px; }
 @media (min-width: 1000px) { .card .acoes { grid-template-columns: 280px; justify-content: end; } .card .acoes.dois { grid-template-columns: 280px 280px; } }
+/* 0.63.1 (o dono: "botão testar no meu celular deixar na largura completa"): o Testar no meu celular, a largura toda */
+@media (min-width: 1000px) { .card .acoes.larga, .cfg-grade .card .acoes.larga { grid-template-columns: 1fr; justify-content: stretch; } }
 /* 0.50.0 (o PADROES.md: no computador, os botões de ação à direita, com 280 px): o Mostrar mais das listas do TMDB também */
 @media (min-width: 1000px) { .acoes.mais-pe { grid-template-columns: 280px; justify-content: end; } }
 .sw { position: relative; width: 58px; height: 34px; border-radius: 999px; flex: none; background: var(--line-2); transition: background .15s; }
@@ -737,7 +739,8 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .icbtn { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 #mem-texto { field-sizing: content; max-height: 40vh; }
 .uso-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.uso-tile { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--card-2); min-width: 0; }
+/* 0.63.1 (o dono: o Uso da IA no visual do InventarIA): os quadros com a borda, as barras cinza e o dia escolhido na cor do app */
+.uso-tile { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--card); border: 1px solid var(--line); min-width: 0; }
 .uso-tile .uk { color: var(--muted); font-size: 13px; }
 .uso-tile .v { font: 700 26px/1.1 var(--font-d); }
 .uso-tile .s { color: var(--muted); font-size: 12.5px; }
@@ -747,8 +750,8 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
    seu vão, o custo em quadros e a lista do mês em linhas, as notas iguais e os Últimos pedidos por último */
 .uso-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-items: end; height: 118px; margin-top: 12px; padding-top: 6px; border-bottom: 1px solid var(--line); }
 .uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; padding: 0 4px; border: 0; border-radius: 4px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.uso-bar i { display: block; width: 100%; max-width: 26px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .45; transition: opacity .15s; }
-.uso-bar[aria-pressed="true"] i { opacity: 1; }
+.uso-bar i { display: block; width: 100%; max-width: 26px; min-height: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--card) 62%, var(--text)); transition: background .15s; }
+.uso-bar[aria-pressed="true"] i { background: var(--accent); }
 .uso-bar:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; text-align: center; color: var(--muted); font-size: 12.5px; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }

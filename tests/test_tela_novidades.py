@@ -106,6 +106,13 @@ class Novidades(unittest.TestCase):
         self.assertEqual(campo.evaluate("c => [...c.children].map(x => x.className).join(' | ')").split(" | ")[-1], "escolhas",
                          "nada embaixo dos botões")
         self.assertEqual(campo.locator(".nota").inner_text(), "As grandes são temporada nova, expansão e fim dos servidores.")
+        # 0.63.1 (o dono: "botão testar no meu celular deixar na largura completa"): no celular e no computador
+        for w in (390, 1280):
+            pg.set_viewport_size({"width": w, "height": 900})
+            larg = pg.evaluate("""() => { const b = document.querySelector('[data-a=nov-testar]'), c = b.closest('.sub-box');
+                const s = getComputedStyle(c); return [b.getBoundingClientRect().width, c.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)]; }""")
+            self.assertLess(abs(larg[0] - larg[1]), 2, f"a largura toda a {w} px")
+        pg.set_viewport_size({"width": 390, "height": 900})
         pg.click("[data-a=nov-testar]")
         pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('celular')")
         self.assertEqual(S.AVISOS.enviados[-1][0], "mobile_app_celular_da_ana")

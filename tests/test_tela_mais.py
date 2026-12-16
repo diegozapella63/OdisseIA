@@ -288,6 +288,16 @@ class Mais(unittest.TestCase):
         pg.click("#uso-ia .uso-bar >> nth=5")
         pg.wait_for_function("() => document.querySelector('#uso-ia .uso-cap').textContent.includes('3 pedidos')")
         self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-bar", "bs => bs.map(b => b.getAttribute('aria-pressed'))"), ["false"] * 5 + ["true", "false"])
+        # 0.63.1 (o Uso da IA no visual do InventarIA): os quadros com a borda, no tom do cartão; as barras cinza e a do dia
+        # escolhido na cor do app, sem transparência
+        vis = pg.evaluate("""() => { const t = getComputedStyle(document.querySelector('#uso-ia .uso-tile')), c = getComputedStyle(document.querySelector('#uso-ia'));
+            const b = [...document.querySelectorAll('#uso-ia .uso-bar i')].map(i => [getComputedStyle(i).backgroundColor, getComputedStyle(i).opacity]);
+            const ac = document.createElement('i'); ac.style.color = 'var(--accent)'; document.querySelector('#uso-ia').append(ac); const cor = getComputedStyle(ac).color; ac.remove();
+            return [t.borderTopWidth, t.backgroundColor === c.backgroundColor, b, cor]; }""")
+        self.assertEqual(vis[:2], ["1px", True])
+        self.assertEqual(vis[2][5], [vis[3], "1"], "a escolhida na cor do app")
+        self.assertEqual(len({x[0] for i, x in enumerate(vis[2]) if i != 5}), 1, "as outras, do mesmo cinza")
+        self.assertNotEqual(vis[2][0][0], vis[3])
         pg.set_viewport_size({"width": 390, "height": 1400})
         pg.locator("#uso-ia").screenshot(path=os.path.join(os.environ.get("ODISSEIA_SHOTS") or tempfile.gettempdir(), "uso-ia-390.png"))
         self.assertEqual(pg.inner_text("#uso-ia details.uso-ult summary").strip(), "Últimos pedidos (2)")
