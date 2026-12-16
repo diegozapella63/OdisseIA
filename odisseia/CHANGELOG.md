@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.62.0
+
+- No **Relatório da jornada**, os cartões ficam sempre abertos: sem a seta, sem o **Abrir tudo** e sem fechar pelo título.
+
 ## 0.61.0
 
 - **Gráficos › Ordem dos cartões**: o botão fica no fim da aba, como no ResolvIA. Arraste um cartão pela alça para mudar a ordem; a ordem vale para todos da casa.

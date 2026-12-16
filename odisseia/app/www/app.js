@@ -278,8 +278,11 @@
   /* ---------- pedaços da tela */
   const fechadas = () => new Set(lerJSON('odisseia-fechadas', []));
   // toda seção (cartão) contrai e expande num toque no cabeçalho; o aparelho lembra as fechadas
-  const cab = (icone, titulo, chave, extra = '') => `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(chave || titulo)}" aria-expanded="${!fechadas().has(chave || titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
-  const card = (id, icone, titulo, corpo, chave) => `<section class="card${fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
+  // 0.62.0 (o dono, com o print do Relatório do CorrerIA: "Tirar opção de retrair, relatório não deve ter essa opção"): no
+  // Relatório (semDobra), o cartão sem a seta e o título não fecha, como no CorrerIA
+  let semDobra = false;
+  const cab = (icone, titulo, chave, extra = '') => semDobra ? `<div class="rot"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}</div>` : `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(chave || titulo)}" aria-expanded="${!fechadas().has(chave || titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
+  const card = (id, icone, titulo, corpo, chave) => `<section class="card${!semDobra && fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
   const lbl = (icone, titulo, para) => para ? `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>` : `<span class="lbl">${ic(icone, 'ic-s')}${titulo}</span>`;
   const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório da jornada': 'arquivo', 'Pesquisas da IA': 'sparkles', 'Biblioteca de jogos': 'library' };
   // 0.60.0 (o dono: "na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve sempre
@@ -649,7 +652,7 @@
     // o período, o tipo, o Mostrar itens e o Baixar PDF; no computador, numa linha da largura do cartão; no celular, um
     // embaixo do outro, o Baixar PDF por último, na largura toda
     if (rel) {
-      return dobrar + `<section class="rep-tools n${sel.length}">${sel.join('')}<button type="button" class="btn out rel-sw" data-a="rel-itens" role="switch" aria-checked="${relItens()}"><span class="rel-sw-l">${ic('list', 'ic-s')}<span>Mostrar itens</span></span><span class="sw${relItens() ? ' on' : ''}" aria-hidden="true"></span></button>
+      return `<section class="rep-tools n${sel.length}">${sel.join('')}<button type="button" class="btn out rel-sw" data-a="rel-itens" role="switch" aria-checked="${relItens()}"><span class="rel-sw-l">${ic('list', 'ic-s')}<span>Mostrar itens</span></span><span class="sw${relItens() ? ' on' : ''}" aria-hidden="true"></span></button>
       <a class="btn pri rep-pdf" href="api/relatorio.pdf?${esc(pdfQuery())}" download="relatorio-da-jornada-${esc(hojeISO())}.pdf">${ic('baixar', 'ic-s')}Baixar PDF</a></section>`;
     }
     return dobrar + `<section class="sbar g-filtros"><div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosVal(sel)}</span>${ic('chev', 'ic-s seta')}</button>
@@ -762,7 +765,8 @@
   }
   // o Relatório da jornada (o modelo é o #/relatorio do InventarIA): o cabeçalho dos relatórios dos apps, os números, os
   // gráficos, os títulos de cada tipo (o Mostrar itens) e a marca da CorrerIA Code; o PDF sai igual
-  function telaRelatorio() {
+  function telaRelatorio() { semDobra = true; try { return telaRelatorioCorpo(); } finally { semDobra = false; } }
+  function telaRelatorioCorpo() {
     carregarGr();
     const d = S.gr.dados, h = topo('Relatório da jornada', comLado() ? '' : 'Mais') + grFiltros(true);
     if (!d) return h + grEsperando();

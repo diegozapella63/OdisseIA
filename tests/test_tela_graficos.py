@@ -142,11 +142,21 @@ class Graficos(unittest.TestCase):
         self.assertEqual(pg.inner_text("#g-episodios .g-ainda"), "Ainda juntando dados: o gráfico aparece quando um episódio for marcado como visto.")
         self.assertEqual(pg.locator("#g-episodios .g-cols").count(), 0, "sem as colunas vazias")
         graficos = pg.evaluate("[...document.querySelectorAll('#app .card[id^=g-]')].map(c => c.id)")
+        # 0.62.0: um cartão fechado nos Gráficos
+        pg.click("#g-episodios > .rot")
+        self.assertIn("fechada", pg.get_attribute("#g-episodios", "class"))
         pg.click("#lado [data-v=relatorio]")
         pg.wait_for_selector(".rel-cab")
         pg.wait_for_selector("#g-episodios")
         relatorio = pg.evaluate("[...document.querySelectorAll('#app .card[id^=g-]')].map(c => c.id)")
         self.assertEqual([k for k in graficos if k not in relatorio], [], (graficos, relatorio))
+        # 0.62.0 (o dono: "Tirar opção de retrair, relatório não deve ter essa opção"): no Relatório, os cartões ficam
+        # abertos, sem a seta, sem o Abrir tudo, e o toque no título não fecha
+        sem = pg.evaluate("({ seta: document.querySelectorAll('#app .dobra-ic, #app [data-dobra], #app .rot[aria-expanded]').length, "
+                          "fechados: document.querySelectorAll('#app .card.fechada').length, tudo: document.querySelectorAll('#app .dobrar-tudo').length })")
+        self.assertEqual(sem, {"seta": 0, "fechados": 0, "tudo": 0}, "o Relatório não fecha")
+        pg.click("#g-episodios > .rot")
+        self.assertNotIn("fechada", pg.get_attribute("#g-episodios", "class"), "o toque no título não fecha")
         self.assertIn("Ainda juntando dados", pg.inner_text("#g-episodios"))
         # um episódio marcado: as colunas e a frase
         S._gravar(S.PROG_ARQ, json.dumps({"dias": {"2026-10-03": {"ep": {"t1": 3}}, "2026-11-02": {"ep": {"t1": 1}}}}))
