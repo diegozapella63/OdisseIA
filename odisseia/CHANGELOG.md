@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.62.1
+
+- **Falar**: quando o Home Assistant não tem fala para texto, o cartão volta a dizer «Veja abaixo como ligar.», com os passos embaixo.
+
 ## 0.62.0
 
 - No **Relatório da jornada**, os cartões ficam sempre abertos: sem a seta, sem o **Abrir tudo** e sem fechar pelo título.
