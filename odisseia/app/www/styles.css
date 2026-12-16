@@ -1081,3 +1081,24 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .pre-promo { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-weight: 600; color: var(--good); }
 a.tit { color: inherit; text-decoration: none; }
 [id^=loja-] .acoes + .campo {margin-top:14px}
+
+/* 0.61.0 (o dono: «Tem que ficar na aba no botão lá debaixo»): a Ordem dos cartões no fim dos Gráficos, a linha do fim como
+   a do Agora do ResolvIA (o .now-order); a janela com o ícone, o nome, a alça e a chave de cada cartão (o desligado,
+   apagado) e o Voltar à ordem de sempre no fim */
+.ordem-fim { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin: 4px 0 0; padding: 10px 4px 14px;
+  border: 0; background: none; color: var(--muted); font: 600 14px/1.2 var(--font); cursor: pointer; }
+.ordem-fim .ic { width: 18px; height: 18px; }
+.gr-todos-off { margin: 18px 0 0; }
+.ord-nota { margin: 0 0 6px; }
+.ord-lista { list-style: none; margin: 0; padding: 0; }
+.ord-linha { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ord-linha:first-child { border-top: 0; }
+.ord-ic { width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--accent-soft, var(--line)); color: var(--accent-text, var(--accent)); }
+.ord-ic .ic { width: 20px; height: 20px; }
+.ord-nome { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.ord-linha.off .ord-nome, .ord-linha.off .ord-ic { color: var(--muted); }
+.ord-voltar { width: 100%; margin-top: 14px; justify-content: center; }
+.grip { color: var(--muted); cursor: grab; touch-action: none; }
+.grip:active { cursor: grabbing; }
+.ord-linha.arrastando { position: relative; z-index: 5; background: var(--card); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
+.ord-linha.abrindo { transition: transform .16s ease; }

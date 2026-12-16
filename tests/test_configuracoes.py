@@ -34,6 +34,23 @@ class TestConfiguracoes(unittest.TestCase):
         pedir(self.base, "POST", "/api/ajustes", {"correria": False})
         return {f["nome"]: f for f in r["ferramentas"]}
 
+    def test_0_61_a_ordem_dos_cartoes_dos_graficos(self):
+        """0.61.0 (o dono: «Tem que ficar na aba no botão lá debaixo»): a ordem e os escondidos dos Gráficos, para a casa toda."""
+        st, r = pedir(self.base, "GET", "/api/estado")
+        self.assertEqual((r["ajustes"]["graficos_ordem"], r["ajustes"]["graficos_ocultos"]), ([], []), "de início, a ordem de sempre")
+        st, r = pedir(self.base, "POST", "/api/ajustes", {"graficos_ordem": ["quem_filme", "resumo", "fila"], "graficos_ocultos": ["idade"]})
+        self.assertEqual((st, r["ajustes"]["graficos_ordem"], r["ajustes"]["graficos_ocultos"]), (200, ["quem_filme", "resumo", "fila"], ["idade"]))
+        for ruim in ("resumo", ["fila", "fila"], ["Fila"], ["a-b"], [""], [1], ["x"] * 61):
+            with self.subTest(ruim=str(ruim)[:30]):
+                st, r = pedir(self.base, "POST", "/api/ajustes", {"graficos_ordem": ruim})
+                self.assertEqual(st, 400, r)
+        self.assertEqual(S.ler()["ajustes"]["graficos_ordem"], ["quem_filme", "resumo", "fila"], "o que não vale não muda nada")
+        # o arquivo mexido à mão: só os que valem, sem repetir
+        self.assertEqual(S.R.cartoes(["fila", "fila", "Fila", 3, "quem_serie"]), ["fila", "quem_serie"])
+        self.assertEqual(S.R.cartoes(None), [])
+        pedir(self.base, "POST", "/api/ajustes", {"graficos_ordem": []})
+        self.assertEqual(S.ler()["ajustes"]["graficos_ordem"], [], "Voltar à ordem de sempre")
+
     def test_a_lista_segue_o_que_esta_ligado(self):
         todas = [f["nome"] for f in S.ferramentas.lista()]
         fs = self.nomes()  # de início: filmes, séries e jogos; os livros desligados

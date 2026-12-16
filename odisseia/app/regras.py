@@ -72,6 +72,18 @@ PLATAFORMAS_PT = {
 }
 MAX_TITULOS = 3000
 MAX_NOTAS = 2000
+# 0.61.0: a Ordem dos cartões dos Gráficos: os ids dos cartões (resumo e o k de cada gráfico e de cada alerta)
+CARTAO_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
+MAX_CARTOES = 60
+
+
+def cartoes(v):
+    """A lista de cartões dos Gráficos guardada: só os ids que valem, sem repetir, até MAX_CARTOES."""
+    out = []
+    for x in v if isinstance(v, list) else []:
+        if isinstance(x, str) and CARTAO_RE.match(x) and x not in out:
+            out.append(x)
+    return out[:MAX_CARTOES]
 ID_RE = re.compile(r"^t[0-9a-f]{8}$")
 DATA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PESSOA_RE = re.compile(r"^person\.[a-z0-9_]{1,60}$")
@@ -331,7 +343,9 @@ def limpar_dados(d):
                "pre_para": pessoas_validas(aj.get("pre_para")),
                "gratis": aj.get("gratis") is True,
                "gra_aviso": aj.get("gra_aviso") is True,
-               "gra_para": pessoas_validas(aj.get("gra_para"))}
+               "gra_para": pessoas_validas(aj.get("gra_para")),
+               # 0.61.0: a Ordem dos cartões dos Gráficos (a ordem e os escondidos, para a casa toda; vazias, a de sempre)
+               "graficos_ordem": cartoes(aj.get("graficos_ordem")), "graficos_ocultos": cartoes(aj.get("graficos_ocultos"))}
     return {"versao": 1, "rev": _int(d.get("rev"), 0, 10 ** 12), "titulos": titulos[:MAX_TITULOS], "categorias": categorias, "ajustes": ajustes}
 
 

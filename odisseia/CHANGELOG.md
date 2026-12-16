@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.61.0
+
+- **Gráficos › Ordem dos cartões**: o botão fica no fim da aba, como no ResolvIA. Arraste um cartão pela alça para mudar a ordem; a ordem vale para todos da casa.
+- **Ordem dos cartões**: cada cartão tem a chave **Mostrar**. Desligado, ele sai dos Gráficos e fica apagado na lista. O **Relatório da jornada** e o PDF continuam com todos, na ordem de sempre.
+- **Voltar à ordem de sempre** fica sempre no fim da lista. Ele volta só a ordem; na ordem de sempre, fica apagado.
+- **Textos**: as notas do **Uso da IA** dizem «veja o consumo…», as listas vazias perderam o «ainda» («Nenhum pedido.») e **Ver backups** e **Versões anteriores** vazios dizem o que fazer, como nos outros apps.
+
 ## 0.60.2
 
 - **Uso da IA**: a nota do custo diz com os preços de que mês o CorrerIA estimou o custo, como «com os preços de novembro de 2026». Precisa do CorrerIA 1.141.0.

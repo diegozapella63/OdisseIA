@@ -8,6 +8,10 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const IC = {
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    // 0.61.0: a Ordem dos cartões (os desenhos do ResolvIA)
+    'grip-vertical': '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
+    'sliders-horizontal': '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+    'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
     archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
     'archive-restore': '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
     gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
@@ -661,10 +665,100 @@
   }
   const grTudo = (d, rel) => d.numeros[0].valor ? resumoG(`<div class="g-nums">${d.numeros.map(numG).join('')}</div>`) + grAlertas(d) + `<div class="g-mosaico">${grCards(d, rel)}</div>`
     : resumoG(`<p class="vazio">${S.e.titulos.length ? 'Nenhum título nesse período.' : 'Os números aparecem com o primeiro título na lista.'}</p>`);
+  /* 0.61.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
+     ordem dos cards»; «Tem que ficar na aba no botão lá debaixo»; «No resolvia também opção de inativar um card»; «E em
+     todos os apps onde fizemos a ordem dos cards também deve ter o botão voltar ao original, o mesmo do resolvia»): a Ordem dos cartões
+     do ResolvIA 2.165.3 no fim da aba. Os cartões (o Resumo, os alertas e os gráficos da aba; os do Relatório, não) vêm na
+     ordem guardada (graficos_ordem, a mesma para a casa toda; vazia, a de sempre; um cartão novo entra no lugar de sempre) e
+     sem os escondidos (graficos_ocultos). O Relatório e o PDF seguem na ordem de sempre. */
+  function ordenarCartoes(ids, salvo) {
+    const pos = new Map(salvo.map((id, i) => [id, i]));
+    const out = ids.filter(id => pos.has(id)).sort((a, b) => pos.get(a) - pos.get(b));
+    ids.forEach((id, i) => { if (!pos.has(id)) out.splice(Math.min(i, out.length), 0, id); });
+    return out;
+  }
+  function cartoesGr(d, padrao) {
+    const c = [{ id: 'resumo', icone: 'layers', nome: 'Resumo', largo: true, html: () => resumoG(`<div class="g-nums">${d.numeros.map(numG).join('')}</div>`) }];
+    (d.alertas || []).forEach(a => c.push({ id: a.k, icone: a.icone, nome: a.titulo, largo: true, html: () => grAlertas({ alertas: [a] }) }));
+    d.graficos.filter(g => !g.rel).forEach(g => c.push({ id: g.k, icone: g.icone, nome: g.titulo, html: () => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g, true), 'g-' + g.k) }));
+    const a = S.e.ajustes, oc = new Set(a.graficos_ocultos || []), por = new Map(c.map(x => [x.id, x]));
+    return ordenarCartoes(c.map(x => x.id), padrao ? [] : a.graficos_ordem || []).map(id => Object.assign(por.get(id), { off: oc.has(id) }));
+  }
+  // a aba: o Resumo e os alertas na largura toda, os gráficos em mosaico entre eles; no fim, o botão (o .now-order do ResolvIA)
+  function grAba(d) {
+    if (!d.numeros[0].valor) return grTudo(d, false);
+    let h = '', mos = '';
+    const fecha = () => { if (mos) h += `<div class="g-mosaico">${mos}</div>`; mos = ''; };
+    cartoesGr(d).filter(r => !r.off).forEach(r => { if (r.largo) { fecha(); h += r.html(); } else mos += r.html(); });
+    fecha();
+    return (h || '<p class="vazio gr-todos-off">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p>')
+      + `<button type="button" class="ordem-fim" data-a="gr-ordem-abrir">${ic('sliders-horizontal')}Ordem dos cartões</button>`;
+  }
+  // a janela: a frase, uma linha por cartão (o ícone, o nome, a alça e a chave Mostrar; o desligado, apagado) e, sempre no
+  // fim, o Voltar à ordem de sempre (na ordem de sempre, desativado); ele volta só a ordem
+  function folhaOrdem() {
+    const d = S.gr.dados, rows = d && d.numeros[0].valor ? cartoesGr(d) : [], salvo = S.e.ajustes.graficos_ordem || [];
+    const linhas = rows.map(r => `<li class="ord-linha${r.off ? ' off' : ''}" data-cartao="${esc(r.id)}"><span class="ord-ic" aria-hidden="true">${ic(r.icone)}</span><b class="ord-nome">${esc(r.nome)}</b>`
+      + (rows.length > 1 ? `<button type="button" class="icbtn grip" data-arrasta="gr" tabindex="-1" aria-label="Arrastar ${esc(r.nome)}" title="Arrastar para mudar a ordem">${ic('grip-vertical')}</button>` : '')
+      + `<button type="button" class="sw${r.off ? '' : ' on'}" data-a="gr-mostrar" data-v="${esc(r.id)}" role="switch" aria-checked="${!r.off}" aria-label="Mostrar ${esc(r.nome)}"></button></li>`).join('');
+    return { titulo: 'Ordem dos cartões', icone: 'grip-vertical', corpo: `<p class="lead ord-nota">A ordem dos Gráficos e quais cartões aparecem, para todos da casa.</p><ol class="ord-lista">${linhas}</ol>
+      <button type="button" class="btn out ord-voltar" data-a="gr-ordem-voltar"${salvo.length ? '' : ' disabled'}>${ic('rotate-ccw', 'ic-s')}Voltar à ordem de sempre</button>` };
+  }
+  async function salvarGr(corpo) {
+    try { S.e.ajustes = (await api.post('ajustes', corpo)).ajustes; render(); } catch (err) { toast(err.message); }
+  }
+  // o cartão solto no lugar de outro; os guardados que a aba não tem agora (outro filtro) ficam no fim da lista
+  function soltarCartao(id, para) {
+    const d = S.gr.dados;
+    if (!d) return;
+    const ids = cartoesGr(d).map(r => r.id), i = ids.indexOf(id), j = ids.indexOf(para);
+    if (i < 0 || j < 0 || i === j) return;
+    ids.splice(i, 1);
+    ids.splice(j, 0, id);
+    const resto = (S.e.ajustes.graficos_ordem || []).filter(x => !ids.includes(x));
+    salvarGr({ graficos_ordem: !resto.length && ids.join() === cartoesGr(d, true).map(r => r.id).join() ? [] : ids.concat(resto) });
+  }
+  /* O PADROES.md, «Mudar a ordem é arrastar e soltar»: a alça (o .grip com o data-arrasta) leva a linha, as outras abrem
+     espaço e o soltar grava a ordem nova. Pelo ponteiro (o dedo e o mouse), como o _cardDragStart do ResolvIA. */
+  function arrastarLinha(ev, grip) {
+    const linha = grip.closest('[data-cartao]');
+    if (!linha || ev.button > 0) return;
+    const linhas = [...linha.parentElement.children].filter(x => x.hasAttribute('data-cartao')), de = linhas.indexOf(linha);
+    if (linhas.length < 2) return;
+    ev.preventDefault();
+    const rects = linhas.map(r => r.getBoundingClientRect()), meios = rects.map(r => r.top + r.height / 2), st = { y: ev.clientY, alvo: de };
+    try { grip.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura */ }
+    linha.classList.add('arrastando');
+    linhas.forEach((r, i) => i !== de && r.classList.add('abrindo'));
+    const mover = e => {
+      const dy = e.clientY - st.y;
+      linha.style.transform = `translateY(${dy}px)`;
+      let t = 0;
+      for (let i = 0; i < linhas.length; i++) if (i !== de && meios[i] < meios[de] + dy) t++;
+      st.alvo = t;
+      linhas.forEach((r, i) => {
+        if (i === de) return;
+        const vai = de < t && i > de && i <= t ? -1 : t < de && i >= t && i < de ? 1 : 0;
+        r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : '';
+      });
+    };
+    const fim = () => {
+      grip.removeEventListener('pointermove', mover); grip.removeEventListener('pointerup', fim); grip.removeEventListener('pointercancel', fim);
+      linhas.forEach(r => { r.style.transform = ''; r.classList.remove('arrastando', 'abrindo'); });
+      if (st.alvo !== de) soltarCartao(linha.dataset.cartao, linhas[st.alvo].dataset.cartao);
+    };
+    grip.addEventListener('pointermove', mover);
+    grip.addEventListener('pointerup', fim);
+    grip.addEventListener('pointercancel', fim);
+  }
+  document.addEventListener('pointerdown', ev => {
+    const g = ev.target.closest && ev.target.closest('.grip[data-arrasta]');
+    if (g) arrastarLinha(ev, g);
+  });
   function telaGraficos() {
     carregarGr();
     const d = S.gr.dados, h = topo('Gráficos', comLado() || !guarda() ? '' : 'Mais') + grFiltros(false);  // 0.51.1: na barra, sem o Voltar
-    return h + (d ? lendo(grTudo(d, false)) : grEsperando());
+    return h + (d ? lendo(grAba(d)) : grEsperando());
   }
   // o Relatório da jornada (o modelo é o #/relatorio do InventarIA): o cabeçalho dos relatórios dos apps, os números, os
   // gráficos, os títulos de cada tipo (o Mostrar itens) e a marca da CorrerIA Code; o PDF sai igual
@@ -1132,7 +1226,7 @@
     const c = S.e.correria, u = c.ultimo;
     return card('correria', 'chat', 'CorrerIA', `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar com o CorrerIA</b><span>Veja e mude a lista da casa pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.</span></div>
       <button class="sw${c.ligado ? ' on' : ''}" data-a="aj" data-k="correria" role="switch" aria-checked="${c.ligado}" aria-label="Usar com o CorrerIA"></button></div>
-      ${/* 0.60.0 (os textos da família, «sim, pode seguir»): ligado e sem uso, o que fazer, como nos outros apps */ ''}${c.ligado ? `<p class="lead correria-uso" style="margin:12px 0 0">${u ? `Último uso: ${esc(u.app)}, ${esc(dia(u.em.slice(0, 10)))} às ${esc(u.em.slice(11, 16))}.` : 'Nenhum pedido ainda. Faça um pedido na Conversa do CorrerIA.'}</p>` : ''}`);
+      ${/* 0.60.0 (os textos da família, «sim, pode seguir»): ligado e sem uso, o que fazer, como nos outros apps */ ''}${c.ligado ? `<p class="lead correria-uso" style="margin:12px 0 0">${u ? `Último uso: ${esc(u.app)}, ${esc(dia(u.em.slice(0, 10)))} às ${esc(u.em.slice(11, 16))}.` : 'Nenhum pedido. Faça um pedido na Conversa do CorrerIA.'}</p>` : ''}`);
   }
   // 0.9.0 (o dono: "no OdisseIA criar também sensores do Home Assistant"): o cartão dos outros apps
   function cardSensores() {
@@ -1166,7 +1260,7 @@
     pedirDados();
     const d = S.dados, backup = f.tipo === 'backups', l = backup ? d.backups : d.versoes;
     const corpo = d.carregando ? '<p class="lead">Carregando…</p>' : l.length ? zips(backup ? 'backup' : 'versao', l)
-      : `<p class="lead">${backup ? 'Ainda não há backups.' : 'Ainda não há versões anteriores.'}</p>`;
+      : `<p class="lead">${backup ? 'Nenhum backup. Toque em Criar backup.' : 'Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.'}</p>`;
     return { titulo: backup ? 'Backups' : 'Versões anteriores', icone: backup ? 'archive' : 'archive-restore', corpo };
   }
   function abaDados() {
@@ -1538,7 +1632,7 @@
     const f = S.folha;
     const t = f && (f.tipo === 'titulo' || f.tipo === 'cat-titulo') ? S.e.titulos.find(x => x.id === f.id) : null;
     const j = !f || ((f.tipo === 'titulo' || f.tipo === 'cat-titulo') && !t) || (f.tipo === 'conversa' && !iaOn()) || (f.tipo === 'falar' && !S.add) ? null : f.tipo === 'conversa' ? folhaConversa() : f.tipo === 'falar' ? folhaFalar() : f.tipo === 'adicionar' ? folhaAdicionar() : f.tipo === 'colecao' ? folhaColecao(f)
-      : f.tipo === 'categoria' ? folhaCategoria(f) : f.tipo === 'bib' ? folhaBib(f) : f.tipo === 'lote' ? folhaLote() : f.tipo === 'cat-titulo' ? folhaCatTitulo(t)
+      : f.tipo === 'gr-ordem' ? folhaOrdem() : f.tipo === 'categoria' ? folhaCategoria(f) : f.tipo === 'bib' ? folhaBib(f) : f.tipo === 'lote' ? folhaLote() : f.tipo === 'cat-titulo' ? folhaCatTitulo(t)
         : f.tipo === 'backups' || f.tipo === 'versoes' ? folhaZips(f) : folhaTitulo(t);
     if (!j) {
       if (el.hasChildNodes()) el.replaceChildren();
@@ -2480,9 +2574,9 @@
   // 0.10.0 (o padrão da família): onde ver o consumo e o saldo de cada IA em uso, uma linha por provedor, com o site
   // 0.60.0 (T4 da revisão de textos): o Gemini sem o «o site é em inglês», com o «limite» no lugar da «cota»
   const PROVEDORES_IA = [
-    [/google|gemini/, () => `Gemini: o consumo e o limite ficam no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage; o saldo, em Billing.`],
-    [/openai|chatgpt|gpt/, () => `OpenAI: o consumo e o custo ficam em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
-    [/anthropic|claude/, () => `Claude: o consumo e o custo ficam no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
+    [/google|gemini/, () => `Gemini: veja o consumo e o limite no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage. O saldo fica em Billing.`],
+    [/openai|chatgpt|gpt/, () => `OpenAI: veja o consumo e o custo em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
+    [/anthropic|claude/, () => `Claude: veja o consumo e o custo no ${site('https://platform.claude.com/usage', 'Claude Console')}. O saldo fica em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
   ];
   // 0.59.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA.
   // 0.60.0 (o dono: "quando coloquei as opções DIRETO na ia ele deixou somente aquele informativo lá embaixo, que é o certo
@@ -2541,7 +2635,7 @@
         ${tipos.length ? `<div class="uso-sec">${ic('layers', 'ic-s')}Em 7 dias</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(USO_TIPO[k] || k)} <b>${n}</b></li>`).join('')}</ul>` : ''}
         ${custoUso(u)}
         ${provedoresIA(u)}
-        <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido ainda.</li>'}</ul></details>`;
+        <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido.</li>'}</ul></details>`;
       // 0.60.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final, abaixo do
       // ultimo texto informativo"): os Últimos pedidos por último, depois das notas, como no CorrerIA (a seta que gira e o
       // relógio; o número só com pedidos); «chamada» vira «pedido» e «cota» vira «limite»
@@ -2762,6 +2856,14 @@
     'ir-config': el => { if (el.dataset.v) { S.aba = el.dataset.v; guardar('odisseia-aba', S.aba); } if (S.folha) { S.folha = null; S.folhas = []; history.replaceState({ t: S.tela }, ''); } ir('config'); },
     sobre: () => ir('sobre'),
     'ir-graficos': () => ir('graficos'),
+    // 0.61.0: a Ordem dos cartões dos Gráficos
+    'gr-ordem-abrir': () => abrirFolha({ tipo: 'gr-ordem' }),
+    'gr-mostrar': el => {
+      const id = el.dataset.v, oc = new Set(S.e.ajustes.graficos_ocultos || []);
+      if (oc.has(id)) oc.delete(id); else oc.add(id);
+      return salvarGr({ graficos_ocultos: [...oc] });
+    },
+    'gr-ordem-voltar': () => salvarGr({ graficos_ordem: [] }),
     largar: async el => {  // 0.53.0: o Largar do O que está parado (o Apagar da ficha, depois do Sim)
       try {
         await api.post('titulo', { acao: 'apagar', id: el.dataset.id });

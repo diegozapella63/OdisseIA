@@ -258,8 +258,8 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector("#uso-ia .uso-tiles")
         t = pg.inner_text("#uso-ia")
         for x in ("1 recusado pelo limite", "2 com erro", "13 mil", "Quantas vezes o app usou a IA, dia a dia.",
-                  "Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing.",
-                  "OpenAI: o consumo e o custo ficam em platform.openai.com/usage.", "Hoje: 0 pedidos."):
+                  "Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing.",
+                  "OpenAI: veja o consumo e o custo em platform.openai.com/usage.", "Hoje: 0 pedidos."):
             self.assertIn(x, t)
         self.assertNotIn("o site é em inglês", t)
         # 0.60.2 (o dono: «Pode colocar o mês»): o mês da tabela de preços do CorrerIA
@@ -271,7 +271,7 @@ class Mais(unittest.TestCase):
         PARTES = """() => [...document.querySelectorAll('#uso-ia :is(.lead, .uso-tiles, .uso-chart, .uso-dias, .uso-cap, .uso-sec, .uso-tipos, .uso-custo, .uso-nota, .uso-ult)')]
           .map(e => e.classList[0] === 'uso-sec' || e.classList.contains('uso-nota') ? e.textContent.trim().slice(0, 12) : e.classList[0])"""
         self.assertEqual(pg.evaluate(PARTES), ["lead", "uso-tiles", "uso-chart", "uso-dias", "uso-cap", "Em 7 dias", "uso-tipos", "Custo pelo C",
-                                               "uso-tiles", "uso-custo", "A lista é de", "Gemini: o co", "OpenAI: o co", "uso-ult"])
+                                               "uso-tiles", "uso-custo", "A lista é de", "Gemini: veja", "OpenAI: veja", "uso-ult"])
         self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-tiles .din", "ts => ts.map(t => t.innerText.replace(/\\s+/g, ' '))"),
                          ["Hoje US$ 0 menos de 1 centavo", "7 dias US$ 0,09", "Este mês US$ 0,25"])
         self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-custo li", "ls => ls.map(l => l.innerText.replace(/\\s+/g, ' '))"),
@@ -1109,9 +1109,9 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector("#uso-ia .uso-tiles")
         self.assertIn("A IA não está pronta.", pg.inner_text("#ia"))
         self.assertIn("Só com a IA pronta.", pg.inner_text("#falar"))
-        self.assertIn("Nenhum pedido ainda.", pg.text_content("#uso-ia details"))
+        self.assertIn("Nenhum pedido.", pg.text_content("#uso-ia details"))
         self.assertEqual(pg.inner_text("#uso-ia details.uso-ult summary").strip(), "Últimos pedidos", "sem pedidos, sem o número")
-        self.assertIn("OpenAI: o consumo e o custo ficam", pg.inner_text("#uso-ia"), "o provedor único das IAs de lá")
+        self.assertIn("OpenAI: veja o consumo e o custo", pg.inner_text("#uso-ia"), "o provedor único das IAs de lá")
         pg.fill("#bq-mem", "beto")
         pg.wait_for_function("() => [...document.querySelectorAll('.mem-lista > li')].filter(li => !li.hidden).length === 1")
         self.assertIn("O Beto dorme cedo", pg.inner_text(".mem-lista"))
@@ -1130,7 +1130,7 @@ class Mais(unittest.TestCase):
         self.assertIn("(só texto)", pg.text_content("#ia-fotos"))
         self.assertIn("O escolhido não foi encontrado: usando o automático.", pg.inner_text("#falar"))
         self.assertIn("a fala para texto do Home Assistant", pg.inner_text("#falar"))
-        self.assertIn("Claude: o consumo e o custo ficam", pg.inner_text("#uso-ia"))
+        self.assertIn("Claude: veja o consumo e o custo", pg.inner_text("#uso-ia"))
         pg.close()
         # 0.60.0 (como o CorrerIA 1.137.1): sem nenhuma fala para texto no Home Assistant, o status manda para o Como configurar
         ia3 = dict(ia2, fala={"pronta": False, "sem_motor": True, "opcoes": [],
@@ -1439,7 +1439,7 @@ class Mais(unittest.TestCase):
         self.assertIn("3,0 MB", pg.inner_text(".folha .zips"))
         pg.keyboard.press("Escape")
         pg.click("[data-a=ver-zips][data-v=versoes]")
-        pg.wait_for_selector(".folha:has-text('Ainda não há versões anteriores.')")
+        pg.wait_for_selector(".folha:has-text('Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.')")
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
         pg.click("#nav .add")
@@ -2049,7 +2049,7 @@ class Mais(unittest.TestCase):
         self.assertEqual(pg.locator("#uso-ia .nota").count(), 0, "sem provedor conhecido, nenhuma nota (T5)")
         pg.click("[data-a=aba][data-v=dados]")
         pg.click("[data-a=ver-zips][data-v=backups]")
-        pg.wait_for_selector(".folha:has-text('Ainda não há backups.')")
+        pg.wait_for_selector(".folha:has-text('Nenhum backup. Toque em Criar backup.')")
         pg.keyboard.press("Escape")
         pg.click("[data-a=ver-zips][data-v=versoes]")
         pg.wait_for_selector(".folha .zips:has-text('automática')")

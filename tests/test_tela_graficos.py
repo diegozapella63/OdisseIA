@@ -71,6 +71,68 @@ class Graficos(unittest.TestCase):
         pg.go_back()
         pg.wait_for_selector(".linha-card")
 
+    def arrastar(self, pg, alca, ate):
+        """Segura a alça e solta na borda de cima da linha `ate`, pelo mouse (o ponteiro, como o dedo)."""
+        pg.wait_for_function("() => !document.querySelector('#janela .folha').getAnimations({ subtree: true }).length")  # a janela parada
+        a, b = pg.locator(alca).bounding_box(), pg.locator(ate).bounding_box()
+        x, y = a["x"] + a["width"] / 2, a["y"] + a["height"] / 2
+        pg.mouse.move(x, y)
+        pg.mouse.down()
+        pg.mouse.move(x, b["y"] + 2, steps=8)
+        pg.mouse.up()
+
+    def test_0_61_a_ordem_dos_cartoes(self):
+        """0.61.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num
+        botão ordem dos cards»; «No resolvia também opção de inativar um card»; «E em todos os apps onde fizemos a ordem dos
+        cards também deve ter o botão voltar ao original, o mesmo do resolvia»): no fim dos Gráficos, o botão Ordem dos
+        cartões; a janela com a alça e a chave de cada cartão; o Voltar sempre no fim, apagado na ordem de sempre."""
+        self.casa()
+        pg = self.abrir()
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-graficos]")
+        pg.wait_for_selector(".g-nums")
+        cards = lambda: pg.evaluate("[...document.querySelectorAll('#app .card[id^=g-]')].map(c => c.id)")  # noqa: E731
+        sempre = ["g-resumo", "g-fila", "g-idade", "g-episodios", "g-tipos", "g-quem_serie", "g-quem_filme"]
+        self.assertEqual(cards(), sempre)
+        self.assertEqual(pg.evaluate("(() => { const b = document.querySelector('#app .ordem-fim'); return b && !b.nextElementSibling && b.textContent.trim(); })()"),
+                         "Ordem dos cartões", "o botão é o último da aba")
+        pg.click("#app .ordem-fim")
+        pg.wait_for_selector("#janela .ord-lista")
+        self.assertEqual(pg.inner_text("#janela .folha-tt"), "Ordem dos cartões")
+        self.assertIn("A ordem dos Gráficos e quais cartões aparecem, para todos da casa.", pg.inner_text("#janela"))
+        ids = lambda: pg.evaluate("[...document.querySelectorAll('#janela .ord-linha')].map(l => l.dataset.cartao)")  # noqa: E731
+        self.assertEqual(ids(), [c[2:] for c in sempre])
+        self.assertEqual(pg.locator("#janela .ord-linha .grip[data-arrasta=gr]").count(), len(sempre), "uma alça por cartão")
+        self.assertTrue(pg.is_disabled("#janela .ord-voltar"), "na ordem de sempre, o Voltar à vista e apagado")
+        # arrastar o Quem vê mais filmes para o alto: vale para a casa toda e a aba muda
+        self.arrastar(pg, "#janela .ord-linha[data-cartao=quem_filme] .grip", "#janela .ord-linha[data-cartao=resumo]")
+        pg.wait_for_function("() => document.querySelector('#janela .ord-linha').dataset.cartao === 'quem_filme'")
+        self.assertEqual(S.ler()["ajustes"]["graficos_ordem"][:2], ["quem_filme", "resumo"])
+        pg.wait_for_function("() => document.querySelector('#app .card[id^=g-]').id === 'g-quem_filme'")
+        self.assertTrue(pg.is_enabled("#janela .ord-voltar"))
+        # a chave esconde o cartão só nos Gráficos; ele fica na janela, apagado
+        pg.click("#janela .ord-linha[data-cartao=idade] .sw")
+        pg.wait_for_selector("#janela .ord-linha[data-cartao=idade].off")
+        self.assertEqual(S.ler()["ajustes"]["graficos_ocultos"], ["idade"])
+        self.assertEqual(pg.get_attribute("#janela .ord-linha[data-cartao=idade] .sw", "aria-checked"), "false")
+        self.assertEqual(pg.locator("#app #g-idade").count(), 0)
+        pg.screenshot(path=os.path.join(os.environ.get("ODISSEIA_PRINTS", os.environ.get("TEMP", "/tmp")), "odisseia-ordem-cartoes.png"))
+        # Voltar à ordem de sempre: só a ordem; o escondido segue escondido
+        pg.click("#janela .ord-voltar")
+        pg.wait_for_function("() => document.querySelector('#janela .ord-linha').dataset.cartao === 'resumo'")
+        self.assertEqual(S.ler()["ajustes"]["graficos_ordem"], [])
+        pg.wait_for_selector("#janela .ord-voltar[disabled]")
+        self.assertEqual(cards(), [c for c in sempre if c != "g-idade"])
+        # fechar e mostrar de novo; o Relatório segue na ordem de sempre, com todos
+        pg.click("#janela .ord-linha[data-cartao=idade] .sw")
+        pg.wait_for_selector("#app #g-idade")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector("#janela .folha", state="detached")
+        self.assertEqual(S.ler()["ajustes"]["graficos_ocultos"], [])
+        for larg in (390, 320):
+            pg.set_viewport_size({"width": larg, "height": 800})
+            self.assertFalse(pg.evaluate("document.documentElement.scrollWidth > innerWidth"), f"{larg} px: nada sai da tela")
+
     def test_os_graficos_tambem_no_relatorio(self):
         """0.58.0: todo cartão dos Gráficos está no Relatório; o gráfico ainda sem dados diz «Ainda juntando dados»."""
         self.casa()

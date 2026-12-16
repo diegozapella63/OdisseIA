@@ -16,7 +16,7 @@ CABE = """(sel) => { const s = document.querySelector(sel), c = getComputedStyle
   return { texto: o.textContent, largura: Math.ceil(g.measureText(o.textContent).width), livre: Math.floor(livre) }; }"""
 OPCOES = "os => os.map(o => o.textContent)"
 NOTA_CENTRAL = "Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps."
-GEMINI = "Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing."
+GEMINI = "Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing."
 
 
 @unittest.skipIf(T.sync_playwright is None, "sem o playwright")
@@ -53,7 +53,7 @@ class TelaCentral(unittest.TestCase):
         pg.wait_for_function("() => document.querySelectorAll('#ia-conversa option').length === 4")
         # 0.60.0 (os textos da família, «sim, pode seguir»): o texto de cima e, ligado e sem pedido, o que fazer
         self.assertIn("Veja e mude a lista da casa pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.", pg.inner_text("#correria"))
-        self.assertEqual(pg.inner_text("#correria .correria-uso"), "Nenhum pedido ainda. Faça um pedido na Conversa do CorrerIA.")
+        self.assertEqual(pg.inner_text("#correria .correria-uso"), "Nenhum pedido. Faça um pedido na Conversa do CorrerIA.")
         self.assertEqual(self.opcoes(pg, "#ia-conversa"), ["Padrão do Home Assistant", "IA simulada (teste)", "Claude pelo CorrerIA", "Gemini pelo CorrerIA"])
         self.assertEqual(self.opcoes(pg, "#ia-fotos"), ["Igual à de conversar", "IA simulada (teste)", "Claude pelo CorrerIA", "Gemini pelo CorrerIA"])
         self.assertEqual(self.opcoes(pg, "#ia-pesquisa"), ["Igual à de conversar", "IA simulada (teste)"], "pelo CorrerIA, a IA não busca na web")

@@ -2987,6 +2987,11 @@ def mudar_ajustes(corpo):
             if not any(novos.values()):
                 raise ValueError("Deixe pelo menos um ligado.")
             a["tipos"] = novos
+        for k in ("graficos_ordem", "graficos_ocultos"):  # 0.61.0: a Ordem dos cartões dos Gráficos
+            if k in corpo:
+                if not isinstance(corpo[k], list) or len(corpo[k]) > R.MAX_CARTOES or R.cartoes(corpo[k]) != corpo[k]:
+                    raise ValueError("Essa ordem dos cartões não vale.")
+                a[k] = corpo[k]
         salvar(d)
     # 0.31.0: o que o + cria (os novos do correria.json) segue os tipos ligados; 0.51.0: o recursos, também o histórico e a IA
     if any(k in corpo for k in ("correria", "tipos", "historico", "ia", "novidades", "precos", "gratis", *("loja_" + x for x in R.LOJAS))):
