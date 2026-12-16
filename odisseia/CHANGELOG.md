@@ -1,5 +1,20 @@
 # Mudanças
 
+## 0.60.0
+
+- **Uso da IA**: os **Últimos pedidos** ficam no fim do cartão, depois das notas, iguais aos do CorrerIA (a seta e o relógio; o número só aparece quando há pedidos).
+- **Uso da IA**: com a IA pelo CorrerIA, só a nota do CorrerIA. A nota do Gemini, do Claude ou da OpenAI aparece só para a IA que o app usa pelo Home Assistant.
+- **Uso da IA** com as palavras novas: «chamada» virou «pedido» e «cota» virou «limite» («1 recusado pelo limite»).
+- **Falar**: no computador, a janela é pequena (até 440 px), no meio. No celular, nada muda.
+- **F3**: com a Conversa aberta, o F3 fecha a Conversa.
+- **Pesquisas da IA**: os **Deixados de fora** ficam no mesmo jeito dos **Últimos pedidos** (a seta, o ícone e o número) e, abertos, continuam abertos quando a tela muda. Os **Últimos pedidos** também.
+- Textos mais curtos em Configurações: Uso da IA, Memória da IA, Falar, Usar IA, Sensores no Home Assistant, Versões anteriores e Começar do zero. A nota «O consumo exato fica no painel do provedor da IA» saiu.
+- **Uso da IA** organizado como o do CorrerIA: os números, as barras (um toque mostra o dia embaixo), **Em 7 dias** com os tipos, o **Custo pelo CorrerIA** em quadros e a lista do mês por tipo (só quando há custo), as notas e, por último, os **Últimos pedidos**. Cada parte com o seu título e o seu espaço.
+- Textos revisados em toda a tela: Integrações (IA, filmes e séries, jogos, livros, preços, lojas), Comece aqui, Novidades dos jogos, Biblioteca de jogos e Dados. Mais curtos, sem parênteses e com o próximo passo nos erros. Os passos do Twitch viraram um **Como configurar** numerado.
+- Os mesmos textos dos outros apps no cartão do **CorrerIA** (ligado e sem uso, ele diz «Nenhum pedido ainda»), no **Falar**, no microfone bloqueado ou sem endereço seguro, na câmera dos livros, nos erros da IA pelo CorrerIA (os que passam terminam com «Tente de novo.») e nos erros do **Importar**, do backup e da foto para a IA: cada um diz o que houve e o que fazer.
+- **Sobre**: o CorrerIA agora é «Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.».
+- O botão laranja do alto, e o **+** no celular, se chama sempre **Adicionar**, em toda tela. Em **Categorias**, ele continua criando uma categoria.
+
 ## 0.59.1
 
 - **Memória da IA**: não perde mais frase quando vários apps gravam ao mesmo tempo no Windows (a mesma correção dos outros apps).

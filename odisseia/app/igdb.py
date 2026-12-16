@@ -82,7 +82,7 @@ class IGDB:
 
     def _pedir(self, rota, consulta, de_novo=True):
         if not self.cliente or not self.segredo:
-            raise ErroIGDB("Falta a conta do IGDB (Mais › Configurações › Integrações).")
+            raise ErroIGDB("Falta a conta do IGDB. Ponha a conta em Mais › Configurações › Integrações.")
         cab = {"Client-ID": self.cliente, "Authorization": "Bearer " + self._token(), "Accept": "application/json",
                "Content-Type": "text/plain", "User-Agent": UA}
         req = urllib.request.Request(f"{self.api}/{rota}", data=consulta.encode("utf-8"), method="POST", headers=cab)
@@ -96,7 +96,7 @@ class IGDB:
             if e.code in (401, 403):
                 raise ErroIGDB("O IGDB não aceitou o acesso. Confira o Client ID e o Client Secret em Mais › Configurações › Integrações.")
             if e.code == 429:
-                raise ErroIGDB("O IGDB pediu um tempo (muitos pedidos). Tente de novo daqui a pouco.")
+                raise ErroIGDB("O IGDB pediu um tempo: foram muitos pedidos. Tente de novo daqui a pouco.")
             raise ErroIGDB(f"O IGDB respondeu com erro ({e.code}).")
         except (urllib.error.URLError, OSError, ValueError):
             raise ErroIGDB("Não consegui falar com o IGDB agora. Confira a internet do Home Assistant.")

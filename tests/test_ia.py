@@ -191,6 +191,14 @@ class TestIADeVerdade(Base):
         self.assertEqual([a["media_content_type"] for a in p["attachments"]], ["image/jpeg", "image/png"])
         self.assertIn("A pessoa mandou 2 fotos com a última mensagem: você vê as fotos.", p["instructions"])
         self.assertEqual(os.listdir(os.path.join(self.media, "odisseia", "ia-temp")), [], "as fotos saem depois")
+        # 0.60.0 (os textos da família): sem a pasta de mídia, o erro diz o que houve e o que fazer; nada vai à IA
+        self.pedidos.clear()
+        with mock.patch.object(S, "MEDIA_ROOT", os.path.join(apoio.PASTA, "sem-media")), self.ha([]):
+            r = self.falar("e esta?", anexo={"tipo": "image/jpeg", "b64": foto})
+        self.assertEqual(r["mensagens"][-1]["texto"], "Não consegui responder agora: O app não consegue gravar na pasta de mídia do Home "
+                         "Assistant, por onde os arquivos vão à IA. Confira se há espaço livre e reinicie o OdisseIA em Configurações › "
+                         "Aplicativos do Home Assistant.")
+        self.assertEqual(self.pedidos, [])
 
     def test_as_guardas_antes_do_sim(self):
         """A mudança com argumento errado volta para a IA; dizer que fez sem chamar volta; apagar de uma foto sem pedir volta."""

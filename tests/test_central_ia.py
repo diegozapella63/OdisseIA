@@ -24,7 +24,7 @@ import central_ia as C  # noqa: E402  (o apoio põe odisseia/app no caminho)
 IA = S.IA
 JPG = apoio.CAPAS["/viagem.jpg"]
 USO = {"entrada": 1200, "saida": 300, "custo_usd": 0.0042}
-SAIU = "O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
+SAIU = "O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
 
 
 class CorreriaFalso:
@@ -180,9 +180,9 @@ class TestModulo(unittest.TestCase):
         self.assertEqual(self.erro(self.cr.responder), ("gone", SAIU), "sem o arquivo")
         central(self.arq, self.cr.url)
         casos = [
-            ((429, {"erro": "Limite do dia.", "espera": 12000}, {}), ("cota", "Limite do dia no CorrerIA, tente em 3 h 20 min.")),
-            ((429, {"erro": "Limite do dia."}, {"Retry-After": "45"}), ("cota", "Limite do dia no CorrerIA, tente em 45 s.")),
-            ((429, b"", {}), ("cota", "Limite do dia no CorrerIA, tente mais tarde.")),
+            ((429, {"erro": "Limite do dia.", "espera": 12000}, {}), ("cota", "O limite do dia no CorrerIA acabou. Tente de novo em 3 h 20 min.")),
+            ((429, {"erro": "Limite do dia."}, {"Retry-After": "45"}), ("cota", "O limite do dia no CorrerIA acabou. Tente de novo em 45 s.")),
+            ((429, b"", {}), ("cota", "O limite do dia no CorrerIA acabou. Tente de novo mais tarde.")),
             ((401, {"erro": "A chave não confere."}, {}), ("central_negou", C.NEGOU)),
             ((403, {"erro": "Os apps não podem usar as chaves."}, {}), ("central_negou", C.NEGOU)),
             ((400, {"erro": "Anexo  grande demais."}, {}), ("central_recusou", "O CorrerIA recusou o pedido: Anexo grande demais.")),
@@ -194,6 +194,9 @@ class TestModulo(unittest.TestCase):
         ]
         for resp, esperado in casos:
             self.assertEqual(self.erro(lambda c, r=resp: r), esperado, resp)
+        # 0.60.0 (os textos da família, «sim, pode seguir»): o erro passageiro termina com «Tente de novo.»
+        self.assertEqual((C.FORA, C.FORMATO), ("A IA pelo CorrerIA não respondeu. Tente de novo.",
+                                               "A IA pelo CorrerIA não respondeu no formato esperado. Tente de novo."))
         self.assertIn("respondeu 400 (Anexo grande demais)", "\n".join(self.logs), "o log diz o status e o erro do CorrerIA")
         central(self.arq, self.cr.url, ia=("correria.gemini",))
         self.assertEqual(self.erro(self.cr.responder), ("gone", SAIU), "o arquivo sem ela")
@@ -329,7 +332,7 @@ class TestNoServidor(ComCorreria):
 
     def test_cada_erro_com_o_status_e_o_uso(self):
         self.ajustar(correria=True, ia_conversa="correria.claude")
-        for resp, status, texto in (((429, {"erro": "Limite.", "espera": 12000}, {}), 429, "Limite do dia no CorrerIA, tente em 3 h 20 min."),
+        for resp, status, texto in (((429, {"erro": "Limite.", "espera": 12000}, {}), 429, "O limite do dia no CorrerIA acabou. Tente de novo em 3 h 20 min."),
                                     ((401, {"erro": "não"}, {}), 502, C.NEGOU), ((503, {}, {}), 502, C.FORA), ((200, {"data": None}, {}), 502, "A IA não devolveu resposta.")):
             self.cr.responder = lambda c, r=resp: r
             with self.assertRaises(IA.ErroIA) as e:
@@ -380,12 +383,15 @@ class TestUsoIA(unittest.TestCase):
         agora = datetime(2026, 11, 24, 10, 0)
         self.u.registrar("conversa", 4000, 400, 1.0, None, agora, ia="ai_task.x")
         self.u.registrar("conversa", 4000, 400, 2.0, None, agora, ia="correria.claude", uso=USO)
-        self.u.registrar("conversa", 400, 0, 0.5, "Limite do dia no CorrerIA, tente em 3 h.", agora, ia="correria.claude", cota=True)
+        self.u.registrar("conversa", 400, 0, 0.5, "O limite do dia no CorrerIA acabou. Tente de novo em 3 h.", agora, ia="correria.claude", cota=True)
         self.u.registrar("conversa", 4000, 400, 2.0, None, datetime(2026, 11, 1, 9, 0), ia="correria.gemini", uso={"entrada": 10, "saida": 5, "custo_usd": 0.5})
         self.u.registrar("conversa", 4000, 400, 2.0, None, datetime(2026, 10, 31, 9, 0), ia="correria.gemini", uso={"entrada": 10, "saida": 0})
         r = self.u.resumo(date(2026, 11, 24))
         self.assertEqual((r["hoje"]["chamadas"], r["hoje"]["tokens"], r["hoje"]["cota"], r["hoje"]["erros"]), (3, 1100 + 1500 + 100, 1, 0))
         self.assertEqual((r["hoje"]["custo_usd"], r["semana"]["custo_usd"], r["mes"]["custo_usd"]), (0.0042, 0.0042, 0.5042))
+        # 0.60.0: o custo e os tokens de cada tipo no mês, para a lista do Uso da IA (outubro e os sem custo não entram)
+        self.assertEqual(r["mes"]["custo_tipos"], {"conversa": {"usd": 0.5042, "tokens": 1515}})
+        self.assertEqual(self.u.resumo(date(2026, 12, 1))["mes"]["custo_tipos"], {})
         ult = self.u.ler()["ultimas"]
         self.assertEqual([(x["tokens"], x.get("custo_usd"), x["resultado"]) for x in ult],
                          [(10, None, "ok"), (15, 0.5, "ok"), (100, None, "cota"), (1500, 0.0042, "ok"), (1100, None, "ok")])

@@ -256,8 +256,10 @@ class TestTela(unittest.TestCase):
         pg.wait_for_selector(".folha", state="detached")
         self.assertEqual([(c["nome"], c["cor"]) for c in S.ler()["categorias"]["filme"]], [("Em família", "verde")])
         self.padrao(pg, "Categorias")
-        # 0.21.0 (PADROES.md: "o Adicionar do meio sabe onde está"): aqui, o + cria uma categoria, com o tipo à escolha
-        self.assertEqual(pg.get_attribute("#nav .add", "aria-label"), "Nova categoria")
+        # 0.21.0 (PADROES.md: "o Adicionar do meio sabe onde está"): aqui, o + cria uma categoria, com o tipo à escolha.
+        # 0.60.0: o nome é sempre Adicionar; a coisa vai no aria-label («Adicionar: nova categoria») e no title
+        self.assertEqual(pg.get_attribute("#nav .add", "aria-label"), "Adicionar: nova categoria")
+        self.assertIn(pg.get_attribute("#nav .add", "title"), ("Nova categoria", "Adicionar: nova categoria (F2)"), "com o mouse em cima, a dica do F2")
         pg.click("#nav .add")
         pg.wait_for_selector(".folha #cat-nome")
         self.assertEqual(pg.inner_text(".folha-tt"), "Nova categoria")
@@ -749,7 +751,7 @@ class TestTela(unittest.TestCase):
         pg.click("#nav [data-v=mais]")
         pg.click("[data-a=ir-categorias]")
         self.assertEqual(pg.locator("#cat-filme .nova-fim").count(), 0, "com categorias, sem a Nova no fim: o + da barra cria")
-        self.assertEqual(pg.get_attribute("#nav [data-a=adicionar]", "aria-label"), "Nova categoria")
+        self.assertEqual(pg.get_attribute("#nav [data-a=adicionar]", "aria-label"), "Adicionar: nova categoria")
         pg.click("#cat-filme .cat-linha:has-text('Favoritos')")
         pg.click(".folha .fechar")
         pg.wait_for_function("() => !document.querySelector('#janela .folha')")  # sem mudança, fecha direto
@@ -841,6 +843,93 @@ class TestTela(unittest.TestCase):
         # o status do cartão do TMDB (as Integrações têm outros, o da IA e o do Falar, já à vista antes de salvar)
         pg.wait_for_selector("#tmdb .status:not(.erro)")
         self.assertEqual(S.chave_tmdb(), apoio.CHAVE)
+        self.assertEqual(self.erros, [])
+
+    def test_o_adicionar_do_alto_diz_sempre_adicionar(self):
+        """0.60.0 (o dono: "na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve
+        sempre se chamar Adicionar"): no computador (1280 px), o botão laranja do alto de cada tela diz exatamente
+        «Adicionar», com a ação da tela; em Mais › Categorias, que cria uma coisa só, o aria-label diz «Adicionar: nova
+        categoria» e o title, «Nova categoria» (como o botaoAdicionar do CorrerIA); nas outras, os dois Adicionar."""
+        TOPO = """() => { const b = [...document.querySelectorAll('.mh-row .add-top')];
+          return b.length && [b[0].innerText.trim(), b[0].dataset.a, b[0].getAttribute('aria-label'), b[0].getAttribute('title'), b.length]; }"""
+        TITULO = "t => { const h = document.querySelector('.cab-tela h1'); return !!h && h.innerText.trim() === t; }"
+        S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "quero"})
+        pg = self.abrir(1280)
+        todas = ["Adicionar", "adicionar", "Adicionar", "Adicionar", 1]
+        for como, titulo, esperado in (
+                (None, "Agora", todas), ("#lado [data-v=buscar]", "Buscar", todas), ("#lado [data-v=vistos]", "Concluídos", todas),
+                ("#lado [data-v=graficos]", "Gráficos", todas), ("#lado [data-v=relatorio]", "Relatório da jornada", todas),
+                ("#lado [data-v=mais]", "Mais", todas),
+                (".linha[data-tela=categorias]", "Categorias", ["Adicionar", "adicionar", "Adicionar: nova categoria", "Nova categoria", 1]),
+                ("#lado [data-v=mais]", "Mais", todas), (".linha[data-tela=config]", "Configurações", todas),
+                ("#lado [data-v=mais]", "Mais", todas), (".linha[data-tela=sobre]", "Sobre", todas)):
+            if como:
+                pg.click(como)
+            pg.wait_for_function(TITULO, arg=titulo)
+            self.assertEqual(pg.evaluate(TOPO), esperado, f"{titulo}: o botão do alto diz Adicionar")
+        # 0.60.0 (o CorrerIA 1.138.1): no Sobre, o CorrerIA «na Conversa»
+        self.assertIn("Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.", pg.inner_text("#app"))
+        # a ação continua a de cada tela: em Categorias, a Nova categoria; no Sobre, o Adicionar dos títulos
+        pg.click(".mh-row .add-top")
+        pg.wait_for_selector(".folha .listas-prontas")
+        self.assertEqual(pg.inner_text(".folha-tt"), "Adicionar")
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("() => !document.querySelector('#janela .folha')")
+        pg.click("#lado [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        pg.wait_for_function(TITULO, arg="Categorias")
+        pg.click(".mh-row .add-top")
+        pg.wait_for_selector(".folha #cat-nome")
+        self.assertEqual(pg.inner_text(".folha-tt"), "Nova categoria")
+        self.assertEqual(self.erros, [])
+
+    def test_falar_pequeno_e_o_f3_que_fecha_a_conversa(self):
+        """0.60.0 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"): no computador, a janela do Falar tem
+        até 440 px, no meio da área ao lado da barra lateral, com o microfone, os textos e o Pronto dentro e nada cortado; no
+        celular (390 px), a largura toda, como antes. E (o dono: "se eu aperto f3 ele abre o conversa, mas quando aperto f3 de
+        novo ele não fecha a conversa"): o F3 abre a Conversa e, com ela aberta, fecha pelo caminho do X (sai a entrada do
+        histórico)."""
+        FALAR = """() => { const f = document.querySelector('.folha').getBoundingClientRect(), c = document.querySelector('.folha-corpo');
+          const dentro = s => { const r = document.querySelector(s).getBoundingClientRect(); return r.left >= f.left && r.right <= f.right; };
+          const lado = document.querySelector('#lado'), l = lado && getComputedStyle(lado).display !== 'none' ? lado.getBoundingClientRect().right : 0;
+          return { largura: Math.round(f.width), meio: Math.round(f.left + f.width / 2 - (l + (document.documentElement.clientWidth - l) / 2)), corta: c.scrollWidth > c.clientWidth,
+                   dentro: ['#voz-mic', '.voz-estado', '#voz-pronto'].every(dentro) }; }"""
+        for largura, esperado in ((1280, 440), (390, 390)):
+            pg = self.nav.new_page(viewport={"width": largura, "height": 800})
+            pg.set_default_timeout(8000)
+            self.addCleanup(pg.close)
+            pg.on("pageerror", lambda e: self.erros.append(str(e)))
+            pg.add_init_script("""
+                navigator.mediaDevices.getUserMedia = async () => {
+                  const ac = new AudioContext(), o = ac.createOscillator(), d = ac.createMediaStreamDestination();
+                  o.connect(d); o.start(); return d.stream;
+                };
+            """)
+            pg.goto(self.base + "/")
+            pg.click("#app .mic-top")
+            pg.wait_for_selector(".folha.falar .voz-estado >> text=Ouvindo")
+            pg.wait_for_timeout(300)  # a janela já no lugar
+            m = pg.evaluate(FALAR)
+            self.assertEqual(m["largura"], esperado, f"{largura} px: a largura do Falar ({m})")
+            self.assertLessEqual(abs(m["meio"]), 2, f"{largura} px: no meio ({m})")
+            self.assertTrue(m["dentro"] and not m["corta"], f"{largura} px: tudo dentro, nada cortado ({m})")
+            pg.click(".folha [data-a=fechar]")
+            pg.wait_for_selector(".folha", state="detached")
+            if largura == 390:
+                continue
+            # o F3: abre a Conversa; de novo, fecha (sem entrada a mais no histórico)
+            pg.keyboard.press("F3")
+            pg.wait_for_selector(".folha.conversa")
+            self.assertTrue(pg.evaluate("!!(history.state && history.state.folha)"))
+            n = pg.evaluate("history.length")
+            pg.keyboard.press("F3")
+            pg.wait_for_selector(".folha", state="detached")
+            pg.wait_for_function("() => !(history.state && history.state.folha)")
+            pg.keyboard.press("F3")
+            pg.wait_for_selector(".folha.conversa")
+            self.assertEqual(pg.evaluate("history.length"), n, "abrir de novo usa a mesma entrada")
+            pg.click(".folha [data-a=fechar]")
+            pg.wait_for_selector(".folha", state="detached")
         self.assertEqual(self.erros, [])
 
     def test_falar_adiciona_titulos(self):
@@ -983,14 +1072,14 @@ class TestTela(unittest.TestCase):
         pg.wait_for_function("() => document.querySelector('#falar').innerText.includes('Transcreve com Outra fala simulada')")
         self.assertEqual(S.ler()["ajustes"]["fala"], "stt.outra_simulada")
         # 0.9.0: os sensores no Home Assistant, desligados de início; ligados, a lista deles
-        self.assertIn("vira sensor no Home Assistant", pg.inner_text("#sensores"))
+        self.assertIn("aparece no Home Assistant, para usar em painéis e automações", pg.inner_text("#sensores"))
         self.assertNotIn("Desligado", pg.inner_text("#sensores"), "0.20.0: sem «Desligado» embaixo da chave")
         pg.click("[data-a=aj][data-k=sensores]")
         pg.wait_for_selector("#sensores .sensor-row")
         self.assertIn("sensor.odisseia_proximo_episodio", pg.inner_text("#sensores"))
         self.assertTrue(S.ler()["ajustes"]["sensores"])
         self.padrao(pg, "os sensores")
-        self.assertIn("compartilhada por todos os apps", pg.inner_text("#memoria-ia"))
+        self.assertIn("O que você escreve aqui a IA lembra em toda conversa, em todos os apps.", pg.inner_text("#memoria-ia"))
         pg.fill("#mem-texto", "Sexta é dia de filme")
         pg.click("[data-a=mem-add]")
         pg.wait_for_selector(".mem-lista li")

@@ -111,6 +111,9 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 .rot[data-dobra]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 12px; }
 .lead { color: var(--muted); margin: -4px 0 16px; font-size: 15px; }
 .lead:last-child { margin-bottom: 0; }
+/* 0.60.0: Onde ficam os dados, um arquivo por linha (como o do CorrerIA) */
+.onde-lista { margin: -8px 0 16px; padding-left: 20px; color: var(--muted); font-size: 15px; }
+.onde-lista li { margin: 4px 0; }
 .vazio { color: var(--muted); font-size: 15px; margin: 4px 0; }
 .status { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; font-size: 15px; overflow-wrap: anywhere; }
 .status::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--good); margin-top: 7px; flex: none; }
@@ -242,6 +245,9 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 /* 0.45.0 (o PADROES.md, «Janelas largas»): no computador, a janela de adicionar ou de editar (o .larga do pintarJanela)
    até 1280 px, sem passar da tela ao lado da barra lateral */
 @media (min-width: 1000px) { .folha.larga { width: min(1280px, calc(100vw - var(--side-w) - 48px)); max-width: none; } }
+/* 0.60.0 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"; o PADROES.md, «Falar»): a janela do Falar até
+   440 px, no meio (o .falar do pintarJanela); no celular, como antes. O microfone, os textos e o Pronto cabem; o texto quebra */
+.folha.falar { max-width: 440px; }
 
 /* o título aberto */
 .topo-tit { display: flex; gap: 16px; margin-bottom: 18px; }
@@ -726,20 +732,44 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .uso-tile .v { font: 700 26px/1.1 var(--font-d); }
 .uso-tile .s { color: var(--muted); font-size: 12.5px; }
 .uso-tile .s.alerta { color: var(--danger); }
-.uso-chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 64px; margin-top: 14px; align-items: end; }
-.uso-bar { height: 100%; display: flex; align-items: flex-end; }
-.uso-bar i { width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); }
-.uso-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 4px; text-align: center; color: var(--muted); font-size: 12px; }
-.uso-ult { margin-top: 12px; }
-.uso-ult summary { display: flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; font-weight: 600; color: var(--text-2); }
+/* 0.60.0 (o dono: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no uso da ia para todos os apps"): o Uso
+   da IA como o do CorrerIA: as barras com o dia embaixo, cada parte com o título dela (Em 7 dias, Custo pelo CorrerIA) e o
+   seu vão, o custo em quadros e a lista do mês em linhas, as notas iguais e os Últimos pedidos por último */
+.uso-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-items: end; height: 118px; margin-top: 12px; padding-top: 6px; border-bottom: 1px solid var(--line); }
+.uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; padding: 0 4px; border: 0; border-radius: 4px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.uso-bar i { display: block; width: 100%; max-width: 26px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .45; transition: opacity .15s; }
+.uso-bar[aria-pressed="true"] i { opacity: 1; }
+.uso-bar:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; text-align: center; color: var(--muted); font-size: 12.5px; }
+.uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
+.uso-cap b { color: var(--text); font-weight: 600; }
+.uso-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; }
+.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.uso-tipos li { padding: 3px 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 13px; color: var(--muted); }
+.uso-tipos b { color: var(--text); font-weight: 600; }
+.uso-tile.din .v { font-size: 20px; white-space: nowrap; }
+.uso-custo { list-style: none; margin: 12px 0 0; padding: 0; }
+.uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.uso-custo li b { min-width: 0; color: var(--text); font-weight: 600; }
+.uso-custo li .v { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.uso-custo li .t { grid-column: 1 / -1; font-size: 13px; }
+.nota.uso-nota { margin: 10px 0 0; font-size: 13px; line-height: 1.45; }
+.uso-nota + .uso-nota { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .uso-bar i { transition: none; } }
+/* 0.60.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final"): os Últimos
+   pedidos no fim do cartão, iguais aos do CorrerIA (o .uso-ult de lá): a seta (gira ao abrir) e o relógio na cor do app */
+.uso-ult { margin: 10px 0 0; }
+.uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; list-style: none; }
 .uso-ult summary::-webkit-details-marker { display: none; }
-.uso-ult summary .seta { transition: transform .15s; } /* a chev aponta para o lado: fechado, assim; aberto, para baixo (PADROES.md) */
-.uso-ult[open] summary .seta { transform: rotate(90deg); }
-.uso-ult ul { list-style: none; margin: 8px 0 0; padding: 0; }
-.uso-ult li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
-.uso-ult li:first-child { border-top: 0; }
-.uso-ult .t, .uso-ult li > span { color: var(--muted); font-size: 13px; }
-.uso-ult .r-erro, .uso-motivo { color: var(--danger) !important; }
+.uso-ult summary .ic-s { transition: transform .15s; }
+.uso-ult[open] summary > .ic-s:first-child { transform: rotate(90deg); }
+.uso-ult ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.uso-ult li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.uso-ult li b { color: var(--text); font-weight: 600; }
+.uso-ult li .r-erro { color: var(--danger); font-weight: 600; }
+.uso-ult li .t { flex-basis: 100%; font-size: 13px; }
+.uso-ult li .uso-motivo { flex-basis: 100%; font-size: 13px; line-height: 1.35; color: var(--danger); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .uso-ult summary .ic-s { transition: none; } }
 
 /* 0.9.0: os sensores no Home Assistant (Integrações › Sensores) */
 .sensor-list { display: grid; gap: 10px; }
@@ -998,10 +1028,13 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nov-quando + .linha-sw { margin-top: 2px; }
 .escolha small { color: var(--muted); font-weight: 400; font-size: 12px; }
 .nov-fora { margin-top: 12px; }
-.nov-fora summary { display: flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; font-weight: 600; color: var(--text-2); padding: 6px 0; }
+/* 0.60.0 (o dono: "quem usou deve estar no mesmo padrão de como criar outra chave"): os Deixados de fora com o resumo dos
+   Últimos pedidos (o .uso-ult do CorrerIA): a seta, que gira ao abrir, o ícone, o título e o número, na cor do app */
+.nov-fora summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-weight: 600; color: var(--accent-text); padding: 6px 0; }
 .nov-fora summary::-webkit-details-marker { display: none; }
-.nov-fora summary svg { transition: transform .15s; }
-.nov-fora[open] summary svg { transform: rotate(90deg); }
+.nov-fora summary .ic-s { transition: transform .15s; }
+.nov-fora[open] summary > .ic-s:first-child { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .nov-fora summary .ic-s { transition: none; } }
 /* 0.53.0 (o estudo dos gráficos): a frase do bom ou do ruim de cada gráfico, a fila × concluídos (as duas colunas de cada
    mês e a legenda), o que está parado (o Continuar e o Largar) e a faixa vazia da idade da lista, sem barra */
 .g-frase { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; font-size: 14px; line-height: 1.4; color: var(--text-2); }

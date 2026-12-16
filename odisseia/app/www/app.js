@@ -278,13 +278,21 @@
   const card = (id, icone, titulo, corpo, chave) => `<section class="card${fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
   const lbl = (icone, titulo, para) => para ? `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>` : `<span class="lbl">${ic(icone, 'ic-s')}${titulo}</span>`;
   const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório da jornada': 'arquivo', 'Pesquisas da IA': 'sparkles', 'Biblioteca de jogos': 'library' };
+  // 0.60.0 (o dono: "na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve sempre
+  // se chamar Adicionar"): o laranja do alto e o + da barra dizem sempre Adicionar, com a ação da tela (o adicionar das
+  // ACOES). Como o botaoAdicionar do CorrerIA: quando cria uma coisa só (a categoria, em Mais › Categorias), o aria-label
+  // diz «Adicionar: nova categoria» e o title, «Nova categoria»; nas outras telas (a janela do Adicionar), os dois Adicionar
+  function addRotulo() {
+    const coisa = S.tela === 'categorias' ? 'Nova categoria' : '';
+    return coisa ? `aria-label="Adicionar: ${coisa.toLowerCase()}" title="${coisa}"` : 'aria-label="Adicionar" title="Adicionar"';
+  }
   // 0.7.0: no alto de toda tela, como nos outros apps: a marca e o olá, a Conversa e o Falar (com a IA ligada e pronta)
   function barraTopo() {
     const eu = S.e && pessoa(S.e.eu);
     return `<div class="mh-row"><p class="eyebrow"><button type="button" class="brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button>${eu ? `<span class="ola"><span class="sep"> · </span>olá, ${esc(eu.nome.split(' ')[0])}</span>` : ''}</p><div class="top-acts">
       ${iaOn() ? `<button class="chat-top" data-a="conversa" aria-label="Conversar com a IA" title="Conversar">${ic('chat')}<span class="top-lbl">Conversar</span></button>` : ''}
       ${falaOn() ? `<button class="mic-top" data-a="falar-top" aria-label="Falar: adicionar título falando" title="Falar">${ic('mic')}<span class="top-lbl">Falar</span></button>` : ''}
-      ${/* 0.24.0 (o dono, no MemorIA: "No resolvia em tela grande o adicionar fica no lado direito… deixa do lado direito também"): no computador, o Adicionar no alto, à direita, em laranja */ ''}<button class="btn nova add-top" data-a="adicionar" aria-label="${S.tela === 'categorias' ? 'Nova categoria' : 'Adicionar'}">${ic('plus', 'ic-s')}Adicionar</button></div></div>`;
+      ${/* 0.24.0 (o dono, no MemorIA: "No resolvia em tela grande o adicionar fica no lado direito… deixa do lado direito também"): no computador, o Adicionar no alto, à direita, em laranja */ ''}<button class="btn nova add-top" data-a="adicionar" ${addRotulo()}>${ic('plus', 'ic-s')}Adicionar</button></div></div>`;
   }
   // 0.24.0 (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o botão do dobrartudo.js
   // (o mesmo em todos os apps), à direita, embaixo da busca
@@ -419,9 +427,9 @@
     let h = topo('Agora');
     const l = ligados(), faltaTV = !e.tmdb.chave && l.some(ehTV), faltaJG = !e.igdb.chave && l.includes('jogo');
     if (faltaTV || faltaJG) {
-      const txt = faltaTV && faltaJG ? `Para procurar, o app usa o ${site('https://www.themoviedb.org/settings/api', 'TMDB')} (filmes e séries) e o ${site('https://dev.twitch.tv/console', 'IGDB')} (jogos), os dois de graça. Ponha as contas em Configurações.`
-        : faltaTV ? `Para procurar os filmes e as séries, o app usa o TMDB, de graça. Crie a sua chave no ${site('https://www.themoviedb.org/settings/api', 'TMDB')} e cole em Configurações.`
-          : `Para procurar os jogos, o app usa o IGDB, de graça: crie um app no ${site('https://dev.twitch.tv/console', 'Twitch Developers')} e cole o Client ID e o Client Secret em Configurações.`;
+      const txt = faltaTV && faltaJG ? `Para procurar filmes e séries, crie a chave grátis no ${site('https://www.themoviedb.org/settings/api', 'TMDB')}. Para os jogos, crie um app grátis no ${site('https://dev.twitch.tv/console', 'Twitch Developers')}. Depois, cole tudo em Configurações.`
+        : faltaTV ? `Para procurar os filmes e as séries, crie a sua chave grátis no ${site('https://www.themoviedb.org/settings/api', 'TMDB')} e cole em Configurações.`
+          : `Para procurar os jogos, crie um app grátis no ${site('https://dev.twitch.tv/console', 'Twitch Developers')}. Cole o Client ID e o Client Secret em Configurações.`;
       h += card('comeco', 'key', 'Comece aqui', `<p class="lead">${txt}</p>
         <div class="acoes"><button class="btn pri" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}${faltaTV && faltaJG ? 'Pôr as contas' : faltaTV ? 'Pôr a chave' : 'Pôr a conta'}</button></div>`);
     }
@@ -760,7 +768,7 @@
     carregarNov();
     const j = novDe(t.id), r = j && j.res, busy = S.novBusca === t.id;
     const corpo = busy ? `<p class="vazio">Procurando novidades na internet…</p>${SKEL}` : !S.nov ? (S.novErro ? `<p class="vazio">${esc(S.novErro)}</p>` : SKEL)
-      : r ? listaNov(r) : `<p class="vazio">${j && j.acompanhado ? 'Ainda não conferido.' : 'Fora das novidades: toque em Acompanhar para a conferência de todos olhar este jogo.'}</p>`;
+      : r ? listaNov(r) : `<p class="vazio">${j && j.acompanhado ? 'Ainda não conferido.' : 'Fora das novidades. Toque em Acompanhar para conferir este jogo com os outros.'}</p>`;
     const acomp = j && j.acompanhado;
     const botao = !S.nov ? '' : acomp ? `<button class="btn out" data-a="nov-acomp" data-id="${t.id}" data-v="0">${ic('archive', 'ic-s')}Deixar de fora</button>`
       : `<button class="btn out" data-a="nov-acomp" data-id="${t.id}" data-v="1">${ic('plus', 'ic-s')}Acompanhar</button>`;
@@ -782,15 +790,14 @@
       return esc(`${!r ? 'Ainda não conferido' : k ? `${plural(k, 'nova', 'novas')} de ${n}` : n ? plural(n, 'novidade', 'novidades') : 'Nada novo'}${r ? ` · ${quandoNov(r.at)}` : ''}`);
     };
     const linha = j => linhaTit(porId.get(j.id), { sub: sub(j), dest: novNovas(j.res) > 0 });
-    const lista = (seg.length ? `<ul class="titulos">${seg.map(linha).join('')}</ul>` : '<p class="vazio">Nenhum jogo acompanhado. Os jogos em Quero jogar entram sozinhos; na ficha de um jogo, Acompanhar.</p>')
-      + (fora.length ? `<details class="nov-fora"><summary>${ic('chev', 'ic-s')}Deixados de fora (${fora.length})</summary><ul class="titulos">${fora.map(linha).join('')}</ul></details>` : '');
+    const lista = (seg.length ? `<ul class="titulos">${seg.map(linha).join('')}</ul>` : '<p class="vazio">Nenhum jogo acompanhado. Os jogos em Quero jogar entram sozinhos. Para outro jogo, toque em Acompanhar na ficha dele.</p>')
+      + (fora.length ? `<details class="nov-fora"${S.novForaAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('archive', 'ic-s')}Deixados de fora (${fora.length})</summary><ul class="titulos">${fora.map(linha).join('')}</ul></details>` : '');
     const job = N.job, u = N.ultima;
     const status = job.ativo ? `<p class="status manual" role="status">Conferindo… ${job.feitos} de ${job.total || '…'}</p>`
       : job.erro ? `<p class="status erro" role="status">${esc(job.erro)}</p>`
       : u ? `<p class="status" role="status">${esc(`Última conferência ${quandoNov(u.at)}: ${plural(u.jogos, 'jogo', 'jogos')}, ${u.com ? plural(u.com, 'com novidade nova', 'com novidade nova') : 'nada novo'}.`)}</p>` : '';
     return h + card('nov-jogos', 'gamepad', `Novidades dos jogos <span class="cont">${seg.length}</span>`, lista, 'Novidades dos jogos')
-      + card('nov-conferir', 'sparkles', 'Conferir novidades', `<p class="lead">Atualizações, temporadas, expansões, eventos e fim dos servidores dos jogos acompanhados. Até ${N.limite} por vez; os conferidos há menos de ${N.cache_dias} dias ficam para a próxima.</p>
-        ${status}<div class="acoes"><button class="btn pri" data-a="nov-conferir"${job.ativo || !seg.length ? ' disabled' : ''}>${ic('sparkles', 'ic-s')}Conferir todos</button></div>`);
+      + card('nov-conferir', 'sparkles', 'Conferir novidades', `${status}<div class="acoes"><button class="btn pri" data-a="nov-conferir"${job.ativo || !seg.length ? ' disabled' : ''}>${ic('sparkles', 'ic-s')}Conferir todos</button></div>`);
   }
   // Opções › Novidades dos jogos: a chave (só com o Usar IA e os Jogos ligados) e, embaixo dela, o Conferir a cada e o
   // Horário, lado a lado, e o Avisar no celular, com o Avisar de, o Quem recebe (um botão por pessoa) e o Testar no meu
@@ -801,7 +808,7 @@
     const opt = (v, n, atual) => `<option value="${esc(v)}"${String(v) === String(atual) ? ' selected' : ''}>${esc(n)}</option>`;
     const sw = (k, nome, txt, icone) => `<div class="linha-sw"><div><b>${ic(icone, 'ic-s')}${nome}</b><span>${txt}</span></div>
       <button class="sw${a[k] ? ' on' : ''}" data-a="aj" data-k="${k}" role="switch" aria-checked="${!!a[k]}" aria-label="${nome}"></button></div>`;
-    let h = sw('novidades', 'Novidades dos jogos', 'A IA procura na internet as atualizações, as temporadas, as expansões e os eventos dos jogos que vocês acompanham.', 'sparkles');
+    let h = sw('novidades', 'Novidades dos jogos', 'A IA acha as atualizações, temporadas, expansões, eventos e o fim dos servidores dos jogos que vocês acompanham.', 'sparkles');
     if (a.novidades) {
       h += `<div class="sub-box"><div class="nov-quando"><div class="campo">${lbl('refresh', 'Conferir a cada', 'nov-cada')}<select class="inp select" id="nov-cada" data-ic="refresh">${NOV_CADA.map(([k, n]) => opt(k, n, a.nov_cada)).join('')}</select></div>
         ${a.nov_cada ? `<div class="campo">${lbl('clock', 'Horário', 'nov-hora')}<select class="inp select" id="nov-hora" data-ic="clock">${NOV_HORAS.map(x => opt(x, x, a.nov_hora)).join('')}</select></div>` : ''}</div>
@@ -818,12 +825,12 @@
     }
     const para = new Set(a[q + '_para']), eu = (P || []).find(p => p.eu);
     const sem = (P || []).filter(p => para.has(p.id) && !p.celular).map(p => p.nome);
-    const por = !P ? '' : !eu ? 'Você não está entre as pessoas do Home Assistant.' : eu.celular ? '' : 'Sem celular ligado a você no Home Assistant.';
+    const por = !P ? '' : !eu ? 'Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).' : eu.celular ? '' : 'Nenhum celular ligado a você no Home Assistant.';
     return `${q !== 'nov' ? '' : `<div class="campo">${lbl('send', 'Avisar de')}<div class="escolhas">${[[true, 'Só as grandes', 'star'], [false, 'Todas', 'list']].map(([v, n, i]) => `<button class="escolha${a.nov_grandes === v ? ' on' : ''}" data-a="nov-grandes" data-v="${v ? 1 : 0}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div>
-        <p class="nota">${a.nov_grandes ? 'Temporada nova, expansão e fim dos servidores.' : 'Toda novidade nova, também as atualizações e os eventos.'}</p></div>`}
+        <p class="nota">${a.nov_grandes ? 'Temporada nova, expansão e fim dos servidores.' : 'Também as atualizações e os eventos.'}</p></div>`}
       <div class="campo">${lbl('users', 'Quem recebe')}${!P ? '<p class="vazio">Procurando as pessoas da casa…</p>' : !P.length ? '<p class="vazio">Nenhuma pessoa da casa no Home Assistant.</p>'
         : `<div class="escolhas" role="group" aria-label="Quem recebe">${P.map(p => `<button class="escolha${para.has(p.id) ? ' on' : ''}" data-a="nov-pessoa" data-p="${q}" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic(para.has(p.id) ? 'check' : 'user', 'ic-s')}${esc(p.nome.split(' ')[0])}${p.celular ? '' : ' <small>sem celular</small>'}</button>`).join('')}</div>`}
-        ${sem.length ? `<p class="nota">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>` : !para.size && P && P.length ? '<p class="nota">Ninguém escolhido: a conferência acontece, sem aviso.</p>' : ''}</div>
+        ${sem.length ? `<p class="nota">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>` : !para.size && P && P.length ? '<p class="nota">Ninguém escolhido: o app confere, mas ninguém recebe o aviso.</p>' : ''}</div>
       <div class="acoes"><button class="btn out" data-a="nov-testar" data-p="${q}"${por || !P ? ' disabled' : ''}>${ic('send', 'ic-s')}Testar no meu celular</button></div>${por ? `<p class="nota">${esc(por)}</p>` : ''}`;
   }
   /* ---------- 0.54.0 (o dono: «E no odisseia fazer integrações já conhecidos, ea play, Ubisoft, steam, Xbox, etc»; «puxar os
@@ -835,23 +842,23 @@
     xbox: 'Os jogos que você jogou, quando jogou, as conquistas e as horas.', amazon: 'A biblioteca, também os jogos do Prime Gaming.',
     ea: 'A biblioteca e as horas.', ubisoft: 'A biblioteca.' };
   const LOJA_FORM = {
-    steam: { txt: `Crie a chave grátis na ${site('https://steamcommunity.com/dev/apikey', 'Steam')} (em Domínio, <code>localhost</code>) e cole aqui com o endereço do seu perfil. O perfil precisa mostrar os jogos: Privacidade › Detalhes do jogo, Público.`,
+    steam: { txt: `Crie a chave grátis na ${site('https://steamcommunity.com/dev/apikey', 'Steam')}, com <code>localhost</code> em Domínio. Cole aqui a chave e o endereço do seu perfil. O perfil precisa mostrar os jogos: em Privacidade, deixe os Detalhes do jogo como Público.`,
       campos: [['chave', 'Chave da Steam Web API', 'key', 'password', 'Cole aqui'], ['perfil', 'Seu perfil', 'user', 'text', 'steamcommunity.com/id/…']] },
     // 0.55.0: a Epic e a GOG pelo site delas (a senha fica lá): a pessoa entra e cola o código ou o endereço do fim
-    epic: { entrar: 'Entrar na Epic', txt: 'Toque em <b>Entrar na Epic</b> e entre com a sua conta, no site da Epic. A página mostra um texto com o <code>authorizationCode</code>: copie tudo e cole aqui. Ele vale por poucos minutos.',
+    epic: { entrar: 'Entrar na Epic', txt: 'Toque em <b>Entrar na Epic</b> e entre com a sua conta, no site da Epic. A página mostra um texto com o <code>authorizationCode</code>: copie tudo e cole aqui. O texto vale poucos minutos.',
       campos: [['codigo', 'O texto da Epic', 'key', 'text', 'Cole aqui']] },
-    gog: { entrar: 'Entrar na GOG', txt: 'Toque em <b>Entrar na GOG</b> e entre com a sua conta, no site da GOG. No fim, a página fica em branco: copie o endereço dela (começa com <code>embed.gog.com/on_login_success</code>) e cole aqui.',
-      campos: [['codigo', 'O endereço do fim', 'globe', 'text', 'https://embed.gog.com/on_login_success…']] },
+    gog: { entrar: 'Entrar na GOG', txt: 'Toque em <b>Entrar na GOG</b> e entre com a sua conta, no site da GOG. No fim, a página fica em branco. Copie o endereço da página, que começa com <code>embed.gog.com/on_login_success</code>, e cole aqui.',
+      campos: [['codigo', 'Endereço copiado', 'globe', 'text', 'https://embed.gog.com/on_login_success…']] },
     // 0.56.0: o Xbox (a conta da Microsoft) e a Amazon, também pelo endereço do fim
-    xbox: { entrar: 'Entrar na Microsoft', txt: 'Toque em <b>Entrar na Microsoft</b> e entre com a conta do Xbox, no site da Microsoft. No fim, a página fica em branco: copie o endereço dela (começa com <code>login.live.com/oauth20_desktop.srf</code>) e cole aqui.',
-      campos: [['codigo', 'O endereço do fim', 'globe', 'text', 'https://login.live.com/oauth20_desktop.srf?code=…']] },
-    amazon: { entrar: 'Entrar na Amazon', txt: 'Toque em <b>Entrar na Amazon</b> e entre com a sua conta, no site da Amazon. No fim, a Amazon abre a página inicial: copie o endereço dela (tem <code>openid.oa2.authorization_code</code>) e cole aqui.',
-      campos: [['codigo', 'O endereço do fim', 'globe', 'text', 'https://www.amazon.com/?openid.oa2.authorization_code=…']] },
+    xbox: { entrar: 'Entrar na Microsoft', txt: 'Toque em <b>Entrar na Microsoft</b> e entre com a conta do Xbox, no site da Microsoft. No fim, a página fica em branco. Copie o endereço da página, que começa com <code>login.live.com/oauth20_desktop.srf</code>, e cole aqui.',
+      campos: [['codigo', 'Endereço copiado', 'globe', 'text', 'https://login.live.com/oauth20_desktop.srf?code=…']] },
+    amazon: { entrar: 'Entrar na Amazon', txt: 'Toque em <b>Entrar na Amazon</b> e entre com a sua conta, no site da Amazon. No fim, a Amazon abre a página inicial. Copie o endereço da página, que tem <code>openid.oa2.authorization_code</code>, e cole aqui.',
+      campos: [['codigo', 'Endereço copiado', 'globe', 'text', 'https://www.amazon.com/?openid.oa2.authorization_code=…']] },
     // 0.57.0: a EA (o texto do acesso, que vale poucas horas) e a Ubisoft (o e-mail e a senha só neste pedido)
-    ea: { entrar: 'Pegar o acesso da EA', txt: 'Entre primeiro no site da EA (<b>ea.com</b>) neste navegador. Depois, toque em <b>Pegar o acesso da EA</b>: a página mostra um texto com o <code>access_token</code>. Copie tudo e cole aqui. O acesso vale poucas horas: para ler de novo, repita.',
+    ea: { entrar: 'Pegar o acesso da EA', txt: 'Entre primeiro no site da EA, <b>ea.com</b>, neste navegador. Depois, toque em <b>Pegar o acesso da EA</b>: a página mostra um texto com o <code>access_token</code>. Copie tudo e cole aqui. O acesso vale poucas horas: para ler de novo, repita.',
       campos: [['codigo', 'O texto da EA', 'key', 'text', 'Cole aqui']] },
-    ubisoft: { txt: 'A Ubisoft não tem página que devolva um código: o e-mail e a senha vão direto para a Ubisoft, só neste pedido, e não ficam guardados. Se a conta pedir o código de 2 etapas, ponha o código e toque em <b>Conectar</b> de novo.',
-      campos: [['email', 'E-mail da conta Ubisoft', 'user', 'email', 'voce@exemplo.com'], ['senha', 'Senha', 'key', 'password', ''], ['codigo2', 'Código de 2 etapas (se a conta pedir)', 'phone', 'text', '123456']] },
+    ubisoft: { txt: 'O e-mail e a senha vão direto para a Ubisoft, só neste pedido, e não ficam guardados. Se a conta pedir o código de 2 etapas, ponha o código e toque em <b>Conectar</b> de novo.',
+      campos: [['email', 'E-mail da conta Ubisoft', 'user', 'email', 'voce@exemplo.com'], ['senha', 'Senha', 'key', 'password', ''], ['codigo2', 'Código de 2 etapas', 'phone', 'text', '123456']] },
   };
   const NOME_LOJA = { steam: 'Steam', epic: 'Epic', gog: 'GOG', xbox: 'Xbox', amazon: 'Amazon', ea: 'EA', ubisoft: 'Ubisoft' };
   const PRE_CADA = [[0, 'Só quando eu pedir'], [1, 'Todo dia'], [3, 'A cada 3 dias'], [7, 'Toda semana']];
@@ -895,7 +902,7 @@
       const P = S.pre, opt = (v, n, atual) => `<option value="${esc(v)}"${String(v) === String(atual) ? ' selected' : ''}>${esc(n)}</option>`;
       const st = !P ? '' : P.ativo ? '<p class="status manual" role="status">Conferindo os preços…</p>' : P.erro ? `<p class="status erro" role="status">${esc(P.erro)}</p>`
         : P.ultima.at ? `<p class="status" role="status">${esc(`Última conferência ${quandoNov(P.ultima.at)}: ${plural(P.ultima.jogos, 'jogo', 'jogos')}, ${P.ultima.promo ? plural(P.ultima.promo, 'em promoção', 'em promoção') : 'nenhum em promoção'}.`)}</p>` : '';
-      h += `<div class="sub-box"><p class="lead">Com a chave grátis do ${site('https://isthereanydeal.com/apps/my/', 'IsThereAnyDeal')}, as lojas do Brasil, em reais. Sem ela, a CheapShark, em dólar.</p>
+      h += `<div class="sub-box"><p class="lead">Com a chave grátis do ${site('https://isthereanydeal.com/apps/my/', 'IsThereAnyDeal')}, os preços vêm das lojas do Brasil, em reais. Sem a chave, vêm em dólar.</p>
         ${mostrar ? `<div class="campo">${lbl('key', 'Chave do IsThereAnyDeal', 'f-itad')}<input class="inp" id="f-itad" type="password" autocomplete="new-password" spellcheck="false" placeholder="Cole aqui (se quiser)"></div>
           <div class="acoes${it.chave ? ' dois' : ''}">${it.chave ? `<button class="btn out" data-a="itad-cancelar">${ic('x', 'ic-s')}Cancelar</button>` : ''}<button class="btn pri" data-a="itad-salvar">${ic('check', 'ic-s')}Salvar a chave</button></div>`
         : `<p class="lead">Chave do IsThereAnyDeal ${esc(it.fim)}</p><div class="acoes dois"><button class="btn perigo" data-a="itad-apagar">${ic('trash', 'ic-s')}Apagar</button><button class="btn out" data-a="itad-trocar">${ic('key', 'ic-s')}Trocar</button></div>`}
@@ -909,7 +916,7 @@
   }
   function cardGratis() {
     const a = S.e.ajustes;
-    let h = swAj('gratis', 'Grátis na Epic', 'Os jogos grátis da semana na Epic Games Store, com a data de fim, no Agora.', 'gift');
+    let h = swAj('gratis', 'Grátis na Epic', 'Os jogos grátis da semana na Epic aparecem no Agora, com a data de fim.', 'gift');
     if (a.gratis) h += `<div class="sub-box">${swAj('gra_aviso', 'Avisar no celular', 'Quando aparece um jogo grátis novo.', 'send')}${a.gra_aviso ? `<div class="sub-box">${quemRecebe('gra')}</div>` : ''}</div>`;
     return card('gratis', 'gift', 'Grátis na Epic', h);
   }
@@ -966,7 +973,7 @@
     const h = topo('Biblioteca de jogos', 'Mais'), B = S.bib, lojas = lojasL().filter(x => x.ligada);
     const status = lojas.map(x => (x.atualizando ? `<p class="status manual" role="status">Lendo a ${esc(x.nome)}…</p>` : x.erro ? `<p class="status erro" role="status">${esc(x.nome)}: ${esc(x.erro)}</p>` : '')).join('');
     if (!lojas.some(x => x.conectada || x.jogos)) {
-      return h + status + card('bib-vazia', 'library', 'Biblioteca de jogos', `<p class="lead">Conecte uma loja em Configurações › Integrações: os jogos dela aparecem aqui, e você escolhe o que vai para Quero jogar ou Jogando.</p>
+      return h + status + card('bib-vazia', 'library', 'Biblioteca de jogos', `<p class="lead">Os jogos das lojas conectadas aparecem aqui. Você escolhe o que vai para Quero jogar ou Jogando.</p>
         <div class="acoes"><button class="btn pri" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}Conectar uma loja</button></div>`);
     }
     if (!B) return h + status + card('bib-jogos', 'library', 'Na biblioteca', S.bibErro ? `<p class="vazio">${esc(S.bibErro)}</p>` : SKEL);
@@ -975,7 +982,7 @@
     const js = B.jogos.filter(j => !filtro || j.lojas.includes(filtro));
     const linha = (j, sub) => `<li class="linha-tit"><button class="tit" data-a="bib-abrir" data-v="${esc(j.k)}"><span class="t-txt"><span class="t-l1"><b>${esc(j.nome)}</b>${j.sit ? `<span class="bib-sit">${BIB_SIT[j.sit]}</span>` : ''}</span><small>${esc(sub(j))}</small></span></button></li>`;
     return h + status + campoBusca('bib', 'Procurar na biblioteca', 'Nenhum jogo com isso.') + chips
-      + card('bib-jogos', 'library', `Na biblioteca <span class="cont">${js.length}</span>`, js.length ? `<ul class="titulos bib-lista">${js.map(j => linha(j, subBib)).join('')}</ul>` : '<p class="vazio">Nenhum jogo ainda.</p>', 'Na biblioteca')
+      + card('bib-jogos', 'library', `Na biblioteca <span class="cont">${js.length}</span>`, js.length ? `<ul class="titulos bib-lista">${js.map(j => linha(j, subBib)).join('')}</ul>` : '<p class="vazio">Nenhum jogo nas lojas conectadas.</p>', 'Na biblioteca')
       + (B.desejos.length ? card('bib-desejos', 'star', `Lista de desejos da Steam <span class="cont">${B.desejos.length}</span>`, `<ul class="titulos bib-lista">${B.desejos.map(j => linha(j, subDesejo)).join('')}</ul>`, 'Lista de desejos da Steam') : '');
   }
   // um jogo da Biblioteca: as lojas (as horas, quando jogou, as conquistas), o preço e Pôr na lista (ou o que já está nela)
@@ -993,8 +1000,7 @@
       h += `<div class="campo">${lbl('layers', 'Na lista')}<p class="sinopse">${BIB_SIT[j.sit]}</p><div class="acoes"><button class="btn out" data-a="abrir" data-id="${j.tid}">${ic('external-link', 'ic-s')}Abrir na lista</button></div></div>`;
     } else {
       const sits = [['quero', 'Quero jogar', 'bookmark'], ['jogando', 'Jogando', 'play'], ['visto', 'Jogado', 'visto']].filter(([k]) => k !== 'visto' || guarda());
-      h += `<div class="campo">${lbl('plus', 'Pôr na lista')}<div class="escolhas">${sits.map(([k, n, i]) => `<button class="escolha" data-a="bib-mover" data-k="${esc(j.k)}" data-v="${k}"${S.bibMovendo ? ' disabled' : ''}>${ic(i, 'ic-s')}${n}</button>`).join('')}</div>
-        <p class="nota">Nada entra sozinho na lista: escolha para onde ele vai.</p></div>`;
+      h += `<div class="campo">${lbl('plus', 'Pôr na lista')}<div class="escolhas">${sits.map(([k, n, i]) => `<button class="escolha" data-a="bib-mover" data-k="${esc(j.k)}" data-v="${k}"${S.bibMovendo ? ' disabled' : ''}>${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div>`;
     }
     return { titulo: j.nome, icone: 'gamepad', corpo: h };
   }
@@ -1091,7 +1097,7 @@
   }
   function cardTMDB() {
     const t = S.e.tmdb, mostrar = !t.chave || S.trocarChave;
-    return card('tmdb', 'film', 'Filmes e séries (TMDB)', `<p class="lead">De onde vêm os filmes, as séries, as capas e onde assistir. A conta do ${site('https://www.themoviedb.org/signup', 'TMDB')} é grátis; a chave fica em ${site('https://www.themoviedb.org/settings/api', 'Configurações › API')} (uso pessoal).</p>
+    return card('tmdb', 'film', 'Filmes e séries (TMDB)', `<p class="lead">Com a chave grátis do ${site('https://www.themoviedb.org/signup', 'TMDB')}, o app acha os filmes e as séries, as capas e onde assistir. Peça a chave de uso pessoal em ${site('https://www.themoviedb.org/settings/api', 'Configurações › API')}, no site do TMDB.</p>
       <p class="credito">Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Onde assistir: dados da ${site('https://www.justwatch.com/br', 'JustWatch')}.</p>
       ${t.chave ? `<p class="status${t.erro ? ' erro' : ''}">${t.erro ? esc(t.erro) : `Chave ${esc(t.fim)} · funcionando`}</p>` : ''}
       ${mostrar ? `<div class="campo">${lbl('key', 'Chave da API ou token de leitura', 'f-chave')}<input class="inp" id="f-chave" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui"></div>
@@ -1101,9 +1107,13 @@
   // 0.4.0: os jogos vêm do IGDB (da Twitch), com o Client ID e o Client Secret de um app grátis no Twitch Developers
   function cardIGDB() {
     const t = S.e.igdb, mostrar = !t.chave || S.trocarIGDB;
-    return card('igdb', 'gamepad', 'Jogos (IGDB)', `<p class="lead">De onde vêm os jogos e as capas deles. Crie um app grátis no ${site('https://dev.twitch.tv/console/apps/create', 'Twitch Developers')}. A conta da Twitch precisa da verificação em duas etapas. Use o endereço <code>http://localhost</code> e a categoria Application Integration. Depois, cole aqui o Client ID e um Client Secret novo.</p>
+    return card('igdb', 'gamepad', 'Jogos (IGDB)', `<p class="lead">Com um app grátis da Twitch, o OdisseIA acha os jogos e as capas.</p>
       ${t.chave ? `<p class="status${t.erro ? ' erro' : ''}">${t.erro ? esc(t.erro) : `Client ID ${esc(t.fim)} · funcionando`}</p>` : ''}
-      ${mostrar ? `<div class="campo">${lbl('key', 'Client ID', 'f-igdb-id')}<input class="inp" id="f-igdb-id" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Cole aqui"></div>
+      ${mostrar ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
+          <li>Ligue a verificação em duas etapas na conta da Twitch.</li>
+          <li>No ${site('https://dev.twitch.tv/console/apps/create', 'Twitch Developers')}, crie um app com o endereço <code>http://localhost</code> e a categoria Application Integration.</li>
+          <li>Cole aqui o Client ID e um Client Secret novo.</li></ol></div>
+        <div class="campo">${lbl('key', 'Client ID', 'f-igdb-id')}<input class="inp" id="f-igdb-id" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Cole aqui"></div>
         <div class="campo">${lbl('key', 'Client Secret', 'f-igdb-segredo')}<input class="inp" id="f-igdb-segredo" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui"></div>
         <div class="acoes${t.chave ? ' dois' : ''}">${t.chave ? `<button class="btn out" data-a="igdb-cancelar">${ic('x', 'ic-s')}Cancelar</button>` : ''}<button class="btn pri" data-a="igdb-salvar">${ic('check', 'ic-s')}Salvar e testar</button></div>`
         : `<div class="acoes dois"><button class="btn perigo" data-a="igdb-apagar">${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="igdb-trocar">${ic('key', 'ic-s')}Trocar</button></div>`}`);
@@ -1111,7 +1121,7 @@
   // 0.50.0: os livros vêm do Google Books (a chave é opcional: sem ela, a cota grátis dividida com todo mundo) e da BrasilAPI
   function cardGB() {
     const t = S.e.gb, mostrar = !t.chave || S.trocarGB;
-    return card('gb', 'book-open', 'Livros (Google Books)', `<p class="lead">De onde vêm os livros: o ${site('https://books.google.com', 'Google Books')} procura pelo nome e a ${site('https://brasilapi.com.br', 'BrasilAPI')} pelo código de barras, com a Open Library de reserva. A chave é opcional: sem ela, vale a cota grátis dividida com todo mundo, que acaba cedo. A chave da ${site('https://console.cloud.google.com/apis/library/books.googleapis.com', 'Google Cloud')} é grátis e fica em /data.</p>
+    return card('gb', 'book-open', 'Livros (Google Books)', `<p class="lead">O app acha os livros pelo nome e pelo código de barras. A chave do ${site('https://console.cloud.google.com/apis/library/books.googleapis.com', 'Google Cloud')} é grátis e opcional. Sem a chave, o limite grátis é dividido com todo mundo e acaba cedo.</p>
       ${t.chave || t.erro ? `<p class="status${t.erro ? ' erro' : ''}">${t.erro ? esc(t.erro) : `Chave ${esc(t.fim)} · funcionando`}</p>` : ''}
       ${mostrar ? `<div class="campo">${lbl('key', 'Chave de API (opcional)', 'f-gb')}<input class="inp" id="f-gb" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui"></div>
         <div class="acoes${t.chave ? ' dois' : ''}">${t.chave ? `<button class="btn out" data-a="gb-cancelar">${ic('x', 'ic-s')}Cancelar</button>` : ''}<button class="btn pri" data-a="gb-salvar">${ic('check', 'ic-s')}Salvar e testar</button></div>`
@@ -1119,9 +1129,9 @@
   }
   function cardCorrerIA() {
     const c = S.e.correria, u = c.ultimo;
-    return card('correria', 'chat', 'CorrerIA', `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar com o CorrerIA</b><span>Pergunte e marque o que viu pelo WhatsApp ou por qualquer IA com MCP, com o CorrerIA.</span></div>
+    return card('correria', 'chat', 'CorrerIA', `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar com o CorrerIA</b><span>Veja e mude a lista da casa pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.</span></div>
       <button class="sw${c.ligado ? ' on' : ''}" data-a="aj" data-k="correria" role="switch" aria-checked="${c.ligado}" aria-label="Usar com o CorrerIA"></button></div>
-      ${c.ligado && u ? `<p class="lead" style="margin:12px 0 0">Último uso: ${esc(u.app)}, ${esc(dia(u.em.slice(0, 10)))} às ${esc(u.em.slice(11, 16))}.</p>` : ''}`);
+      ${/* 0.60.0 (os textos da família, «sim, pode seguir»): ligado e sem uso, o que fazer, como nos outros apps */ ''}${c.ligado ? `<p class="lead correria-uso" style="margin:12px 0 0">${u ? `Último uso: ${esc(u.app)}, ${esc(dia(u.em.slice(0, 10)))} às ${esc(u.em.slice(11, 16))}.` : 'Nenhum pedido ainda. Faça um pedido na Conversa do CorrerIA.'}</p>` : ''}`);
   }
   // 0.9.0 (o dono: "no OdisseIA criar também sensores do Home Assistant"): o cartão dos outros apps
   function cardSensores() {
@@ -1133,8 +1143,7 @@
       l.includes('jogo') && ['sensor.odisseia_proximo_jogo', 'a data do próximo jogo que vai sair'],
       guarda() && ['sensor.odisseia_concluidos_no_mes', 'quantos foram vistos ou jogados neste mês'],
     ].filter(Boolean);
-    return card('sensores', 'gauge', 'Sensores no Home Assistant', `<p class="lead">Para usar em painéis e automações do Home Assistant.</p>
-      <div class="linha-sw"><div><b>${ic('gauge', 'ic-s')}Criar sensores</b><span>O que a casa quer ver e já viu vira sensor no Home Assistant.</span></div>
+    return card('sensores', 'gauge', 'Sensores no Home Assistant', `<div class="linha-sw"><div><b>${ic('gauge', 'ic-s')}Criar sensores</b><span>O que a casa quer ver e já viu aparece no Home Assistant, para usar em painéis e automações.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="aj" data-k="sensores" role="switch" aria-checked="${on}" aria-label="Criar sensores"></button></div>
       ${on ? `<div class="sub-box sensor-list">${lista.map(([id, o]) => `<div class="sensor-row"><code>${id}</code><span>${o}</span></div>`).join('')}</div>` : ''}`);
   }
@@ -1166,12 +1175,15 @@
         ${linha('package', 'Tudo (ZIP)', 'A lista, as categorias e as capas. As chaves do TMDB e do IGDB não vão junto.', `<a class="btn out" href="api/dados/exportar" download>${ic('baixar', 'ic-s')}Baixar ZIP</a>`)}`)
       + card('backup', 'archive', 'Backup na pasta share', `<p class="lead">Cópia completa em <code>share/odisseia/backups</code>. Os backups do Home Assistant também incluem o OdisseIA.</p>
         <div class="acoes dois"><button class="btn pri" data-a="backup">${ic('archive', 'ic-s')}Criar backup</button><button class="btn out" data-a="ver-zips" data-v="backups">${ic('list-checks', 'ic-s')}Ver backups</button></div>`)
-      + card('importar', 'subir', 'Importar', `<p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora; antes, uma cópia fica em Versões anteriores.</p>
+      + card('importar', 'subir', 'Importar', `<p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
         ${S.importar ? confirma(`Trocar tudo pelo arquivo ${S.importar.nome}?`, 'importar', 'subir', 'Importar') : `<div class="acoes"><button class="btn out" data-a="escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}`)
-      + card('versoes', 'archive-restore', 'Versões anteriores', `<p class="lead">Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.</p>
+      + card('versoes', 'archive-restore', 'Versões anteriores', `<p class="lead">O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.</p>
         <div class="acoes"><button class="btn out" data-a="ver-zips" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div>`)
-      + card('onde', 'database', 'Onde ficam os dados', '<p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant: <code>odisseia.json</code> (a lista), <code>capas</code>, <code>segredos.json</code> (as chaves do TMDB e do IGDB), <code>conversa.json</code> (a Conversa), <code>novidades.json</code> (as Novidades dos jogos) e <code>uso_ia.json</code> (o Uso da IA). A Memória da IA, de todos os apps, fica em <code>share/familia</code>.</p>')
-      + card('zerar', 'trash', 'Começar do zero', `<p class="lead">Apaga tudo, menos as configurações: os títulos, as capas e a Conversa. Ficam as categorias, as chaves e as opções. Uma cópia fica em Versões anteriores.</p>
+      + card('onde', 'database', 'Onde ficam os dados', `<p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant.</p>
+        <ul class="onde-lista"><li><code>odisseia.json</code>: a lista.</li><li><code>capas</code>: as capas dos títulos.</li><li><code>segredos.json</code>: as chaves do TMDB e do IGDB.</li>
+          <li><code>conversa.json</code> e <code>uso_ia.json</code>: a Conversa e o Uso da IA.</li><li><code>novidades.json</code>: as Novidades dos jogos.</li></ul>
+        <p class="lead">A Memória da IA é de todos os apps e fica na pasta share (<code>share/familia</code>).</p>`)
+      + card('zerar', 'trash', 'Começar do zero', `<p class="lead">Apaga os títulos, as capas e a Conversa. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.</p>
         ${S.conf === 'zerar' ? confirma('Apagar tudo agora?', 'zerar', 'trash', 'Apagar tudo', '', 'perigo') : `<div class="acoes"><button class="btn perigo" data-a="conf" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}`);
   }
   const TEMAS = [['auto', 'Sistema', 'phone'], ['claro', 'Claro', 'sun'], ['escuro', 'Escuro', 'moon']];
@@ -1273,7 +1285,7 @@
     ['EconomIA', 'economia-ha', 'receipt', 'Lista de compras com o melhor preço perto de casa.'],
     ['MemorIA', 'memoria-ha', 'book-open', 'Cadernos de anotação que abrem na hora certa.'],
     ['OdisseIA', 'OdisseIA', 'play', 'Os filmes, as séries e os jogos da casa.'],
-    ['CorrerIA', 'CorrerIA-ha', 'chat', 'Pergunte e peça a qualquer app, no chat ou no WhatsApp.'],
+    ['CorrerIA', 'CorrerIA-ha', 'chat', 'Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.'],
   ];
   const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
   function telaSobre() {
@@ -1333,9 +1345,10 @@
       else res = grade(a.res, 'busca');
     } else if (soLivro) {
       // os livros não têm listas prontas: o nome, o autor ou o código de barras (o ISBN)
-      // 0.50.0: sem https não há câmera ao vivo: a foto do código (a câmera do celular abre do mesmo jeito) ou o número
+      // 0.50.0: sem https não há câmera ao vivo: a foto do código (a câmera do celular abre do mesmo jeito) ou o número.
+      // 0.60.0: o texto da câmera dos 8 apps (textos-familia.md), e o número do código, que só o livro tem
       const aoVivo = camPode();
-      res = `${aoVivo ? '' : '<p class="lead" style="margin-top:14px">Sem https, o app não abre a câmera ao vivo: tire uma foto do código de barras ou escreva o número embaixo dele (o ISBN) na busca.</p>'}
+      res = `${aoVivo ? '' : '<p class="lead" style="margin-top:14px">A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher. Ou escreva na busca o número embaixo do código de barras.</p>'}
         <div class="acoes${aoVivo ? ' dois' : ''}" style="margin-top:14px">${aoVivo ? `<button class="btn out" data-a="add-foto">${ic('image', 'ic-s')}Foto do código</button><button class="btn pri" data-a="add-codigo">${ic('camera', 'ic-s')}Ler código de barras</button>` : `<button class="btn pri" data-a="add-foto">${ic('camera', 'ic-s')}Foto do código</button>`}</div>
         <input type="file" id="cod-foto" accept="image/*" capture="environment" hidden>
         <p class="credito">Dados do ${site('https://books.google.com', 'Google Books')}, da ${site('https://brasilapi.com.br', 'BrasilAPI')} e da ${site('https://openlibrary.org', 'Open Library')}.</p>`;
@@ -1377,7 +1390,7 @@
     const jg = t.tipo === 'jogo', o = t.onde || {};
     const ops = jg ? (t.plataformas || []) : [...new Set([...(o.assinatura || []), ...(o.gratis || [])])];
     if (ops.length < 2) return '';
-    return `<p class="onde-dica">${jg ? 'Onde a casa joga' : 'Onde a casa assiste'}: toque para marcar (o Relatório da jornada conta por ela).</p><div class="escolhas">${ops.map(p => `<button class="escolha${t.plataforma === p ? ' on' : ''}" data-a="plataforma" data-v="${esc(p)}" aria-pressed="${t.plataforma === p}">${ic(t.plataforma === p ? 'check' : jg ? 'gamepad' : 'tv', 'ic-s')}${esc(p)}</button>`).join('')}</div>`;
+    return `<p class="onde-dica">${jg ? 'Onde a casa joga' : 'Onde a casa assiste'}: toque para marcar.</p><div class="escolhas">${ops.map(p => `<button class="escolha${t.plataforma === p ? ' on' : ''}" data-a="plataforma" data-v="${esc(p)}" aria-pressed="${t.plataforma === p}">${ic(t.plataforma === p ? 'check' : jg ? 'gamepad' : 'tv', 'ic-s')}${esc(p)}</button>`).join('')}</div>`;
   }
   // Sem categoria, as da casa e a Nova (o nome aparece embaixo; a categoria nasce com uma cor livre), como no MemorIA
   function campoCategoria(t) {
@@ -1540,7 +1553,8 @@
     // 0.45.0 (o dono: "essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro maior"; o
     // PADROES.md, «Janelas largas»): as de adicionar e de editar vão até 1280 px no computador (FOLHAS_LARGAS)
     const larga = FOLHAS_LARGAS.includes(f.tipo);
-    el.innerHTML = `<div class="veu" data-a="fechar"></div><div class="folha${j.alta ? ' alta' : ''}${j.conversa ? ' conversa' : ''}${fixa ? ' fixa' : ''}${larga ? ' larga' : ''}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(j.titulo)}">
+    // 0.60.0 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"): o Falar, pequeno no computador (o .falar)
+    el.innerHTML = `<div class="veu" data-a="fechar"></div><div class="folha${j.alta ? ' alta' : ''}${j.conversa ? ' conversa' : ''}${fixa ? ' fixa' : ''}${larga ? ' larga' : ''}${f.tipo === 'falar' ? ' falar' : ''}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(j.titulo)}">
       <div class="folha-cab"><h2><span class="folha-ic">${ic(j.icone)}</span><span class="folha-tt">${esc(j.titulo)}</span></h2><button class="fechar" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
       <div class="folha-corpo" data-k="${f.tipo + (f.id || '')}">${j.corpo}</div>${j.pe ? `<div class="folha-pe">${j.pe}</div>` : ''}</div>
       ${S.sair && mudouFolha() ? `<div class="sair-fundo" data-a="sair-ficar"><div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t" data-a="sair-nada">
@@ -1626,7 +1640,7 @@
   const comLado = () => { try { return matchMedia(LADO_MQ).matches; } catch (e) { return false; } };
   const telasDoLado = () => new Set([...navItens().map(([k]) => k).filter(k => k !== '+'), ...LADO_MAIS.map(([k]) => k)]);
   function pintarNav() {
-    $('#nav').innerHTML = `<div class="in n${navItens().length}">${navItens().map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" aria-label="${S.tela === 'categorias' ? 'Nova categoria' : 'Adicionar'}"><span class="pill">${ic(i)}</span></button>`
+    $('#nav').innerHTML = `<div class="in n${navItens().length}">${navItens().map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" ${addRotulo()}><span class="pill">${ic(i)}</span></button>`
       : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`).join('')}</div>`;
     const ts = S.e.titulos, n = k => ts.filter(t => t.situacao === k).length;
     $('#lado').innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button><nav class="side-nav">${navItens().flatMap(x => x[0] === 'mais' ? [...ladoMais(), x] : [x]).map(([k, nome, i]) => k === '+' ? ''
@@ -2050,7 +2064,7 @@
   const falaOn = () => iaOn() && !!(S.ia.fala && S.ia.fala.pronta);
   const noCelular = () => { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; } };
   function carregarIA(novo) {
-    return api.get('ia' + (novo ? '?novo=1' : '')).then(r => { S.ia = r; render(); }).catch(() => { S.ia = { ligada: S.e && S.e.ajustes.ia, pronta: false, motivo: 'Não consegui ver a IA do Home Assistant.', entidades: [], fala: {} }; render(); });
+    return api.get('ia' + (novo ? '?novo=1' : '')).then(r => { S.ia = r; render(); }).catch(() => { S.ia = { ligada: S.e && S.e.ajustes.ia, pronta: false, motivo: 'Não consegui ver a IA do Home Assistant. Toque em Verificar de novo.', entidades: [], fala: {} }; render(); });
   }
   // a Conversa: o texto da IA com *negrito* e as listas com "- "
   function md(t) {
@@ -2266,11 +2280,12 @@
   }
   function erroMicrofone(err) {
     const n = (err && err.name) || '';
-    if (n === 'NotAllowedError' || n === 'SecurityError') return 'O microfone está bloqueado. Permita o microfone para o Home Assistant (no navegador, no cadeado ao lado do endereço; no app do celular, nas permissões do app Home Assistant) e tente de novo.';
+    // 0.60.0 (os textos da família, «sim, pode seguir»): os mesmos dos 8 apps
+    if (n === 'NotAllowedError' || n === 'SecurityError') return 'O microfone está bloqueado para o Home Assistant. Libere no cadeado ao lado do endereço ou, no celular, nas permissões do app.';
     if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Não achei um microfone neste aparelho.';
     if (n === 'NotReadableError') return 'O microfone está sendo usado por outro app. Feche o outro e tente de novo.';
     if (n === 'NoApi') return window.isSecureContext === false
-      ? 'O microfone só funciona com o Home Assistant aberto por um endereço seguro (https). Neste endereço (http), o celular e o navegador não deixam usar o microfone.'
+      ? 'O microfone só funciona com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud.'
       : 'Este navegador não deixa usar o microfone aqui.';
     return `Não consegui abrir o microfone (${(err && err.message) || n || 'erro'}).`;
   }
@@ -2388,9 +2403,9 @@
   const nomeIA = id => { if (IA_CENTRAL[id]) return IA_CENTRAL[id]; const e = ((S.ia && S.ia.entidades) || []).find(x => x.id === id); return e ? e.nome : id || 'a padrão do Home Assistant'; };
   function cardIA() {
     const a = S.e.ajustes, i = S.ia, on = a.ia;
-    const chave = `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar IA</b><span>A Conversa, o Falar e as fotos na Conversa.</span></div>
+    const chave = `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar IA</b><span>Você pergunta e pede à IA, fala em vez de digitar e manda a foto de um pôster.</span></div>
       <button class="sw${on ? ' on' : ''}" data-a="aj" data-k="ia" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
-    if (!on) return card('ia', 'zap', 'IA', `<p class="lead">Usa a IA configurada no Home Assistant. O app não guarda chave.</p>${chave}`);
+    if (!on) return card('ia', 'zap', 'IA', `<p class="lead">Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.</p>${chave}`);
     // 0.59.0: o Claude ou o Gemini do CorrerIA que saiu: o porquê no alto do cartão (i.saiu), e ele fica na caixa
     const st = !i ? ['manual', 'Verificando a IA do Home Assistant…'] : i.pronta ? ['', `Pronta. Usando ${esc(nomeIA(i.conversa))}.`] : ['erro', esc(i.motivo || 'A IA não está pronta.')];
     const saiu = i && i.pronta && i.saiu ? `<p class="status erro">${esc(i.saiu)}</p>` : '';
@@ -2405,7 +2420,7 @@
       return `<option value="">${primeira}</option>${lista.map(e => `<option value="${esc(e.id)}"${e.id === sel ? ' selected' : ''}${soImagem && !e.imagens ? ' disabled' : ''}>${esc(e.nome)}${soImagem && !e.imagens ? ' (só texto)' : ''}</option>`).join('')}`
         + (IA_CENTRAL[sel] && !lista.some(e => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(IA_CENTRAL[sel])}</option>` : '');
     };
-    return card('ia', 'zap', 'IA', `<p class="lead">Usa a IA configurada no Home Assistant. O app não guarda chave.</p>${chave}
+    return card('ia', 'zap', 'IA', `<p class="lead">Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.</p>${chave}
       <div class="sub-box"><p class="status ${st[0]}">${st[1]}</p>${saiu}
         <div class="campo">${lbl('chat', 'Para conversar', 'ia-conversa')}<select id="ia-conversa" class="inp select" data-aj-sel="ia_conversa">${op('ia_conversa', 'Padrão do Home Assistant')}</select></div>
         <div class="campo">${lbl('image', 'Para ler fotos', 'ia-fotos')}<select id="ia-fotos" class="inp select" data-aj-sel="ia_fotos">${op('ia_fotos', 'Igual à de conversar', true)}</select></div>
@@ -2417,7 +2432,7 @@
     if (!S.mem && !S.memPedida) { S.memPedida = true; api.get('memoria-ia').then(r => { S.mem = r; render(); }).catch(() => { S.mem = { lista: [] }; render(); }); }
     const lista = (S.mem && S.mem.lista) || [];
     const quando = x => { const t = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(x.em || ''); return [t ? `${t[3]}/${t[2]}/${t[1]} ${t[4]}:${t[5]}` : '', x.app, x.quem].filter(Boolean).join(' · '); };
-    return card('memoria-ia', 'nota', 'Memória da IA', `<p class="lead">Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.</p>
+    return card('memoria-ia', 'nota', 'Memória da IA', `<p class="lead">O que você escreve aqui a IA lembra em toda conversa, em todos os apps.</p>
       <div class="campo">${lbl('texto', 'O que lembrar', 'mem-texto')}<textarea id="mem-texto" class="inp umalinha" rows="1" maxlength="240" placeholder="A Ana não gosta de filme de terror"></textarea></div>
       <div class="acoes"><button class="btn nova" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
       ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória', 'Nenhuma frase com isso.') : ''}
@@ -2429,41 +2444,64 @@
     const f = (S.ia && S.ia.fala) || null, escolha = S.e.ajustes.fala || '', ops = (f && f.opcoes) || [];
     const st = !f ? ['manual', 'Verificando…', ''] : f.pronta && !S.ia.pronta ? ['manual', 'Sem fala para texto', 'Só com a IA pronta.']
       : f.pronta ? ['', 'Pronto para ouvir', `Transcreve com ${esc(f.nome || 'a fala para texto do Home Assistant')}.${f.escolha_sumiu ? ' O escolhido não foi encontrado: usando o automático.' : ''}`]
-      : ['erro', 'Sem fala para texto', esc(f.motivo || '')];
+      : ['erro', 'Sem fala para texto', f.sem_motor ? 'Veja abaixo como ligar.' : esc(f.motivo || '')];
     const auto = f && f.automatico ? `: ${esc(f.automatico)}` : '';
-    return card('falar', 'mic', 'Falar', `<p class="lead">Quem transforma a fala em texto. Não muda o assistente de voz do Home Assistant.</p>
+    return card('falar', 'mic', 'Falar', `<p class="lead">Quem transforma a sua fala em texto, na Conversa.</p>
       <p class="status ${st[0]}"><span><b>${st[1]}</b>${st[2] ? ` · ${st[2]}` : ''}</span></p>
       ${ops.length ? `<div class="campo">${lbl('mic', 'Fala para texto', 'fala-motor')}<select id="fala-motor" class="inp select" data-aj-sel="fala" aria-label="Fala para texto">
         <option value="">Automático${auto}</option>${ops.map(o => `<option value="${esc(o.id)}"${o.id === escolha ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : ''}
       <div class="acoes"><button class="btn out" data-a="ia-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button></div>
       ${f && !f.pronta ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
         <li>Com o ${site('https://www.nabucasa.com/', 'Home Assistant Cloud')}, a fala para texto já vem pronta.</li>
-        <li>Sem ele, instale um motor de fala: o app Whisper (local, de graça) com a integração Wyoming, ou a fala para texto de uma IA como Google Gemini ou OpenAI.</li>
+        <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
         <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li></ol></div>` : ''}`);
   }
   const USO_TIPO = { conversa: 'Conversa', foto: 'Conversa com foto', pesquisa: 'Pesquisar na internet' };
-  const USO_RES = { ok: '', cota: 'Sem cota', formato: 'Fora do formato', erro: 'Com erro' };
+  const USO_RES = { ok: '', cota: 'Recusado pelo limite', formato: 'Resposta que não deu para ler', erro: 'Com erro' };  // 0.60.0: «cota» vira «limite»
   const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  // 0.60.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de
+  // cima, e a lista do mês por tipo, como o custoUso do CorrerIA; sem custo, nada
+  const usdCurto = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+  function custoUso(u) {
+    const v = [u.hoje, u.semana, u.mes].map(t => (t && t.custo_usd) || 0);
+    if (!v.some(n => n > 0)) return '';
+    const quadro = (k, n) => `<div class="uso-tile din"><span class="uk">${k}</span>${n > 0 && n < 0.01 ? '<span class="v">US$ 0</span><span class="s">menos de 1 centavo</span>' : `<span class="v">${usdCurto(n)}</span>`}</div>`;
+    const tipos = Object.entries((u.mes && u.mes.custo_tipos) || {}).sort((a, b) => b[1].usd - a[1].usd);
+    return `<div class="uso-sec">${ic('wallet', 'ic-s')}Custo pelo CorrerIA</div>
+      <div class="uso-tiles">${quadro('Hoje', v[0])}${quadro('7 dias', v[1])}${quadro('Este mês', v[2])}</div>
+      ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc(USO_TIPO[k] || k)}</b><span class="v">${usdCurto(t.usd)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join('')}</ul>
+      <p class="nota uso-nota custo-nota">A lista é deste mês. O CorrerIA estima o custo.</p>` : ''}`;
+  }
   const milTokens = n => n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.', ',')} mil` : String(Math.round(n || 0));
   // 0.10.0 (o padrão da família): onde ver o consumo e o saldo de cada IA em uso, uma linha por provedor, com o site
+  // 0.60.0 (T4 da revisão de textos): o Gemini sem o «o site é em inglês», com o «limite» no lugar da «cota»
   const PROVEDORES_IA = [
-    [/google|gemini/, () => `Gemini: consumo e cota no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.`],
-    [/openai|chatgpt|gpt/, () => `OpenAI: consumo e custo em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
-    [/anthropic|claude/, () => `Claude: consumo e custo no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo dos créditos, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
+    [/google|gemini/, () => `Gemini: o consumo e o limite ficam no ${site('https://aistudio.google.com/', 'Google AI Studio')}, em Dashboard › Usage; o saldo, em Billing.`],
+    [/openai|chatgpt|gpt/, () => `OpenAI: o consumo e o custo ficam em ${site('https://platform.openai.com/usage', 'platform.openai.com/usage')}.`],
+    [/anthropic|claude/, () => `Claude: o consumo e o custo ficam no ${site('https://platform.claude.com/usage', 'Claude Console')}; o saldo, em ${site('https://platform.claude.com/settings/billing', 'Billing')}.`],
   ];
+  // 0.59.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA.
+  // 0.60.0 (o dono: "quando coloquei as opções DIRETO na ia ele deixou somente aquele informativo lá embaixo, que é o certo
+  // … ajustar em todos os apps"): as IAs em uso são as de cada uso (a de ler fotos e a de pesquisar, vazias, são a de
+  // conversar; a de pesquisar pelo CorrerIA não pesquisa). Todas pelo CorrerIA: só a nota do CorrerIA (as chamadas de antes
+  // não contam). A nota de cada provedor só para a IA que o app chama pelo Home Assistant; sem provedor conhecido, nenhuma
+  // nota (T5 da revisão de textos)
   function provedoresIA(u) {
     const ents = ((S.ia && S.ia.entidades) || []).filter(e => !e.central), aj = S.e.ajustes;
-    const ids = [aj.ia_conversa, aj.ia_fotos, aj.ia_pesquisa, ...((u && u.ultimas) || []).map(c => c.ia)];
-    // 0.59.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA
-    const de = id => { if (IA_CENTRAL[id]) return ''; const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
+    const conv = aj.ia_conversa || '', foto = aj.ia_fotos || conv, pesq = aj.ia_pesquisa || conv;
+    const emUso = IA_CENTRAL[pesq] ? [conv, foto] : [conv, foto, pesq];
+    const todas = emUso.every(id => IA_CENTRAL[id]) ? emUso : [...emUso, ...((u && u.ultimas) || []).map(c => c.ia)];
+    const central = todas.some(id => IA_CENTRAL[id]) ? '<p class="nota uso-nota">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>' : '';
+    const ids = todas.filter(id => !IA_CENTRAL[id]);
+    if (!ids.length) return central;
+    const de = id => { const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
     const acha = t => PROVEDORES_IA.filter(([re]) => re.test(String(t).toLowerCase()));
     let achados = acha(ids.map(de).join(' '));
     if (!achados.length) {  // na padrão do Home Assistant: o provedor das IAs de lá, se for um só
       const todos = new Set(ents.flatMap(e => acha(`${e.id} ${e.nome}`)));
       if (todos.size === 1) achados = [...todos];
     }
-    const central = ids.some(id => IA_CENTRAL[id]) ? '<p class="nota">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>' : '';
-    return central + (achados.length ? achados.map(([, nota]) => `<p class="nota">${nota()}</p>`).join('') : central ? '' : '<p class="nota">O consumo exato fica no painel do provedor da IA.</p>');
+    return central + achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join('');
   }
   function cardUso() {
     if (!S.uso && !S.usoPedido) { S.usoPedido = true; api.get('uso').then(r => { S.uso = r; render(); }).catch(() => { S.uso = {}; render(); }); }
@@ -2472,19 +2510,40 @@
     if (!u) corpo = '<p class="status manual">Carregando…</p>';
     else if (!u.hoje || !(u.dias || []).length || !u.dias.some(x => x.chamadas) && !(u.ultimas || []).length) corpo = '<p class="status manual">Sem dados de uso ainda.</p>';
     else {
-      const sub = t => t.cota ? `<span class="s alerta">${t.cota} sem cota</span>` : t.erros ? `<span class="s alerta">${t.erros} com erro</span>` : `<span class="s">≈ ${milTokens(t.tokens)} tokens</span>`;
+      const sub = t => t.cota ? `<span class="s alerta">${t.cota} ${t.cota > 1 ? 'recusados' : 'recusado'} pelo limite</span>` : t.erros ? `<span class="s alerta">${t.erros} com erro</span>` : `<span class="s">≈ ${milTokens(t.tokens)} tokens</span>`;
       const tile = (k, t) => `<div class="uso-tile"><span class="uk">${k}</span><span class="v">${t.chamadas || 0}</span>${sub(t)}</div>`;
       const max = Math.max(1, ...u.dias.map(x => x.chamadas || 0));
-      const barras = u.dias.map(x => `<span class="uso-bar" title="${esc(`${x.dia.slice(8, 10)}/${x.dia.slice(5, 7)}: ${plural(x.chamadas || 0, 'chamada', 'chamadas')}`)}"><i style="height:${x.chamadas ? Math.max(4, Math.round(x.chamadas / max * 100)) : 0}%"></i></span>`).join('');
+      const hoje = u.dias[u.dias.length - 1].dia;
+      if (!S.usoDia || !u.dias.some(x => x.dia === S.usoDia)) S.usoDia = hoje;
+      const nomeDia = d => d === hoje ? 'hoje' : DIA_SEM[new Date(d + 'T12:00:00').getDay()];
+      const diaLongo = d => d === hoje ? 'Hoje' : `${nomeDia(d)[0].toUpperCase() + nomeDia(d).slice(1)}, ${d.slice(8, 10)}/${d.slice(5, 7)}`;
+      const resto = x => `${x.erros ? `, ${x.erros} com erro` : ''}${x.cota ? `, ${x.cota} ${x.cota > 1 ? 'recusados' : 'recusado'} pelo limite` : ''}`;
+      const barras = u.dias.map(x => {
+        const lab = `${diaLongo(x.dia)}: ${plural(x.chamadas || 0, 'pedido', 'pedidos')}${resto(x)}`;
+        return `<button class="uso-bar" data-a="uso-dia" data-v="${esc(x.dia)}" aria-pressed="${x.dia === S.usoDia}" aria-label="${esc(lab)}" title="${esc(lab)}"><i style="height:${x.chamadas ? Math.max(4, Math.round(x.chamadas / max * 100)) : 0}%"></i></button>`;
+      }).join('');
+      const sel = u.dias.find(x => x.dia === S.usoDia);
+      const tipos = Object.entries((u.semana && u.semana.tipos) || {}).sort((a, b) => b[1] - a[1]);
       const ult = (u.ultimas || []).map(c => `<li><b>${esc(USO_TIPO[c.tipo] || c.tipo)}</b><span>${esc(nomeIA(c.ia))}</span>${USO_RES[c.resultado] ? `<span class="r-erro">${esc(USO_RES[c.resultado])}</span>` : ''}
         <span class="t">${esc(String(c.segundos).replace('.', ','))} s · ${IA_CENTRAL[c.ia] && c.resultado === 'ok' ? '' : '≈ '}${milTokens(c.tokens)} tokens${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ''} · ${esc((c.quando || '').slice(8, 10))}/${esc((c.quando || '').slice(5, 7))} ${esc((c.quando || '').slice(11, 16))}</span>${c.erro ? `<span class="uso-motivo">${esc(c.erro)}</span>` : ''}</li>`).join('');
+      // 0.60.0 (o dono, com o print do Uso da IA do CorrerIA: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim
+      // no uso da ia para todos os apps"): como o cardUso do CorrerIA, cada parte com o título dela e o seu vão: os números,
+      // as barras (um toque mostra o dia embaixo), Em 7 dias com os tipos, o Custo (só com custo), as notas e, por último,
+      // os Últimos pedidos
       corpo = `<div class="uso-tiles">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
-        <div class="uso-chart" aria-hidden="true">${barras}</div><div class="uso-dias" aria-hidden="true">${u.dias.map((x, k) => `<span>${k === u.dias.length - 1 ? 'hoje' : DIA_SEM[new Date(x.dia + 'T12:00:00').getDay()]}</span>`).join('')}</div>
-        <details class="uso-ult"><summary>${ic('chev', 'ic-s seta')}${ic('clock', 'ic-s')}Últimas chamadas (${(u.ultimas || []).length})</summary><ul>${ult || '<li>Nenhuma chamada ainda.</li>'}</ul></details>
-        ${provedoresIA(u)}`;
+        <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
+        <div class="uso-dias" aria-hidden="true">${u.dias.map(x => `<span>${nomeDia(x.dia)}</span>`).join('')}</div>
+        <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${plural(sel.chamadas || 0, 'pedido', 'pedidos')}</b>${resto(sel)}.</p>
+        ${tipos.length ? `<div class="uso-sec">${ic('layers', 'ic-s')}Em 7 dias</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(USO_TIPO[k] || k)} <b>${n}</b></li>`).join('')}</ul>` : ''}
+        ${custoUso(u)}
+        ${provedoresIA(u)}
+        <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido ainda.</li>'}</ul></details>`;
+      // 0.60.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final, abaixo do
+      // ultimo texto informativo"): os Últimos pedidos por último, depois das notas, como no CorrerIA (a seta que gira e o
+      // relógio; o número só com pedidos); «chamada» vira «pedido» e «cota» vira «limite»
     }
-    const real = ((u && u.ultimas) || []).some(c => IA_CENTRAL[c.ia]);  // 0.59.0: pelo CorrerIA, os tokens de verdade
-    return card('uso-ia', 'chart', 'Uso da IA', `<p class="lead">As chamadas do app para a IA. Os tokens são estimados${real ? ', menos os do CorrerIA' : ''}.</p>${corpo}`);
+    // 0.60.0 (T3 da revisão de textos): o texto de cima diz para que serve; o «≈» dos números já diz que é estimado
+    return card('uso-ia', 'chart', 'Uso da IA', `<p class="lead">Quantas vezes o app usou a IA, dia a dia.</p>${corpo}`);
   }
 
   function vCat(v) {
@@ -2493,6 +2552,7 @@
   const ACOES = {
     // 0.7.0: a IA
     conversa: () => abrirConversa(),
+    'uso-dia': el => { S.usoDia = el.dataset.v; render(); },
     'falar-top': () => abrirFalar(),
     'voz-mic': () => falarAdicionar(),
     'voz-pronto': () => falarAdicionar(),
@@ -2924,6 +2984,14 @@
     },
     zerar: async () => { try { await api.post('dados/zerar', { confirmar: true }); S.conf = ''; S.dados = null; S.conv = null; toast('Tudo apagado. Uma cópia ficou em Versões anteriores.'); await carregar(); } catch (err) { toast(err.message); } },
   };
+  // 0.60.0: os Últimos pedidos abertos continuam abertos quando a tela se desenha de novo (como o S.usoAberto do CorrerIA)
+  // 0.60.0 (o dono: "quem usou deve estar no mesmo padrão de como criar outra chave … revisar em todos os apps"): os
+  // Deixados de fora, uma lista dentro do cartão, também: a seta, o ícone, o número, e aberto continua aberto
+  document.addEventListener('toggle', ev => {
+    if (!ev.target.classList) return;
+    if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
+    else if (ev.target.classList.contains('nov-fora')) S.novForaAberto = ev.target.open;
+  }, true);
   document.addEventListener('click', ev => {
     const el = ev.target.closest('[data-a]');
     if (el && ACOES[el.dataset.a] && !el.disabled) { ev.preventDefault(); ACOES[el.dataset.a](el); return; }
@@ -3099,6 +3167,15 @@
     try { window.parent.postMessage({ type: 'home-assistant/subscribe-properties' }, '*'); } catch (e) { /* fora do Home Assistant */ }
   }
   if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: '#janela .folha, #janela .sair-caixa', grupos: '.escolhas, .modo, .cores, .temas, [role=radiogroup], [role=group]', adicionar: '.add-top, #nav [data-a="adicionar"]' });
+  // 0.60.0 (o dono: "se eu aperto f3 ele abre o conversa, mas quando aperto f3 de novo ele não fecha a conversa, ajustar,
+  // para todos os apps"): o teclas.js (igual em todos os apps) abre pelo Conversar e, com uma janela aberta, deixa a tecla
+  // passar; aqui, com a Conversa por cima, o F3 fecha pelo mesmo caminho do X dela (o guardaFechar)
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'F3' || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey || ev.repeat || ev.defaultPrevented) return;
+    if (!(S.folha && S.folha.tipo === 'conversa') || S.sair || (window.__selectSheet && window.__selectSheet.isOpen())) return;
+    ev.preventDefault();
+    guardaFechar();
+  });
 })();
 
 // O teclado do celular: ao abrir uma janela, o campo recebe o foco enquanto ela ainda sobe, e o navegador rola as páginas

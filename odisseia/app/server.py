@@ -99,6 +99,19 @@ INGRESS_RE = re.compile(r"^/api/hassio_ingress/[A-Za-z0-9_-]{8,128}$")
 TELA_ARQ = os.path.join(DATA_DIR, "tela.txt")
 MAX_CORPO = 1024 * 1024
 MAX_IMPORTAR = 120 * 1024 * 1024
+# 0.60.0 (os textos da família, o dono: «sim, pode seguir»; _revisao/textos-familia.md): os erros do Importar e das pastas
+# do Home Assistant, iguais nos 8 apps. O arquivo vem em base64 no pedido (4 letras a cada 3 bytes): o máximo do arquivo é
+# 3/4 do MAX_IMPORTAR
+GRANDE_IMPORTAR = f"O arquivo passa de {MAX_IMPORTAR * 3 // 4 // 1048576} MB, o máximo para importar."
+NAO_E_BACKUP = "Este arquivo não é um backup do OdisseIA. Escolha o arquivo de um Exportar ou de um backup."
+DANIFICADO = "O arquivo está danificado. Exporte de novo e tente outra vez."
+INCOMPLETO = "O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez."
+COMPACTADO = "O arquivo foi compactado de um jeito que o app não lê. Use o arquivo do Exportar como veio."
+COM_SENHA = "O .zip tem senha. Use um backup sem senha."
+SEM_MIDIA = ("O app não consegue gravar na pasta de mídia do Home Assistant, por onde os arquivos vão à IA. Confira se há "
+             "espaço livre e reinicie o OdisseIA em Configurações › Aplicativos do Home Assistant.")
+SEM_SHARE = ("O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e "
+             "reinicie o OdisseIA em Configurações › Aplicativos do Home Assistant.")
 TRAVA = threading.RLock()
 ERRO_INTERNO = "O OdisseIA falhou ao fazer isso. Tente de novo; se repetir, veja o Registro do app."
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -461,7 +474,7 @@ def salvar_gb(corpo):
         ESTADO_GB.update(erro="", em="")
         return estado_gb()
     if not re.match(r"^[A-Za-z0-9_-]{20,80}$", chave):
-        raise ValueError("Essa chave não parece do Google: copie a «Chave de API» do Google Cloud (começa com AIza).")
+        raise ValueError("Essa chave não parece do Google. Copie a «Chave de API» do Google Cloud, que começa com AIza.")
     L.GoogleBooks(chave, GB_API, GB_IMG).testar()
     guardar_gb(chave)
     ESTADO_GB.update(erro="", em=agora_iso())
@@ -1295,7 +1308,11 @@ def backups():
 def fazer_backup():
     dado = montar_zip()
     nome = nome_zip()
-    _gravar(os.path.join(BACKUPS, nome), dado, 0o600)
+    try:
+        _gravar(os.path.join(BACKUPS, nome), dado, 0o600)
+    except OSError as e:  # 0.60.0: a pasta share cheia ou fora (antes, o «falhou ao fazer isso» de todo erro)
+        log("Backup: não gravou na pasta share", e)
+        raise ValueError(SEM_SHARE) from e
     for b in backups()[10:]:
         try:
             os.remove(os.path.join(BACKUPS, b["nome"]))
@@ -1305,19 +1322,25 @@ def fazer_backup():
 
 
 def ler_pacote(dado):
-    """O que vem num arquivo do Exportar (um .zip com o odisseia.json e as capas) ou só o odisseia.json: (dados, capas)."""
+    """O que vem num arquivo do Exportar (um .zip com o odisseia.json e as capas) ou só o odisseia.json: (dados, capas).
+    0.60.0: os erros da família: sem o fim do .zip, INCOMPLETO; o que abre e não lê (o CRC, o deflate, o JSON), DANIFICADO;
+    sem o odisseia.json ou sem os títulos, NAO_E_BACKUP; a senha e a compressão que o zipfile não lê, os delas."""
     capas, soma = {}, 0
     if dado[:2] == b"PK":
         try:
-            with zipfile.ZipFile(io.BytesIO(dado)) as z:
+            z = zipfile.ZipFile(io.BytesIO(dado))
+        except (zipfile.BadZipFile, OSError) as e:
+            raise ValueError(INCOMPLETO) from e
+        try:
+            with z:
                 nomes = set(z.namelist())
                 if "odisseia.json" not in nomes:
-                    raise ValueError("Esse arquivo não é um backup do OdisseIA.")
+                    raise ValueError(NAO_E_BACKUP)
                 # a revisão: um .zip pequeno que abre em gigas enchia a memória. Aberto, o odisseia.json e as capas somadas
                 # ficam cada um no tamanho de um arquivo que dá para importar (a capa que passa fica de fora: o laço baixa
                 # de novo); o zipfile nunca lê além do tamanho dito, e o que diz menos falha no CRC
                 if z.getinfo("odisseia.json").file_size > MAX_IMPORTAR:
-                    raise ValueError("Arquivo grande demais.")
+                    raise ValueError(f"Um arquivo do backup passa de {MAX_IMPORTAR // 1048576} MB, o máximo para importar.")
                 bruto = json.loads(z.read("odisseia.json").decode("utf-8"))
                 for n in sorted(nomes):
                     m = re.match(r"^capas/(t[0-9a-f]{8}\.(?:jpg|png))$", n)
@@ -1325,15 +1348,19 @@ def ler_pacote(dado):
                     if m and tam <= T.MAX_IMG and soma + tam <= MAX_IMPORTAR:
                         capas[m.group(1)] = z.read(n)
                         soma += tam
-        except (zipfile.BadZipFile, KeyError, UnicodeDecodeError) as e:
-            raise ValueError("Não consegui abrir esse arquivo.") from e
+        except NotImplementedError as e:  # antes do RuntimeError, que é a classe dele
+            raise ValueError(COMPACTADO) from e
+        except RuntimeError as e:  # o zipfile pede a senha
+            raise ValueError(COM_SENHA) from e
+        except (zipfile.BadZipFile, zlib.error, EOFError, KeyError, UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise ValueError(DANIFICADO) from e
     else:
         try:
             bruto = json.loads(dado.decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as e:
-            raise ValueError("Esse arquivo não é um backup do OdisseIA.") from e
+            raise ValueError(NAO_E_BACKUP) from e
     if not isinstance(bruto, dict) or not isinstance(bruto.get("titulos"), list):
-        raise ValueError("Esse arquivo não é um backup do OdisseIA.")
+        raise ValueError(NAO_E_BACKUP)
     return R.limpar_dados(bruto), capas
 
 
@@ -1597,8 +1624,8 @@ def ferramenta_do_servidor(nome, args):
         return "\n".join([f"{'Voltou' if len(r['titulos']) == 1 else 'Voltaram'} {len(r['titulos'])}:"] + ["- " + t["nome"] for t in r["titulos"]])
     try:
         nome_zip_ = fazer_backup()
-    except OSError as e:
-        raise ferramentas.ErroFerramenta(f"Não deu para salvar o backup: {e}.") from e
+    except ValueError as e:  # 0.60.0: o SEM_SHARE, o mesmo da tela
+        raise ferramentas.ErroFerramenta(str(e)) from e
     return f"Backup salvo em share/odisseia/backups/{nome_zip_}."
 
 
@@ -1754,6 +1781,10 @@ class UsoIA(USO_M.Uso):
                 custo = float(uso.get("custo_usd") or 0)
                 if custo:
                     d["custo_usd"], ult["custo_usd"] = round((d.get("custo_usd") or 0) + custo, 6), round(custo, 6)
+                    # 0.60.0 (o dono: "organizar isso aqui, olha a zona"): o custo e os tokens de cada tipo, para a lista do
+                    # mês do Uso da IA (como a do CorrerIA)
+                    ct = d.setdefault("custo_tipos", {}).setdefault(tipo, {"usd": 0, "tokens": 0})
+                    ct["usd"], ct["tokens"] = round(ct["usd"] + custo, 6), ct["tokens"] + tokens
             if cota and ult["resultado"] != "cota":
                 d["erros"], d["cota"], ult["resultado"] = d["erros"] - 1, (d.get("cota") or 0) + 1, "cota"
             _gravar(self.arquivo, json.dumps(u, ensure_ascii=False))
@@ -1766,6 +1797,13 @@ class UsoIA(USO_M.Uso):
         semana = {(hoje - timedelta(days=i)).isoformat() for i in range(7)}
         for k, vale in (("hoje", lambda x: x == hoje.isoformat()), ("semana", semana.__contains__), ("mes", lambda x: x[:7] == hoje.isoformat()[:7])):
             r[k]["custo_usd"] = round(sum(float(v.get("custo_usd") or 0) for x, v in dias.items() if vale(x) and isinstance(v, dict)), 6)
+        tipos = {}
+        for x, v in dias.items():
+            if x[:7] == hoje.isoformat()[:7] and isinstance(v, dict):
+                for t, c in (v.get("custo_tipos") or {}).items():
+                    y = tipos.setdefault(t, {"usd": 0, "tokens": 0})
+                    y["usd"], y["tokens"] = round(y["usd"] + float(c.get("usd") or 0), 6), y["tokens"] + int(c.get("tokens") or 0)
+        r["mes"]["custo_tipos"] = tipos
         return r
 
 
@@ -1877,7 +1915,7 @@ def _ia_pedir(d, ent, payload, fotos):
         if fotos:
             pasta = os.path.join(MEDIA_ROOT, IA_TMP_REL)
             if not os.path.isdir(MEDIA_ROOT):
-                raise IA.ErroIA("A pasta media do Home Assistant não está disponível para o app.")
+                raise IA.ErroIA(SEM_MIDIA)
             os.makedirs(pasta, exist_ok=True)
             payload["attachments"] = []
             for b, mime in fotos:
@@ -1934,11 +1972,12 @@ def ia_info(novo=False):
     try:
         ents, motivo = ia_entidades(d), ""
     except (urllib.error.URLError, OSError, ValueError, TypeError) as e:
-        ents, motivo = ia_centrais(d), f"Não consegui falar com o Home Assistant ({e})."
+        log(f"IA: não consegui falar com o Home Assistant ({e}).")  # 0.60.0: o erro técnico no registro; a tela diz o que fazer
+        ents, motivo = ia_centrais(d), "Não consegui falar com o Home Assistant. Toque em Verificar de novo."
     ha, ids = [e for e in ents if not e.get("central")], {e["id"] for e in ents}
     if not ha and not motivo:
         motivo = ("Fora do Home Assistant não há IA." if not TOKEN else
-                  "O Home Assistant não tem uma tarefa de IA: ponha uma IA (como Google Gemini ou OpenAI) em Configurações › Dispositivos e serviços.")
+                  "O Home Assistant não tem nenhuma IA. Adicione uma IA, como o Google Gemini ou o OpenAI, em Configurações › Dispositivos e serviços.")
     # 0.59.0: o Claude ou o Gemini do CorrerIA escolhido não precisa do Home Assistant; o que saiu (a chave saiu de lá, a
     # opção CorrerIA desligada aqui) fica escolhido, sem outra no lugar, e o cartão diz por quê (saiu)
     conversa = a["ia_conversa"]
@@ -2183,9 +2222,9 @@ def nov_testar(usuario):
     nov_precisa(ler())
     eu_ = next((p for p in AVISOS.pessoas() if usuario and p["user_id"] == usuario), None)
     if not eu_:
-        raise ValueError("Você não está entre as pessoas do Home Assistant.")
+        raise ValueError("Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
     if not eu_["celulares"]:
-        raise ValueError("Sem celular ligado a você no Home Assistant (Configurações › Pessoas).")
+        raise ValueError("Nenhum celular ligado a você no Home Assistant (Configurações › Pessoas).")
     n = nov_avisar([("Jogo de exemplo", [{"tipo": "temporada", "titulo": "Temporada nova (teste)"}])], [eu_["id"]], teste=True)
     if not n:
         raise ValueError("O Home Assistant não aceitou o aviso.")
@@ -2657,9 +2696,9 @@ def precos_testar(qual, usuario):
         raise ValueError("Ligue primeiro em Configurações › Integrações.")
     eu_ = next((p for p in AVISOS.pessoas() if usuario and p["user_id"] == usuario), None)
     if not eu_:
-        raise ValueError("Você não está entre as pessoas do Home Assistant.")
+        raise ValueError("Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
     if not eu_["celulares"]:
-        raise ValueError("Sem celular ligado a você no Home Assistant (Configurações › Pessoas).")
+        raise ValueError("Nenhum celular ligado a você no Home Assistant (Configurações › Pessoas).")
     texto = (PR.aviso_promocao([("Jogo de exemplo", {"atual": {"valor": 9.9, "moeda": "BRL", "loja": "Loja de exemplo", "corte": 80}, "menor": {"valor": 9.9, "moeda": "BRL"}})])
              if qual == "pre" else PR.aviso_gratis([{"nome": "Jogo de exemplo", "ate": agora_iso()[:16]}]))
     n = avisar_para(qual + "_para", qual + "_aviso", texto, "odisseia-teste", "/", "Promoções dos jogos" if qual == "pre" else "Grátis na Epic", [eu_["id"]], teste=True)
@@ -3075,7 +3114,7 @@ class Handler(BaseHTTPRequestHandler):
             # 0.8.0: lê e joga fora o que veio (até 4 vezes o limite) antes de responder: sem isso, quem ainda está
             # mandando recebe a conexão fechada no meio (no GitHub, um "Broken pipe" no lugar do 400)
             self._descartar(n, limite * 4)
-            raise ValueError("Arquivo grande demais.")
+            raise ValueError(GRANDE_IMPORTAR if limite == MAX_IMPORTAR else "Arquivo grande demais.")
         return self.rfile.read(n) if n else b""
 
     def corpo_json(self, limite=MAX_CORPO):

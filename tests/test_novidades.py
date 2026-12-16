@@ -286,9 +286,9 @@ class TestSozinhoEAviso(Base):
         self.assertEqual(S.AVISOS.enviados[-1][:2], ("mobile_app_celular_da_ana", "OdisseIA · 🎮 Novidade de jogo"))
         st, r = self.pedir("POST", "/api/novidades", {"acao": "testar"}, cab={"X-Remote-User-Id": "u-beto"})
         self.assertEqual(st, 400)
-        self.assertIn("Sem celular ligado a você", r["erro"])
+        self.assertIn("Nenhum celular ligado a você", r["erro"])
         st, r = self.pedir("POST", "/api/novidades", {"acao": "testar"}, cab={"X-Remote-User-Id": "u-outro"})
-        self.assertIn("não está entre as pessoas", r["erro"])
+        self.assertIn("não está ligada a uma pessoa", r["erro"])
 
     def test_os_ajustes_conferidos(self):
         self.ligar()

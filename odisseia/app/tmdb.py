@@ -37,7 +37,7 @@ class TMDB:
 
     def _pedir(self, caminho, params=None):
         if not self.chave:
-            raise ErroTMDB("Falta a chave do TMDB (Mais › Configurações › Integrações).")
+            raise ErroTMDB("Falta a chave do TMDB. Cole a chave em Mais › Configurações › Integrações.")
         q = dict(params or {})
         cab = {"Accept": "application/json", "User-Agent": "OdisseIA (Home Assistant)"}
         if self.chave.startswith("eyJ"):
@@ -54,7 +54,7 @@ class TMDB:
             if e.code == 404:
                 raise ErroTMDB("O TMDB não achou esse título.")
             if e.code == 429:
-                raise ErroTMDB("O TMDB pediu um tempo (muitos pedidos). Tente de novo daqui a pouco.")
+                raise ErroTMDB("O TMDB pediu um tempo: foram muitos pedidos. Tente de novo daqui a pouco.")
             raise ErroTMDB(f"O TMDB respondeu com erro ({e.code}).")
         except (urllib.error.URLError, OSError, ValueError):
             raise ErroTMDB("Não consegui falar com o TMDB agora. Confira a internet do Home Assistant.")

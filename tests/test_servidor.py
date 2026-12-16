@@ -42,7 +42,7 @@ class TestServidor(unittest.TestCase):
         self.assertEqual((st, e["versao"], e["tmdb"], e["titulos"], e["eu"]), (200, S.VERSAO, {"chave": False, "fim": "", "erro": ""}, [], "person.ana"))
         self.assertEqual([p["nome"] for p in e["pessoas"]], ["Ana", "Beto"])
         st, r = self.get("/api/busca?q=mar")
-        self.assertEqual((st, r["erro"]), (502, "Falta a chave do TMDB (Mais › Configurações › Integrações)."))
+        self.assertEqual((st, r["erro"]), (502, "Falta a chave do TMDB. Cole a chave em Mais › Configurações › Integrações."))
         st, r = self.post("/api/tmdb", {"chave": "b" * 32})
         self.assertEqual(st, 502)
         self.assertIn("não aceitou", r["erro"])
@@ -140,15 +140,17 @@ class TestServidor(unittest.TestCase):
         self.assertTrue(os.path.exists(S.caminho_capa(t["capa"])))
         st, r = self.post("/api/dados/importar", {"arquivo": base64.b64encode(json.dumps(S.ler()).encode()).decode()})
         self.assertEqual(st, 200, "também só o odisseia.json")
-        for corpo, erro in (({"arquivo": "@@"}, "ler o arquivo"), ({"arquivo": base64.b64encode(b"PK\x03\x04lixo").decode()}, "abrir"),
-                            ({"arquivo": base64.b64encode(b"[1]").decode()}, "não é um backup"), ({"arquivo": base64.b64encode(b"\xff").decode()}, "não é um backup")):
+        # 0.60.0 (os textos da família, «sim, pode seguir»): os erros do Importar iguais nos 8 apps
+        nao_e = "Este arquivo não é um backup do OdisseIA. Escolha o arquivo de um Exportar ou de um backup."
+        for corpo, erro in (({"arquivo": "@@"}, "Não consegui ler o arquivo."),
+                            ({"arquivo": base64.b64encode(b"PK\x03\x04lixo").decode()}, "O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez."),
+                            ({"arquivo": base64.b64encode(b"[1]").decode()}, nao_e), ({"arquivo": base64.b64encode(b"\xff").decode()}, nao_e)):
             st, r = self.post("/api/dados/importar", corpo)
-            self.assertEqual(st, 400)
-            self.assertIn(erro, r["erro"])
+            self.assertEqual((st, r["erro"]), (400, erro))
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as arq:
             arq.writestr("outro.json", "{}")
-        self.assertIn("não é um backup", self.post("/api/dados/importar", {"arquivo": base64.b64encode(buf.getvalue()).decode()})[1]["erro"])
+        self.assertEqual(self.post("/api/dados/importar", {"arquivo": base64.b64encode(buf.getvalue()).decode()})[1]["erro"], nao_e)
         self.assertEqual(self.post("/api/dados/restaurar", {"origem": "backup", "nome": "../x"})[0], 400)
         self.assertEqual(self.post("/api/dados/restaurar", {"origem": "backup", "nome": "odisseia-2000-01-01-000000.zip"})[0], 400)
         self.assertEqual(self.post("/api/dados/zerar", {})[0], 400)
@@ -655,7 +657,7 @@ class TestNovidades040(unittest.TestCase):
         self.post("/api/ajustes", {"tipos": {"filme": False, "serie": False}})
         st, r = self.get("/api/lista?nome=alta")
         self.assertIn("conta do IGDB", r["erro"], "só os jogos ligados: a conta do IGDB")
-        self.assertEqual(self.get("/api/lista?nome=colecoes")[1]["erro"], "Falta a conta do IGDB (Mais › Configurações › Integrações).")
+        self.assertEqual(self.get("/api/lista?nome=colecoes")[1]["erro"], "Falta a conta do IGDB. Ponha a conta em Mais › Configurações › Integrações.")
 
     def test_adicionar_jogos_e_colecao(self):
         st, r = self.post("/api/titulo", {"acao": "adicionar", "tipo": "jogo", "igdb": 701, "situacao": "visto"})
@@ -1104,9 +1106,14 @@ class TestNovidades018(unittest.TestCase):
         with self.assertRaisesRegex(S.ferramentas.ErroFerramenta, "Não há títulos apagados"):
             self.usa("desfazer_apagar")
         self.assertRegex(self.usa("fazer_backup"), r"^Backup salvo em share/odisseia/backups/odisseia-[\d-]+\.zip\.$")
-        with mock.patch.object(S, "fazer_backup", side_effect=OSError("disco cheio")):
-            with self.assertRaisesRegex(S.ferramentas.ErroFerramenta, "disco cheio"):
+        # 0.60.0 (os textos da família): a pasta share que não grava diz o que houve e o que fazer, na ferramenta e na tela
+        sem_share = ("O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e "
+                     "reinicie o OdisseIA em Configurações › Aplicativos do Home Assistant.")
+        with mock.patch.object(S, "_gravar", side_effect=OSError("disco cheio")):
+            with self.assertRaises(S.ferramentas.ErroFerramenta) as e:
                 self.usa("fazer_backup")
+            self.assertEqual(str(e.exception), sem_share)
+            self.assertEqual(self.post("/api/dados/backup", {}), (400, {"erro": sem_share}))
 
 
 class TestAgora019(unittest.TestCase):
@@ -1282,7 +1289,7 @@ class TestRevisaoCompleta(unittest.TestCase):
         Agora o odisseia.json e as capas somadas ficam no tamanho de um arquivo que dá para importar."""
         dados = json.dumps({"titulos": [], "notas": "x" * 5000})
         with mock.patch.object(S, "MAX_IMPORTAR", 4000):
-            with self.assertRaisesRegex(ValueError, "Arquivo grande demais"):
+            with self.assertRaisesRegex(ValueError, "^Um arquivo do backup passa de 0 MB, o máximo para importar\\.$"):
                 S.ler_pacote(self.zip_({"odisseia.json": dados}))
             capas = {f"capas/t0000000{i}.jpg": b"\xff\xd8" + bytes(1500) for i in range(1, 4)}
             _, lidas = S.ler_pacote(self.zip_(dict(capas, **{"odisseia.json": '{"titulos": []}'})))
@@ -1291,8 +1298,46 @@ class TestRevisaoCompleta(unittest.TestCase):
         z = bytearray(self.zip_({"odisseia.json": dados}))
         struct.pack_into("<I", z, z.find(b"PK\x03\x04") + 22, 10)
         struct.pack_into("<I", z, z.find(b"PK\x01\x02") + 24, 10)
-        with self.assertRaisesRegex(ValueError, "Não consegui abrir esse arquivo"):
+        danificado = "O arquivo está danificado. Exporte de novo e tente outra vez."
+        with self.assertRaises(ValueError) as e:
             S.ler_pacote(bytes(z))
+        self.assertEqual(str(e.exception), danificado)
+
+    def test_os_erros_do_importar(self):
+        """0.60.0 (os textos da família, «sim, pode seguir»): cada .zip que não dá para ler diz o que houve e o próximo passo,
+        com os textos iguais nos 8 apps."""
+        def guardado(arquivos):  # sem compressão: os bytes do odisseia.json ficam à vista no .zip
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as arq:
+                for nome, dado in arquivos.items():
+                    arq.writestr(nome, dado)
+            return bytearray(buf.getvalue())
+
+        def erro(dado):
+            with self.assertRaises(ValueError) as e:
+                S.ler_pacote(bytes(dado))
+            return str(e.exception)
+
+        danificado = "O arquivo está danificado. Exporte de novo e tente outra vez."
+        self.assertEqual(erro(guardado({"odisseia.json": "{nada"})), danificado, "o odisseia.json que não é JSON")
+        z = bytearray(self.zip_({"odisseia.json": json.dumps({"titulos": [], "notas": "x" * 5000})}))
+        ini = z.find(b"PK\x03\x04") + 30 + len("odisseia.json")
+        z[ini:ini + 8] = b"\xff" * 8  # o deflate estragado
+        self.assertEqual(erro(z), danificado)
+        # o .zip com senha: o bit 0 das marcas no diretório central
+        z = guardado({"odisseia.json": '{"titulos": []}'})
+        c = z.find(b"PK\x01\x02")
+        struct.pack_into("<H", z, c + 8, struct.unpack_from("<H", z, c + 8)[0] | 1)
+        self.assertEqual(erro(z), "O .zip tem senha. Use um backup sem senha.")
+        # uma compressão que o zipfile não lê (o «shrink», método 1)
+        z = guardado({"odisseia.json": '{"titulos": []}'})
+        struct.pack_into("<H", z, z.find(b"PK\x01\x02") + 10, 1)
+        self.assertEqual(erro(z), "O arquivo foi compactado de um jeito que o app não lê. Use o arquivo do Exportar como veio.")
+        # o .zip cortado no meio (sem o fim, o diretório central)
+        z = guardado({"odisseia.json": '{"titulos": []}'})
+        self.assertEqual(erro(z[:len(z) // 2]), "O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez.")
+        # o odisseia.json que abre e não tem os títulos
+        self.assertEqual(erro(guardado({"odisseia.json": "[]"})), "Este arquivo não é um backup do OdisseIA. Escolha o arquivo de um Exportar ou de um backup.")
 
     def test_capas_da_busca_ao_mesmo_tempo(self):
         """As capas da busca na memória (até 300): a tela pede várias ao mesmo tempo, e tirar a mais velha sem a trava dava

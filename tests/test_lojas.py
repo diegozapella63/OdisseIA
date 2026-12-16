@@ -524,7 +524,7 @@ class TestGratis(Base):
         self.ajustar(precos=True)
         self.assertEqual(self.pedir("POST", "/api/precos", {"acao": "testar"}, {"X-Remote-User-Id": "u-ana"})[0], 200)
         self.assertIn("celular", self.pedir("POST", "/api/precos", {"acao": "testar"}, {"X-Remote-User-Id": "u-beto"})[1]["erro"])
-        self.assertIn("pessoas", self.pedir("POST", "/api/precos", {"acao": "testar"}, {"X-Remote-User-Id": "u-zzz"})[1]["erro"])
+        self.assertIn("não está ligada a uma pessoa", self.pedir("POST", "/api/precos", {"acao": "testar"}, {"X-Remote-User-Id": "u-zzz"})[1]["erro"])
         self.assertEqual(self.pedir("GET", "/api/novidades/pessoas", cab={"X-Remote-User-Id": "u-ana"})[0], 200)
 
     def test_o_correria_ve_e_muda_as_opcoes(self):

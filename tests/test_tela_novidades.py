@@ -49,7 +49,7 @@ class Novidades(unittest.TestCase):
         sw = "[data-a=aj][data-k=novidades]"
         self.assertEqual(pg.get_attribute(sw, "aria-checked"), "false", "desligada de início")
         self.assertEqual(pg.locator("#novidades .sub-box").count(), 0)
-        self.assertIn("A IA procura na internet", pg.inner_text("#novidades"))
+        self.assertIn("A IA acha as atualizações, temporadas, expansões, eventos e o fim dos servidores", pg.inner_text("#novidades"))
         # a ficha do jogo sem a seção
         pg.click("#nav [data-v=buscar]")
         pg.click(f"[data-a=abrir][data-id={self.torre}]")
@@ -127,6 +127,18 @@ class Novidades(unittest.TestCase):
         pg.keyboard.press("Escape")
         pg.wait_for_selector("#nov-jogos details.nov-fora")
         self.assertIn("Deixados de fora (1)", pg.inner_text("#nov-jogos"))
+        # 0.60.0 (o dono: "quem usou deve estar no mesmo padrão de como criar outra chave … revisar em todos os apps"): o
+        # resumo dos Últimos pedidos: a seta (que gira ao abrir) e o ícone, fechado de início; aberto continua aberto
+        RESUMO = """s => { const c = getComputedStyle(s), i = s.querySelectorAll('svg');
+          return [c.display, c.listStyleType, c.fontWeight, c.gap, c.paddingTop, i.length, s.parentElement.open]; }"""
+        self.assertEqual(pg.eval_on_selector("#nov-jogos details.nov-fora summary", RESUMO), ["inline-flex", "none", "600", "6px", "6px", 2, False])
+        pg.click("#nov-jogos details.nov-fora summary")
+        pg.wait_for_function("() => { const m = getComputedStyle(document.querySelector('#nov-jogos .nov-fora summary svg')).transform.match(/matrix\\(([^,]+), ([^,]+)/); return !!m && Math.abs(+m[1]) < 1e-6 && Math.abs(+m[2] - 1) < 1e-6; }")
+        pg.click(f"#nov-jogos .nov-fora [data-a=abrir][data-id={self.torre}]")
+        pg.wait_for_selector(".folha")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        self.assertTrue(pg.eval_on_selector("#nov-jogos details.nov-fora", "d => d.open"), "a tela se desenha de novo: aberto continua aberto")
         self.assertIn("Nenhum jogo acompanhado", pg.inner_text("#nov-jogos"))
 
     def test_jogado_acompanhado_e_computador(self):
@@ -256,14 +268,14 @@ class Novidades(unittest.TestCase):
         pg.route("**/api/novidades/pessoas", lambda r: r.fulfill(status=500, content_type="application/json", body='{"erro": "Fora do ar."}'))
         self.opcoes(pg)
         pg.wait_for_function("() => document.querySelector('#novidades').textContent.includes('Nenhuma pessoa da casa')")
-        self.assertIn("Você não está entre as pessoas do Home Assistant.", pg.inner_text("#novidades"))
+        self.assertIn("Sua conta não está ligada a uma pessoa no Home Assistant", pg.inner_text("#novidades"))
         self.assertTrue(pg.is_disabled("[data-a=nov-testar]"))
         pg.close()
         pg = self.abrir()
         pessoas = '{"pessoas": [{"id": "person.ana", "nome": "Ana Lima", "celular": false, "eu": true}]}'
         pg.route("**/api/novidades/pessoas", lambda r: r.fulfill(status=200, content_type="application/json", body=pessoas))
         self.opcoes(pg)
-        pg.wait_for_function("() => document.querySelector('#novidades').textContent.includes('Sem celular ligado a você')")
+        pg.wait_for_function("() => document.querySelector('#novidades').textContent.includes('Nenhum celular ligado a você')")
         self.assertTrue(pg.is_disabled("[data-a=nov-testar]"))
         self.assertIn("Ana", pg.inner_text("[data-a=nov-pessoa]"))
         # Só quando eu pedir: sem o Horário e sem o Avisar no celular

@@ -15,6 +15,8 @@ CABE = """(sel) => { const s = document.querySelector(sel), c = getComputedStyle
   const livre = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
   return { texto: o.textContent, largura: Math.ceil(g.measureText(o.textContent).width), livre: Math.floor(livre) }; }"""
 OPCOES = "os => os.map(o => o.textContent)"
+NOTA_CENTRAL = "Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps."
+GEMINI = "Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing."
 
 
 @unittest.skipIf(T.sync_playwright is None, "sem o playwright")
@@ -49,6 +51,9 @@ class TelaCentral(unittest.TestCase):
         self.assertEqual(self.opcoes(pg, "#ia-conversa"), ["Padrão do Home Assistant", "IA simulada (teste)"], "sem o CorrerIA ligado: só as do Home Assistant")
         pg.click("#correria [data-a=aj][data-k=correria]")
         pg.wait_for_function("() => document.querySelectorAll('#ia-conversa option').length === 4")
+        # 0.60.0 (os textos da família, «sim, pode seguir»): o texto de cima e, ligado e sem pedido, o que fazer
+        self.assertIn("Veja e mude a lista da casa pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.", pg.inner_text("#correria"))
+        self.assertEqual(pg.inner_text("#correria .correria-uso"), "Nenhum pedido ainda. Faça um pedido na Conversa do CorrerIA.")
         self.assertEqual(self.opcoes(pg, "#ia-conversa"), ["Padrão do Home Assistant", "IA simulada (teste)", "Claude pelo CorrerIA", "Gemini pelo CorrerIA"])
         self.assertEqual(self.opcoes(pg, "#ia-fotos"), ["Igual à de conversar", "IA simulada (teste)", "Claude pelo CorrerIA", "Gemini pelo CorrerIA"])
         self.assertEqual(self.opcoes(pg, "#ia-pesquisa"), ["Igual à de conversar", "IA simulada (teste)"], "pelo CorrerIA, a IA não busca na web")
@@ -93,10 +98,30 @@ class TelaCentral(unittest.TestCase):
         self.assertIn("≈ 1,1 mil tokens ·", ult[0], "pelo Home Assistant, os tokens estimados e sem custo")
         self.assertNotIn("US$", ult[0])
         notas = pg.inner_text("#uso-ia")
-        self.assertIn("Os tokens são estimados, menos os do CorrerIA.", notas)
-        self.assertIn("Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.", notas)
+        self.assertIn("Quantas vezes o app usou a IA, dia a dia.", notas)
+        self.assertIn(NOTA_CENTRAL, notas)
         self.assertNotIn("Claude Console", notas, "o Claude pelo CorrerIA não é o do Claude Console")
         self.padrao(pg, "o Uso da IA com o CorrerIA, 320 px")
+
+    def test_o_uso_da_ia_so_pelo_correria(self):
+        """0.60.0 (o dono: "quando coloquei as opções DIRETO na ia ele deixou somente aquele informativo lá embaixo, que é o
+        certo … ajustar em todos os apps"): a de conversar pelo CorrerIA (a de ler fotos e a de pesquisar, vazias, são a de
+        conversar, e a de pesquisar pelo CorrerIA não pesquisa): só a nota do CorrerIA, mesmo com pedidos de antes ao
+        Gemini do Home Assistant. Com a de pesquisar no Home Assistant, a nota do Gemini volta. Os Últimos pedidos sempre
+        por último, depois das notas."""
+        S.mudar_ajustes({"correria": True, "ia_conversa": "correria.claude"})
+        S.USO.registrar("conversa", 4000, 400, 2.0, None, ia="correria.claude", uso=USO)
+        S.USO.registrar("pesquisa", 4000, 400, 1.0, None, ia="ai_task.google_gemini")
+        pg = self.abrir()
+        pg.wait_for_selector("#uso-ia .uso-tiles")
+        NOTAS = "() => [...document.querySelectorAll('#uso-ia .nota:not(.custo-nota)')].map(p => p.textContent)"
+        self.assertEqual(pg.evaluate(NOTAS), [NOTA_CENTRAL], "só a nota do CorrerIA")
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult", "d => d.nextElementSibling"), None, "os Últimos pedidos no fim")
+        pg.select_option("#ia-pesquisa", "ai_task.simulada")
+        pg.wait_for_function("n => document.querySelectorAll('#uso-ia .nota:not(.custo-nota)').length === n", arg=2)
+        self.assertEqual(pg.evaluate(NOTAS), [NOTA_CENTRAL, GEMINI], "a de pesquisar pelo Home Assistant: o Gemini de antes conta")
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult", "d => d.nextElementSibling"), None)
+        self.padrao(pg, "o Uso da IA só pelo CorrerIA")
 
 
 if __name__ == "__main__":

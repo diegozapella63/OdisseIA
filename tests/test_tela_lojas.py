@@ -161,7 +161,7 @@ class Lojas(unittest.TestCase):
         pg.click("[data-a=bib-abrir][data-v='rio de pedra']")
         pg.wait_for_selector(".folha [data-a=bib-mover]")
         self.assertIn("Steam", pg.inner_text(".folha"))
-        self.assertIn("Nada entra sozinho na lista", pg.inner_text(".folha"))
+        self.assertNotIn("Nada entra sozinho", pg.inner_text(".folha"), "0.60.0: o Pôr na lista já diz (a revisão de textos)")
         self.assertEqual(pg.locator(".folha [data-a=bib-mover]").count(), 3, "Quero jogar, Jogando e Jogado")
         self.padrao(pg, "A janela da Biblioteca")
         pg.click(".folha [data-a=bib-mover][data-v=jogando]")
@@ -278,7 +278,8 @@ class Lojas(unittest.TestCase):
         S.mudar_ajustes({"loja_steam": True})
         pg = self.abrir()
         self.biblioteca(pg)
-        self.assertIn("Conecte uma loja", pg.inner_text("#bib-vazia"))
+        self.assertIn("Os jogos das lojas conectadas aparecem aqui.", pg.inner_text("#bib-vazia"))
+        self.assertIn("Conectar uma loja", pg.inner_text("#bib-vazia [data-a=ir-config]"))
         self.padrao(pg, "Biblioteca vazia")
         pg.click("#bib-vazia [data-a=ir-config]")
         pg.wait_for_selector("#loja-steam #f-steam-chave")
@@ -428,7 +429,7 @@ class Lojas(unittest.TestCase):
             pg = self.abrir()
             self.mais(pg)
             pg.click("[data-a=ir-biblioteca]")
-            self.ver(pg, "#bib-jogos", "Nenhum jogo ainda.")
+            self.ver(pg, "#bib-jogos", "Nenhum jogo nas lojas conectadas.")
             self.assertEqual(pg.locator("#bib-desejos").count(), 0)
 
     def test_os_precos_que_nao_carregam(self):

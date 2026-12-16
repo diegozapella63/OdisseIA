@@ -4,6 +4,8 @@ Cancelar), as perguntas prontas da Conversa (fechar os grupos, a nova, o Padrão
 que falham. O mesmo servidor, o TMDB e o IGDB de mentira (títulos inventados) do tests/test_tela.py."""
 import io
 import json
+import os
+import tempfile
 import unittest
 import zipfile
 from unittest import mock
@@ -228,9 +230,15 @@ class Mais(unittest.TestCase):
         pg.wait_for_function("() => !document.querySelector('#app h1').textContent.includes('Sobre')")
 
     def test_conversa_com_foto_e_uso_da_ia(self):
-        """A Conversa: Escolher fotos põe a foto (encolhida) embaixo, o X tira. O Uso da IA com chamadas sem cota e com erro e
-        o site de cada provedor."""
-        uso = {"hoje": {"chamadas": 3, "cota": 1}, "semana": {"chamadas": 5, "erros": 2}, "mes": {"chamadas": 40, "tokens": 12500},
+        """A Conversa: Escolher fotos põe a foto (encolhida) embaixo, o X tira. O Uso da IA com pedidos recusados pelo limite
+        e com erro e o site de cada provedor. 0.60.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem
+        disso deixa ele lá no final, abaixo do ultimo texto informativo"): os Últimos pedidos por último no cartão, depois
+        das notas, como no CorrerIA: a seta que gira ao abrir e o relógio, na cor do app. 0.60.0 (o dono, com o print do Uso da
+        IA do CorrerIA: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no uso da ia para todos os apps"):
+        cada parte na ordem do CorrerIA, com o título dela e o seu vão; o custo em quadros e a lista do mês em linhas."""
+        uso = {"hoje": {"chamadas": 3, "cota": 1, "custo_usd": 0.004}, "semana": {"chamadas": 5, "erros": 2, "custo_usd": 0.09, "tipos": {"conversa": 4, "foto": 1}},
+               "mes": {"chamadas": 40, "tokens": 12500, "custo_usd": 0.25,
+                       "custo_tipos": {"foto": {"usd": 0.004, "tokens": 1900}, "conversa": {"usd": 0.246, "tokens": 27300}}},
                "dias": [{"dia": f"2026-11-{d}", "chamadas": d % 4} for d in range(18, 25)],
                "ultimas": [{"tipo": "foto", "ia": "ai_task.gemini", "resultado": "cota", "segundos": 2.5, "tokens": 1200, "quando": "2026-11-24T09:30:00", "erro": "Sem cota agora"},
                            {"tipo": "novo", "ia": "ai_task.openai", "resultado": "ok", "segundos": 1, "tokens": 300}]}
@@ -249,9 +257,48 @@ class Mais(unittest.TestCase):
         self.config(pg)
         pg.wait_for_selector("#uso-ia .uso-tiles")
         t = pg.inner_text("#uso-ia")
-        for x in ("1 sem cota", "2 com erro", "13 mil", "Gemini: consumo", "OpenAI: consumo"):
+        for x in ("1 recusado pelo limite", "2 com erro", "13 mil", "Quantas vezes o app usou a IA, dia a dia.",
+                  "Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing.",
+                  "OpenAI: o consumo e o custo ficam em platform.openai.com/usage.", "Hoje: 0 pedidos."):
             self.assertIn(x, t)
+        self.assertNotIn("o site é em inglês", t)
         self.assertIn("Sem cota agora", pg.text_content("#uso-ia details"))
+        # os Últimos pedidos: o último do cartão, depois das notas
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult", "d => [d.previousElementSibling.className, d.nextElementSibling]"), ["nota uso-nota", None])
+        # a ordem das partes, como no CorrerIA
+        PARTES = """() => [...document.querySelectorAll('#uso-ia :is(.lead, .uso-tiles, .uso-chart, .uso-dias, .uso-cap, .uso-sec, .uso-tipos, .uso-custo, .uso-nota, .uso-ult)')]
+          .map(e => e.classList[0] === 'uso-sec' || e.classList.contains('uso-nota') ? e.textContent.trim().slice(0, 12) : e.classList[0])"""
+        self.assertEqual(pg.evaluate(PARTES), ["lead", "uso-tiles", "uso-chart", "uso-dias", "uso-cap", "Em 7 dias", "uso-tipos", "Custo pelo C",
+                                               "uso-tiles", "uso-custo", "A lista é de", "Gemini: o co", "OpenAI: o co", "uso-ult"])
+        self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-tiles .din", "ts => ts.map(t => t.innerText.replace(/\\s+/g, ' '))"),
+                         ["Hoje US$ 0 menos de 1 centavo", "7 dias US$ 0,09", "Este mês US$ 0,25"])
+        self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-custo li", "ls => ls.map(l => l.innerText.replace(/\\s+/g, ' '))"),
+                         ["Conversa US$ 0,25 27 mil tokens", "Conversa com foto menos de US$ 0,01 1,9 mil tokens"])
+        VAOS = """() => { const r = s => document.querySelector(s).getBoundingClientRect(), cs = s => getComputedStyle(document.querySelector(s));
+          return [cs('#uso-ia .uso-sec').marginTop, cs('#uso-ia .uso-sec').marginBottom, cs('#uso-ia .uso-sec').fontWeight,
+                  !!document.querySelector('#uso-ia .uso-sec svg'), Math.round(document.querySelectorAll('#uso-ia .uso-sec')[1].getBoundingClientRect().top - r('#uso-ia .uso-tipos').bottom),
+                  cs('#uso-ia .uso-tiles .din .v').fontSize, cs('#uso-ia .uso-tiles .din .v').whiteSpace, cs('#uso-ia .uso-ult').marginTop,
+                  Math.round(r('#uso-ia .uso-ult').top - r('#uso-ia .uso-nota:last-of-type').bottom) >= 4]; }"""
+        self.assertEqual(pg.evaluate(VAOS), ["16px", "8px", "600", True, 16, "20px", "nowrap", "10px", True])
+        self.assertEqual(pg.eval_on_selector("#uso-ia .uso-custo li", "l => [getComputedStyle(l).display, getComputedStyle(l).paddingTop, getComputedStyle(l).borderTopStyle, getComputedStyle(l.querySelector('.v')).whiteSpace]"),
+                         ["grid", "8px", "solid", "nowrap"])
+        # um toque na barra mostra o dia embaixo
+        pg.click("#uso-ia .uso-bar >> nth=5")
+        pg.wait_for_function("() => document.querySelector('#uso-ia .uso-cap').textContent.includes('3 pedidos')")
+        self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-bar", "bs => bs.map(b => b.getAttribute('aria-pressed'))"), ["false"] * 5 + ["true", "false"])
+        pg.set_viewport_size({"width": 390, "height": 1400})
+        pg.locator("#uso-ia").screenshot(path=os.path.join(os.environ.get("ODISSEIA_SHOTS") or tempfile.gettempdir(), "uso-ia-390.png"))
+        self.assertEqual(pg.inner_text("#uso-ia details.uso-ult summary").strip(), "Últimos pedidos (2)")
+        RESUMO = """s => { const c = getComputedStyle(s), i = s.querySelectorAll('svg');
+          return [c.display, c.listStyleType, c.fontWeight, i.length, i[0].innerHTML.includes('m9 18 6-6-6-6'), i[1].innerHTML.includes('M12 7v5l3 2'),
+                  getComputedStyle(i[0]).transform]; }"""
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult summary", RESUMO), ["inline-flex", "none", "600", 2, True, True, "none"])
+        pg.click("#uso-ia details.uso-ult summary")
+        # aberto, a seta gira 90°: matrix(0, 1, -1, 0, …) (ou 6.1e-17 no lugar do 0, conforme o Chromium)
+        pg.wait_for_function("() => { const m = getComputedStyle(document.querySelector('#uso-ia .uso-ult summary svg')).transform.match(/matrix\\(([^,]+), ([^,]+), ([^,]+)/); return !!m && Math.abs(+m[1]) < 1e-6 && Math.abs(+m[2] - 1) < 1e-6 && Math.abs(+m[3] + 1) < 1e-6; }")
+        self.assertIn("Recusado pelo limite", pg.inner_text("#uso-ia details.uso-ult li"))
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult li", "l => [getComputedStyle(l).display, getComputedStyle(l).flexWrap, getComputedStyle(l.querySelector('.t')).flexBasis]"),
+                         ["flex", "wrap", "100%"])
 
     def test_categoria_mudou_e_fechou(self):
         """A janela de uma categoria nova com o nome escrito: fechar pergunta «Salvar as mudanças?»; tocar fora continua; o
@@ -372,12 +419,17 @@ class Mais(unittest.TestCase):
         pg = self.abrir(antes=lambda p: p.add_init_script(self.MIC))
         pg.click("#app .chat-top")
         pg.wait_for_selector(".folha [data-a=conv-falar]")
-        for nome, aviso in (("NotAllowedError", "O microfone está bloqueado."), ("NotFoundError", "Não achei um microfone neste aparelho."),
+        for nome, aviso in (("NotAllowedError", "O microfone está bloqueado para o Home Assistant."), ("NotFoundError", "Não achei um microfone neste aparelho."),
                             ("NotReadableError", "O microfone está sendo usado por outro app."), ("OutroErro", "Não consegui abrir o microfone (não deu)."),
                             ("sem", "Este navegador não deixa usar o microfone aqui.")):
             pg.evaluate("n => { window.__mic = n; window.__avisos = []; }", nome)
             pg.click(".folha [data-a=conv-falar]")
             pg.wait_for_function("t => (window.__avisos || []).some(a => a.startsWith(t))", arg=aviso)
+        # 0.60.0 (os textos da família, «sim, pode seguir»): sem https, o microfone diz onde funciona
+        pg.evaluate("() => { window.__mic = 'sem'; window.__avisos = []; Object.defineProperty(window, 'isSecureContext', { get: () => false, configurable: true }); }")
+        pg.click(".folha [data-a=conv-falar]")
+        pg.wait_for_function("t => (window.__avisos || []).includes(t)", arg="O microfone só funciona com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud.")
+        pg.evaluate("() => Object.defineProperty(window, 'isSecureContext', { get: () => true, configurable: true })")
         pg.evaluate("window.__mic = 'ok'")
         pg.click(".folha [data-a=conv-falar]")
         pg.wait_for_selector(".folha [data-a=conv-falar-x]")
@@ -400,7 +452,7 @@ class Mais(unittest.TestCase):
         pg.evaluate("window.__mic = 'NotAllowedError'; window.__avisos = []")
         pg.wait_for_selector("#app .mic-top")
         pg.click("#app .mic-top")
-        self.viu(pg, "O microfone está bloqueado. Permita o microfone para o Home Assistant (no navegador, no cadeado ao lado do endereço; no app do celular, nas permissões do app Home Assistant) e tente de novo.")
+        self.viu(pg, "O microfone está bloqueado para o Home Assistant. Libere no cadeado ao lado do endereço ou, no celular, nas permissões do app.")
         pg.evaluate("window.__mic = 'ok'")
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
@@ -1055,8 +1107,9 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector("#uso-ia .uso-tiles")
         self.assertIn("A IA não está pronta.", pg.inner_text("#ia"))
         self.assertIn("Só com a IA pronta.", pg.inner_text("#falar"))
-        self.assertIn("Nenhuma chamada ainda.", pg.text_content("#uso-ia details"))
-        self.assertIn("OpenAI: consumo", pg.inner_text("#uso-ia"), "o provedor único das IAs de lá")
+        self.assertIn("Nenhum pedido ainda.", pg.text_content("#uso-ia details"))
+        self.assertEqual(pg.inner_text("#uso-ia details.uso-ult summary").strip(), "Últimos pedidos", "sem pedidos, sem o número")
+        self.assertIn("OpenAI: o consumo e o custo ficam", pg.inner_text("#uso-ia"), "o provedor único das IAs de lá")
         pg.fill("#bq-mem", "beto")
         pg.wait_for_function("() => [...document.querySelectorAll('.mem-lista > li')].filter(li => !li.hidden).length === 1")
         self.assertIn("O Beto dorme cedo", pg.inner_text(".mem-lista"))
@@ -1075,7 +1128,16 @@ class Mais(unittest.TestCase):
         self.assertIn("(só texto)", pg.text_content("#ia-fotos"))
         self.assertIn("O escolhido não foi encontrado: usando o automático.", pg.inner_text("#falar"))
         self.assertIn("a fala para texto do Home Assistant", pg.inner_text("#falar"))
-        self.assertIn("Claude: consumo", pg.inner_text("#uso-ia"))
+        self.assertIn("Claude: o consumo e o custo ficam", pg.inner_text("#uso-ia"))
+        pg.close()
+        # 0.60.0 (como o CorrerIA 1.137.1): sem nenhuma fala para texto no Home Assistant, o status manda para o Como configurar
+        ia3 = dict(ia2, fala={"pronta": False, "sem_motor": True, "opcoes": [],
+                              "motivo": "O Home Assistant não tem fala para texto (Configurações › Assistentes de voz)."})
+        pg = self.abrir(antes=rotas(ia3, uso2))
+        self.config(pg)
+        pg.wait_for_selector("#falar .passos")
+        self.assertIn("Sem fala para texto · Veja abaixo como ligar.", pg.inner_text("#falar .status"))
+        self.assertIn("Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.", pg.inner_text("#falar .passos"))
 
     def aviso_novo(self, pg, contem):
         """Espera o próximo aviso que tem esse trecho (o mesmo aviso pode vir mais de uma vez)."""
@@ -1591,7 +1653,7 @@ class Mais(unittest.TestCase):
         d["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": True, "livro": False}
         S.salvar(d)
         pg = self.abrir(antes=antes)
-        self.assertIn("Crie a sua chave", pg.inner_text("#comeco"))
+        self.assertIn("crie a sua chave grátis no TMDB", pg.inner_text("#comeco"))
         self.assertIn("Pôr a chave", pg.inner_text("#comeco"))
         apoio.pedir(self.base, "POST", "/api/tmdb", {"chave": apoio.CHAVE})
         apoio.pedir(self.base, "POST", "/api/igdb", {})
@@ -1927,7 +1989,7 @@ class Mais(unittest.TestCase):
     def test_mais_dados_de_cada_jeito(self):
         """Uma casa com uma pessoa só e sem saber quem está vendo; o jogo que sai amanhã; a série sem episódio para ver, a
         que não tem temporada depois da que parou e o filme sem duração; os concluídos sem data; o Agrupar por guardado que
-        não existe mais; o Uso sem as últimas chamadas e sem provedor conhecido; os backups vazios e a versão sem motivo; e
+        não existe mais; o Uso sem os últimos pedidos e sem provedor conhecido; os backups vazios e a versão sem motivo; e
         na busca, o livro sem autor e o jogo sem data."""
         import datetime
         base = {"quem": ["person.ana"], "categoria": "", "notas": "", "generos": [], "capa": "", "sinopse": "", "original": "", "ano": 2020}
@@ -1982,7 +2044,7 @@ class Mais(unittest.TestCase):
         self.config(pg)
         self.assertIn("ontem", pg.inner_text("#correria"))
         pg.wait_for_selector("#uso-ia .uso-tiles")
-        self.assertIn("O consumo exato fica no painel do provedor da IA.", pg.inner_text("#uso-ia"))
+        self.assertEqual(pg.locator("#uso-ia .nota").count(), 0, "sem provedor conhecido, nenhuma nota (T5)")
         pg.click("[data-a=aba][data-v=dados]")
         pg.click("[data-a=ver-zips][data-v=backups]")
         pg.wait_for_selector(".folha:has-text('Ainda não há backups.')")

@@ -90,6 +90,12 @@ class TestHttpRobusto(unittest.TestCase):
         self.assertTrue(r.startswith(b"HTTP/1.0 400"), r[:60])
         self.assertIn("Arquivo grande demais.".encode(), r)
         self.assertLess(time.monotonic() - t, 3)
+        # 0.60.0 (os textos da família): no Importar, o erro diz o máximo do arquivo (o base64 do pedido é 4/3 dele)
+        with mock.patch.object(S.Handler, "ESPERA_DESCARTE", 0.3):
+            r = bruto(self.porta, b"POST /api/dados/importar HTTP/1.0\r\nContent-Length: " + str(S.MAX_IMPORTAR + 10).encode()
+                      + b"\r\nConnection: close\r\n\r\n")
+        self.assertTrue(r.startswith(b"HTTP/1.0 400"), r[:60])
+        self.assertIn("O arquivo passa de 90 MB, o máximo para importar.".encode(), r)
 
 
 class TestGravar(unittest.TestCase):

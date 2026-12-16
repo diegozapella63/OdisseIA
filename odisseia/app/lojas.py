@@ -165,7 +165,7 @@ def steam_perfil(texto):
         return "id", t
     if VANITY_RE.match(t):
         return "vanity", t
-    raise ErroLoja("Cole o endereço do seu perfil da Steam (ou o número dele, que começa com 7656119).", "dados")
+    raise ErroLoja("Cole o endereço do seu perfil da Steam ou o número do perfil, que começa com 7656119.", "dados")
 
 
 def steam_resolver(chave, texto):
@@ -309,7 +309,7 @@ def epic_codigo(texto):
     t = t.strip('"')
     if re.fullmatch(r"[0-9a-fA-F]{32}", t):
         return t
-    raise ErroLoja("Cole o texto que a página da Epic mostrou (o authorizationCode).", "dados")
+    raise ErroLoja("Cole o texto que a página da Epic mostrou, com o authorizationCode.", "dados")
 
 
 def epic_token(form):
@@ -328,7 +328,7 @@ def epic_conectar(campos):
         s = epic_token({"grant_type": "authorization_code", "code": codigo})
     except ErroLoja as e:
         if e.tipo == "sessao":
-            raise ErroLoja("Esse código da Epic não vale mais (ele dura poucos minutos). Entre de novo e cole o novo.", "dados") from None
+            raise ErroLoja("Esse código da Epic não vale mais: ele dura poucos minutos. Entre de novo e cole o texto novo.", "dados") from None
         raise
     s["conta"] = s["conta"] or "Epic"
     return s
@@ -408,7 +408,7 @@ def gog_token(q):
 def gog_conectar(campos):
     t = str(campos.get("codigo") or "").strip()
     if "on_login_success" not in t and not re.fullmatch(r"[\w\-]{20,}", t):
-        raise ErroLoja("Cole o endereço da página em branco do fim (começa com embed.gog.com/on_login_success).", "dados")
+        raise ErroLoja("Cole o endereço da página em branco do fim, que começa com embed.gog.com/on_login_success.", "dados")
     codigo = codigo_da_url(t)
     if not codigo:
         raise ErroLoja("Esse endereço não tem o código. Entre de novo e copie o endereço do fim.", "dados")
@@ -513,7 +513,7 @@ def xbox_xsts(acesso):
 def xbox_conectar(campos):
     t = str(campos.get("codigo") or "").strip()
     if "oauth20_desktop.srf" not in t and not re.fullmatch(r"M\.[\w.\-!*$]{10,}", t):
-        raise ErroLoja("Cole o endereço da página do fim (começa com login.live.com/oauth20_desktop.srf).", "dados")
+        raise ErroLoja("Cole o endereço da página do fim, que começa com login.live.com/oauth20_desktop.srf.", "dados")
     codigo = codigo_da_url(t)
     if not codigo:
         raise ErroLoja("Esse endereço não tem o código. Entre de novo e copie o endereço do fim.", "dados")
@@ -521,7 +521,7 @@ def xbox_conectar(campos):
         acesso, renovar = xbox_ms({"grant_type": "authorization_code", "code": codigo})
     except ErroLoja as e:
         if e.tipo == "sessao":
-            raise ErroLoja("Esse código da Microsoft não vale mais (ele dura poucos minutos). Entre de novo e cole o novo.", "dados") from None
+            raise ErroLoja("Esse código da Microsoft não vale mais: ele dura poucos minutos. Entre de novo e cole o endereço novo.", "dados") from None
         raise
     _uhs, _x, xid, gtg = xbox_xsts(acesso)
     return {"renovar": renovar, "conta_id": xid, "conta": gtg or "Xbox", "fim": fim(renovar)}
@@ -598,7 +598,7 @@ def amazon_conectar(campos):
     if not pend.get("serial") or not pend.get("verificador"):
         raise ErroLoja("Toque em Entrar na Amazon, entre e depois cole o endereço do fim.", "dados")
     if "openid.oa2.authorization_code" not in t:
-        raise ErroLoja("Cole o endereço da página do fim (tem openid.oa2.authorization_code).", "dados")
+        raise ErroLoja("Cole o endereço da página do fim, que tem openid.oa2.authorization_code.", "dados")
     codigo = codigo_da_url(t, "openid.oa2.authorization_code")
     corpo = {"auth_data": {"authorization_code": codigo, "client_domain": "DeviceLegacy", "client_id": pend["cid"], "code_algorithm": "SHA-256",
                            "code_verifier": pend["verificador"], "use_global_authentication": False},
@@ -671,10 +671,10 @@ def ea_token(texto):
     if m:
         return m.group(1)
     if "login_required" in t:
-        raise ErroLoja("Entre primeiro no site da EA (ea.com) neste navegador e toque em Entrar na EA de novo.", "dados")
+        raise ErroLoja("Entre primeiro no site da EA, ea.com, neste navegador. Depois, toque em Pegar o acesso da EA de novo.", "dados")
     if re.fullmatch(r"[\w\-.~+/=]{20,}", t):
         return t
-    raise ErroLoja("Cole o texto que a página da EA mostrou (com o access_token).", "dados")
+    raise ErroLoja("Cole o texto que a página da EA mostrou, com o access_token.", "dados")
 
 
 def _ea(acesso, query, variaveis=None):
@@ -694,7 +694,7 @@ def ea_conectar(campos):
         me = _ea(acesso, EA_CONTA)
     except ErroLoja as e:
         if e.tipo == "sessao":
-            raise ErroLoja("Esse acesso da EA não vale mais. Toque em Entrar na EA de novo e cole o texto novo.", "dados") from None
+            raise ErroLoja("Esse acesso da EA não vale mais. Toque em Pegar o acesso da EA de novo e cole o texto novo.", "dados") from None
         raise
     p = me.get("player") if isinstance(me.get("player"), dict) else {}
     vale = (datetime.now(timezone.utc) + timedelta(hours=EA_VALE_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -705,7 +705,7 @@ def ea_sinc(sessao_, cache):
     """A biblioteca da EA (os jogos completos de PC) e as horas. O acesso da EA vale poucas horas e não renova: depois
     disso, entrar de novo (os jogos lidos ficam)."""
     if str(sessao_.get("vale_ate") or "") < datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"):
-        raise ErroLoja("O acesso da EA vale poucas horas. Para ler de novo, entre de novo (os jogos lidos ficam).", "sessao")
+        raise ErroLoja("O acesso da EA vale poucas horas. Para ler de novo, toque em Pegar o acesso da EA. Os jogos lidos ficam.", "sessao")
     por, prox = {}, None
     for _ in range(PAGINAS_MAX):
         o = _ea(sessao_["acesso"], EA_JOGOS, {"n": prox}).get("ownedGameProducts")
@@ -768,7 +768,7 @@ def ubisoft_conectar(campos):
             r = _ubi_sessao("ubi_2fa_v1 t=" + str(pend["t2fa"]), {"Ubi-2FACode": codigo})
         except ErroLoja as e:
             if e.tipo == "sessao":
-                raise ErroLoja("O código não confere (ou demorou demais). Confira o código e toque em Conectar de novo.", "dados") from None
+                raise ErroLoja("O código não confere ou demorou demais. Confira o código e toque em Conectar de novo.", "dados") from None
             raise
         return _ubi_fim(r)
     email, senha = str(campos.get("email") or "").strip(), str(campos.get("senha") or "")
@@ -782,7 +782,7 @@ def ubisoft_conectar(campos):
             raise ErroLoja("A Ubisoft não aceitou o e-mail e a senha.", "dados") from None
         raise
     if not r.get("ticket") and r.get("twoFactorAuthenticationTicket"):
-        e = ErroLoja("A conta pede o código de 2 etapas: ponha o código (do app autenticador ou do e-mail) e toque em Conectar.", "dois")
+        e = ErroLoja("A conta pede o código de 2 etapas. Ponha o código do app autenticador ou do e-mail e toque em Conectar.", "dois")
         e.pendente = {"t2fa": str(r["twoFactorAuthenticationTicket"])}
         raise e
     return _ubi_fim(r)
