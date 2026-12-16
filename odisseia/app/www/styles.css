@@ -714,7 +714,17 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .conv-bt.gravando { box-shadow: 0 0 0 calc(3px + var(--nivel, 0) * 9px) color-mix(in srgb, var(--accent) 35%, transparent); transition: box-shadow .08s; }
 
 /* Configurações › Integrações: a IA, a Memória da IA, o Falar e o Uso da IA */
-.sub-box { margin: 14px 0 0 12px; padding: 14px 0 2px 16px; border-left: 2px solid var(--line-2); }
+.sub-box { margin: 14px 0 0 26px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
+/* 0.60.1 (o dono, com o print das Novidades dos jogos: «Cards fora do padrão»): o quadro recuado do PADROES.md («O que só
+   vale com uma chave ligada… fica num quadro recuado logo abaixo dela»; «Itens dentro de um campo»), o do CorrerIA: um tom
+   acima do cartão, a borda fina, os cantos arredondados, recuado até depois do ícone do título. O de dentro de outro
+   (o Quem recebe do Avisar no celular) fica no tom do cartão, para se ver a diferença. */
+.sub-box > :first-child { margin-top: 0; }
+.sub-box > :last-child { margin-bottom: 0; }
+.sub-box .inp { background: var(--bg); }
+.sub-box .sub-box { background: var(--card); }
+@media (max-width: 400px) { .sub-box { margin-left: 0; padding: 12px; } }
+.nota.campo-cima { margin: 0 0 10px; }
 .nota { margin: 12px 0 0; color: var(--muted); font-size: 13.5px; }
 .passos-box { margin-top: 14px; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--card-2); font-size: 14.5px; }
 .passos { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; color: var(--text-2); }

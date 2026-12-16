@@ -33,6 +33,7 @@ from urllib.parse import parse_qs, urlparse
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import avisos  # noqa: E402
+import ws_ha  # noqa: E402
 import biblioteca as BIB  # noqa: E402
 import central_ia  # noqa: E402
 import fala as FALA_M  # noqa: E402
@@ -73,6 +74,7 @@ WWW = os.environ.get("ODISSEIA_WWW", os.path.join(AQUI, "www"))
 PORTA = int(os.environ.get("ODISSEIA_PORTA", "8099"))
 TOKEN = os.environ.get("SUPERVISOR_TOKEN")
 HA_API = os.environ.get("ODISSEIA_HA_API", "http://supervisor/core/api")
+HA_WS = os.environ.get("ODISSEIA_HA_WS", "ws://supervisor/core/websocket")  # 0.60.1: os registros (o celular pelo aparelho)
 TMDB_API = os.environ.get("ODISSEIA_TMDB", T.API)
 TMDB_IMG = os.environ.get("ODISSEIA_TMDB_IMG", T.IMG)
 IGDB_API = os.environ.get("ODISSEIA_IGDB", G.API)
@@ -2031,7 +2033,7 @@ NOV_TRAVA = threading.Lock()
 NOV_TICK = max(1, int(os.environ.get("ODISSEIA_NOV_TICK") or 1800))  # de quanto em quanto tempo olha se está na hora (s)
 NOV_JOB = {"ativo": False, "feitos": 0, "total": 0, "com": 0, "erro": "", "fim": ""}
 AVISOS = avisos.Avisos(lambda metodo, caminho, corpo=None: ha_get(caminho, timeout=15) if metodo == "GET" else ha_post(caminho, corpo, timeout=15),
-                       log, simulado=not TOKEN)
+                       log, simulado=not TOKEN, ws=lambda comando: ws_ha.perguntar(HA_WS, TOKEN, comando))
 
 
 def nov_agora():

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.60.1
+
+- **Testar no meu celular** e os avisos no celular acham o celular pelo aparelho do app Home Assistant, como nos outros apps. Antes, o aviso podia ir para um celular antigo ou não chegar.
+- Em Configurações, o que aparece embaixo de uma chave fica num quadro com borda, como nos outros apps (Novidades dos jogos, Menor preço, Grátis na Epic, lojas e Sensores). Antes era só uma linha à esquerda.
+- **Avisar de**: a frase sobre o que são as grandes fica em cima dos botões.
+
 ## 0.60.0
 
 - **Uso da IA**: os **Últimos pedidos** ficam no fim do cartão, depois das notas, iguais aos do CorrerIA (a seta e o relógio; o número só aparece quando há pedidos).

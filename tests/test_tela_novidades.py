@@ -92,6 +92,20 @@ class Novidades(unittest.TestCase):
         pg.click("[data-a=nov-grandes][data-v='0']")
         pg.wait_for_selector("[data-a=nov-grandes][data-v='0'].on")
         self.assertFalse(S.ler()["ajustes"]["nov_grandes"])
+        # 0.60.1 (o dono: «Cards fora do padrão»): o quadro recuado do PADROES.md, com a borda toda, os cantos e um tom
+        # diferente do cartão (não a linha só na esquerda); o de dentro, no tom do cartão; a frase do Avisar de em cima
+        caixa = pg.evaluate("""() => [...document.querySelectorAll('#novidades .sub-box')].map(x => {
+            const c = getComputedStyle(x); return [c.borderTopWidth, c.borderLeftWidth, c.borderRadius, c.backgroundColor]; })""")
+        fundo = pg.evaluate("getComputedStyle(document.querySelector('#novidades')).backgroundColor")
+        self.assertEqual(len(caixa), 2, "o das Novidades e, dentro, o do Avisar no celular")
+        for topo, esq, canto, _ in caixa:
+            self.assertEqual((topo, esq, canto), ("1px", "1px", "14px"))
+        self.assertNotEqual(caixa[0][3], fundo, "o quadro recuado um tom acima do cartão")
+        self.assertEqual(caixa[1][3], fundo, "o de dentro, no tom do cartão")
+        campo = pg.locator("#novidades .campo", has=pg.locator("[data-a=nov-grandes]"))
+        self.assertEqual(campo.evaluate("c => [...c.children].map(x => x.className).join(' | ')").split(" | ")[-1], "escolhas",
+                         "nada embaixo dos botões")
+        self.assertEqual(campo.locator(".nota").inner_text(), "As grandes são temporada nova, expansão e fim dos servidores.")
         pg.click("[data-a=nov-testar]")
         pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('celular')")
         self.assertEqual(S.AVISOS.enviados[-1][0], "mobile_app_celular_da_ana")

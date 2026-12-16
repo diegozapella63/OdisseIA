@@ -330,6 +330,62 @@ class TestAvisos(unittest.TestCase):
         self.assertEqual(S.avisos.titulo_do_app(""), "OdisseIA")
 
 
+class TestCelularPeloAparelho(unittest.TestCase):
+    """0.60.1 (o dono, com o print das Novidades dos jogos: «Testar no celular não deu certo»): o aviso de cada celular tem o
+    nome do aparelho, não o do rastreador, como no GerencIA. Os registros vêm da API WebSocket."""
+    ENTIDADES = {"entities": [{"ei": "device_tracker.meu_celular", "di": "d1"}, {"ei": "device_tracker.relogio", "di": "d2"},
+                              {"ei": "device_tracker.roteador_beto", "di": "d3"}, {"ei": "light.sala", "di": "d4"}]}
+    APARELHOS = [{"id": "d1", "name": "Pixel 8", "identifiers": [["mobile_app", "abc"]]},
+                 {"id": "d2", "name": "Relógio da Ana", "identifiers": [["mobile_app", "def"]]},
+                 {"id": "d3", "name": "Roteador", "identifiers": [["unifi", "x"]]}]
+
+    def test_slug_e_aparelhos(self):
+        A = S.avisos
+        self.assertEqual(A.slug("Relógio da Ana"), "relogio_da_ana")
+        self.assertEqual(A.slug(None), "")
+        ap = A.aparelhos(self.ENTIDADES, self.APARELHOS)
+        self.assertEqual(ap["device_tracker.meu_celular"], {"nome": "Pixel 8", "app": True})
+        self.assertEqual(ap["device_tracker.roteador_beto"], {"nome": "Roteador", "app": False})
+        self.assertNotIn("light.sala", ap)
+        self.assertIsNone(A.aparelhos(None, self.APARELHOS), "sem os registros")
+        self.assertEqual(A.aparelhos({"entities": [{"ei": "device_tracker.x"}]}, []), {"device_tracker.x": None})
+
+    def test_o_celular_pelo_aparelho_nao_pelo_rastreador(self):
+        A = S.avisos
+        servicos = {"mobile_app_pixel_8", "mobile_app_relogio_da_ana", "mobile_app_meu_celular"}
+        ap = A.aparelhos(self.ENTIDADES, self.APARELHOS)
+        self.assertEqual(A.celulares(["device_tracker.meu_celular", "device_tracker.relogio"], servicos, ap),
+                         ["mobile_app_pixel_8", "mobile_app_relogio_da_ana"], "o do aparelho, não o mobile_app_meu_celular antigo")
+        self.assertEqual(A.celulares(["device_tracker.roteador_beto"], servicos | {"mobile_app_roteador_beto"}, ap), [],
+                         "o rastreador do roteador não é celular")
+        self.assertEqual(A.celulares(["device_tracker.pixel_8", "device_tracker.pixel_8"], {"mobile_app_pixel_8"}), ["mobile_app_pixel_8"],
+                         "sem os registros, pelo id do rastreador")
+
+    def test_pessoas_com_os_registros_e_sem_eles(self):
+        def rest(metodo, caminho, corpo=None):
+            if caminho == "/services":
+                return [{"domain": "notify", "services": {"mobile_app_pixel_8": {}, "mobile_app_meu_celular": {}}}]
+            return [{"entity_id": "person.ana", "attributes": {"friendly_name": "Ana", "user_id": "u1", "device_trackers": ["device_tracker.meu_celular"]}}]
+        pedidos, logs = [], []
+
+        def ws(cmd):
+            pedidos.append(cmd["type"])
+            return self.ENTIDADES if cmd["type"] == "config/entity_registry/list_for_display" else self.APARELHOS
+        self.assertEqual(S.avisos.Avisos(rest, lambda *a: None, ws=ws).pessoas()[0]["celulares"], ["mobile_app_pixel_8"])
+        self.assertEqual(pedidos, ["config/entity_registry/list_for_display", "config/device_registry/list"])
+
+        def ws_fora(cmd):
+            raise OSError("fora do ar")
+        av = S.avisos.Avisos(rest, lambda *a: logs.append(" ".join(map(str, a))), ws=ws_fora)
+        self.assertEqual(av.pessoas()[0]["celulares"], ["mobile_app_meu_celular"], "sem os registros, pelo id do rastreador")
+        self.assertIn("sem os registros", logs[0])
+
+    def test_o_servidor_pergunta_pela_api_websocket(self):
+        with mock.patch.object(S.ws_ha, "perguntar", return_value={"ok": 1}) as p:
+            self.assertEqual(S.AVISOS.ws({"type": "x"}), {"ok": 1})
+        p.assert_called_once_with(S.HA_WS, S.TOKEN, {"type": "x"})
+
+
 class TestFerramenta(Base):
     def usar(self, args, st_esperado=200):
         self.pedir("POST", "/api/ajustes", {"correria": True})
