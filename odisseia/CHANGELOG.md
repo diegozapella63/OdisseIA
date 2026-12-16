@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.64.1
+
+- **Caixas de seleção**: a mesma dos outros apps da família, que mostra a foto de cada opção quando ela tem uma.
+
 ## 0.64.0
 
 - **Pesquisar na internet pelo CorrerIA**: em **Integrações › IA**, a caixa **Para pesquisar na internet** mostra também o **Claude pelo CorrerIA** e o **Gemini pelo CorrerIA**. As Novidades dos jogos e as pesquisas da Conversa podem usar a chave que já está no CorrerIA.
