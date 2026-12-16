@@ -1222,6 +1222,7 @@
     const t = S.e.gb, mostrar = !t.chave || S.trocarGB;
     return card('gb', 'book-open', 'Livros (Google Books)', `<p class="lead">O app acha os livros pelo nome e pelo código de barras. A chave do ${site('https://console.cloud.google.com/apis/library/books.googleapis.com', 'Google Cloud')} é grátis e opcional. Sem a chave, o limite grátis é dividido com todo mundo e acaba cedo.</p>
       ${t.chave || t.erro ? `<p class="status${t.erro ? ' erro' : ''}">${t.erro ? esc(t.erro) : `Chave ${esc(t.fim)} · funcionando`}</p>` : ''}
+      ${t.chave && t.cota ? `<p class="lead" style="margin:0 0 10px">Usado hoje: ${t.cota.usadas} de ${t.cota.limite.toLocaleString('pt-BR')} buscas (restam ${t.cota.restam.toLocaleString('pt-BR')}).</p>` : ''}
       ${mostrar ? `<div class="campo">${lbl('key', 'Chave de API (opcional)', 'f-gb')}<input class="inp" id="f-gb" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui"></div>
         <div class="acoes${t.chave ? ' dois' : ''}">${t.chave ? `<button class="btn out" data-a="gb-cancelar">${ic('x', 'ic-s')}Cancelar</button>` : ''}<button class="btn pri" data-a="gb-salvar">${ic('check', 'ic-s')}Salvar e testar</button></div>`
         : `<div class="acoes dois"><button class="btn perigo" data-a="gb-apagar">${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="gb-trocar">${ic('key', 'ic-s')}Trocar</button></div>`}`);

@@ -189,7 +189,7 @@ class TestLivrosBR(unittest.TestCase):
         st, r = pedir(self.base, "POST", "/api/googlebooks", {"chave": "AIzaUmaChaveQueNaoVale000000000"})
         self.assertEqual((st, "recusou" in r["erro"]), (502, True))
         st, r = pedir(self.base, "POST", "/api/googlebooks", {"chave": " " + apoio.GB_CHAVE + " "})
-        self.assertEqual((st, r["gb"]), (200, {"chave": True, "fim": "••••0001", "erro": ""}))
+        self.assertEqual((st, r["gb"]), (200, {"chave": True, "fim": "••••0001", "erro": "", "cota": {"usadas": 0, "limite": 1000, "restam": 1000}}))
         with open(S.SEGREDOS_ARQ, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["google_books"], apoio.GB_CHAVE)
         if os.name != "nt":

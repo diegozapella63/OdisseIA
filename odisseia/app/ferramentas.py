@@ -170,6 +170,7 @@ FERRAMENTAS = [
        "páginas, quantos entraram na lista e quantos foram concluídos (e a fila do mês), mais quem da casa tem o quê. Com "
        "graficos: true, também os números de cada gráfico da tela Gráficos, para escrever a análise.",
        {"graficos": {"type": "boolean", "description": "true: junta os números de cada gráfico (para uma análise)."}}),
+    _f("cotas", "Cotas das integrações", "Quanto da cota gratuita das APIs configuradas no OdisseIA já foi usado (Google Books)."),
     # 0.52.0 (o dono: «Criar opção para novidades para que a IA veja as novidades do jogo…»): só lê (e, pedindo, busca um jogo)
     _f("novidades", "Novidades dos jogos", "As novidades dos jogos acompanhados que a IA achou na internet (atualizações, "
        "temporadas, expansões, eventos, fim dos servidores, anúncios), com a data, a fonte e as novas desde a última olhada, e as "
@@ -198,7 +199,7 @@ FERRAMENTAS = [
        "Assistant (o Backup de Mais › Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.", grava=True),
 ]
 SO_DO_SERVIDOR = ("opcoes", "mudar_opcoes", "atualizar_titulo", "desfazer_apagar", "fazer_backup", "graficos", "buscar_livro", "novidades", "indicadores",
-                  "biblioteca", "precos")  # 0.18.0: rodam no server.py
+                  "biblioteca", "precos", "cotas")  # 0.18.0: rodam no server.py
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
 

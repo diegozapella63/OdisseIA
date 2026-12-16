@@ -451,11 +451,36 @@ def cliente_gb():
 
 ESTADO_GB = {"erro": "", "em": ""}
 GB_PAUSA = {"ate": 0.0}  # a cota sem chave acabou: a busca pelo nome vai direto à Open Library por meia hora
+GB_LIMITE_DIA = 1000
+_GB_COTA_TRAVA = threading.Lock()
+
+
+def _gb_cota_arq():
+    return os.path.join(DATA_DIR, "gb_cota.json")
+
+
+def gb_cota():
+    dia = agora_iso()[:10]
+    try:
+        with open(_gb_cota_arq(), encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    usadas = int(d.get("usadas") or 0) if isinstance(d, dict) and d.get("dia") == dia else 0
+    return {"usadas": usadas, "limite": GB_LIMITE_DIA, "restam": max(0, GB_LIMITE_DIA - usadas)}
+
+
+def _gb_contar():
+    dia = agora_iso()[:10]
+    with _GB_COTA_TRAVA:
+        c = gb_cota()
+        _gravar(_gb_cota_arq(), json.dumps({"dia": dia, "usadas": c["usadas"] + 1}), 0o600)
 
 
 def gb_fez(fn, *args):
     try:
         r = fn(*args)
+        _gb_contar()
         ESTADO_GB.update(erro="", em=agora_iso())
         return r
     except L.ErroLivros as e:
@@ -465,7 +490,8 @@ def gb_fez(fn, *args):
 
 def estado_gb():
     c = chave_gb()
-    return {"chave": bool(c), "fim": ("••••" + c[-4:]) if c else "", "erro": ESTADO_GB["erro"]}
+    return dict({"chave": bool(c), "fim": ("••••" + c[-4:]) if c else "", "erro": ESTADO_GB["erro"]},
+                **({"cota": gb_cota()} if c else {}))
 
 
 def salvar_gb(corpo):
@@ -1614,6 +1640,13 @@ def ferramenta_do_servidor(nome, args):
         return relatorio.texto(graficos({"periodo": [a.get("periodo") or ""], "tipo": [a.get("tipo") or ""]}))
     if nome == "indicadores":
         return indicadores(a)
+    if nome == "cotas":
+        apis = []
+        gb = estado_gb()
+        if gb.get("tem"):
+            c = gb.get("cota") or gb_cota()
+            apis.append({"nome": "Google Books", "periodo": "dia", "usadas": c["usadas"], "limite": c["limite"], "restam": c["restam"], "real": False})
+        return json.dumps({"app": "OdisseIA", "apis": apis}, ensure_ascii=False, separators=(",", ":"))
     if nome == "opcoes":
         d = ler()
         aj = d["ajustes"]

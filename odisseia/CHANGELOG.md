@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.65.0
+
+- **Google Books**: o cartão em **Configurações › Integrações** mostra quantas buscas da cota diária (1.000 buscas/dia) já foram usadas hoje.
+- **CorrerIA**: nova ferramenta `cotas` para consultar pelo chat o uso da cota do Google Books.
+
 ## 0.64.1
 
 - **Caixas de seleção**: a mesma dos outros apps da família, que mostra a foto de cada opção quando ela tem uma.
