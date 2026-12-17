@@ -1220,9 +1220,18 @@
   // 0.50.0: os livros vêm do Google Books (a chave é opcional: sem ela, a cota grátis dividida com todo mundo) e da BrasilAPI
   function cardGB() {
     const t = S.e.gb, mostrar = !t.chave || S.trocarGB;
+    let cotaHtml = '';
+    if (t.chave && t.cota && t.cota.limite) {
+      const u = Math.max(0, Number(t.cota.usadas) || 0);
+      const lim = Math.max(1, Number(t.cota.limite) || 1000);
+      const rest = Math.max(0, Number(t.cota.restam != null ? t.cota.restam : lim - u) || 0);
+      const pct = Math.min(100, Math.round((u * 100) / lim));
+      const tom = pct >= 90 || rest === 0 ? ' erro' : pct >= 70 ? ' aviso' : '';
+      cotaHtml = `<div class="api-cota${tom}"><div class="api-cota-top"><span class="api-cota-k">Usado hoje</span><b class="api-cota-v">${u.toLocaleString('pt-BR')} de ${lim.toLocaleString('pt-BR')} buscas</b><span class="api-cota-r">restam ${rest.toLocaleString('pt-BR')}</span></div><div class="api-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
+    }
     return card('gb', 'book-open', 'Livros (Google Books)', `<p class="lead">O app acha os livros pelo nome e pelo código de barras. A chave do ${site('https://console.cloud.google.com/apis/library/books.googleapis.com', 'Google Cloud')} é grátis e opcional. Sem a chave, o limite grátis é dividido com todo mundo e acaba cedo.</p>
       ${t.chave || t.erro ? `<p class="status${t.erro ? ' erro' : ''}">${t.erro ? esc(t.erro) : `Chave ${esc(t.fim)} · funcionando`}</p>` : ''}
-      ${t.chave && t.cota ? `<p class="lead" style="margin:0 0 10px">Usado hoje: ${t.cota.usadas} de ${t.cota.limite.toLocaleString('pt-BR')} buscas (restam ${t.cota.restam.toLocaleString('pt-BR')}).</p>` : ''}
+      ${cotaHtml}
       ${mostrar ? `<div class="campo">${lbl('key', 'Chave de API (opcional)', 'f-gb')}<input class="inp" id="f-gb" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui"></div>
         <div class="acoes${t.chave ? ' dois' : ''}">${t.chave ? `<button class="btn out" data-a="gb-cancelar">${ic('x', 'ic-s')}Cancelar</button>` : ''}<button class="btn pri" data-a="gb-salvar">${ic('check', 'ic-s')}Salvar e testar</button></div>`
         : `<div class="acoes dois"><button class="btn perigo" data-a="gb-apagar">${ic('trash', 'ic-s')}Apagar</button><button class="btn pri" data-a="gb-trocar">${ic('key', 'ic-s')}Trocar</button></div>`}`);

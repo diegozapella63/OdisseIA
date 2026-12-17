@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.65.1
+
+- **Livros (Google Books) (`OD1`)**: a contagem de uso diário agora aparece na faixa colorida com barra de progresso no padrão dos outros apps da família.
+
 ## 0.65.0
 
 - **Google Books**: o cartão em **Configurações › Integrações** mostra quantas buscas da cota diária (1.000 buscas/dia) já foram usadas hoje.
