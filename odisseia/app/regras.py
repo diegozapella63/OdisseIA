@@ -210,6 +210,7 @@ def limpar_titulo(t):
         c = t.get("colecao") if isinstance(t.get("colecao"), dict) else {}
         o["colecao"] = {"id": _int(c.get("id"), 1, 10 ** 9), "nome": _txt(c.get("nome"), 160), "capa": str(c.get("capa") or "")[:40]} if _int(c.get("id"), 0, 10 ** 9) else None
         o["jogando"] = t.get("jogando") is True and o["situacao"] == "quero"  # 0.54.0: Jogando (um jogo em Quero jogar)
+        o["acompanhando"] = t.get("acompanhando") is True and o["situacao"] == "quero" and not o["jogando"]  # 0.67.0: zerado, aguardando atualizações/expansões
         del o["onde"], o["capa_tmdb"], o["tmdb_em"]
     elif o["tipo"] == "filme":
         o["duracao"] = _int(t.get("duracao"), 0, 2000) or None
@@ -616,6 +617,16 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
         if campos["jogando"] and t["situacao"] == "visto" and "situacao" not in campos:
             campos = dict(campos, situacao="quero")  # jogando de novo um Jogado
         t["jogando"] = campos["jogando"]
+        if campos["jogando"]:
+            t["acompanhando"] = False
+    if "acompanhando" in campos:  # 0.67.0: fase antes de concluir (zerado, de olho em atualizações/expansões)
+        if t["tipo"] != "jogo" or not isinstance(campos["acompanhando"], bool):
+            raise ErroRegra("Acompanhando só num jogo: ligado ou desligado.")
+        if campos["acompanhando"] and t["situacao"] == "visto" and "situacao" not in campos:
+            campos = dict(campos, situacao="quero")
+        t["acompanhando"] = campos["acompanhando"]
+        if campos["acompanhando"]:
+            t["jogando"] = False
     if "situacao" in campos:
         s = campos["situacao"]
         if not isinstance(s, str) or s not in SITUACOES:  # a revisão: uma lista dava TypeError (a conexão caía sem resposta)
@@ -624,6 +635,7 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
         t["situacao"] = s
         if s == "visto" and t["tipo"] == "jogo":
             t["jogando"] = False
+            t["acompanhando"] = False
         if s == "visto" and antes != "visto":
             t["visto_em"] = hoje
             if t["tipo"] == "livro":  # o que faltava ler conta no mês; o Lido não tem página
@@ -764,6 +776,11 @@ def pagina_txt(t):
 def jogando(t):
     """0.54.0: um jogo em Quero jogar marcado como Jogando (o Continuar jogando do Agora)."""
     return t["tipo"] == "jogo" and t["situacao"] == "quero" and t.get("jogando") is True
+
+
+def acompanhando(t):
+    """0.67.0: jogo zerado em que a casa segue de olho em novas atualizações e expansões antes de concluir."""
+    return t["tipo"] == "jogo" and t["situacao"] == "quero" and t.get("acompanhando") is True
 
 
 def em_andamento(t):

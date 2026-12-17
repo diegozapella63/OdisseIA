@@ -8,7 +8,7 @@ Aqui, só as regras (sem ler nem gravar nada). Só biblioteca padrão."""
 from precos import norm
 
 NOMES = {"steam": "Steam", "epic": "Epic", "gog": "GOG", "xbox": "Xbox", "amazon": "Amazon", "ea": "EA", "ubisoft": "Ubisoft"}
-SIT = {"quero": "Quero jogar", "jogando": "Jogando", "visto": "Jogado"}
+SIT = {"quero": "Quero jogar", "jogando": "Jogando", "acompanhando": "Acompanhando", "visto": "Jogado"}
 
 
 def na_lista(titulos):
@@ -25,7 +25,7 @@ def na_lista(titulos):
 def situacao(t):
     if not t:
         return ""
-    return "visto" if t["situacao"] == "visto" else "jogando" if t.get("jogando") else "quero"
+    return "visto" if t["situacao"] == "visto" else "jogando" if t.get("jogando") else "acompanhando" if t.get("acompanhando") else "quero"
 
 
 def juntar(por_loja, titulos, ordem=tuple(NOMES)):

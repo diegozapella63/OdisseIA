@@ -298,6 +298,35 @@ class TestSozinhoEAviso(Base):
         aj = self.ligar(nov_cada=30, nov_hora="23:30", nov_para=["person.beto", "person.beto"], nov_grandes=False)
         self.assertEqual((aj["nov_cada"], aj["nov_hora"], aj["nov_para"], aj["nov_grandes"]), (30, "23:30", ["person.beto"], False))
 
+    def test_apagar_novidades_e_fase_acompanhando(self):
+        # 0.67.0: apagar novidades encontradas + fase Acompanhando (antes de concluir)
+        self.ligar()
+        j1 = next(x["id"] for x in S.ler()["titulos"] if x["tipo"] == "jogo")
+        self.ia(json.dumps(resposta({"tipo": "expansao", "titulo": "DLC Novo Horizonte", "data": "2026-11-20"})))
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "buscar", "id": j1})
+        self.assertEqual(st, 200)
+        j = next(x for x in r["jogos"] if x["id"] == j1)
+        self.assertTrue(j["res"] and j["res"]["novidades"])
+        st, r2 = self.pedir("POST", "/api/novidades", {"acao": "apagar", "id": j1})
+        self.assertEqual(st, 200)
+        j2 = next(x for x in r2["jogos"] if x["id"] == j1)
+        self.assertIsNone(j2["res"])
+        # Fase Acompanhando: liga acompanhando e desliga jogando; ao concluir limpa ambos
+        st, _ = self.pedir("POST", "/api/titulo", {"acao": "mudar", "id": j1, "campos": {"jogando": True}})
+        self.assertEqual(st, 200)
+        st, _ = self.pedir("POST", "/api/titulo", {"acao": "mudar", "id": j1, "campos": {"acompanhando": True}})
+        self.assertEqual(st, 200)
+        t = next(x for x in S.ler()["titulos"] if x["id"] == j1)
+        self.assertTrue(S.R.acompanhando(t))
+        self.assertFalse(S.R.jogando(t))
+        import biblioteca as B
+        self.assertEqual(B.situacao(t), "acompanhando")
+        st, _ = self.pedir("POST", "/api/titulo", {"acao": "mudar", "id": j1, "campos": {"situacao": "visto"}})
+        self.assertEqual(st, 200)
+        t2 = next(x for x in S.ler()["titulos"] if x["id"] == j1)
+        self.assertFalse(S.R.acompanhando(t2))
+        self.assertFalse(S.R.jogando(t2))
+
 
 class TestAvisos(unittest.TestCase):
     """O avisos.py com o Home Assistant de mentira: as pessoas e os celulares delas, e o envio."""

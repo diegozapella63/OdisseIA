@@ -110,6 +110,7 @@ FERRAMENTAS = [
         "temporada": {"type": "integer", "minimum": 0}, "episodio": {"type": "integer", "minimum": 0},
         "pagina": {"type": "integer", "minimum": 0, "description": "Num livro, a página em que parou (Lendo); 0 volta para Quero ler."},
         "jogando": {"type": "boolean", "description": "Num jogo, true põe em Jogando; false volta para Quero jogar."},
+        "acompanhando": {"type": "boolean", "description": "Num jogo, true põe em Acompanhando (zerado, aguardando atualizações/expansões); false tira."},
         "plataforma": {"type": "string", "description": "Num jogo, a plataforma onde a casa joga; num filme ou série, o serviço onde assiste (uma das do título; vazio tira)."},
         "quem": _QUEM,
         "notas": {"type": "string"}}, ["titulo"], grava=True),
@@ -308,7 +309,7 @@ def nomes_de(ids, pessoas):
 
 def linha(t, pessoas, d=None):
     sem = d is not None and not R.guarda_concluidos(d)  # 0.51.2: sem guardar o que foi concluído, só está na lista
-    sit = "lendo" if R.lendo(t) else "jogando" if R.jogando(t) else "" if sem else R.nome_sit(t['tipo'], t['situacao']).lower()
+    sit = "lendo" if R.lendo(t) else "jogando" if R.jogando(t) else "acompanhando" if R.acompanhando(t) else "" if sem else R.nome_sit(t['tipo'], t['situacao']).lower()
     s = f"{t['id']} | {t['nome']}" + (f" ({t['ano']})" if t["ano"] else "") + f" · {R.TIPOS[t['tipo']].lower()}" + (f" · {sit}" if sit else "")
     if t["tipo"] == "livro" and t.get("autores"):
         s += " · " + t["autores"][0]
@@ -566,7 +567,7 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
                 novo["categoria"] = cat
             return f"Adicionado: {linha(novo, pessoas, d)}", True
         if nome == "marcar":
-            campos = {k: a[k] for k in ("situacao", "notas", "pagina", "plataforma", "jogando") if k in a}
+            campos = {k: a[k] for k in ("situacao", "notas", "pagina", "plataforma", "jogando", "acompanhando") if k in a}
             if "categoria" in a:
                 campos["categoria"] = R.achar_categoria(d, t["tipo"], a["categoria"])
             if "temporada" in a or "episodio" in a:

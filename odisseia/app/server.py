@@ -2204,7 +2204,7 @@ def nov_buscar(tid, forcar=False):
 
 
 def nov_mudar(corpo):
-    """Acompanhar ou Deixar de fora um jogo (sim: true ou false) e o visto (abriu as novidades dele)."""
+    """Acompanhar ou Deixar de fora um jogo (sim: true ou false), apagar novidades encontradas e marcar visto."""
     d = ler()
     nov_precisa(d)
     tid, acao = str(corpo.get("id") or ""), corpo.get("acao")
@@ -2216,6 +2216,8 @@ def nov_mudar(corpo):
             if not isinstance(corpo.get("sim"), bool):
                 raise ValueError("sim: true (Acompanhar) ou false (Deixar de fora).")
             dados["acompanhar"][tid] = corpo["sim"]
+        elif acao == "apagar":
+            dados["jogos"].pop(tid, None)
         elif tid in dados["jogos"]:
             NV.visto(dados["jogos"][tid])
         nov_gravar(dados)
@@ -3405,13 +3407,13 @@ class Handler(BaseHTTPRequestHandler):
                 if acao == "buscar":
                     nov_buscar(str(corpo.get("id") or ""), corpo.get("forcar") is not False)
                     return self.enviar(200, nov_estado())
-                if acao in ("acompanhar", "visto"):
+                if acao in ("acompanhar", "visto", "apagar"):
                     return self.enviar(200, nov_mudar(corpo))
                 if acao == "conferir":
                     return self.enviar(200, nov_comecar())
                 if acao == "testar":
                     return self.enviar(200, nov_testar(self.usuario()))
-                raise ValueError("acao: buscar, acompanhar, visto, conferir ou testar.")
+                raise ValueError("acao: buscar, acompanhar, visto, apagar, conferir ou testar.")
             if c == "/api/lojas":  # 0.54.0: conectar (o que foi colado nunca volta nem vai para o Registro), entrar, desconectar, atualizar
                 acao, loja = corpo.get("acao"), str(corpo.get("loja") or "")
                 if acao == "conectar":

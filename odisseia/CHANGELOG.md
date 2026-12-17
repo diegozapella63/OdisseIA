@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.67.0
+
+- **Nova fase «Acompanhando» nos jogos**: disponível em **Andamento / Situação** (entre *Jogando* e *Jogado*) para jogos já zerados em que você segue de olho em novas atualizações ou expansões — ganha cartão próprio no **Agora**, aparece nas metas do título e pode ser alterada também pelo CorrerIA (`acompanhando` em `odisseia_marcar`).
+- **Filtros diretos na tela**: em **Buscar** e **Concluídos**, substituídas as caixas de seleção (`<select>`) por chips diretos na tela (**Tipo**, **Situação**, **Categoria**, **Quem**), no padrão dos outros apps da família.
+- **Novidades dos jogos**: trocado o botão *Deixar de fora* na ficha do jogo pelo botão **Apagar**, que remove as novidades encontradas para aquele jogo (`acao: "apagar"` em `/api/novidades`).
+
 ## 0.66.0
 
 - **Gráficos › Cotas das integrações**: novo cartão nos **Gráficos** exibindo o consumo diário do **Google Books** (barra de progresso, buscas usadas e restantes), seguindo o padrão dos outros apps da família.
