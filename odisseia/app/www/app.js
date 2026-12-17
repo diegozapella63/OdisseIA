@@ -680,10 +680,25 @@
     ids.forEach((id, i) => { if (!pos.has(id)) out.splice(Math.min(i, out.length), 0, id); });
     return out;
   }
+  function grCotasApis() {
+    const t = S.e && S.e.gb;
+    if (!(t && t.chave && t.cota && t.cota.limite)) return '';
+    const u = Math.max(0, Number(t.cota.usadas) || 0);
+    const lim = Math.max(1, Number(t.cota.limite) || 1000);
+    const rest = Math.max(0, Number(t.cota.restam != null ? t.cota.restam : lim - u) || 0);
+    const pct = Math.min(100, Math.round((u * 100) / lim));
+    const tom = pct >= 90 || rest === 0 ? ' erro' : pct >= 70 ? ' aviso' : '';
+    const corpo = `<p class="g-frase">${pct >= 90 || rest === 0 ? 'Limite diário perto do fim.' : 'Consumo das integrações com limite diário.'}</p>
+      <div class="api-cota${tom}"><div class="api-cota-top"><span class="api-cota-k">Livros (Google Books) · hoje</span><b class="api-cota-v">${u.toLocaleString('pt-BR')} de ${lim.toLocaleString('pt-BR')} buscas</b><span class="api-cota-r">restam ${rest.toLocaleString('pt-BR')}</span></div><div class="api-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
+    return card('g-cotas', 'gauge', 'Cotas das integrações', corpo, 'g-cotas');
+  }
   function cartoesGr(d, padrao) {
     const c = [{ id: 'resumo', icone: 'layers', nome: 'Resumo', largo: true, html: () => resumoG(`<div class="g-nums">${d.numeros.map(numG).join('')}</div>`) }];
     (d.alertas || []).forEach(a => c.push({ id: a.k, icone: a.icone, nome: a.titulo, largo: true, html: () => grAlertas({ alertas: [a] }) }));
     d.graficos.filter(g => !g.rel).forEach(g => c.push({ id: g.k, icone: g.icone, nome: g.titulo, html: () => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g, true), 'g-' + g.k) }));
+    if (S.e && S.e.gb && S.e.gb.chave && S.e.gb.cota && S.e.gb.cota.limite) {
+      c.push({ id: 'cotas', icone: 'gauge', nome: 'Cotas das integrações', html: () => grCotasApis() });
+    }
     const a = S.e.ajustes, oc = new Set(a.graficos_ocultos || []), por = new Map(c.map(x => [x.id, x]));
     return ordenarCartoes(c.map(x => x.id), padrao ? [] : a.graficos_ordem || []).map(id => Object.assign(por.get(id), { off: oc.has(id) }));
   }

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.66.0
+
+- **Gráficos › Cotas das integrações**: novo cartão nos **Gráficos** exibindo o consumo diário do **Google Books** (barra de progresso, buscas usadas e restantes), seguindo o padrão dos outros apps da família.
+- **Padrão de faixa de alerta e alerta retrátil (`PADROES.md`)**: blocos de passos/avisos (`.passos-box`) atualizados para a faixa de alerta arredondada da família, além da classe retrátil `.aviso-det`.
+
 ## 0.65.2
 
 - **Ícones nas abas**: incluídos os ícones nas abas de **Adicionar** (`Tudo`, `Filmes`, `Séries`, `Jogos`, `Livros`) e mantidos visíveis os ícones das abas de **Configurações** e **Concluídos** em todas as larguras de tela.
