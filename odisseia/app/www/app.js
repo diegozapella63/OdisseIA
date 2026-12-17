@@ -1445,7 +1445,7 @@
     const semChave = !temFonte(a.tipo), busca = a.q.trim().length >= 2;
     // 0.44.0 (o dono, com o print do Caixa do GerencIA: "são abas, deveria estar no padrão de abas igual das configs. Vale
     // para todos os apps"): o tipo do Adicionar em abas, as mesmas das Configurações e do Concluídos
-    const seg = l.length > 1 ? `<div class="abas add-abas" role="tablist" aria-label="O que adicionar">${[['', 'Tudo'], ...l.map(k => [k, NOMES[k]])].map(([v, n]) => `<button role="tab" aria-selected="${a.tipo === v}" class="${a.tipo === v ? 'on' : ''}" data-a="add-tipo" data-v="${v}">${n}</button>`).join('')}</div>` : '';
+    const seg = l.length > 1 ? `<div class="abas add-abas" role="tablist" aria-label="O que adicionar">${[['', 'Tudo', 'layers'], ...l.map(k => [k, NOMES[k], (TIPO[k] && TIPO[k][1]) || 'layers'])].map(([v, n, i]) => `<button role="tab" aria-selected="${a.tipo === v}" class="${a.tipo === v ? 'on' : ''}" data-a="add-tipo" data-v="${v}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>` : '';
     let res = '';
     const faltaJogo = a.tipo === 'jogo' || (!a.tipo && !l.some(ehTV));
     const soLivro = a.tipo === 'livro' || (l.length === 1 && l[0] === 'livro');

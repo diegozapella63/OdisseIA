@@ -81,10 +81,8 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 .abas { position: sticky; top: 0; z-index: 15; display: flex; gap: 2px; padding: 4px; margin: 0 0 18px; min-height: 50px; align-items: center; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); box-shadow: 0 0 0 8px var(--bg); overflow-x: auto; scrollbar-width: none; }
 .abas::-webkit-scrollbar { display: none; }
 .abas button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 10px; border-radius: 10px; color: var(--muted); font: 500 15px/1 var(--font); white-space: nowrap; }
-.abas button .ic-s { display: none; }
 .abas button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 :root[data-theme="dark"] .abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
-@media (min-width: 600px) { .abas button .ic-s { display: block; } }
 @media (max-width: 400px) { .abas button { padding: 0 6px; font-size: 14.5px; } }
 @media (max-width: 360px) { .abas { gap: 0; padding: 3px; } .abas button { padding: 0 4px; font-size: 13.5px; } }
 /* 0.44.0: as abas do Adicionar, dentro da janela: sem ficar presas no alto */

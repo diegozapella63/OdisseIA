@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.65.2
+
+- **Ícones nas abas**: incluídos os ícones nas abas de **Adicionar** (`Tudo`, `Filmes`, `Séries`, `Jogos`, `Livros`) e mantidos visíveis os ícones das abas de **Configurações** e **Concluídos** em todas as larguras de tela.
+
 ## 0.65.1
 
 - **Livros (Google Books) (`OD1`)**: a contagem de uso diário agora aparece na faixa colorida com barra de progresso no padrão dos outros apps da família.
