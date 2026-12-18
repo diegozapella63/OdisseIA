@@ -113,8 +113,8 @@ class TelaCentral(unittest.TestCase):
         cabe = pg.evaluate(CABE, "#ia-fotos")
         self.assertLessEqual(cabe["largura"], cabe["livre"], f"320 px: o nome cabe ({cabe})")
         pg.wait_for_selector("#uso-ia .uso-tiles")
-        pg.click("#uso-ia summary")
-        ult = pg.eval_on_selector_all("#uso-ia details li", "ls => ls.map(l => l.innerText.replace(/\\s+/g, ' '))")
+        pg.click("#uso-ia details.uso-ult:not(.uso-onde) summary")  # 0.68.1: a dobra Onde ver o consumo e o saldo vem antes
+        ult = pg.eval_on_selector_all("#uso-ia details.uso-ult:not(.uso-onde) li", "ls => ls.map(l => l.innerText.replace(/\\s+/g, ' '))")
         self.assertIn("Claude pelo CorrerIA", ult[1])
         self.assertIn("2 s · 1,5 mil tokens · US$ 0,0042 ·", ult[1], "os tokens de verdade (sem o ≈) e o custo")
         self.assertIn("≈ 1,1 mil tokens ·", ult[0], "pelo Home Assistant, os tokens estimados e sem custo")
