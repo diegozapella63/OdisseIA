@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.68.2
+
+- Correção nos testes de tela do abrir e fechar um cartão, do **Uso da IA** e das **Novidades dos jogos**. Nada muda para quem usa.
+
 ## 0.68.1
 
 - **Uso da IA**: saiu a frase «A lista é deste mês…» embaixo do custo. Cada linha do custo começa por «OdisseIA:». Os tipos de pedido têm nomes claros: **Novidades dos jogos** e **Conversa com pesquisa na internet**.

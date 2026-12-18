@@ -155,9 +155,12 @@ class Novidades(unittest.TestCase):
         # resumo dos Últimos pedidos: a seta (que gira ao abrir) e o ícone, fechado de início; aberto continua aberto
         RESUMO = """s => { const c = getComputedStyle(s), i = s.querySelectorAll('svg');
           return [c.display, c.listStyleType, c.fontWeight, c.gap, c.paddingTop, i.length, s.parentElement.open]; }"""
-        # a tela pode se desenhar de novo logo depois do Buscar: espera o resumo novo, já com o estilo
-        pg.wait_for_function("() => { const s = document.querySelector('#nov-jogos details.nov-fora summary'); return !!s && getComputedStyle(s).display === 'inline-flex'; }")
-        self.assertEqual(pg.eval_on_selector("#nov-jogos details.nov-fora summary", RESUMO), ["inline-flex", "none", "600", "6px", "6px", 2, False])
+        # a tela pode se desenhar de novo logo depois do Buscar: espera o resumo novo, já com o estilo, e lê tudo de uma vez
+        # (0.68.2: ler depois, numa segunda chamada, pegava às vezes o resumo de antes, já fora da tela, com o estilo vazio)
+        got = pg.wait_for_function("() => { const s = document.querySelector('#nov-jogos details.nov-fora summary');"
+                                   " if (!s || !s.isConnected || getComputedStyle(s).display !== 'inline-flex') return null;"
+                                   " return (" + RESUMO + ")(s); }").json_value()
+        self.assertEqual(got, ["inline-flex", "none", "600", "6px", "6px", 2, False])
         pg.click("#nov-jogos details.nov-fora summary")
         pg.wait_for_function("() => { const m = getComputedStyle(document.querySelector('#nov-jogos .nov-fora summary svg')).transform.match(/matrix\\(([^,]+), ([^,]+)/); return !!m && Math.abs(+m[1]) < 1e-6 && Math.abs(+m[2] - 1) < 1e-6; }")
         pg.click(f"#nov-jogos .nov-fora [data-a=abrir][data-id={self.torre}]")
