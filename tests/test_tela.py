@@ -360,6 +360,22 @@ class TestTela(unittest.TestCase):
         # 0.50.0 (o dono: "padroniza os botões"): a categoria numa caixa, como nos Filtros do Buscar
         pg.click('[data-a="filtro-set"][data-k="vcat"][data-v="%s"]' % (c["id"],))
         self.assertEqual(pg.locator("#vistos .linha-tit").count(), 1)
+        # 0.69.0 (a skill padroes-tela; o dono: "as cores das categorias ... serve somente para o botão"): a categoria no Filtros
+        # com a bolinha e, escolhida, na cor dela; o título do grupo e os botões com a medida do título de grupo e da escolha
+        chip = '[data-a="filtro-set"][data-k="vcat"][data-v="%s"]' % (c["id"],)
+        self.assertEqual(pg.evaluate("(s) => { const b = document.querySelector(s); return [b.classList.contains('cor'), !!b.querySelector('.dot'), b.style.getPropertyValue('--c') !== ''] }", chip), [True, True, True])
+        cor = pg.evaluate("""(s) => { const b = document.querySelector(s), h = b.style.getPropertyValue('--c').trim().replace('#', '');
+          const rgb = 'rgb(' + [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ') + ')';
+          return [getComputedStyle(b).borderTopColor, rgb, getComputedStyle(b).backgroundColor]; }""", chip)
+        self.assertEqual(cor[0], cor[1], "escolhida, a borda na cor da categoria e não na do app")
+        self.assertNotEqual(cor[2], "rgba(0, 0, 0, 0)", "escolhida, o fundo leva a cor da categoria")
+        med = pg.evaluate("""() => { const f = (s, p) => getComputedStyle(document.querySelector(s))[p];
+          const ch = '[data-a="filtro-set"][data-k="vcat"][data-v=""]', t = '.fg-l';
+          return [f(t, 'fontSize'), f(t, 'fontWeight'), f(t, 'lineHeight'), Math.round(document.querySelector(t + ' svg').getBoundingClientRect().width),
+                  Math.round(document.querySelector(ch).getBoundingClientRect().height), f(ch, 'borderTopWidth'), f(ch, 'borderTopLeftRadius'), f(ch, 'fontSize'), f(ch, 'fontWeight')]; }""")
+        # a borda de 1.5px sai 1px numa tela de densidade 1 (o Chromium arredonda a borda ao pixel), como a da .escolha
+        self.assertIn(med.pop(5), ("1px", "1.5px"))
+        self.assertEqual(med, ["14px", "500", "18.2px", 18, 50, "12px", "14px", "500"], "o Filtros com a medida do título de grupo e da escolha")
         pg.click('[data-a="filtro-set"][data-k="vcat"][data-v="sem"]')
         self.assertEqual(pg.locator("#vistos .linha-tit").count(), 2)
         self.padrao(pg, "Vistos filtrados")

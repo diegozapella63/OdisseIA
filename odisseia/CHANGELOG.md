@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.69.0
+
+- **Filtros** (Buscar e Vistos): os botões com a altura, a borda e a letra dos outros botões de escolha, e o título de cada grupo no tamanho dos outros títulos.
+- **Filtros › Categoria**: cada categoria com a bolinha na cor dela; a escolhida fica na cor da categoria.
+- Os botões de escolha com a letra do mesmo tamanho dos outros apps.
+- **Conversa**, **Uso da IA**, **Gráficos**, **Relatório** e **Sobre**: os textos com tamanhos fora da escala do app agora usam a escala.
+
 ## 0.68.3
 
 - **Uso da IA**: o custo da tela **Conversa** agora se chama **Conversa por chat**; com foto, **Conversa por chat com foto**; com a pesquisa, **Conversa por chat e pesquisa na internet**. Os mesmos nomes vão para o Uso da IA do CorrerIA («OdisseIA: Conversa por chat»).

@@ -514,7 +514,7 @@
     return t ? `<span class="filtros-val"> · ${t}</span>` : '';
   }
   function filtroGrupo(k, ic_, rot, opcoes, atual) {
-    return `<div class="fg"><span class="fg-l">${ic(ic_, 'ic-s')}${esc(rot)}</span><div class="fg-ops" role="group" aria-label="${esc(rot)}">${opcoes.map(([v, n, extra]) => `<button type="button" class="f-chip${v === atual ? ' on' : ''}" data-a="filtro-set" data-k="${esc(k)}" data-v="${esc(v)}" aria-pressed="${v === atual}">${extra || ''}${esc(n)}</button>`).join('')}</div></div>`;
+    return `<div class="fg"><span class="fg-l">${ic(ic_, 'ic-s')}${esc(rot)}</span><div class="fg-ops" role="group" aria-label="${esc(rot)}">${opcoes.map(([v, n, extra, cor]) => `<button type="button" class="f-chip${cor ? ' cor' : ''}${v === atual ? ' on' : ''}"${cor ? ` style="${estiloCor(cor)}"` : ''} data-a="filtro-set" data-k="${esc(k)}" data-v="${esc(v)}" aria-pressed="${v === atual}">${cor ? '<span class="dot"></span>' : extra || ''}${esc(n)}</button>`).join('')}</div></div>`;
   }
   function telaBuscar() {
     const b = S.busca, e = S.e, tipos = ligados(), aberto = guardada('odisseia-filtros') !== 'fechado';
@@ -535,7 +535,7 @@
       grupos.push({ html: filtroGrupo('situacao', 'layers', 'Situação', ops, b.situacao), ativo: b.situacao === 'quero' ? qRot : b.situacao === 'visto' ? vRot : '', todos: 'Todas as situações' });
     }
     if (tipoUm) {
-      const ops = [['', 'Todas']].concat(cats.map(c => [c.id, c.nome])).concat([['sem', 'Sem categoria']]);
+      const ops = [['', 'Todas']].concat(cats.map(c => [c.id, c.nome, '', c.cor])).concat([['sem', 'Sem categoria']]);
       if (!cats.length) ops.push(['__criar', 'Criar categorias…']);
       const catNome = b.categoria === 'sem' ? 'Sem categoria' : ((cats.find(c => c.id === b.categoria) || {}).nome || '');
       grupos.push({ html: filtroGrupo('categoria', 'tag', 'Categoria', ops, b.categoria), ativo: catNome, todos: 'Todas as categorias' });
@@ -571,7 +571,7 @@
     // ao lado), e o Agrupar por logo embaixo. 0.50.0 (o dono: "padroniza os botões"): a categoria numa caixa, como no Buscar e
     // nos Filtros dos outros apps (sem as pílulas com a bolinha)
     const vf = guardada('odisseia-vistos-filtros') === 'fechado';
-    const opsCat = [['', 'Todas']].concat(cats.map(c => [c.id, c.nome])).concat(cats.length && semCat ? [['sem', 'Sem categoria']] : []).concat(cats.length ? [] : [['__criar', 'Criar categorias…']]);
+    const opsCat = [['', 'Todas']].concat(cats.map(c => [c.id, c.nome, '', c.cor])).concat(cats.length && semCat ? [['sem', 'Sem categoria']] : []).concat(cats.length ? [] : [['__criar', 'Criar categorias…']]);
     const ativoCat = f === 'sem' ? 'Sem categoria' : ((cats.find(c => c.id === f) || {}).nome || '');
     const grCat = [{ html: filtroGrupo('vcat', 'tag', 'Categoria', opsCat, f), ativo: ativoCat, todos: 'Todas as categorias' }];
     h += `<section class="sbar"><div class="alto-card"><button class="filtros-h" id="vistos-filtros" tabindex="-1" data-a="vistos-filtros" aria-expanded="${!vf}">${ic('sliders', 'ic-s')}<span>Filtros${vf ? filtrosResumo(grCat) : ''}</span>${ic('chev', 'ic-s seta')}</button>
@@ -1298,7 +1298,7 @@
     const c = S.e.correria, u = c.ultimo;
     return card('correria', 'chat', 'CorrerIA', `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar com o CorrerIA</b><span>Veja e mude a lista da casa pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.</span></div>
       <button class="sw${c.ligado ? ' on' : ''}" data-a="aj" data-k="correria" role="switch" aria-checked="${c.ligado}" aria-label="Usar com o CorrerIA"></button></div>
-      ${/* 0.60.0 (os textos da família, «sim, pode seguir»): ligado e sem uso, o que fazer, como nos outros apps */ ''}${c.ligado ? `<p class="lead correria-uso" style="margin:12px 0 0">${u ? `Último uso: ${esc(u.app)}, ${esc(dia(u.em.slice(0, 10)))} às ${esc(u.em.slice(11, 16))}.` : 'Nenhum pedido. Faça um pedido na Conversa do CorrerIA.'}</p>` : ''}`);
+      ${/* 0.60.0 (os textos da família, «sim, pode seguir»): ligado e sem uso, o que fazer, como nos outros apps */ ''}${c.ligado ? `<p class="lead correria-uso">${u ? `Último uso: ${esc(u.app)}, ${esc(dia(u.em.slice(0, 10)))} às ${esc(u.em.slice(11, 16))}.` : 'Nenhum pedido. Faça um pedido na Conversa do CorrerIA.'}</p>` : ''}`);
   }
   // 0.9.0 (o dono: "no OdisseIA criar também sensores do Home Assistant"): o cartão dos outros apps
   function cardSensores() {
@@ -1508,19 +1508,19 @@
     let res = '';
     const faltaJogo = a.tipo === 'jogo' || (!a.tipo && !l.some(ehTV));
     const soLivro = a.tipo === 'livro' || (l.length === 1 && l[0] === 'livro');
-    if (semChave) res = `<p class="lead" style="margin-top:14px">${faltaJogo ? 'Falta a conta do IGDB.' : 'Falta a chave do TMDB.'}</p><div class="acoes"><button class="btn pri" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}${faltaJogo ? 'Pôr a conta' : 'Pôr a chave'}</button></div>`;
+    if (semChave) res = `<p class="lead add-msg">${faltaJogo ? 'Falta a conta do IGDB.' : 'Falta a chave do TMDB.'}</p><div class="acoes"><button class="btn pri" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}${faltaJogo ? 'Pôr a conta' : 'Pôr a chave'}</button></div>`;
     else if (busca) {
-      if (a.erro) res = `<p class="status erro" style="margin-top:14px">${esc(a.erro)}</p>`;
-      else if (!a.res) res = '<p class="vazio" style="margin-top:14px">Procurando…</p>';
-      else if (!a.res.length) res = `<p class="vazio" style="margin-top:14px">Nada com esse nome${soLivro ? ' nos livros' : a.tipo === 'jogo' ? ' no IGDB' : a.tipo ? ' no TMDB' : ''}.</p>`;
+      if (a.erro) res = `<p class="status erro add-msg">${esc(a.erro)}</p>`;
+      else if (!a.res) res = '<p class="vazio add-msg">Procurando…</p>';
+      else if (!a.res.length) res = `<p class="vazio add-msg">Nada com esse nome${soLivro ? ' nos livros' : a.tipo === 'jogo' ? ' no IGDB' : a.tipo ? ' no TMDB' : ''}.</p>`;
       else res = grade(a.res, 'busca');
     } else if (soLivro) {
       // os livros não têm listas prontas: o nome, o autor ou o código de barras (o ISBN)
       // 0.50.0: sem https não há câmera ao vivo: a foto do código (a câmera do celular abre do mesmo jeito) ou o número.
       // 0.60.0: o texto da câmera dos 8 apps (textos-familia.md), e o número do código, que só o livro tem
       const aoVivo = camPode();
-      res = `${aoVivo ? '' : '<p class="lead" style="margin-top:14px">A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher. Ou escreva na busca o número embaixo do código de barras.</p>'}
-        <div class="acoes${aoVivo ? ' dois' : ''}" style="margin-top:14px">${aoVivo ? `<button class="btn out" data-a="add-foto">${ic('image', 'ic-s')}Foto do código</button><button class="btn pri" data-a="add-codigo">${ic('camera', 'ic-s')}Ler código de barras</button>` : `<button class="btn pri" data-a="add-foto">${ic('camera', 'ic-s')}Foto do código</button>`}</div>
+      res = `${aoVivo ? '' : '<p class="lead add-msg">A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher. Ou escreva na busca o número embaixo do código de barras.</p>'}
+        <div class="acoes add-cod${aoVivo ? ' dois' : ''}">${aoVivo ? `<button class="btn out" data-a="add-foto">${ic('image', 'ic-s')}Foto do código</button><button class="btn pri" data-a="add-codigo">${ic('camera', 'ic-s')}Ler código de barras</button>` : `<button class="btn pri" data-a="add-foto">${ic('camera', 'ic-s')}Foto do código</button>`}</div>
         <input type="file" id="cod-foto" accept="image/*" capture="environment" hidden>
         <p class="credito">Dados do ${site('https://books.google.com', 'Google Books')}, da ${site('https://brasilapi.com.br', 'BrasilAPI')} e da ${site('https://openlibrary.org', 'Open Library')}.</p>`;
     } else {
@@ -1529,12 +1529,12 @@
       // a auditoria UX de 9/12 (o PADROES.md, «Escolhas em botões»): as listas prontas são uma escolha, botões com a borda de
       // 50 px numa grade que quebra a linha (eram pílulas pretas de 40 px cortadas na borda), a marcada na cor do app
       res = `<div class="listas-prontas" role="radiogroup" aria-label="Listas prontas">${listas().map(([k, n, i]) => `<button class="${a.lista === k ? 'on' : ''}" role="radio" aria-checked="${a.lista === k}" data-a="add-lista" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`;
-      if (!L || (!L.itens.length && L.carregando)) res += '<p class="vazio" style="margin-top:14px">Abrindo…</p>';
-      else if (L.erro && !L.itens.length) res += `<p class="status erro" style="margin-top:14px">${esc(L.erro)}</p>`;
-      else res += grade(L.itens, 'lista') + (L.mais ? `<div class="acoes mais-pe" style="margin-top:16px"><button class="btn out" data-a="add-mais"${L.carregando ? ' disabled' : ''}>${ic('plus', 'ic-s')}Mostrar mais</button></div>` : '');
+      if (!L || (!L.itens.length && L.carregando)) res += '<p class="vazio add-msg">Abrindo…</p>';
+      else if (L.erro && !L.itens.length) res += `<p class="status erro add-msg">${esc(L.erro)}</p>`;
+      else res += grade(L.itens, 'lista') + (L.mais ? `<div class="acoes mais-pe"><button class="btn out" data-a="add-mais"${L.carregando ? ' disabled' : ''}>${ic('plus', 'ic-s')}Mostrar mais</button></div>` : '');
       if (!L) carregarLista();
     }
-    return { titulo: 'Adicionar', icone: 'plus', alta: true, corpo: `<label class="busca" style="margin-bottom:12px">${ic('search')}<input id="add-q" type="search" placeholder="Procurar" aria-label="${procurarPor(a.tipo)}" value="${esc(a.q)}" enterkeyhint="search" autocomplete="off"${semChave ? ' disabled' : ''}>${a.q ? `<button class="limpar" data-a="add-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
+    return { titulo: 'Adicionar', icone: 'plus', alta: true, corpo: `<label class="busca add-busca">${ic('search')}<input id="add-q" type="search" placeholder="Procurar" aria-label="${procurarPor(a.tipo)}" value="${esc(a.q)}" enterkeyhint="search" autocomplete="off"${semChave ? ' disabled' : ''}>${a.q ? `<button class="limpar" data-a="add-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
       ${seg}${res}` };
   }
   // 0.22.0 (o PADROES.md: "o Falar abre o «adicionar falando» do app"); 0.50.0 (o dono: "O falar do odisseia está fora do
@@ -1666,7 +1666,7 @@
     const pe = `<button class="btn ${guarda() ? 'out' : 'pri'}" data-a="col-todos" data-v="quero"${d.itens.every(x => x.ja) ? ' disabled' : ''}>${ic('bookmark', 'ic-s')}${jg ? 'Quero jogar todos' : 'Quero ver todos'}</button>
       ${!guarda() ? '' : `<button class="btn pri" data-a="col-todos" data-v="visto"${saiu.every(x => x.situacao === 'visto') ? ' disabled' : ''}>${ic('visto', 'ic-s')}${jg ? 'Já joguei todos' : 'Já vi todos'}</button>`}`;
     return { titulo: d.nome, icone: 'layers', alta: true, pe, corpo: `${d.sinopse ? `<p class="sinopse">${esc(d.sinopse)}</p>` : ''}
-      <div class="campo" style="margin-top:14px">${lbl(jg ? 'gamepad' : 'film', jg ? plural(d.itens.length, 'jogo', 'jogos') : plural(d.itens.length, 'filme', 'filmes'))}${grade(d.itens, 'col')}</div>${campoCat}` };
+      <div class="campo col-itens">${lbl(jg ? 'gamepad' : 'film', jg ? plural(d.itens.length, 'jogo', 'jogos') : plural(d.itens.length, 'filme', 'filmes'))}${grade(d.itens, 'col')}</div>${campoCat}` };
   }
   /* O que um campo de janela tem escolhido ou escrito (para o campo fechado): os botões marcados, senão a caixa de
      seleção, senão o texto */
