@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.67.1
+
+- **Gráficos**: a tela voltou a abrir com o **Filtros** fechado (na 0.67.0 ela ficava em branco).
+- **Filtros** do **Buscar** e dos **Concluídos**: o aparelho volta a lembrar o que você escolheu nos botões.
+
 ## 0.67.0
 
 - **Nova fase «Acompanhando» nos jogos**: disponível em **Andamento / Situação** (entre *Jogando* e *Jogado*) para jogos já zerados em que você segue de olho em novas atualizações ou expansões — ganha cartão próprio no **Agora**, aparece nas metas do título e pode ser alterada também pelo CorrerIA (`acompanhando` em `odisseia_marcar`).

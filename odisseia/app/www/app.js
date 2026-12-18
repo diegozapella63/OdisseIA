@@ -503,6 +503,16 @@
     const t = v.length ? v.join(', ') : (grupos[0] ? grupos[0].todos : '');
     return t ? `<span class="filtros-val"> · ${esc(t)}</span>` : '';
   }
+  // 0.67.1: o resumo do Filtros fechado dos Gráficos, que continuam com as caixas (a 0.67.0 tirou a função, e a tela dos
+  // Gráficos quebrava com o Filtros fechado)
+  function filtrosVal(caixas) {
+    const sel = h => /<option value="([^"]*)" selected>([^<]*)</.exec(h) || /<option value="([^"]*)">([^<]*)</.exec(h);
+    const v = caixas.map(h => { const m = sel(h); return m && m[1] && !/^__/.test(m[1]) ? m[2] : ''; }).filter(Boolean);
+    // sem nada escolhido, o que vale na primeira caixa («Filmes, séries e jogos», «Todas as situações»)
+    const m0 = caixas.length ? sel(caixas[0]) : null;
+    const t = v.length ? v.join(', ') : m0 ? m0[2] : '';
+    return t ? `<span class="filtros-val"> · ${t}</span>` : '';
+  }
   function filtroGrupo(k, ic_, rot, opcoes, atual) {
     return `<div class="fg"><span class="fg-l">${ic(ic_, 'ic-s')}${esc(rot)}</span><div class="fg-ops" role="group" aria-label="${esc(rot)}">${opcoes.map(([v, n, extra]) => `<button type="button" class="f-chip${v === atual ? ' on' : ''}" data-a="filtro-set" data-k="${esc(k)}" data-v="${esc(v)}" aria-pressed="${v === atual}">${extra || ''}${esc(n)}</button>`).join('')}</div></div>`;
   }
@@ -2933,9 +2943,11 @@
     'filtro-set': el => {
       const k = el.dataset.k, v = el.dataset.v || '';
       if (v === '__criar') { ir('categorias'); return; }
-      if (k === 'vcat') { S.vcat[S.hist] = v; render(); return; }
+      // 0.67.1: o aparelho lembra de novo (como nas caixas): a categoria dos Concluídos (o vCat) e os filtros do Buscar
+      if (k === 'vcat') { vCat(v); return; }
       S.busca[k] = v;
       if (k === 'tipo' && !unicas()) S.busca.categoria = '';
+      salvarBusca();
       render();
     },
     'nov-apagar': async el => {

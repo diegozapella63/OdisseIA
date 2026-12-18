@@ -90,29 +90,29 @@ class TestTela(unittest.TestCase):
         self.padrao(pg, "Agora")
         pg.click("#nav [data-v=buscar]")
         self.assertEqual(pg.locator("#resultado .tit").count(), 3)
-        pg.select_option("#f-tipo", "serie")
+        pg.click('[data-a="filtro-set"][data-k="tipo"][data-v="serie"]')
         pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 1")
-        pg.select_option("#f-tipo", "")
-        pg.select_option("#f-sit", "visto")
+        pg.click('[data-a="filtro-set"][data-k="tipo"][data-v=""]')
+        pg.click('[data-a="filtro-set"][data-k="situacao"][data-v="visto"]')
         pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 1")
         pg.click("[data-a=filtros]")
-        self.assertFalse(pg.is_visible(".sfiltros"), "o Filtros fecha e o aparelho lembra")
+        self.assertFalse(pg.is_visible(".sfiltros-chips"), "o Filtros fecha e o aparelho lembra")
         pg.reload()
         pg.wait_for_selector("#app .card")
         pg.click("#nav [data-v=buscar]")
-        self.assertFalse(pg.is_visible(".sfiltros"))
+        self.assertFalse(pg.is_visible(".sfiltros-chips"))
         pg.click("[data-a=filtros]")
         # 0.27.0 (o PADROES.md, «O alto das listas»): a busca em cima e, embaixo, um cartão só com o Filtros, as caixas e o
         # Agrupar por, sem vão entre eles; 0.38.0: a busca na .busca-linha, com o Abrir tudo ao lado
         self.assertEqual(pg.evaluate("[...document.querySelector('.sbar').children].map(c => c.className)"), ["busca-linha", "alto-card"])
         self.assertEqual(pg.locator(".sbar > .busca-linha > .busca #b-texto").count(), 1)
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.replace(/ n\\d+$/, ''))"), ["filtros-h", "sfiltros", "agrupar", "agrupar vercomo"], "0.50.0: o Ver como embaixo do Agrupar por")
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.replace(/ n\\d+$/, ''))"), ["filtros-h", "sfiltros-chips", "agrupar", "agrupar vercomo"], "0.50.0: o Ver como embaixo do Agrupar por")
         pg.fill("#b-texto", "zzz")
         self.assertIn("Nenhum título", pg.inner_text("#resultado"))
         self.padrao(pg, "Buscar")
-        self.assertTrue(pg.is_disabled("#f-cat"), "0.5.0: com todos os tipos, a categoria fica inativa")
-        pg.select_option("#f-tipo", "filme")
-        pg.select_option("#f-cat", "__criar")  # sem nenhuma categoria, a caixa leva a criar
+        self.assertEqual(pg.locator('[data-k="categoria"]').count(), 0, "0.5.0: com todos os tipos, a categoria fica inativa")
+        pg.click('[data-a="filtro-set"][data-k="tipo"][data-v="filme"]')
+        pg.click('[data-a="filtro-set"][data-k="categoria"][data-v="__criar"]')  # sem nenhuma categoria, a caixa leva a criar
         pg.wait_for_function("() => document.querySelector('#app h1').textContent.includes('Categorias')")
         pg.go_back()
         pg.click("#nav [data-v=vistos]")
@@ -358,12 +358,12 @@ class TestTela(unittest.TestCase):
         pg.click("#nav [data-v=vistos]")
         self.assertEqual(pg.locator("#vistos .curta").count(), 3, "o aparelho lembra a Lista e a aba")
         # 0.50.0 (o dono: "padroniza os botões"): a categoria numa caixa, como nos Filtros do Buscar
-        pg.select_option("#v-cat", c["id"])
+        pg.click('[data-a="filtro-set"][data-k="vcat"][data-v="%s"]' % (c["id"],))
         self.assertEqual(pg.locator("#vistos .linha-tit").count(), 1)
-        pg.select_option("#v-cat", "sem")
+        pg.click('[data-a="filtro-set"][data-k="vcat"][data-v="sem"]')
         self.assertEqual(pg.locator("#vistos .linha-tit").count(), 2)
         self.padrao(pg, "Vistos filtrados")
-        pg.select_option("#v-cat", "")
+        pg.click('[data-a="filtro-set"][data-k="vcat"][data-v=""]')
         pg.click("#vistos .tit >> nth=0", button="right")  # segurar o dedo começa o Selecionar com ele marcado
         self.assertEqual(pg.inner_text(".sel-n"), "1 selecionado")
         pg.click("[data-a=sel-todos]")
@@ -427,7 +427,7 @@ class TestTela(unittest.TestCase):
         # 0.27.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"):
         # um cartão só, com o fundo, a borda, os cantos e o respiro dos cartões do app; as categorias abertas dentro dele
         # 0.50.0: embaixo do Agrupar por, o Ver como (as Capas e a Lista), uma linha como ele
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className)"), ["filtros-h", "sfiltros n1", "agrupar", "agrupar vercomo"])
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className)"), ["filtros-h", "sfiltros-chips", "agrupar", "agrupar vercomo"])
         estilo = "(s => [s.backgroundColor, s.borderTopWidth, s.borderTopColor, s.borderTopLeftRadius])(getComputedStyle(document.querySelector(%r)))"
         self.assertEqual(pg.evaluate(estilo % ".sbar > .alto-card"), pg.evaluate(estilo % "#vistos .gcard"), "o cartão com o visual dos outros")
         self.assertEqual(pg.evaluate("(s => [s.paddingTop, s.paddingBottom, s.paddingLeft])(getComputedStyle(document.querySelector('.sbar > .alto-card')))"),
@@ -701,7 +701,7 @@ class TestTela(unittest.TestCase):
         S.salvar(d)
         pg = self.abrir()
         pg.click("#nav [data-v=buscar]")
-        self.assertTrue(pg.is_disabled("#f-cat"), "cada tipo com as suas: sem o tipo, a categoria fica inativa")
+        self.assertEqual(pg.locator('[data-k="categoria"]').count(), 0, "cada tipo com as suas: sem o tipo, a categoria fica inativa")
         pg.click("#nav [data-v=mais]")
         pg.click("[data-a=ir-config]")
         pg.click("[data-a=aba][data-v=opcoes]")
@@ -724,8 +724,8 @@ class TestTela(unittest.TestCase):
         self.padrao(pg, "Categorias únicas")
         self.assertEqual([c["nome"] for c in S.ler()["categorias"]["jogo"]], ["Favoritos", "Clássicos"])
         pg.click("#nav [data-v=buscar]")
-        self.assertFalse(pg.is_disabled("#f-cat"), "uma lista só: a categoria vale com todos os tipos")
-        pg.select_option("#f-cat", label="Favoritos")
+        self.assertGreater(pg.locator('[data-k="categoria"]').count(), 0, "uma lista só: a categoria vale com todos os tipos")
+        pg.click('[data-a="filtro-set"][data-k="categoria"]:text-is("Favoritos")')
         pg.wait_for_function("() => document.querySelectorAll('#resultado .linha-tit, #resultado .cz').length === 2")
         self.assertEqual(self.erros, [])
 
@@ -817,7 +817,7 @@ class TestTela(unittest.TestCase):
         self.assertFalse(S.ler()["ajustes"]["tipos"]["filme"])
         self.padrao(pg, "Opções")
         pg.click("#nav [data-v=buscar]")
-        self.assertEqual(pg.locator("#f-tipo").count(), 0, "com um tipo só, sem a escolha do tipo")
+        self.assertEqual(pg.locator('[data-k="tipo"]').count(), 0, "com um tipo só, sem a escolha do tipo")
         self.assertNotIn("A Grande Viagem", pg.inner_text("#resultado"))
         pg.click("#nav [data-v=vistos]")
         self.assertEqual(pg.locator("[data-a=hist]").count(), 0)

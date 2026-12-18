@@ -349,8 +349,8 @@ class Graficos(unittest.TestCase):
         pg.wait_for_selector(".folha", state="detached")
         # o Concluídos com a aba guardada dos livros (desligados): vale a dos filmes, e a categoria fica nela
         pg.click("#nav [data-v=vistos]")
-        pg.wait_for_selector("#v-cat")
-        pg.select_option("#v-cat", "c0000d1")
+        pg.wait_for_selector('[data-k="vcat"]')
+        pg.click('[data-a="filtro-set"][data-k="vcat"][data-v="c0000d1"]')
         pg.wait_for_function("() => document.querySelectorAll('#vistos .linha-tit').length === 1")
         self.assertEqual(json.loads(pg.evaluate("localStorage.getItem('odisseia-vistos-cat')"))["filme"], "c0000d1")
 
@@ -372,7 +372,7 @@ class Graficos(unittest.TestCase):
         # 0.51.2 (o dono: «Não faz sentido mostrar a situação [se] eu desliguei o recurso de concluídos»): a ficha sem a
         # Situação; terminar é a lixeira, que tira da lista
         pg.click("#nav [data-v=buscar]")
-        self.assertEqual(pg.locator("#f-sit").count(), 0, "sem a Situação nos filtros")
+        self.assertEqual(pg.locator('[data-k="situacao"]').count(), 0, "sem a Situação nos filtros")
         self.assertEqual(pg.locator("#resultado .tit").count(), 2, "o Farol Distante (visto) não aparece")
         pg.click("#resultado .tit:has-text('A Grande Viagem')")
         pg.wait_for_selector(".folha .topo-tit")
@@ -533,11 +533,11 @@ class Graficos(unittest.TestCase):
                 for t in ts:
                     txt = ficha(pg, t)
                     if historico:
-                        self.assertEqual(pg.evaluate(sits), {"livro": ["quero", "lendo", "visto"], "jogo": ["quero", "jogando", "visto"]}.get(t["tipo"], ["quero", "visto"]), t["tipo"])
+                        self.assertEqual(pg.evaluate(sits), {"livro": ["quero", "lendo", "visto"], "jogo": ["quero", "jogando", "acompanhando", "visto"]}.get(t["tipo"], ["quero", "visto"]), t["tipo"])
                         self.assertIn("Situação", txt)
                     else:
-                        # 0.54.0: o jogo, como o livro, fica com o Andamento (Quero jogar e Jogando)
-                        self.assertEqual(pg.evaluate(sits), {"livro": ["quero", "lendo"], "jogo": ["quero", "jogando"]}.get(t["tipo"], []), t["tipo"])
+                        # 0.54.0: o jogo, como o livro, fica com o Andamento (Quero jogar e Jogando); 0.67.0: e o Acompanhando
+                        self.assertEqual(pg.evaluate(sits), {"livro": ["quero", "lendo"], "jogo": ["quero", "jogando", "acompanhando"]}.get(t["tipo"], []), t["tipo"])
                         for palavra in ("Situação", "Visto", "Jogado", "Lido", "Já vi"):
                             self.assertNotIn(palavra, txt, (t["tipo"], palavra))
                         self.assertEqual("Andamento" in txt, t["tipo"] in ("livro", "jogo"))

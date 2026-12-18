@@ -140,9 +140,12 @@ class Novidades(unittest.TestCase):
         self.assertIn("Buscar de novo", pg.inner_text(".folha .nov-campo"))
         self.padrao(pg, "A ficha do jogo com as novidades")
         self.esperar(lambda: not any(n.get("nova") for n in S.nov_ler()["jogos"][self.torre]["novidades"]), "abriu: deixam de ser novas")
-        pg.click(".folha [data-a=nov-acomp][data-v='0']")
-        pg.wait_for_selector(".folha [data-a=nov-acomp][data-v='1']")
-        self.assertFalse(S.nov_ler()["acompanhar"][self.torre])
+        # 0.67.0: na ficha, o Apagar no lugar do Deixar de fora; o deixado de fora, de antes, continua na lista dele
+        self.assertEqual(pg.locator(".folha [data-a=nov-acomp]").count(), 0)
+        self.assertEqual(pg.locator(".folha [data-a=nov-apagar]").count(), 1)
+        dados = S.nov_ler()
+        dados["acompanhar"][self.torre] = False
+        S.nov_gravar(dados)
         pg.click(".folha [data-a=nov-buscar]")
         pg.wait_for_selector(".folha [data-a=nov-buscar]:not([disabled])")
         pg.keyboard.press("Escape")
@@ -152,6 +155,8 @@ class Novidades(unittest.TestCase):
         # resumo dos Últimos pedidos: a seta (que gira ao abrir) e o ícone, fechado de início; aberto continua aberto
         RESUMO = """s => { const c = getComputedStyle(s), i = s.querySelectorAll('svg');
           return [c.display, c.listStyleType, c.fontWeight, c.gap, c.paddingTop, i.length, s.parentElement.open]; }"""
+        # a tela pode se desenhar de novo logo depois do Buscar: espera o resumo novo, já com o estilo
+        pg.wait_for_function("() => { const s = document.querySelector('#nov-jogos details.nov-fora summary'); return !!s && getComputedStyle(s).display === 'inline-flex'; }")
         self.assertEqual(pg.eval_on_selector("#nov-jogos details.nov-fora summary", RESUMO), ["inline-flex", "none", "600", "6px", "6px", 2, False])
         pg.click("#nov-jogos details.nov-fora summary")
         pg.wait_for_function("() => { const m = getComputedStyle(document.querySelector('#nov-jogos .nov-fora summary svg')).transform.match(/matrix\\(([^,]+), ([^,]+)/); return !!m && Math.abs(+m[1]) < 1e-6 && Math.abs(+m[2] - 1) < 1e-6; }")
@@ -178,13 +183,11 @@ class Novidades(unittest.TestCase):
         pc.wait_for_selector(".folha .nov-lista li")
         self.padrao(pc, "A ficha do jogo no computador")
         pc.keyboard.press("Escape")
-        # o jogado: Acompanhar na ficha
+        # o jogado: 0.67.0, sem o Acompanhar na ficha (a fase Acompanhando, no Andamento, é que segue o jogo zerado)
         pc.click("#lado [data-v=buscar]")
         pc.click(f"[data-a=abrir][data-id={self.jogado}]")
-        pc.wait_for_selector(".folha [data-a=nov-acomp][data-v='1']")
-        pc.click(".folha [data-a=nov-acomp][data-v='1']")
-        pc.wait_for_selector(".folha [data-a=nov-acomp][data-v='0']")
-        self.assertTrue(S.nov_ler()["acompanhar"][self.jogado])
+        pc.wait_for_selector(".folha .topo-tit")
+        self.assertEqual(pc.locator(".folha [data-a=nov-acomp]").count(), 0)
 
     def test_estados_da_lista_e_os_erros(self):
         """A ordem das Pesquisas da IA (as novas primeiro, depois as com novidade, as não conferidas e as sem nada novo),
@@ -243,8 +246,8 @@ class Novidades(unittest.TestCase):
         pg.wait_for_selector(".folha .nov-lista .tag.novo")
         self.esperar(lambda: falhas, "o visto pedido")
         self.assertTrue(S.nov_ler()["jogos"][dois]["novidades"][0]["nova"])
-        # o Buscar de novo e o Deixar de fora que falham: o erro no aviso de baixo, e a ficha continua
-        for bt in (".folha [data-a=nov-buscar]", ".folha [data-a=nov-acomp]"):
+        # o Buscar de novo e o Apagar (0.67.0) que falham: o erro no aviso de baixo, e a ficha continua
+        for bt in (".folha [data-a=nov-buscar]", ".folha [data-a=nov-apagar]"):
             antes = len(falhas)
             pg.click(bt)
             pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Sem gravar agora.')")
