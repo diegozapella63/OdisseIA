@@ -46,6 +46,25 @@ class Mais(unittest.TestCase):
             pg.click(f"[data-a=aba][data-v={aba}]")
             pg.wait_for_selector(f"[data-a=aba][data-v={aba}].on")
 
+    def test_abrir_e_fechar_cartao_sem_pular(self):
+        """0.68.1 (o dono: "se eu clico em expandir, o scroll sobe e some o uso da ia, tendo que ir no scroll de novo, pq? parece
+        um bug geral nos apps"): fechar e abrir um cartão perto do fim da tela não mexe na rolagem (o semPular)."""
+        pg = self.abrir()
+        self.config(pg)
+        pg.wait_for_selector("#uso-ia > .rot[data-dobra]")
+        topo = "() => Math.round(document.querySelector('#uso-ia > .rot').getBoundingClientRect().top)"
+        pg.evaluate("() => document.querySelector('#uso-ia > .rot').scrollIntoView({block: 'end'})")
+        pg.wait_for_timeout(150)
+        y0 = pg.evaluate(topo)
+        self.assertGreater(y0, 300, "o título do cartão perto do fim da tela")
+        pg.click("#uso-ia > .rot")
+        pg.wait_for_selector("#uso-ia.fechada")
+        y1 = pg.evaluate(topo)
+        pg.click("#uso-ia > .rot")
+        pg.wait_for_selector("#uso-ia:not(.fechada)")
+        y2 = pg.evaluate(topo)
+        self.assertTrue(abs(y1 - y0) < 2 and abs(y2 - y0) < 2, f"o título fica no lugar ao fechar e ao abrir ({y0}, {y1}, {y2})")
+
     def test_chaves_do_tmdb_e_do_igdb(self):
         """O TMDB com a chave: Trocar abre o campo com o Cancelar; Salvar vazio pede a chave; Apagar tira. O IGDB: sem os dois
         campos, o aviso; com a conta, Trocar e Cancelar; Apagar tira."""

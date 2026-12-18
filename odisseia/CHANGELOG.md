@@ -4,6 +4,7 @@
 
 - **Uso da IA**: saiu a frase «A lista é deste mês…» embaixo do custo. Cada linha do custo começa por «OdisseIA:». Os tipos de pedido têm nomes claros: **Novidades dos jogos** e **Conversa com pesquisa na internet**.
 - **Uso da IA**: saiu a parte **Em 7 dias**, com os tipos de pedido.
+- **Cartões**: abrir ou fechar um cartão, um campo, o **Agrupar por**, o **Ver como** ou os **Filtros** não leva mais a tela para o alto; o título tocado fica no mesmo lugar.
 - **Uso da IA**: Os pedidos à IA chegam ao Uso da IA do CorrerIA com o mesmo nome daqui, como **OdisseIA: Novidades dos jogos**. Antes chegavam só como OdisseIA.
 - **Uso da IA**: as notas de onde ver o consumo e o saldo ficam numa dobra fechada, **Onde ver o consumo e o saldo**.
 

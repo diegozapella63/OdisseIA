@@ -1820,6 +1820,24 @@
       <div class="side-foot">OdisseIA v${esc(S.e.versao)}</div>`;
   }
 
+  // 0.68.1 (o dono: "se eu clico em expandir, o scroll sobe e some o uso da ia, tendo que ir no scroll de novo, pq? parece
+  // um bug geral nos apps"): abrir ou fechar um cartão desenha a tela de novo (o #app inteiro), e a rolagem pulava. O
+  // semPular (o do CorrerIA 1.152.2) mede onde está o que foi tocado, desenha, acha o mesmo de novo e rola a diferença, na
+  // caixa que rola ou na janela
+  function semPular(sel, fazer) {
+    const antes = document.querySelector(sel), y0 = antes ? antes.getBoundingClientRect().top : null;
+    fazer();
+    const depois = document.querySelector(sel);
+    if (y0 == null || !depois) return;
+    const d = Math.round(depois.getBoundingClientRect().top - y0);
+    if (Math.abs(d) < 2) return;
+    for (let p = depois.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) { p.scrollTop += d; return; }
+    }
+    window.scrollBy(0, d);
+  }
+
   function render() {
     if (!S.e) return;
     if (S.tela === 'vistos' && !guarda()) S.tela = 'agora';  // 0.49.0: sem guardar o que foi concluído, não há o Concluídos
@@ -2885,8 +2903,8 @@
     'cat-rapida': el => abrirFolha({ tipo: 'cat-titulo', id: el.dataset.id }, true),
     'col-cat': el => { S.colCat = el.dataset.v; render(); },
     agrupar: el => { guardar('odisseia-agrupar', el.dataset.v); render(); },
-    'vercomo-dobra': () => { guardar('odisseia-ver-fechado', guardada('odisseia-ver-fechado') === '1' ? '' : '1'); render(); },
-    'agrupar-dobra': () => { guardar('odisseia-agrupar-fechado', guardada('odisseia-agrupar-fechado') === '1' ? '' : '1'); render(); },
+    'vercomo-dobra': () => { guardar('odisseia-ver-fechado', guardada('odisseia-ver-fechado') === '1' ? '' : '1'); semPular('#vercomo-l', render); },
+    'agrupar-dobra': () => { guardar('odisseia-agrupar-fechado', guardada('odisseia-agrupar-fechado') === '1' ? '' : '1'); semPular('#agrupar-l', render); },
     'cat-nova-t': () => { S.novaCat = S.novaCat == null ? '' : null; render(); if (S.novaCat != null) { const c = $('#cat-nova-t'); if (c) c.focus(); } },
     'cat-nova-criar': async el => {
       const t = S.e.titulos.find(x => x.id === S.folha.id), nome = (S.novaCat || '').trim();
@@ -2931,7 +2949,7 @@
         fecharFolha();
       } catch (err) { toast(err.message); }
     },
-    filtros: () => { guardar('odisseia-filtros', guardada('odisseia-filtros') === 'fechado' ? 'aberto' : 'fechado'); render(); },
+    filtros: () => { guardar('odisseia-filtros', guardada('odisseia-filtros') === 'fechado' ? 'aberto' : 'fechado'); semPular('#app .filtros-h', render); },
     'vistos-filtros': () => { guardar('odisseia-vistos-filtros', guardada('odisseia-vistos-filtros') === 'fechado' ? 'aberto' : 'fechado'); render(); },
     'b-limpar': () => { S.busca.texto = ''; render(); },
     'ver-quero': el => { S.busca.situacao = 'quero'; S.busca.texto = ''; S.busca.tipo = el.dataset.v || ''; salvarBusca(); ir('buscar'); },
@@ -3208,7 +3226,7 @@
       const F = new Set(lerJSON('odisseia-campos', [])), k = campo.dataset.campo;
       if (F.has(k)) F.delete(k); else F.add(k);
       guardar('odisseia-campos', JSON.stringify([...F]));
-      render();
+      semPular(`[data-campo="${CSS.escape(k)}"]`, render);
       return;
     }
     const dobra = ev.target.closest('[data-dobra]');
@@ -3216,7 +3234,7 @@
       const F = fechadas(), k = dobra.dataset.dobra;
       if (F.has(k)) F.delete(k); else F.add(k);
       guardar('odisseia-fechadas', JSON.stringify([...F]));
-      render();
+      semPular(`[data-dobra="${CSS.escape(k)}"]`, render);
     }
   });
   document.addEventListener('contextmenu', ev => {
@@ -3343,7 +3361,7 @@
   if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: '.folha-corpo', topo: '.folha-cab', cabecas: '.campo > .dobra-campo[aria-expanded]' }] });  // o botão no .folha-cab, antes do X
   // 0.26.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
   // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
-  document.addEventListener('dobrartudo-todas', (e) => { S.cfgTodas = !!e.detail.liga; render(); });
+  document.addEventListener('dobrartudo-todas', (e) => { S.cfgTodas = !!e.detail.liga; semPular('#app .dobrar-tudo', render); });
   /* 0.25.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o botão do meio do mouse
      (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova (o abanova.js, o mesmo em todos os apps), pelo
      painel do Home Assistant (/app/<slug>/<caminho>), que passa o resto do endereço por mensagem (home-assistant/properties) */
