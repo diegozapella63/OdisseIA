@@ -5,6 +5,7 @@ nos testes) e a de verdade com o Home Assistant de mentira (ha_post). Títulos e
 import base64
 import json
 import os
+import re
 import unittest
 from datetime import datetime
 from unittest import mock
@@ -156,7 +157,12 @@ class TestIADeVerdade(Base):
         self.assertEqual(r["mensagens"][-1]["texto"], "Você quer ver *A Grande Viagem*; a crítica gostou.")
         caminho, p1 = self.pedidos[0]
         self.assertEqual(caminho, "/services/ai_task/generate_data?return_response")
-        self.assertEqual((p1["task_name"], p1["entity_id"]), ("OdisseIA", "ai_task.conversa"))
+        self.assertEqual((p1["task_name"], p1["entity_id"]), ("OdisseIA: Conversa", "ai_task.conversa"))
+        # 0.68.1 (o dono: "precisa ser claro o que é, estamos falando de custos"): o nome de cada tipo é o do Uso da IA
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "odisseia", "app", "www", "app.js"), encoding="utf-8") as f:
+            tela = dict(re.findall(r"(\w+): '([^']+)'", re.search(r"const USO_TIPO = \{([^}]*)\}", f.read()).group(1)))
+        self.assertEqual(tela, S.TAREFAS_IA)
+        self.assertTrue(all(len(n) <= 40 for n in S.TAREFAS_IA.values()), "o CorrerIA corta depois de 40 letras")
         # 0.49.0 (o PADROES.md, «IA»): a guarda na frente de tudo e logo depois a Memória da IA
         self.assertTrue(p1["instructions"].startswith(S.IA_SO_MATERIAL + "\n\n" + S.memoria_ia.para_a_ia(S.MEMORIA_ARQ)))
         self.assertIn("Pessoa: O que eu quero ver?", p1["instructions"])

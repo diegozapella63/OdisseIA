@@ -2631,15 +2631,14 @@
         <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
         <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li></ol></div>` : ''}`);
   }
-  const USO_TIPO = { conversa: 'Conversa', foto: 'Conversa com foto', pesquisa: 'Pesquisar na internet' };
+  // 0.68.1 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"; "precisa indicar corretamente em todos os
+  // cenários e apps com uso de IA"): cada tipo que o servidor grava (o tipo do ia_chamar) com o nome do que é e de onde vem
+  const USO_TIPO = { conversa: 'Conversa', foto: 'Conversa com foto', pesquisa: 'Conversa com pesquisa na internet', novidades: 'Novidades dos jogos' };
   const USO_RES = { ok: '', cota: 'Recusado pelo limite', formato: 'Resposta que não deu para ler', erro: 'Com erro' };  // 0.60.0: «cota» vira «limite»
   const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   // 0.60.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de
   // cima, e a lista do mês por tipo, como o custoUso do CorrerIA; sem custo, nada
   const usdCurto = n => n > 0 && n < 0.01 ? 'menos de US$ 0,01' : 'US$ ' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
-  // 0.60.2 (o dono: «Pode colocar o mês»): «com os preços de novembro de 2026», o mês da tabela de preços do CorrerIA
-  const MES_LONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-  const precosDe = p => { const [a, m] = String(p || '').split('-'); return MES_LONGO[+m - 1] && /^\d{4}$/.test(a) ? ` com os preços de ${MES_LONGO[+m - 1]} de ${a}` : ''; };
   function custoUso(u) {
     const v = [u.hoje, u.semana, u.mes].map(t => (t && t.custo_usd) || 0);
     if (!v.some(n => n > 0)) return '';
@@ -2647,8 +2646,7 @@
     const tipos = Object.entries((u.mes && u.mes.custo_tipos) || {}).sort((a, b) => b[1].usd - a[1].usd);
     return `<div class="uso-sec">${ic('wallet', 'ic-s')}Custo pelo CorrerIA</div>
       <div class="uso-tiles">${quadro('Hoje', v[0])}${quadro('7 dias', v[1])}${quadro('Este mês', v[2])}</div>
-      ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc(USO_TIPO[k] || k)}</b><span class="v">${usdCurto(t.usd)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join('')}</ul>
-      <p class="nota uso-nota custo-nota">A lista é deste mês. O CorrerIA estima o custo${precosDe(u.mes && u.mes.precos_de)}.</p>` : ''}`;
+      ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc('OdisseIA: ' + (USO_TIPO[k] || k))}</b><span class="v">${usdCurto(t.usd)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join('')}</ul>` : ''}`;
   }
   const milTokens = n => n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.', ',')} mil` : String(Math.round(n || 0));
   // 0.10.0 (o padrão da família): onde ver o consumo e o saldo de cada IA em uso, uma linha por provedor, com o site
@@ -2671,7 +2669,7 @@
     const todas = emUso.every(id => IA_CENTRAL[id]) ? emUso : [...emUso, ...((u && u.ultimas) || []).map(c => c.ia)];
     const central = todas.some(id => IA_CENTRAL[id]) ? '<p class="nota uso-nota">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>' : '';
     const ids = todas.filter(id => !IA_CENTRAL[id]);
-    if (!ids.length) return central;
+    if (!ids.length) return dobraOnde(central);
     const de = id => { const e = ents.find(x => x.id === id); return e ? `${e.id} ${e.nome}` : (id || ''); };
     const acha = t => PROVEDORES_IA.filter(([re]) => re.test(String(t).toLowerCase()));
     let achados = acha(ids.map(de).join(' '));
@@ -2679,7 +2677,13 @@
       const todos = new Set(ents.flatMap(e => acha(`${e.id} ${e.nome}`)));
       if (todos.size === 1) achados = [...todos];
     }
-    return central + achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join('');
+    return dobraOnde(central + achados.map(([, nota]) => `<p class="nota uso-nota">${nota()}</p>`).join(''));
+  }
+  // 0.68.1 (o dono: "coloca isso dentro de uma sessão de informação retrátil para não aparecer sempre sem necessidade"): as
+  // notas de onde ver numa dobra como a dos Últimos pedidos, fechada de início; aberta ou fechada, só a sessão lembra
+  // (S.usoOndeAberto, como no CorrerIA 1.152.0). Sem nota, sem dobra
+  function dobraOnde(notas) {
+    return notas ? `<details class="uso-ult uso-onde"${S.usoOndeAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('info', 'ic-s')}Onde ver o consumo e o saldo</summary>${notas}</details>` : '';
   }
   function cardUso() {
     if (!S.uso && !S.usoPedido) { S.usoPedido = true; api.get('uso').then(r => { S.uso = r; render(); }).catch(() => { S.uso = {}; render(); }); }
@@ -2701,18 +2705,17 @@
         return `<button class="uso-bar" data-a="uso-dia" data-v="${esc(x.dia)}" aria-pressed="${x.dia === S.usoDia}" aria-label="${esc(lab)}" title="${esc(lab)}"><i style="height:${x.chamadas ? Math.max(4, Math.round(x.chamadas / max * 100)) : 0}%"></i></button>`;
       }).join('');
       const sel = u.dias.find(x => x.dia === S.usoDia);
-      const tipos = Object.entries((u.semana && u.semana.tipos) || {}).sort((a, b) => b[1] - a[1]);
       const ult = (u.ultimas || []).map(c => `<li><b>${esc(USO_TIPO[c.tipo] || c.tipo)}</b><span>${esc(nomeIA(c.ia))}</span>${USO_RES[c.resultado] ? `<span class="r-erro">${esc(USO_RES[c.resultado])}</span>` : ''}
         <span class="t">${esc(String(c.segundos).replace('.', ','))} s · ${IA_CENTRAL[c.ia] && c.resultado === 'ok' ? '' : '≈ '}${milTokens(c.tokens)} tokens${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ''} · ${esc((c.quando || '').slice(8, 10))}/${esc((c.quando || '').slice(5, 7))} ${esc((c.quando || '').slice(11, 16))}</span>${c.erro ? `<span class="uso-motivo">${esc(c.erro)}</span>` : ''}</li>`).join('');
       // 0.60.0 (o dono, com o print do Uso da IA do CorrerIA: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim
       // no uso da ia para todos os apps"): como o cardUso do CorrerIA, cada parte com o título dela e o seu vão: os números,
-      // as barras (um toque mostra o dia embaixo), Em 7 dias com os tipos, o Custo (só com custo), as notas e, por último,
-      // os Últimos pedidos
+      // as barras (um toque mostra o dia embaixo), o Custo (só com custo), as notas numa dobra e, por último, os Últimos
+      // pedidos. 0.68.1 (o dono: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu
+      // desnecessário, não acha? tirar fora esse em 7 dias de todos os apps"): sem o Em 7 dias com os tipos
       corpo = `<div class="uso-tiles">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
         <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
         <div class="uso-dias" aria-hidden="true">${u.dias.map(x => `<span>${nomeDia(x.dia)}</span>`).join('')}</div>
         <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${plural(sel.chamadas || 0, 'pedido', 'pedidos')}</b>${resto(sel)}.</p>
-        ${tipos.length ? `<div class="uso-sec">${ic('layers', 'ic-s')}Em 7 dias</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${tipos.map(([k, n]) => `<li>${esc(USO_TIPO[k] || k)} <b>${n}</b></li>`).join('')}</ul>` : ''}
         ${custoUso(u)}
         ${provedoresIA(u)}
         <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido.</li>'}</ul></details>`;
@@ -3192,7 +3195,8 @@
   // Deixados de fora, uma lista dentro do cartão, também: a seta, o ícone, o número, e aberto continua aberto
   document.addEventListener('toggle', ev => {
     if (!ev.target.classList) return;
-    if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
+    if (ev.target.classList.contains('uso-onde')) S.usoOndeAberto = ev.target.open;  // 0.68.1: a dobra das notas
+    else if (ev.target.classList.contains('uso-ult')) S.usoAberto = ev.target.open;
     else if (ev.target.classList.contains('nov-fora')) S.novForaAberto = ev.target.open;
   }, true);
   document.addEventListener('click', ev => {

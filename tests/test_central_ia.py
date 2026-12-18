@@ -279,7 +279,7 @@ class TestNoServidor(ComCorreria):
         caminho, cab, corpo = self.cr.pedidos[-1]
         self.assertEqual((caminho, cab["Authorization"], cab["X-App"]), ("/api/central/gerar", "Bearer " + S.CORRERIA.chave(), "odisseia"),
                          "a chave do correria.json daqui")
-        self.assertEqual((corpo["ia"], corpo["task_name"]), ("correria.claude", "OdisseIA"))
+        self.assertEqual((corpo["ia"], corpo["task_name"]), ("correria.claude", "OdisseIA: Conversa"), "0.68.1: o nome do Uso da IA")
         self.assertTrue(corpo["instructions"].startswith(S.IA_SO_MATERIAL + "\n\n" + S.memoria_ia.para_a_ia(S.MEMORIA_ARQ)),
                         "a guarda na frente e logo depois a Memória da IA")
         self.assertNotIn("anexos", corpo)

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.68.1
+
+- **Uso da IA**: saiu a frase «A lista é deste mês…» embaixo do custo. Cada linha do custo começa por «OdisseIA:». Os tipos de pedido têm nomes claros: **Novidades dos jogos** e **Conversa com pesquisa na internet**.
+- **Uso da IA**: saiu a parte **Em 7 dias**, com os tipos de pedido.
+- **Uso da IA**: Os pedidos à IA chegam ao Uso da IA do CorrerIA com o mesmo nome daqui, como **OdisseIA: Novidades dos jogos**. Antes chegavam só como OdisseIA.
+- **Uso da IA**: as notas de onde ver o consumo e o saldo ficam numa dobra fechada, **Onde ver o consumo e o saldo**.
+
 ## 0.68.0
 
 - **Mais › Pesquisas da IA**: igual às Pesquisas da IA do InventarIA.

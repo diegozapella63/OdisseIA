@@ -1958,6 +1958,13 @@ def ia_centrais(d=None):
     return [dict(c, nome=central_ia.IAS[c["id"]]) for c in central_ia.opcoes(CENTRAL_ARQ)]
 
 
+# 0.68.1 (o dono: "precisa ser claro o que é, estamos falando de custos"; "pedidos do app é igual escrever banana e
+# mandioca"): o task_name que vai ao Home Assistant e ao CorrerIA é «OdisseIA: » e o nome do tipo no Uso da IA, o mesmo
+# USO_TIPO do www/app.js (o teste confere). Só «OdisseIA», o CorrerIA não sabia o que era. Até 40 letras: ele corta o resto.
+TAREFAS_IA = {"conversa": "Conversa", "foto": "Conversa com foto", "pesquisa": "Conversa com pesquisa na internet",
+              "novidades": "Novidades dos jogos"}
+
+
 def ia_chamar(tipo, instrucoes, uso="conversa", foto=None):
     """O caminho único da IA (0.59.0): toda chamada passa por aqui (a Conversa, a foto na Conversa, a pesquisa na internet,
     as Novidades dos jogos), com a guarda na frente e logo depois a Memória da IA (o PADROES.md), e fica no Uso da IA (pelo
@@ -1966,7 +1973,7 @@ def ia_chamar(tipo, instrucoes, uso="conversa", foto=None):
     d = ler()
     ent = ia_ent(d, uso)
     lemb = memoria_ia.para_a_ia(MEMORIA_ARQ)
-    payload = {"task_name": "OdisseIA", "instructions": IA_SO_MATERIAL + "\n\n" + (lemb + "\n\n" if lemb else "") + instrucoes}
+    payload = {"task_name": "OdisseIA: " + TAREFAS_IA.get(tipo, TAREFAS_IA["conversa"]), "instructions": IA_SO_MATERIAL + "\n\n" + (lemb + "\n\n" if lemb else "") + instrucoes}
     t0, saida, erro, uso_real, cota = time.time(), 0, None, None, False
     fotos = [foto] if isinstance(foto, tuple) else list(foto or [])
     try:

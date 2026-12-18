@@ -119,7 +119,7 @@ class TelaCentral(unittest.TestCase):
         self.assertIn("2 s · 1,5 mil tokens · US$ 0,0042 ·", ult[1], "os tokens de verdade (sem o ≈) e o custo")
         self.assertIn("≈ 1,1 mil tokens ·", ult[0], "pelo Home Assistant, os tokens estimados e sem custo")
         self.assertNotIn("US$", ult[0])
-        notas = pg.inner_text("#uso-ia")
+        notas = pg.text_content("#uso-ia")  # 0.68.1: as notas ficam na dobra fechada
         self.assertIn("Quantas vezes o app usou a IA, dia a dia.", notas)
         self.assertIn(NOTA_CENTRAL, notas)
         self.assertNotIn("Claude Console", notas, "o Claude pelo CorrerIA não é o do Claude Console")
@@ -136,13 +136,20 @@ class TelaCentral(unittest.TestCase):
         S.USO.registrar("pesquisa", 4000, 400, 1.0, None, ia="ai_task.google_gemini")
         pg = self.abrir()
         pg.wait_for_selector("#uso-ia .uso-tiles")
-        NOTAS = "() => [...document.querySelectorAll('#uso-ia .nota:not(.custo-nota)')].map(p => p.textContent)"
+        # 0.68.1: sem a nota embaixo do custo (o dono: «pode tirar fora esse comentário»): todas as notas do cartão
+        NOTAS = "() => [...document.querySelectorAll('#uso-ia .nota')].map(p => p.textContent)"
+        # 0.68.1 (o dono: "coloca isso dentro de uma sessão de informação retrátil"): as notas na dobra Onde ver o consumo e o saldo
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-onde", "d => [d.open, d.querySelector('summary').textContent.trim()]"), [False, "Onde ver o consumo e o saldo"])
         self.assertEqual(pg.evaluate(NOTAS), [NOTA_CENTRAL], "só a nota do CorrerIA")
-        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult", "d => d.nextElementSibling"), None, "os Últimos pedidos no fim")
+        self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-custo li b", "bs => bs.map(b => b.textContent)"), ["OdisseIA: Conversa"],
+                         "0.68.1: o custo com o nome do app")
+        self.assertEqual(pg.locator("#uso-ia .uso-tipos").count(), 0, "0.68.1: sem o Em 7 dias")
+        self.assertIn("Conversa com pesquisa na internet", pg.text_content("#uso-ia details.uso-ult:not(.uso-onde)"), "0.68.1: o nome do tipo")
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult:not(.uso-onde)", "d => d.nextElementSibling"), None, "os Últimos pedidos no fim")
         pg.select_option("#ia-pesquisa", "ai_task.simulada")
-        pg.wait_for_function("n => document.querySelectorAll('#uso-ia .nota:not(.custo-nota)').length === n", arg=2)
+        pg.wait_for_function("n => document.querySelectorAll('#uso-ia .nota').length === n", arg=2)
         self.assertEqual(pg.evaluate(NOTAS), [NOTA_CENTRAL, GEMINI], "a de pesquisar pelo Home Assistant: o Gemini de antes conta")
-        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult", "d => d.nextElementSibling"), None)
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult:not(.uso-onde)", "d => d.nextElementSibling"), None)
         self.padrao(pg, "o Uso da IA só pelo CorrerIA")
 
 

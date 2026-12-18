@@ -775,9 +775,6 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
 .uso-cap b { color: var(--text); font-weight: 600; }
 .uso-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; }
-.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.uso-tipos li { padding: 3px 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 13px; color: var(--muted); }
-.uso-tipos b { color: var(--text); font-weight: 600; }
 .uso-tile.din .v { font-size: 20px; white-space: nowrap; }
 .uso-custo { list-style: none; margin: 12px 0 0; padding: 0; }
 .uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
@@ -786,6 +783,10 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .uso-custo li .t { grid-column: 1 / -1; font-size: 13px; }
 .nota.uso-nota { margin: 10px 0 0; font-size: 13px; line-height: 1.45; }
 .uso-nota + .uso-nota { margin-top: 4px; }
+/* 0.68.1: as notas numa dobra como a dos Últimos pedidos, logo em cima dela, uma embaixo da outra */
+.uso-onde + .uso-ult { margin-top: 0; }
+.uso-onde .nota.uso-nota:first-of-type { margin-top: 4px; }
+.uso-onde[open] { padding-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) { .uso-bar i { transition: none; } }
 /* 0.60.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final"): os Últimos
    pedidos no fim do cartão, iguais aos do CorrerIA (o .uso-ult de lá): a seta (gira ao abrir) e o relógio na cor do app */

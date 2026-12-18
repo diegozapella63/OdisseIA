@@ -236,12 +236,12 @@ class Mais(unittest.TestCase):
         das notas, como no CorrerIA: a seta que gira ao abrir e o relógio, na cor do app. 0.60.0 (o dono, com o print do Uso da
         IA do CorrerIA: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no uso da ia para todos os apps"):
         cada parte na ordem do CorrerIA, com o título dela e o seu vão; o custo em quadros e a lista do mês em linhas."""
-        uso = {"hoje": {"chamadas": 3, "cota": 1, "custo_usd": 0.004}, "semana": {"chamadas": 5, "erros": 2, "custo_usd": 0.09, "tipos": {"conversa": 4, "foto": 1}},
+        uso = {"hoje": {"chamadas": 3, "cota": 1, "custo_usd": 0.004}, "semana": {"chamadas": 7, "erros": 2, "custo_usd": 0.09, "tipos": {"conversa": 4, "foto": 1, "novidades": 1, "pesquisa": 1}},
                "mes": {"chamadas": 40, "tokens": 12500, "custo_usd": 0.25,
                        "custo_tipos": {"foto": {"usd": 0.004, "tokens": 1900}, "conversa": {"usd": 0.246, "tokens": 27300}}, "precos_de": "2026-11"},
                "dias": [{"dia": f"2026-11-{d}", "chamadas": d % 4} for d in range(18, 25)],
                "ultimas": [{"tipo": "foto", "ia": "ai_task.gemini", "resultado": "cota", "segundos": 2.5, "tokens": 1200, "quando": "2026-11-24T09:30:00", "erro": "Sem cota agora"},
-                           {"tipo": "novo", "ia": "ai_task.openai", "resultado": "ok", "segundos": 1, "tokens": 300}]}
+                           {"tipo": "novidades", "ia": "ai_task.openai", "resultado": "ok", "segundos": 1, "tokens": 300}]}
         pg = self.abrir(antes=lambda p: p.route("**/api/uso", lambda r: r.fulfill(json=uso)))
         pg.click("#app .chat-top")
         pg.wait_for_selector(".folha .conv-ideias")
@@ -256,32 +256,53 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector(".folha", state="detached")
         self.config(pg)
         pg.wait_for_selector("#uso-ia .uso-tiles")
+        # 0.68.1 (o dono: "coloca isso dentro de uma sessão de informação retrátil para não aparecer sempre sem necessidade"):
+        # as notas de onde ver numa dobra fechada de início, com a seta e o ícone; aberta, os links
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-onde", "d => [d.open, d.querySelector('summary').textContent.trim(), d.querySelectorAll('summary svg').length]"),
+                         [False, "Onde ver o consumo e o saldo", 2])
+        self.assertNotIn("Google AI Studio", pg.inner_text("#uso-ia"))
+        pg.click("#uso-ia details.uso-onde summary")
+        pg.wait_for_function("() => document.querySelector('#uso-ia details.uso-onde').open")
+        for href in ("https://aistudio.google.com/", "https://platform.openai.com/usage"):
+            self.assertTrue(pg.locator(f"#uso-ia details.uso-onde a[href='{href}']").is_visible(), href)
         t = pg.inner_text("#uso-ia")
         for x in ("1 recusado pelo limite", "2 com erro", "13 mil", "Quantas vezes o app usou a IA, dia a dia.",
                   "Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing.",
                   "OpenAI: veja o consumo e o custo em platform.openai.com/usage.", "Hoje: 0 pedidos."):
             self.assertIn(x, t)
         self.assertNotIn("o site é em inglês", t)
-        # 0.60.2 (o dono: «Pode colocar o mês»): o mês da tabela de preços do CorrerIA
-        self.assertEqual(pg.text_content("#uso-ia .custo-nota"), "A lista é deste mês. O CorrerIA estima o custo com os preços de novembro de 2026.")
-        self.assertIn("Sem cota agora", pg.text_content("#uso-ia details"))
-        # os Últimos pedidos: o último do cartão, depois das notas
-        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult", "d => [d.previousElementSibling.className, d.nextElementSibling]"), ["nota uso-nota", None])
+        # 0.68.1 (o dono: «A lista é deste mês. Estimado com os preços de novembro de 2026. pode tirar fora esse comentário»):
+        # sem a nota embaixo do custo, mesmo com o mês dos preços
+        self.assertEqual(pg.locator("#uso-ia .custo-nota").count(), 0)
+        for x in ("estima o custo", "deste mês.", "preços de novembro"):
+            self.assertNotIn(x, t)
+        # 0.68.1 (o dono: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário,
+        # não acha? tirar fora esse em 7 dias de todos os apps"): sem o Em 7 dias com os tipos
+        self.assertEqual(pg.locator("#uso-ia .uso-tipos").count(), 0)
+        self.assertNotIn("Em 7 dias", t)
+        # 0.68.1 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"): as Novidades dos jogos tinham só a chave
+        # crua («novidades»)
+        self.assertIn("Novidades dos jogos", pg.text_content("#uso-ia details.uso-ult:not(.uso-onde)"))
+        self.assertNotIn("novidades", pg.text_content("#uso-ia details.uso-ult:not(.uso-onde)"))
+        self.assertIn("Sem cota agora", pg.text_content("#uso-ia details.uso-ult:not(.uso-onde)"))
+        # os Últimos pedidos: o último do cartão, logo depois da dobra das notas
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult:not(.uso-onde)", "d => [d.previousElementSibling.className, d.nextElementSibling]"), ["uso-ult uso-onde", None])
         # a ordem das partes, como no CorrerIA
         PARTES = """() => [...document.querySelectorAll('#uso-ia :is(.lead, .uso-tiles, .uso-chart, .uso-dias, .uso-cap, .uso-sec, .uso-tipos, .uso-custo, .uso-nota, .uso-ult)')]
-          .map(e => e.classList[0] === 'uso-sec' || e.classList.contains('uso-nota') ? e.textContent.trim().slice(0, 12) : e.classList[0])"""
-        self.assertEqual(pg.evaluate(PARTES), ["lead", "uso-tiles", "uso-chart", "uso-dias", "uso-cap", "Em 7 dias", "uso-tipos", "Custo pelo C",
-                                               "uso-tiles", "uso-custo", "A lista é de", "Gemini: veja", "OpenAI: veja", "uso-ult"])
+          .map(e => e.classList[0] === 'uso-sec' || e.classList.contains('uso-nota') ? e.textContent.trim().slice(0, 12) : e.className)"""
+        self.assertEqual(pg.evaluate(PARTES), ["lead", "uso-tiles", "uso-chart", "uso-dias", "uso-cap", "Custo pelo C",
+                                               "uso-tiles", "uso-custo", "uso-ult uso-onde", "Gemini: veja", "OpenAI: veja", "uso-ult"])
         self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-tiles .din", "ts => ts.map(t => t.innerText.replace(/\\s+/g, ' '))"),
                          ["Hoje US$ 0 menos de 1 centavo", "7 dias US$ 0,09", "Este mês US$ 0,25"])
         self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-custo li", "ls => ls.map(l => l.innerText.replace(/\\s+/g, ' '))"),
-                         ["Conversa US$ 0,25 27 mil tokens", "Conversa com foto menos de US$ 0,01 1,9 mil tokens"])
+                         ["OdisseIA: Conversa US$ 0,25 27 mil tokens", "OdisseIA: Conversa com foto menos de US$ 0,01 1,9 mil tokens"],
+                         "0.68.1 (o dono: «tem que aparecer App: XXX»): cada linha do custo começa pelo nome do app")
         VAOS = """() => { const r = s => document.querySelector(s).getBoundingClientRect(), cs = s => getComputedStyle(document.querySelector(s));
           return [cs('#uso-ia .uso-sec').marginTop, cs('#uso-ia .uso-sec').marginBottom, cs('#uso-ia .uso-sec').fontWeight,
-                  !!document.querySelector('#uso-ia .uso-sec svg'), Math.round(document.querySelectorAll('#uso-ia .uso-sec')[1].getBoundingClientRect().top - r('#uso-ia .uso-tipos').bottom),
-                  cs('#uso-ia .uso-tiles .din .v').fontSize, cs('#uso-ia .uso-tiles .din .v').whiteSpace, cs('#uso-ia .uso-ult').marginTop,
-                  Math.round(r('#uso-ia .uso-ult').top - r('#uso-ia .uso-nota:last-of-type').bottom) >= 4]; }"""
-        self.assertEqual(pg.evaluate(VAOS), ["16px", "8px", "600", True, 16, "20px", "nowrap", "10px", True])
+                  !!document.querySelector('#uso-ia .uso-sec svg'), Math.round(document.querySelector('#uso-ia .uso-sec').getBoundingClientRect().top - r('#uso-ia .uso-cap').bottom),
+                  cs('#uso-ia .uso-tiles .din .v').fontSize, cs('#uso-ia .uso-tiles .din .v').whiteSpace, cs('#uso-ia .uso-onde').marginTop, cs('#uso-ia .uso-ult:not(.uso-onde)').marginTop,
+                  Math.round(r('#uso-ia .uso-ult:not(.uso-onde)').top - r('#uso-ia .uso-nota:last-of-type').bottom) >= 4]; }"""
+        self.assertEqual(pg.evaluate(VAOS), ["16px", "8px", "600", True, 16, "20px", "nowrap", "10px", "0px", True])
         self.assertEqual(pg.eval_on_selector("#uso-ia .uso-custo li", "l => [getComputedStyle(l).display, getComputedStyle(l).paddingTop, getComputedStyle(l).borderTopStyle, getComputedStyle(l.querySelector('.v')).whiteSpace]"),
                          ["grid", "8px", "solid", "nowrap"])
         # um toque na barra mostra o dia embaixo
@@ -300,16 +321,16 @@ class Mais(unittest.TestCase):
         self.assertNotEqual(vis[2][0][0], vis[3])
         pg.set_viewport_size({"width": 390, "height": 1400})
         pg.locator("#uso-ia").screenshot(path=os.path.join(os.environ.get("ODISSEIA_SHOTS") or tempfile.gettempdir(), "uso-ia-390.png"))
-        self.assertEqual(pg.inner_text("#uso-ia details.uso-ult summary").strip(), "Últimos pedidos (2)")
+        self.assertEqual(pg.inner_text("#uso-ia details.uso-ult:not(.uso-onde) summary").strip(), "Últimos pedidos (2)")
         RESUMO = """s => { const c = getComputedStyle(s), i = s.querySelectorAll('svg');
           return [c.display, c.listStyleType, c.fontWeight, i.length, i[0].innerHTML.includes('m9 18 6-6-6-6'), i[1].innerHTML.includes('M12 7v5l3 2'),
                   getComputedStyle(i[0]).transform]; }"""
-        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult summary", RESUMO), ["inline-flex", "none", "600", 2, True, True, "none"])
-        pg.click("#uso-ia details.uso-ult summary")
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult:not(.uso-onde) summary", RESUMO), ["inline-flex", "none", "600", 2, True, True, "none"])
+        pg.click("#uso-ia details.uso-ult:not(.uso-onde) summary")
         # aberto, a seta gira 90°: matrix(0, 1, -1, 0, …) (ou 6.1e-17 no lugar do 0, conforme o Chromium)
-        pg.wait_for_function("() => { const m = getComputedStyle(document.querySelector('#uso-ia .uso-ult summary svg')).transform.match(/matrix\\(([^,]+), ([^,]+), ([^,]+)/); return !!m && Math.abs(+m[1]) < 1e-6 && Math.abs(+m[2] - 1) < 1e-6 && Math.abs(+m[3] + 1) < 1e-6; }")
-        self.assertIn("Recusado pelo limite", pg.inner_text("#uso-ia details.uso-ult li"))
-        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult li", "l => [getComputedStyle(l).display, getComputedStyle(l).flexWrap, getComputedStyle(l.querySelector('.t')).flexBasis]"),
+        pg.wait_for_function("() => { const m = getComputedStyle(document.querySelector('#uso-ia .uso-ult:not(.uso-onde) summary svg')).transform.match(/matrix\\(([^,]+), ([^,]+), ([^,]+)/); return !!m && Math.abs(+m[1]) < 1e-6 && Math.abs(+m[2] - 1) < 1e-6 && Math.abs(+m[3] + 1) < 1e-6; }")
+        self.assertIn("Recusado pelo limite", pg.inner_text("#uso-ia details.uso-ult:not(.uso-onde) li"))
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult:not(.uso-onde) li", "l => [getComputedStyle(l).display, getComputedStyle(l).flexWrap, getComputedStyle(l.querySelector('.t')).flexBasis]"),
                          ["flex", "wrap", "100%"])
 
     def test_categoria_mudou_e_fechou(self):
@@ -1119,9 +1140,9 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector("#uso-ia .uso-tiles")
         self.assertIn("A IA não está pronta.", pg.inner_text("#ia"))
         self.assertIn("Só com a IA pronta.", pg.inner_text("#falar"))
-        self.assertIn("Nenhum pedido.", pg.text_content("#uso-ia details"))
-        self.assertEqual(pg.inner_text("#uso-ia details.uso-ult summary").strip(), "Últimos pedidos", "sem pedidos, sem o número")
-        self.assertIn("OpenAI: veja o consumo e o custo", pg.inner_text("#uso-ia"), "o provedor único das IAs de lá")
+        self.assertIn("Nenhum pedido.", pg.text_content("#uso-ia details.uso-ult:not(.uso-onde)"))
+        self.assertEqual(pg.inner_text("#uso-ia details.uso-ult:not(.uso-onde) summary").strip(), "Últimos pedidos", "sem pedidos, sem o número")
+        self.assertIn("OpenAI: veja o consumo e o custo", pg.text_content("#uso-ia details.uso-onde"), "o provedor único das IAs de lá")
         pg.fill("#bq-mem", "beto")
         pg.wait_for_function("() => [...document.querySelectorAll('.mem-lista > li')].filter(li => !li.hidden).length === 1")
         self.assertIn("O Beto dorme cedo", pg.inner_text(".mem-lista"))
@@ -1140,7 +1161,7 @@ class Mais(unittest.TestCase):
         self.assertIn("(só texto)", pg.text_content("#ia-fotos"))
         self.assertIn("O escolhido não foi encontrado: usando o automático.", pg.inner_text("#falar"))
         self.assertIn("a fala para texto do Home Assistant", pg.inner_text("#falar"))
-        self.assertIn("Claude: veja o consumo e o custo", pg.inner_text("#uso-ia"))
+        self.assertIn("Claude: veja o consumo e o custo", pg.text_content("#uso-ia details.uso-onde"))
         pg.close()
         # 0.60.0 (como o CorrerIA 1.137.1): sem nenhuma fala para texto no Home Assistant, o status manda para o Como configurar
         ia3 = dict(ia2, fala={"pronta": False, "sem_motor": True, "opcoes": [],
