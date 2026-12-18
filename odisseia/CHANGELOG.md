@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.69.1
+
+- **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.
+
 ## 0.69.0
 
 - **Filtros** (Buscar e Vistos): os botões com a altura, a borda e a letra dos outros botões de escolha, e o título de cada grupo no tamanho dos outros títulos.
