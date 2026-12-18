@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.68.3
+
+- **Uso da IA**: o custo da tela **Conversa** agora se chama **Conversa por chat**; com foto, **Conversa por chat com foto**; com a pesquisa, **Conversa por chat e pesquisa na internet**. Os mesmos nomes vão para o Uso da IA do CorrerIA («OdisseIA: Conversa por chat»).
+
 ## 0.68.2
 
 - Correção nos testes de tela do abrir e fechar um cartão, do **Uso da IA** e das **Novidades dos jogos**. Nada muda para quem usa.

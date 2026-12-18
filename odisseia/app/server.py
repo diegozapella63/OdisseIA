@@ -1961,7 +1961,9 @@ def ia_centrais(d=None):
 # 0.68.1 (o dono: "precisa ser claro o que é, estamos falando de custos"; "pedidos do app é igual escrever banana e
 # mandioca"): o task_name que vai ao Home Assistant e ao CorrerIA é «OdisseIA: » e o nome do tipo no Uso da IA, o mesmo
 # USO_TIPO do www/app.js (o teste confere). Só «OdisseIA», o CorrerIA não sabia o que era. Até 40 letras: ele corta o resto.
-TAREFAS_IA = {"conversa": "Conversa", "foto": "Conversa com foto", "pesquisa": "Conversa com pesquisa na internet",
+# 0.68.3 (o dono: "na ia chama o Conversa este tipo de Conversa por chat, pq é tudo conversado por chat, certo? vale para
+# todos os apps"): a tela Conversa é a «Conversa por chat»; com foto e com a pesquisa, o mesmo começo (40 letras, no limite)
+TAREFAS_IA = {"conversa": "Conversa por chat", "foto": "Conversa por chat com foto", "pesquisa": "Conversa por chat e pesquisa na internet",
               "novidades": "Novidades dos jogos"}
 
 

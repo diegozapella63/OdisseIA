@@ -2651,7 +2651,7 @@
   }
   // 0.68.1 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"; "precisa indicar corretamente em todos os
   // cenários e apps com uso de IA"): cada tipo que o servidor grava (o tipo do ia_chamar) com o nome do que é e de onde vem
-  const USO_TIPO = { conversa: 'Conversa', foto: 'Conversa com foto', pesquisa: 'Conversa com pesquisa na internet', novidades: 'Novidades dos jogos' };
+  const USO_TIPO = { conversa: 'Conversa por chat', foto: 'Conversa por chat com foto', pesquisa: 'Conversa por chat e pesquisa na internet', novidades: 'Novidades dos jogos' };
   const USO_RES = { ok: '', cota: 'Recusado pelo limite', formato: 'Resposta que não deu para ler', erro: 'Com erro' };  // 0.60.0: «cota» vira «limite»
   const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   // 0.60.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de

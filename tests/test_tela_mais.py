@@ -316,7 +316,7 @@ class Mais(unittest.TestCase):
         self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-tiles .din", "ts => ts.map(t => t.innerText.replace(/\\s+/g, ' '))"),
                          ["Hoje US$ 0 menos de 1 centavo", "7 dias US$ 0,09", "Este mês US$ 0,25"])
         self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-custo li", "ls => ls.map(l => l.innerText.replace(/\\s+/g, ' '))"),
-                         ["OdisseIA: Conversa US$ 0,25 27 mil tokens", "OdisseIA: Conversa com foto menos de US$ 0,01 1,9 mil tokens"],
+                         ["OdisseIA: Conversa por chat US$ 0,25 27 mil tokens", "OdisseIA: Conversa por chat com foto menos de US$ 0,01 1,9 mil tokens"],
                          "0.68.1 (o dono: «tem que aparecer App: XXX»): cada linha do custo começa pelo nome do app")
         VAOS = """() => { const r = s => document.querySelector(s).getBoundingClientRect(), cs = s => getComputedStyle(document.querySelector(s));
           return [cs('#uso-ia .uso-sec').marginTop, cs('#uso-ia .uso-sec').marginBottom, cs('#uso-ia .uso-sec').fontWeight,

@@ -141,10 +141,10 @@ class TelaCentral(unittest.TestCase):
         # 0.68.1 (o dono: "coloca isso dentro de uma sessão de informação retrátil"): as notas na dobra Onde ver o consumo e o saldo
         self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-onde", "d => [d.open, d.querySelector('summary').textContent.trim()]"), [False, "Onde ver o consumo e o saldo"])
         self.assertEqual(pg.evaluate(NOTAS), [NOTA_CENTRAL], "só a nota do CorrerIA")
-        self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-custo li b", "bs => bs.map(b => b.textContent)"), ["OdisseIA: Conversa"],
+        self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-custo li b", "bs => bs.map(b => b.textContent)"), ["OdisseIA: Conversa por chat"],
                          "0.68.1: o custo com o nome do app")
         self.assertEqual(pg.locator("#uso-ia .uso-tipos").count(), 0, "0.68.1: sem o Em 7 dias")
-        self.assertIn("Conversa com pesquisa na internet", pg.text_content("#uso-ia details.uso-ult:not(.uso-onde)"), "0.68.1: o nome do tipo")
+        self.assertIn("Conversa por chat e pesquisa na internet", pg.text_content("#uso-ia details.uso-ult:not(.uso-onde)"), "0.68.1: o nome do tipo")
         self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult:not(.uso-onde)", "d => d.nextElementSibling"), None, "os Últimos pedidos no fim")
         pg.select_option("#ia-pesquisa", "ai_task.simulada")
         pg.wait_for_function("n => document.querySelectorAll('#uso-ia .nota').length === n", arg=2)

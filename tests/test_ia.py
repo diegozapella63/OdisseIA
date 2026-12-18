@@ -157,7 +157,7 @@ class TestIADeVerdade(Base):
         self.assertEqual(r["mensagens"][-1]["texto"], "Você quer ver *A Grande Viagem*; a crítica gostou.")
         caminho, p1 = self.pedidos[0]
         self.assertEqual(caminho, "/services/ai_task/generate_data?return_response")
-        self.assertEqual((p1["task_name"], p1["entity_id"]), ("OdisseIA: Conversa", "ai_task.conversa"))
+        self.assertEqual((p1["task_name"], p1["entity_id"]), ("OdisseIA: Conversa por chat", "ai_task.conversa"))
         # 0.68.1 (o dono: "precisa ser claro o que é, estamos falando de custos"): o nome de cada tipo é o do Uso da IA
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "odisseia", "app", "www", "app.js"), encoding="utf-8") as f:
             tela = dict(re.findall(r"(\w+): '([^']+)'", re.search(r"const USO_TIPO = \{([^}]*)\}", f.read()).group(1)))
