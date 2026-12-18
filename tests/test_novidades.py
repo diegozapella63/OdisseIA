@@ -205,6 +205,41 @@ class TestConferir(Base):
             lista = NV.fila(S.nov_jogos(S.ler()), S.nov_ler()["jogos"], HOJE + timedelta(days=4))
         self.assertEqual(len(lista), 1)
 
+    def test_068_o_todos_e_o_limpar(self):
+        """0.68.0: o Todos confere de novo também os de há pouco (até o limite); o Limpar apaga as novidades achadas de todos,
+        e o Acompanhar e a última conferência ficam; conferindo, o Limpar espera."""
+        self.ligar()
+        self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.ilha, "sim": True})
+        self.ia(json.dumps(resposta({"tipo": "evento", "titulo": "Evento", "data": "2026-11-01"})), json.dumps(resposta()))
+        self.pedir("POST", "/api/novidades", {"acao": "conferir"})
+        self.esperar()
+        self.assertEqual(len(self.pedidos), 2)
+        # os dois conferidos agora: o Os que faltam não faz nada; o Todos confere os dois de novo
+        self.ia(json.dumps(resposta()), json.dumps(resposta()))
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "conferir", "todos": True})
+        self.assertEqual(st, 200, r)
+        self.esperar()
+        self.assertEqual((len(self.pedidos), S.NOV_JOB["total"]), (4, 2))
+        with mock.patch.object(NV, "LIMITE", 1):
+            self.ia(json.dumps(resposta()))
+            self.pedir("POST", "/api/novidades", {"acao": "conferir", "todos": True})
+            self.esperar()
+        self.assertEqual(S.NOV_JOB["total"], 1, "o Todos também até o limite")
+        # o Limpar
+        S.NOV_JOB["ativo"] = True
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "limpar"})
+        self.assertEqual(st, 400)
+        self.assertIn("espere terminar", r["erro"])
+        S.NOV_JOB["ativo"] = False
+        ultima = S.nov_ler()["ultima"]
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "limpar"})
+        self.assertEqual(st, 200, r)
+        self.assertTrue(all(j["res"] is None for j in r["jogos"]))
+        dados = S.nov_ler()
+        self.assertEqual((dados["jogos"], dados["acompanhar"].get(self.ilha), dados["ultima"]), ({}, True, ultima))
+        st, r = self.pedir("POST", "/api/novidades", {"acao": "outra"})
+        self.assertIn("limpar", r["erro"])
+
     def test_a_cota_para_a_conferencia(self):
         self.ligar()
         self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.ilha, "sim": True})

@@ -127,7 +127,7 @@ class Novidades(unittest.TestCase):
         self.assertEqual(pg.get_attribute("#nav [data-v=mais]", "aria-current"), "page")
         self.assertEqual(pg.locator("#nov-jogos .linha-tit").count(), 1, "só o jogo em Quero jogar; o jogado, só pedindo")
         self.assertIn("Ainda não conferido", pg.inner_text("#nov-jogos"))
-        pg.click("[data-a=nov-conferir]")
+        pg.click("[data-a=nov-conferir]:not([data-todos])")  # 0.68.0: o Os que faltam
         pg.wait_for_function("() => document.querySelector('#nov-jogos').textContent.includes('3 novas de 3')", timeout=15000)
         pg.wait_for_selector("#nov-conferir .status:has-text('Última conferência')")
         self.padrao(pg, "Pesquisas da IA")
@@ -188,6 +188,70 @@ class Novidades(unittest.TestCase):
         pc.click(f"[data-a=abrir][data-id={self.jogado}]")
         pc.wait_for_selector(".folha .topo-tit")
         self.assertEqual(pc.locator(".folha [data-a=nov-acomp]").count(), 0)
+
+    def test_068_procurar_todos_os_que_faltam_e_limpar(self):
+        """0.68.0 (o dono, com o print do Conferir novidades: "igual pesquisas da IA, ter a opção só os que faltam a opção de
+        deletar as novidades, campo de pesquisar, campo de fechar tudo e abrir tudo, tirar o conferir tudo de verde")."""
+        d = S.ler()
+        d["ajustes"].update(novidades=True)
+        S.salvar(d)
+        ilha = S.adicionar({"tipo": "jogo", "igdb": 705, "situacao": "quero"}, "")["titulo"]["id"]
+        agora = S.agora_iso()
+        S.nov_gravar({"acompanhar": {self.jogado: False}, "jogos": {
+            self.torre: {"at": agora, "novidades": [dict(tipo="evento", titulo="Evento inventado", fonte_url="https://exemplo.com/e", site="exemplo.com")]},
+            ilha: {"at": agora, "novidades": []}}})
+        for w in (390, 1280):
+            pg = self.abrir(w)
+            pg.click("#nav [data-v=mais]" if w < 1000 else "#lado [data-v=mais]")
+            pg.click("[data-a=ir-pesquisas]")
+            pg.wait_for_selector("#nov-jogos .linha-tit")
+            # o Procurar no alto, com o Abrir tudo e o Fechar tudo à direita
+            pg.wait_for_selector(".busca-linha #bq-pesq")
+            pg.wait_for_selector(".busca-linha .dobrar-tudo:not([hidden])")
+            # o Todos e o Os que faltam: de contorno (nenhum verde), do mesmo tamanho, lado a lado
+            bts = pg.locator("#nov-conferir [data-a=nov-conferir]")
+            self.assertEqual([t.strip() for t in bts.all_inner_texts()], ["Todos", "Os que faltam"])
+            self.assertEqual(pg.locator("#nov-conferir .btn.pri").count(), 0, "nada de verde")
+            self.assertEqual(pg.locator("#nov-conferir .btn.out[data-a=nov-conferir]").count(), 2)
+            b0, b1 = bts.nth(0).bounding_box(), bts.nth(1).bounding_box()
+            self.assertLess(abs(b0["width"] - b1["width"]), 2)
+            self.assertLess(abs(b0["y"] - b1["y"]), 1)
+            self.padrao(pg, f"Pesquisas da IA 0.68.0 a {w} px")
+            # procurando: só as linhas que casam; sem o Conferir e o Limpar; nada casa, a frase
+            pg.fill("#bq-pesq", "ilha")
+            vis = [x.strip() for x in pg.locator("#nov-jogos .linha-tit:visible b").all_inner_texts()]
+            self.assertEqual(vis, ["Ilha dos Ventos"])
+            self.assertTrue(pg.locator("#nov-conferir").is_hidden() and pg.locator("#nov-limpar").is_hidden())
+            pg.fill("#bq-pesq", "nada assim")
+            self.assertTrue(pg.locator("[data-bq-vazio=pesq]").is_visible())
+            pg.click("[data-a=bq-limpar][data-v=pesq]")
+            pg.wait_for_selector("#nov-conferir:visible")
+            self.assertEqual(pg.locator("#nov-jogos .linha-tit:visible").count(), 2)
+            pg.close()
+        # o Os que faltam: os dois de há pouco ficam; o Todos confere os dois de novo
+        pg = self.abrir()
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-pesquisas]")
+        pg.wait_for_selector("#nov-conferir [data-a=nov-conferir]:not([disabled])")
+        pg.click("#nov-conferir [data-a=nov-conferir]:not([data-todos])")
+        self.esperar(lambda: S.NOV_JOB["fim"] and not S.NOV_JOB["ativo"], "o Os que faltam acabou")
+        self.assertEqual(S.NOV_JOB["total"], 0)
+        S.NOV_JOB["fim"] = ""
+        pg.wait_for_selector("#nov-conferir [data-a=nov-conferir][data-todos]:not([disabled])")
+        pg.click("#nov-conferir [data-a=nov-conferir][data-todos]")
+        self.esperar(lambda: S.NOV_JOB["fim"] and not S.NOV_JOB["ativo"], "o Todos acabou")
+        self.assertEqual(S.NOV_JOB["total"], 2)
+        # o Limpar: pergunta antes; apagadas, os jogos voltam a Ainda não conferido e o Limpar fica sem o que apagar
+        pg.wait_for_selector("#nov-limpar [data-a=conf][data-v=nov-limpar]:not([disabled])")
+        pg.click("#nov-limpar [data-a=conf][data-v=nov-limpar]")
+        self.assertIn("Apagar as novidades achadas de todos os jogos?", pg.inner_text("#nov-limpar .conf-box"))
+        pg.click("#nov-limpar .conf-box [data-a=nov-limpar]")
+        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Novidades apagadas.')")
+        self.assertEqual(S.nov_ler()["jogos"], {})
+        self.assertFalse(S.nov_ler()["acompanhar"][self.jogado], "o Deixar de fora fica")
+        self.assertEqual(pg.inner_text("#nov-jogos").count("Ainda não conferido"), 2)
+        self.assertTrue(pg.locator("#nov-limpar [data-a=conf][data-v=nov-limpar]").is_disabled())
+        pg.close()
 
     def test_estados_da_lista_e_os_erros(self):
         """A ordem das Pesquisas da IA (as novas primeiro, depois as com novidade, as não conferidas e as sem nada novo),

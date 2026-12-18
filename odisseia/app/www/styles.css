@@ -851,6 +851,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .bq-vazio { margin: 0 0 14px; }
 /* 0.37.0: o Procurar das Categorias esconde as linhas que não casam; a linha fina só entre as que ficam */
 .cat-linha[hidden] { display: none; }
+.linha-tit[hidden], .nov-fora[hidden], #app > section.card[hidden] { display: none; }  /* 0.68.0: o Procurar das Pesquisas da IA */
 .cats-lista > .cat-linha { border-top: 0; }
 .cats-lista > .cat-linha:not([hidden]) ~ .cat-linha:not([hidden]) { border-top: 1px solid var(--line); }
 /* a Nova categoria no fim da lista (o modelo é a Nova lista do ResolvIA): um botão com contorno, na largura do cartão */

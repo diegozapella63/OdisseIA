@@ -2236,13 +2236,14 @@ def nov_estado():
             "limite": NV.LIMITE, "cache_dias": NV.CACHE_DIAS}
 
 
-def nov_conferir(auto=False):
-    """A conferência dos acompanhados (Conferir todos, ou a sozinha): os que não foram conferidos há 3 dias, até o limite,
-    os mais antigos primeiro. No fim, a sozinha avisa no celular quem recebe (com o Avisar ligado)."""
+def nov_conferir(auto=False, todos=False):
+    """A conferência dos acompanhados (Os que faltam, ou a sozinha): os que não foram conferidos há 3 dias, até o limite,
+    os mais antigos primeiro. 0.68.0: o Todos (todos=True) confere de novo também os de há pouco, ainda até o limite. No fim,
+    a sozinha avisa no celular quem recebe (com o Avisar ligado)."""
     d = ler()
     nov_precisa(d)
     dados = nov_ler()
-    lista = NV.fila(nov_jogos(d, dados), dados["jogos"], nov_agora())
+    lista = NV.fila(nov_jogos(d, dados), dados["jogos"], nov_agora(), forcar=todos)
     NOV_JOB.update(ativo=True, feitos=0, total=len(lista), com=0, erro="", fim="")
     achados = []
     try:
@@ -2271,20 +2272,34 @@ def nov_conferir(auto=False):
     return dict(NOV_JOB)
 
 
-def nov_comecar():
-    """O Conferir todos da tela: a conferência numa thread (a tela pergunta como vai)."""
+def nov_comecar(todos=False):
+    """O Todos e o Os que faltam da tela: a conferência numa thread (a tela pergunta como vai)."""
     nov_precisa(ler())
     with NOV_TRAVA:
         if NOV_JOB["ativo"]:
             raise ValueError("Já estou conferindo: espere terminar.")
         NOV_JOB.update(ativo=True, feitos=0, total=0, com=0, erro="", fim="")
-    threading.Thread(target=nov_conferir_seguro, daemon=True).start()
+    threading.Thread(target=nov_conferir_seguro, kwargs={"todos": todos}, daemon=True).start()
     return nov_estado()
 
 
-def nov_conferir_seguro(auto=False):
+def nov_limpar():
+    """0.68.0 (o dono, com o print do Conferir novidades: "igual pesquisas da IA, ter a opção só os que faltam a opção de
+    deletar as novidades"): o Limpar das Pesquisas da IA apaga as novidades achadas de todos os jogos. O Acompanhar e o
+    Deixar de fora ficam, e a última conferência também (a sozinha segue no mesmo dia)."""
+    nov_precisa(ler())
+    with NOV_TRAVA:
+        if NOV_JOB["ativo"]:
+            raise ValueError("Estou conferindo agora: espere terminar para limpar.")
+        dados = nov_ler()
+        dados["jogos"] = {}
+        nov_gravar(dados)
+    return nov_estado()
+
+
+def nov_conferir_seguro(auto=False, todos=False):
     try:
-        nov_conferir(auto)
+        nov_conferir(auto, todos)
     except Exception as e:  # noqa: BLE001 (a thread nunca cai sem dizer)
         NOV_JOB.update(ativo=False, erro=str(e), fim=agora_iso())
         log("Novidades:", e)
@@ -3409,11 +3424,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.enviar(200, nov_estado())
                 if acao in ("acompanhar", "visto", "apagar"):
                     return self.enviar(200, nov_mudar(corpo))
-                if acao == "conferir":
-                    return self.enviar(200, nov_comecar())
+                if acao == "conferir":  # 0.68.0: todos: true é o Todos; sem ele, o Os que faltam
+                    return self.enviar(200, nov_comecar(corpo.get("todos") is True))
+                if acao == "limpar":
+                    return self.enviar(200, nov_limpar())
                 if acao == "testar":
                     return self.enviar(200, nov_testar(self.usuario()))
-                raise ValueError("acao: buscar, acompanhar, visto, apagar, conferir ou testar.")
+                raise ValueError("acao: buscar, acompanhar, visto, apagar, limpar, conferir ou testar.")
             if c == "/api/lojas":  # 0.54.0: conectar (o que foi colado nunca volta nem vai para o Registro), entrar, desconectar, atualizar
                 acao, loja = corpo.get("acao"), str(corpo.get("loja") or "")
                 if acao == "conectar":

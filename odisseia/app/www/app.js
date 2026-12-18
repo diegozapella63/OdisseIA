@@ -909,10 +909,15 @@
     return `<div class="campo nov-campo">${lbl('sparkles', 'Novidades')}${corpo}
       <div class="acoes dois"><button class="btn out" data-a="nov-buscar" data-id="${t.id}"${busy || !S.nov ? ' disabled' : ''}>${ic('refresh', 'ic-s')}${r ? 'Buscar de novo' : 'Buscar novidades'}</button>${apagarBt}</div></div>`;
   }
-  // Mais › Pesquisas da IA: a aba Novidades (a única por enquanto: sem a barra das abas, como no InventarIA com uma só)
+  // Mais › Pesquisas da IA: a aba Novidades (a única por enquanto: sem a barra das abas, como no InventarIA com uma só).
+  // 0.68.0 (o dono, com o print do Conferir novidades: "igual pesquisas da IA, ter a opção só os que faltam a opção de deletar
+  // as novidades, campo de pesquisar, campo de fechar tudo e abrir tudo, tirar o conferir tudo de verde"): como no InventarIA,
+  // o Procurar no alto com o Abrir tudo e o Fechar tudo à direita; no Conferir novidades, o Todos e o Os que faltam, os dois
+  // de contorno; e o cartão Limpar. Procurando, só as listas (sem o Conferir e o Limpar)
+  const DOBRAR_PESQ = '<button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" hidden></button>';
   function telaPesquisas() {
     carregarNov();
-    const h = topo('Pesquisas da IA', 'Mais'), N = S.nov;
+    const h = topo('Pesquisas da IA', 'Mais') + campoBusca('pesq', 'Procurar nas pesquisas', 'Nenhum jogo com isso.', DOBRAR_PESQ), N = S.nov;
     if (!N) return h + card('nov-jogos', 'gamepad', 'Novidades dos jogos', S.novErro ? `<p class="vazio">${esc(S.novErro)}</p>` : SKEL);
     const porId = new Map(S.e.titulos.map(t => [t.id, t]));
     const rank = j => (novNovas(j.res) ? 0 : novTotal(j.res) ? 1 : !j.res ? 2 : 3);
@@ -930,8 +935,25 @@
     const status = job.ativo ? `<p class="status manual" role="status">Conferindo… ${job.feitos} de ${job.total || '…'}</p>`
       : job.erro ? `<p class="status erro" role="status">${esc(job.erro)}</p>`
       : u ? `<p class="status" role="status">${esc(`Última conferência ${quandoNov(u.at)}: ${plural(u.jogos, 'jogo', 'jogos')}, ${u.com ? plural(u.com, 'com novidade nova', 'com novidade nova') : 'nada novo'}.`)}</p>` : '';
+    const dis = job.ativo || !seg.length ? ' disabled' : '', achou = N.jogos.some(j => j.res);
+    const limpar = S.conf === 'nov-limpar' ? confirma('Apagar as novidades achadas de todos os jogos?', 'nov-limpar', 'trash', 'Limpar novidades', '', 'perigo')
+      : `<div class="acoes"><button class="btn perigo" data-a="conf" data-v="nov-limpar"${job.ativo || !achou ? ' disabled' : ''}>${ic('trash', 'ic-s')}Limpar novidades</button></div>`;
     return h + card('nov-jogos', 'gamepad', `Novidades dos jogos <span class="cont">${seg.length}</span>`, lista, 'Novidades dos jogos')
-      + card('nov-conferir', 'sparkles', 'Conferir novidades', `${status}<div class="acoes"><button class="btn pri" data-a="nov-conferir"${job.ativo || !seg.length ? ' disabled' : ''}>${ic('sparkles', 'ic-s')}Conferir todos</button></div>`);
+      + card('nov-conferir', 'sparkles', 'Conferir novidades', `<p class="lead">A IA acha as atualizações, temporadas, expansões, eventos e o fim dos servidores dos jogos acompanhados, até ${N.limite} por vez.</p>${status}
+        <div class="acoes dois"><button class="btn out" data-a="nov-conferir" data-todos="1"${dis}>${ic('list-checks', 'ic-s')}Todos</button><button class="btn out" data-a="nov-conferir"${dis}>${ic('sparkles', 'ic-s')}Os que faltam</button></div>`)
+      + card('nov-limpar', 'trash', 'Limpar', `<p class="lead">Apaga as novidades achadas de todos os jogos. O Acompanhar e o Deixar de fora ficam.</p>${limpar}`);
+  }
+  // 0.68.0: procurando, as linhas dos jogos que casam (o nome ou o «N novidades»); o Deixados de fora sem nenhum sai, e o
+  // Conferir novidades e o Limpar saem
+  function buscaPesquisas() {
+    const q = semAcento(bq('pesq'));
+    let algum = false;
+    document.querySelectorAll('#nov-jogos .titulos > li').forEach(l => { const v = !q || semAcento(l.textContent).includes(q); l.hidden = !v; if (v) algum = true; });
+    const fora = document.querySelector('#nov-jogos details.nov-fora');
+    if (fora) fora.hidden = !!q && !fora.querySelector('.titulos > li:not([hidden])');
+    ['nov-conferir', 'nov-limpar'].forEach(id => { const c = document.getElementById(id); if (c) c.hidden = !!q; });
+    document.querySelectorAll('[data-bq-vazio="pesq"]').forEach(v => { v.hidden = !q || algum; });
+    document.querySelectorAll('[data-a="bq-limpar"][data-v="pesq"]').forEach(x => { x.hidden = !bq('pesq'); });
   }
   // Opções › Novidades dos jogos: a chave (só com o Usar IA e os Jogos ligados) e, embaixo dela, o Conferir a cada e o
   // Horário, lado a lado, e o Avisar no celular, com o Avisar de, o Quem recebe (um botão por pessoa) e o Testar no meu
@@ -1383,6 +1405,7 @@
     if (document.getElementById('bq-mem')) vale('mem', document.querySelectorAll('.mem-lista > li'));
     if (document.getElementById('bq-bib')) vale('bib', document.querySelectorAll('.bib-lista > li'));  // 0.54.0: a Biblioteca
     if (document.getElementById('bq-cat')) buscaCategorias();
+    if (document.getElementById('bq-pesq')) buscaPesquisas();  // 0.68.0: as Pesquisas da IA
     if (document.querySelector('#app .cfg-grade')) mosaico();  // 0.47.0: as Configurações em duas colunas (também depois da busca)
   }
   // 0.37.0: nas Categorias, as linhas que casam (o nome ou «N títulos»); o cartão do tipo que casa (Filmes, Séries…) fica
@@ -2957,8 +2980,12 @@
       const sim = el.dataset.v === '1';
       try { S.nov = await api.post('novidades', { acao: 'acompanhar', id: el.dataset.id, sim }); toast(sim ? 'Acompanhando as novidades.' : 'Deixado de fora das novidades.'); render(); } catch (err) { toast(err.message); }
     },
-    'nov-conferir': async () => {
-      try { S.nov = await api.post('novidades', { acao: 'conferir' }); vigiarNov(); render(); } catch (err) { toast(err.message); }
+    // 0.68.0: o Todos (data-todos) confere de novo também os de há pouco; o Os que faltam, os não conferidos há 3 dias
+    'nov-conferir': async el => {
+      try { S.nov = await api.post('novidades', { acao: 'conferir', ...(el && el.dataset.todos ? { todos: true } : {}) }); vigiarNov(); render(); } catch (err) { toast(err.message); }
+    },
+    'nov-limpar': async () => {
+      try { S.nov = await api.post('novidades', { acao: 'limpar' }); S.conf = ''; toast('Novidades apagadas.'); render(); } catch (err) { toast(err.message); }
     },
     'nov-pessoa': async el => {
       const q = el.dataset.p || 'nov', para = new Set(S.e.ajustes[q + '_para']), v = el.dataset.v;

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.68.0
+
+- **Mais › Pesquisas da IA**: igual às Pesquisas da IA do InventarIA.
+  - **Procurar** no alto, com **Abrir tudo** e **Fechar tudo** ao lado.
+  - **Conferir novidades** com dois botões: **Todos**, que confere de novo também os jogos de há pouco, e **Os que faltam**, que deixa de fora os conferidos há menos de 3 dias. Os dois sem o verde. Nos dois, até 8 jogos por vez.
+  - Cartão novo **Limpar**, que apaga as novidades achadas de todos os jogos. O **Acompanhar** e o **Deixar de fora** de cada jogo continuam.
+
 ## 0.67.1
 
 - **Gráficos**: a tela voltou a abrir com o **Filtros** fechado (na 0.67.0 ela ficava em branco).
