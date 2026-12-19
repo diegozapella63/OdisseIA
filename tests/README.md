@@ -26,6 +26,8 @@ testes, os perfis do Chromium do Playwright e o que os processos filhos criam) n
 | `test_central_ia.py` | o Claude e o Gemini pelo CorrerIA (0.59.0), contra um CorrerIA de mentira em 127.0.0.1: o `central_ia.py`, as caixas, a Conversa e as fotos pela central, a escolhida que saiu, a de pesquisar, o Uso da IA e o caminho único |
 | `test_tela_central.py` | o mesmo na tela: as caixas com e sem o CorrerIA, a escolhida que saiu (só o nome, que cabe a 390 px) e o Uso da IA |
 | `e2e/central_e2e.py` | de ponta a ponta a 390 px: ligar o CorrerIA, escolher o Claude, a Conversa por ele, o Uso da IA e a chave que sai |
+| `test_pessoas_cor.py` | o `pessoas_cor.py` (o mesmo nos outros apps): o `pessoas` da CronologIA, lido de novo quando o arquivo muda, e a pessoa achada pelo nome |
+| `test_tela_pessoas_cor.py` | a cor das pessoas na tela (0.70.0): a bolinha na da CronologIA (o arquivo de mentira) ou na da ordem; o botão com o pontinho e o fundo marcado na cor (ou neutro, sem cor lá) em Quem, Quem recebe, Alterar e no filtro; a régua; o tema igual; 390 e 1280 px |
 | `test_versao.py` | a versão do config.yaml e a seção do CHANGELOG |
 | `test_adicionar_correria.py` | o Adicionar do CorrerIA no servidor: o `tela` (o X-Ingress-Path) e os `novos` no correria.json |
 | `test_tela_adicionar_correria.py` | o Adicionar do CorrerIA na tela: o `?novo=<tipo>&janela=1` num quadro (os avisos, a ordem fechar, nenhuma entrada no histórico) e o `/novo/<tipo>` |

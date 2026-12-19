@@ -44,6 +44,7 @@ import livros as L  # noqa: E402
 import lojas as LJ  # noqa: E402
 import memoria_ia  # noqa: E402
 import novidades as NV  # noqa: E402
+import pessoas_cor  # noqa: E402
 import precos as PR  # noqa: E402
 import relatorio  # noqa: E402
 import seguranca  # noqa: E402
@@ -70,6 +71,8 @@ VERSAO = ler_versao()
 DEV = os.environ.get("ODISSEIA_DEV") == "1"
 DATA_DIR = os.environ.get("ODISSEIA_DATA", "/data")
 SHARE_DIR = os.environ.get("ODISSEIA_SHARE", "/share/odisseia")
+# 0.70.0: as cores das pessoas e dos pets moram na CronologIA (o `pessoas` do integracao.json de lá)
+CRONOLOGIA_ARQ = os.environ.get("ODISSEIA_CRONOLOGIA", "/share/cronologia/integracao.json")
 WWW = os.environ.get("ODISSEIA_WWW", os.path.join(AQUI, "www"))
 PORTA = int(os.environ.get("ODISSEIA_PORTA", "8099"))
 TOKEN = os.environ.get("SUPERVISOR_TOKEN")
@@ -619,6 +622,14 @@ def pessoas():
 
 def eu(usuario):
     return next((p["id"] for p in pessoas() if usuario and p["usuario"] == usuario), "")
+
+
+def pessoas_tela():
+    """As pessoas para a tela, [{id, nome, cor?}]. 0.70.0 (o dono: "igual fizemos nas cores dos comodos, também termos
+    cores para as pessoas e pets e os botões se entenderem nessas cores em todos os apps"): a `cor` é a da CronologIA,
+    achada pelo nome (pessoas_cor.py, o mesmo nos outros apps); sem achar, sem `cor` (a tela usa a da ordem da casa)."""
+    cores = pessoas_cor.ler(CRONOLOGIA_ARQ)
+    return [dict({"id": p["id"], "nome": p["nome"]}, **({"cor": c} if (c := pessoas_cor.cor_de(p["nome"], cores)) else {})) for p in pessoas()]
 
 
 # ---------------------------------------------------------------- as capas
@@ -3036,7 +3047,7 @@ def indicadores(a):
 def estado(usuario=""):
     d = ler()
     return {"versao": VERSAO, "rev": d["rev"], "titulos": R.visiveis(d), "categorias": d["categorias"], "ajustes": d["ajustes"], "hoje": agora_iso()[:10],
-            "pessoas": [{"id": p["id"], "nome": p["nome"]} for p in pessoas()], "eu": eu(usuario), "tmdb": estado_tmdb(), "igdb": estado_igdb(), "gb": estado_gb(),
+            "pessoas": pessoas_tela(), "eu": eu(usuario), "tmdb": estado_tmdb(), "igdb": estado_igdb(), "gb": estado_gb(),
             "correria": {"ligado": d["ajustes"]["correria"], "ultimo": CORRERIA.ultimo}, "lojas": estado_lojas(d)}
 
 

@@ -309,7 +309,21 @@
   const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="api/capa/${esc(t.capa)}" alt="" width="${g ? 108 : 46}" height="${g ? 162 : 69}" ${g ? 'decoding="async" fetchpriority="high"' : 'loading="lazy" decoding="async"'}>` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
   // 0.50.0 (o dono: "padroniza os botões"): a bolinha de cada pessoa na cor dela (a ordem da casa; a mesma do placar dos Gráficos)
   const COR_PESSOA = ['azul', 'rosa', 'verde', 'laranja', 'lilas', 'turquesa', 'ouro', 'coral', 'menta', 'indigo', 'vermelho'];
-  const corPessoa = id => COR_PESSOA[Math.max(0, S.e.pessoas.findIndex(p => p.id === id)) % COR_PESSOA.length];
+  // 0.70.0 (o dono: "também termos cores para as pessoas e pets e os botões se entenderem nessas cores em todos os apps"):
+  // a cor da CronologIA (p.cor, achada pelo nome no servidor) ou, sem ela, a da ordem da casa entre as que ninguém de lá tem
+  const corPessoa = id => {
+    const P = S.e.pessoas, tem = x => PALETA.some(c => c.id === x.cor), p = P.find(x => x.id === id);
+    if (p && tem(p)) return p.cor;
+    const usadas = new Set(P.filter(tem).map(x => x.cor)), L = COR_PESSOA.filter(c => !usadas.has(c));
+    return L[Math.max(0, P.filter(x => !tem(x)).findIndex(x => x.id === id)) % L.length];
+  };
+  // o botão de uma pessoa (Quem, Quem recebe, Alterar vários): com a cor da CronologIA, como o da categoria (o pontinho na
+  // cor e, marcado, o fundo clarinho nessa cor, .escolha.cor.on); sem ela, neutro como antes (o PADROES.md: «sem achar, o
+  // botão fica neutro»); o tema não muda
+  const corCron = id => { const p = S.e.pessoas.find(x => x.id === id); return p && PALETA.some(c => c.id === p.cor) ? p.cor : ''; };
+  const pickPessoa = (a, p, on, extra = '', fim = '') => corCron(p.id)
+    ? `<button class="escolha cor${on ? ' on' : ''}" style="${estiloCor(corCron(p.id))}" data-a="${a}" data-v="${esc(p.id)}"${extra}><span class="dot"></span>${esc(p.nome.split(' ')[0])}${fim}</button>`
+    : `<button class="escolha${on ? ' on' : ''}" data-a="${a}" data-v="${esc(p.id)}"${extra}>${ic(on ? 'check' : 'user', 'ic-s')}${esc(p.nome.split(' ')[0])}${fim}</button>`;
   const avs = ids => ids && ids.length && S.e.ajustes.quem ? `<span class="pessoas-mini">${ids.map(i => `<span class="av" style="${estiloCor(corPessoa(i))}" title="${esc((pessoa(i) || {}).nome || i)}">${esc(inicial(i))}</span>`).join('')}</span>` : '';
 
   const emAndamento = t => t.tipo === 'serie' && t.situacao === 'quero' && !!t.temp;
@@ -541,7 +555,7 @@
       grupos.push({ html: filtroGrupo('categoria', 'tag', 'Categoria', ops, b.categoria), ativo: catNome, todos: 'Todas as categorias' });
     }
     if (e.ajustes.quem && e.pessoas.length > 1) {
-      const ops = [['', 'Todos']].concat(e.pessoas.map(p => [p.id, p.nome.split(' ')[0]]));
+      const ops = [['', 'Todos']].concat(e.pessoas.map(p => [p.id, p.nome.split(' ')[0], '', corCron(p.id)]));
       const pNome = ((e.pessoas.find(p => p.id === b.quem) || {}).nome || '').split(' ')[0];
       grupos.push({ html: filtroGrupo('quem', 'users', 'Quem', ops, b.quem), ativo: pNome, todos: 'Todas as pessoas' });
     }
@@ -986,7 +1000,7 @@
     const por = !P ? '' : !eu ? 'Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).' : eu.celular ? '' : 'Nenhum celular ligado a você no Home Assistant.';
     return `${q !== 'nov' ? '' : `<div class="campo">${lbl('send', 'Avisar de')}<p class="nota campo-cima">As grandes são temporada nova, expansão e fim dos servidores.</p><div class="escolhas">${[[true, 'Só as grandes', 'star'], [false, 'Todas', 'list']].map(([v, n, i]) => `<button class="escolha${a.nov_grandes === v ? ' on' : ''}" data-a="nov-grandes" data-v="${v ? 1 : 0}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div>`}
       <div class="campo">${lbl('users', 'Quem recebe')}${!P ? '<p class="vazio">Procurando as pessoas da casa…</p>' : !P.length ? '<p class="vazio">Nenhuma pessoa da casa no Home Assistant.</p>'
-        : `<div class="escolhas" role="group" aria-label="Quem recebe">${P.map(p => `<button class="escolha${para.has(p.id) ? ' on' : ''}" data-a="nov-pessoa" data-p="${q}" data-v="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic(para.has(p.id) ? 'check' : 'user', 'ic-s')}${esc(p.nome.split(' ')[0])}${p.celular ? '' : ' <small>sem celular</small>'}</button>`).join('')}</div>`}
+        : `<div class="escolhas" role="group" aria-label="Quem recebe">${P.map(p => pickPessoa('nov-pessoa', p, para.has(p.id), ` data-p="${q}" aria-pressed="${para.has(p.id)}"`, p.celular ? '' : ' <small>sem celular</small>')).join('')}</div>`}
         ${sem.length ? `<p class="nota">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>` : !para.size && P && P.length ? '<p class="nota">Ninguém escolhido: o app confere, mas ninguém recebe o aviso.</p>' : ''}</div>
       <div class="acoes larga"><button class="btn out" data-a="nov-testar" data-p="${q}"${por || !P ? ' disabled' : ''}>${ic('send', 'ic-s')}Testar no meu celular</button></div>${por ? `<p class="nota">${esc(por)}</p>` : ''}`;
   }
@@ -1243,7 +1257,7 @@
     if (e.ajustes.quem && e.pessoas.length) {
       const q = L.quem, todos = q && e.pessoas.every(p => q.includes(p.id));
       h += `<div class="campo">${lbl('users', 'Quem')}<div class="escolhas">${esc_('lote-quem', MANTER, 'Manter', ic('igual', 'ic-s'), !q)}${esc_('lote-quem', '__ninguem__', 'Ninguém', ic('x', 'ic-s'), !!q && !q.length)}
-        ${e.pessoas.length > 1 ? esc_('lote-quem', '__todos__', 'Todos', ic('users', 'ic-s'), todos) : ''}${e.pessoas.map(p => esc_('lote-quem', p.id, p.nome.split(' ')[0], ic('user', 'ic-s'), !!q && q.includes(p.id))).join('')}</div></div>`;
+        ${e.pessoas.length > 1 ? esc_('lote-quem', '__todos__', 'Todos', ic('users', 'ic-s'), todos) : ''}${e.pessoas.map(p => pickPessoa('lote-quem', p, !!q && q.includes(p.id))).join('')}</div></div>`;
     }
     const muda = L.cat !== MANTER || L.quem;
     const pe = `<button class="btn pri" data-a="lote-aplicar"${muda ? '' : ' disabled'}>${ic('check', 'ic-s')}Aplicar</button>`;
@@ -1623,7 +1637,7 @@
     h += campoCategoria(t);
     if (e.ajustes.quem && e.pessoas.length) {
       const todos = e.pessoas.every(p => t.quem.includes(p.id));
-      h += `<div class="campo">${lbl('users', 'Quem')}<div class="escolhas">${e.pessoas.length > 1 ? `<button class="escolha${todos ? ' on' : ''}" data-a="quem-todos">${ic(todos ? 'check' : 'users', 'ic-s')}Todos</button>` : ''}${e.pessoas.map(p => `<button class="escolha${t.quem.includes(p.id) ? ' on' : ''}" data-a="quem" data-v="${esc(p.id)}">${ic(t.quem.includes(p.id) ? 'check' : 'user', 'ic-s')}${esc(p.nome.split(' ')[0])}</button>`).join('')}</div></div>`;
+      h += `<div class="campo">${lbl('users', 'Quem')}<div class="escolhas">${e.pessoas.length > 1 ? `<button class="escolha${todos ? ' on' : ''}" data-a="quem-todos">${ic(todos ? 'check' : 'users', 'ic-s')}Todos</button>` : ''}${e.pessoas.map(p => pickPessoa('quem', p, t.quem.includes(p.id))).join('')}</div></div>`;
     }
     if (lv) {
       const fl = fonteLivro(t);

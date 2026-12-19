@@ -83,7 +83,7 @@ Nos dois, no cartão do alto, um embaixo do outro:
 
 Na lista:
 - **A categoria em cada linha**, na cor dela: o toque abre só a escolha da categoria daquele título. Sem categoria, a linha não mostra nada; a categoria se escolhe na janela do título ou no **Selecionar**.
-- **Quem**: a bolinha de cada pessoa, na cor dela (a mesma do placar dos Gráficos).
+- **Quem**: a bolinha de cada pessoa, na cor dela (a mesma do placar dos Gráficos). Com a CronologIA instalada, a cor de cada pessoa é a que ela tem lá; quem não está lá fica com uma cor da ordem da casa na bolinha. Os botões das pessoas que estão na CronologIA (em **Quem**, **Quem recebe**, **Alterar** e no filtro **Quem** do Buscar) têm o pontinho na cor da pessoa e, escolhidos, o fundo clarinho nessa cor; os das outras ficam como antes.
 - **Selecionar**: toque nos títulos (ou segure o dedo num) e **Alterar** muda de uma vez a **Categoria** e **Quem**; cada campo começa em **Manter**. **Apagar** tira os títulos marcados da lista. Depois, o aviso tem o **Desfazer**. Uma seleção é de um tipo só (as categorias são de cada tipo). O Voltar do celular sai do Selecionar.
 
 ## Os livros

@@ -109,6 +109,7 @@ A lista fica em `tools/iguais.py` e as regras, em **Arquivos iguais** e **Os app
   `GET /api/integracao/ferramentas` → `{versao, instrucoes, ferramentas}` e `POST {nome, argumentos, pessoa, cliente}` →
   `{texto}` (400 `{erro}` com o que vale; 404 ferramenta desconhecida). O `adicionar` procura no TMDB pelo nome
   (`ferramentas.melhor`: o tipo e o ano mandam, depois o nome igual).
+- **CronologIA → OdisseIA, as cores das pessoas** (0.70.0): o `pessoas` (`[{nome, pet, cor}]`, cada um com uma das 12 cores) do `share/cronologia/integracao.json` (`CRONOLOGIA_ARQ`; `ODISSEIA_CRONOLOGIA` nos testes), lido pelo `pessoas_cor.py` (o mesmo arquivo no InventarIA, no GerencIA, no EconomIA e no CorrerIA; nunca mude só aqui), que acha a pessoa pelo nome (o inteiro sem acento nem maiúsculas; senão, o primeiro nome que só uma tem). O `estado` põe a `cor` em cada pessoa achada (`pessoas_tela`); a bolinha (`corPessoa`) usa essa e, sem ela, a da ordem da casa (`COR_PESSOA`, sem as que a CronologIA já deu); o botão da pessoa (`pickPessoa`) só pinta com a da CronologIA (`corCron`) e, sem ela, fica neutro.
 - O TMDB pede o crédito: o cartão do TMDB em Integrações diz que os dados vêm do TMDB e que o app não é endossado por ele; onde
   assistir diz "Dados da JustWatch" (obrigatório no TMDB).
 
