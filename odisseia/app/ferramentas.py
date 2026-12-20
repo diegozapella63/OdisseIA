@@ -555,7 +555,8 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
         if nome == "adicionar":
             if not det:
                 onde = "IGDB" if a.get("tipo") == "jogo" else "Google Books nem na BrasilAPI" if a.get("tipo") == "livro" else "TMDB" if a.get("tipo") or "jogo" not in R.tipos_ligados(d) else "TMDB nem no IGDB"
-                raise ErroFerramenta(f"Não achei «{a['nome']}» no {onde}.")
+                link = " Mande o link da página do jogo no IGDB (igdb.com/games/…)." if onde.endswith("IGDB") else ""
+                raise ErroFerramenta(f"Não achei «{a['nome']}» no {onde}.{link}")
             quem = ids_de(a["quem"], pessoas) if "quem" in a else ([pessoa] if pessoa and pessoa in {p["id"] for p in pessoas} else [])
             cat = R.achar_categoria(d, det["tipo"], a["categoria"]) if a.get("categoria") else ""
             if a.get("situacao") == "visto" and not R.guarda_concluidos(d) and not R.ja_na_lista(d, det):

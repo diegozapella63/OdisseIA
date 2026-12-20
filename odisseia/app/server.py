@@ -1975,7 +1975,7 @@ def ia_centrais(d=None):
 # 0.68.3 (o dono: "na ia chama o Conversa este tipo de Conversa por chat, pq é tudo conversado por chat, certo? vale para
 # todos os apps"): a tela Conversa é a «Conversa por chat»; com foto e com a pesquisa, o mesmo começo (40 letras, no limite)
 TAREFAS_IA = {"conversa": "Conversa por chat", "foto": "Conversa por chat com foto", "pesquisa": "Conversa por chat e pesquisa na internet",
-              "novidades": "Novidades dos jogos"}
+              "novidades": "Novidades dos jogos", "mensagem": "Títulos da mensagem colada", "foto_titulos": "Títulos da foto"}
 
 
 def ia_chamar(tipo, instrucoes, uso="conversa", foto=None):
@@ -2980,6 +2980,61 @@ def conversar(corpo, usuario):
         return gravar_conversa(c)
 
 
+MAX_LIDOS = 12
+
+
+def ler_titulos(corpo):
+    """0.72.0 (o dono: "senti falta no odisseia no f2 ele ter a opção de colar mensagem, ler com IA"): o Colar mensagem e o
+    Ler com IA do Adicionar, como nos outros apps. A IA só diz os nomes (e o tipo e o ano, se der); cada um vai à busca de
+    sempre (TMDB, IGDB, livros) e volta como um resultado dela, para a pessoa pôr na lista pelas capas. Nada grava aqui.
+    -> {resultados, nao_achei}"""
+    precisa_ia()
+    texto = str(corpo.get("texto") or "").strip()[:6000]
+    lista = corpo.get("anexos") or []
+    if not isinstance(lista, list):
+        raise ValueError("Mande as fotos numa lista.")
+    if len(lista) > MAX_FOTOS_CONVERSA:
+        raise ValueError(f"No máximo {MAX_FOTOS_CONVERSA} fotos de uma vez.")
+    fotos = [_foto_da_conversa(an)[0] for an in lista]
+    if not texto and not fotos:
+        raise ValueError("Cole a mensagem ou escolha uma foto.")
+    tipos = R.tipos_ligados(ler())
+    nomes = {"filme": "filmes", "serie": "séries", "jogo": "jogos", "livro": "livros"}
+    instr = (f"Ache os títulos de {', '.join(nomes[t] for t in tipos if t in nomes)} "
+             + ("citados na mensagem abaixo" if texto else "que aparecem na foto (capas, pôsteres, caixas, lombadas, telas)")
+             + ". Responda só com JSON: {\"titulos\": [{\"tipo\": \"" + "|".join(tipos) + "\", \"nome\": \"o nome do título\", "
+             f"\"ano\": o ano ou null}}]}}, no máximo {MAX_LIDOS}, sem repetir. Nada inventado: sem título, a lista vazia."
+             + (f"\n\nMensagem:\n{texto}" if texto else ""))
+    tarefa = "foto_titulos" if fotos else "mensagem"
+    if simulada(bool(fotos)):  # a IA simulada: cada linha da mensagem é um nome; a foto, um jogo de exemplo
+        dados = {"titulos": [{"nome": x.strip(" -•*")} for x in texto.splitlines() if x.strip(" -•*")] if texto else [{"tipo": "jogo", "nome": "Ilha dos Ventos"}]}
+        USO.registrar(tarefa, len(instr), len(json.dumps(dados)), 0.0, None, ia="ai_task.simulada")
+    else:
+        dados = IA.extrair_json(ia_chamar(tarefa, instr, "fotos" if fotos else "conversa", fotos or None))
+    pedidos, vistos = [], set()
+    for x in (dados.get("titulos") if isinstance(dados.get("titulos"), list) else [])[:MAX_LIDOS]:
+        nome = " ".join(str((x or {}).get("nome") or "").split())[:120] if isinstance(x, dict) else ""
+        if len(nome) < 2 or R.sem_acento(nome) in vistos:
+            continue
+        vistos.add(R.sem_acento(nome))
+        tipo = x.get("tipo") if x.get("tipo") in tipos else ""
+        ano = x.get("ano") if isinstance(x.get("ano"), int) and not isinstance(x.get("ano"), bool) else None
+        pedidos.append((nome, tipo, ano))
+    resultados, nao, refs = [], [], set()
+    for nome, tipo, ano in pedidos:
+        try:
+            achou = ferramentas.melhor([r for r in buscar(nome, tipo) if r["tipo"] in R.TIPOS], nome, tipo or None, ano)
+        except ERROS:
+            achou = None
+        chave = achou and (achou["tipo"], json.dumps(R.ref(achou), sort_keys=True))
+        if not achou:
+            nao.append(nome)
+        elif chave not in refs:
+            refs.add(chave)
+            resultados.append(achou)
+    return {"resultados": resultados, "nao_achei": nao}
+
+
 def confirmar(sim, usuario):
     """O Sim (faz as mudanças, pelas mesmas ferramentas) ou o Não da mudança que a IA propôs."""
     pid, nome = quem_conversa(usuario)
@@ -3400,6 +3455,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.enviar(400, {"erro": str(e)})
             if c == "/api/conversa":
                 return self.enviar(200, conversar(self.corpo_json(MAX_FOTO * 3), self.usuario()))
+            if c == "/api/ia/ler":  # 0.72.0: o Colar mensagem e o Ler com IA do Adicionar
+                return self.enviar(200, ler_titulos(self.corpo_json(MAX_FOTO * 3)))
             if c == "/api/dados/importar":
                 corpo = self.corpo_json(MAX_IMPORTAR)
                 try:

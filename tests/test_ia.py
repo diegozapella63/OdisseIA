@@ -120,6 +120,47 @@ class TestConversa(Base):
         self.assertTrue(r["mensagens"][-1]["erro"])
 
 
+class TestLerComIA(Base):
+    """0.72.0 (o dono: "senti falta no odisseia no f2 ele ter a opção de colar mensagem, ler com IA"): o Colar mensagem e o Ler
+    com IA do Adicionar: a IA diz os nomes, a busca de sempre acha cada um, nada grava."""
+    def test_mensagem_colada(self):
+        st, r = self.pedir("POST", "/api/ia/ler", {"texto": "Farol Distante\n- Nada Que Exista Aqui\n• farol distante"})
+        self.assertEqual(st, 200, r)
+        self.assertEqual([x["nome"] for x in r["resultados"]], ["Farol Distante"], "achado uma vez só")
+        self.assertEqual(r["nao_achei"], ["Nada Que Exista Aqui"])
+        self.assertFalse(r["resultados"][0].get("ja"), "nada foi posto na lista")
+        self.assertEqual(self.pedir("GET", "/api/estado")[1]["titulos"] if self.pedir("GET", "/api/estado")[0] == 200 else [], [])
+
+    def test_erros_e_ia_desligada(self):
+        st, e = self.pedir("POST", "/api/ia/ler", {"texto": "  "})
+        self.assertEqual((st, e["erro"]), (400, "Cole a mensagem ou escolha uma foto."))
+        st, e = self.pedir("POST", "/api/ia/ler", {"anexos": [{"tipo": "application/pdf", "b64": "AAAA"}]})
+        self.assertIn("Mande uma foto", e["erro"])
+        self.assertIn("numa lista", self.pedir("POST", "/api/ia/ler", {"anexos": {"tipo": "image/jpeg"}})[1]["erro"])
+        foto = base64.b64encode(apoio.CAPAS["/viagem.jpg"]).decode()
+        self.assertEqual(self.pedir("POST", "/api/ia/ler", {"anexos": [{"tipo": "image/jpeg", "b64": foto}] * 7})[1]["erro"], "No máximo 6 fotos de uma vez.")
+        self.pedir("POST", "/api/ajustes", {"ia": False})
+        self.assertEqual(self.pedir("POST", "/api/ia/ler", {"texto": "Farol Distante"})[0], 409)
+
+    def test_pela_ia_de_verdade(self):
+        foto = base64.b64encode(apoio.CAPAS["/viagem.jpg"]).decode()
+        resp = '```json\n{"titulos": [{"tipo": "filme", "nome": "Farol Distante", "ano": 2026}, {"tipo": "carro", "nome": "x"}, "nada", {"nome": "Farol distante"}]}\n```'
+        with mock.patch.object(S, "IA_MOCK", False), mock.patch.object(S, "ia_chamar", return_value=resp) as ia:
+            st, r = self.pedir("POST", "/api/ia/ler", {"anexos": [{"tipo": "image/jpeg", "b64": foto}]})
+        self.assertEqual(st, 200, r)
+        self.assertEqual([x["nome"] for x in r["resultados"]], ["Farol Distante"])
+        self.assertEqual(r["nao_achei"], [])
+        tarefa, instr, uso, fotos = ia.call_args[0]
+        self.assertEqual((tarefa, uso, len(fotos)), ("foto_titulos", "fotos", 1))
+        self.assertIn("na foto", instr)
+        self.assertEqual(S.TAREFAS_IA["foto_titulos"], "Títulos da foto")
+        with mock.patch.object(S, "IA_MOCK", False), mock.patch.object(S, "ia_chamar", return_value="sem json nenhum") as ia:
+            st, r = self.pedir("POST", "/api/ia/ler", {"texto": "um texto qualquer"})
+        self.assertEqual((st, r), (200, {"resultados": [], "nao_achei": []}))
+        self.assertEqual(ia.call_args[0][0], "mensagem")
+        self.assertIn("um texto qualquer", ia.call_args[0][1])
+
+
 class TestIADeVerdade(Base):
     """O caminho com o Home Assistant: o pedido (a Memória da IA na frente, a guarda no fim, a IA de cada uso, a foto como
     anexo pela pasta media) e o Uso da IA."""

@@ -103,6 +103,9 @@ JOGOS = {
     709: {"id": 709, "name": "Rio de Pedra", "first_release_date": _quando("2024-08-20"), "game_type": 0, "platforms": [{"id": 6, "name": "PC (Microsoft Windows)"}]},
     710: {"id": 710, "name": "Coral Runner", "first_release_date": _quando("2023-02-10"), "game_type": 0},
     711: {"id": 711, "name": "Farol Distante", "first_release_date": _quando("2026-03-05"), "game_type": 0},
+    # 0.72.0: um jogo da comunidade (mod) que o search do IGDB deixa fora dos 40 (os mais conhecidos da série na frente)
+    712: {"id": 712, "name": "Torre do Relógio: Para Sempre", "first_release_date": _quando("2026-05-01"), "game_type": 5,
+          "url": "https://www.igdb.com/games/torre-do-relogio-para-sempre", "fora_da_busca": True, "apelidos": ["TDR Para Sempre"]},
 }
 COLECOES_JOGOS = {501: {"id": 501, "name": "Saga da Torre"}}
 POPULARES = {1: [705, 707, 701, 702, 999], 3: [701]}
@@ -285,7 +288,11 @@ class TMDBFalso:
                     return self.resp(200, [COLECOES_JOGOS[n]] if n in COLECOES_JOGOS else [])
                 rs = list(JOGOS.values())
                 if m := re.search(r'search "([^"]*)"', corpo):
-                    rs = [j for j in rs if m[1].lower() in j["name"].lower()]
+                    rs = [j for j in rs if m[1].lower() in j["name"].lower() and not j.get("fora_da_busca")]
+                if m := re.search(r'where \(name ~ "([^"]*)" \| alternative_names\.name ~ "([^"]*)"\)', corpo):
+                    rs = [j for j in rs if m[1].lower() == j["name"].lower() or m[2].lower() in [a.lower() for a in j.get("apelidos") or []]]
+                if m := re.search(r'where slug = "([^"]*)"', corpo):
+                    rs = [j for j in rs if (j.get("url") or "").endswith("/games/" + m[1])]
                 if m := re.search(r"where id = \(([\d,]+)\)", corpo):
                     ids = {int(x) for x in m[1].split(",")}
                     rs = [j for j in rs if j["id"] in ids]

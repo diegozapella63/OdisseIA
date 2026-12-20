@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.72.0
+
+- **Adicionar** (o **+** e o **F2**): com a IA ligada, **Colar mensagem** e **Ler com IA**. Cole uma mensagem ou escolha a foto de capas, pôsteres ou de uma lista: a IA acha os filmes, as séries, os jogos e os livros, e eles aparecem em capas para pôr na lista. O que ela não achar aparece embaixo, para você procurar pelo nome.
+- **Jogos**: o Adicionar e o CorrerIA acham pelo nome inteiro um jogo que ficava escondido atrás dos mais conhecidos da mesma série, como um da comunidade. Acham também pelo apelido que o IGDB conhece e pelo link da página do jogo no IGDB.
+
 ## 0.71.0
 
 - **Pesquisas da IA › Novidades dos jogos**: no «Avisar de», a opção **Só as grandes** virou **Grandes**, numa linha só no celular, da mesma altura dos botões de Quem recebe.

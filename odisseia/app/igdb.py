@@ -34,6 +34,10 @@ CAMPOS = ("fields name,first_release_date,cover.image_id,game_type,category,vers
 NA_BUSCA = {0, 2, 4, 6, 8, 9, 10}
 NAS_LISTAS = {0, 4, 8, 9, 10}
 NA_COLECAO = {0, 4, 8}
+# 0.72.0: pelo nome inteiro, pelo apelido ou pelo link, também o mod, o port e o fork (o jogo da comunidade que a pessoa
+# pediu pelo nome: na busca solta, eles ficam de fora)
+PELO_NOME = NA_BUSCA | {5, 11, 12}
+LINK_RE = re.compile(r"igdb\.com/games/([a-z0-9][a-z0-9-]{0,120})", re.I)
 PLATAFORMAS = {"PC (Microsoft Windows)": "PC", "Web browser": "Navegador", "Mac": "Mac", "Linux": "Linux"}
 _TOKENS = {}  # (Client ID, Client Secret, endereço) → (acesso, até quando): um para o app todo
 _TRAVA = threading.Lock()
@@ -114,9 +118,22 @@ class IGDB:
         if len(texto) < 2:
             return []
         q = texto.replace('"', " ").replace("\\", " ")
+        if m := LINK_RE.search(texto):  # 0.72.0: o link da página do jogo no IGDB
+            rs = self._pedir("games", f'{CAMPOS} where slug = "{m[1].lower()}"; limit 1;')
+            return [resumo(x) for x in rs if valido(x, PELO_NOME)]
         rs = self._pedir("games", f'search "{q}"; {CAMPOS} where version_parent = null; limit 40;')
         jogos = [resumo(x) for x in rs if valido(x, NA_BUSCA)]
         alvo, cols, vistas = _sa(texto), [], set()
+        if len(texto) >= 3 and not any(_sa(j["nome"]) == alvo for j in jogos):
+            # 0.72.0 (o dono: o CorrerIA não achou «World of Warcraft: Forever», que está no IGDB): o search do IGDB põe na
+            # frente os jogos mais conhecidos da série, e o do nome pedido pode ficar fora dos 40. O nome inteiro e o apelido
+            # (o alternative_names, como «WoW») vêm na frente.
+            try:
+                extra = self._pedir("games", f'{CAMPOS} where (name ~ "{q}" | alternative_names.name ~ "{q}") & version_parent = null; sort total_rating_count desc; limit 10;')
+            except ErroIGDB:  # a segunda busca é a mais: sem ela, o que o search achou
+                extra = []
+            ja = {j["igdb"] for j in jogos}
+            jogos = [resumo(x) for x in extra if valido(x, PELO_NOME) and x["id"] not in ja] + jogos
         if len(texto) >= 3:  # as coleções pelo nome delas (uma série pode ter outro nome que os jogos)
             try:
                 for c in self.colecoes(q):

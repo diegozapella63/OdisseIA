@@ -114,7 +114,7 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 .lead:last-child { margin-bottom: 0; }
 /* 0.69.0 (a skill padroes-tela, «Proibido» 4: o vão vem da classe, não do style="…px") */
 /* o Adicionar: o aviso, a espera, o erro e os botões do código 14 px abaixo das abas; o Mostrar mais 16 px abaixo da grade */
-.add-msg, .acoes.add-cod { margin-top: 14px; }
+.add-msg, .acoes.add-cod, .acoes.add-ia { margin-top: 14px; }
 .acoes.mais-pe { margin-top: 16px; }
 .busca.add-busca { margin-bottom: 12px; }
 /* a coleção: a lista dos filmes 14 px abaixo da sinopse */

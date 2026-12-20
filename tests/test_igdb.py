@@ -87,6 +87,18 @@ class TestIGDB(unittest.TestCase):
         self.assertEqual([r["nome"] for r in c.buscar('ilha "dos')], [], "as aspas saem da consulta")
         self.assertEqual([r["nome"] for r in c.buscar("ilha")], ["Ilha dos Ventos"])
 
+    def test_busca_pelo_nome_inteiro_apelido_e_link(self):
+        # 0.72.0 (o dono: o CorrerIA não achou um jogo que está no IGDB): o search deixa fora dos 40 o jogo de nome pedido
+        c = cliente()
+        self.assertEqual(c.buscar("Torre do Relógio: Para Sempre")[0]["nome"], "Torre do Relógio: Para Sempre", "o nome inteiro na frente, mesmo um mod")
+        self.assertEqual(c.buscar("tdr para sempre")[0]["igdb"], 712, "pelo apelido")
+        self.assertEqual([r["igdb"] for r in c.buscar("https://www.igdb.com/games/torre-do-relogio-para-sempre")], [712], "pelo link da página")
+        self.assertEqual(c.buscar("igdb.com/games/nao-existe"), [])
+        self.assertNotIn(712, [r.get("igdb") for r in c.buscar("torre")], "na busca solta, o mod fica de fora")
+        pedidos = len(apoio.TMDB.pedidos)
+        self.assertEqual(c.buscar("Torre do Relógio")[0]["nome"], "Torre do Relógio", "o nome igual já veio: sem a segunda busca")
+        self.assertFalse(any("alternative_names" in p[1] for p in apoio.TMDB.pedidos[pedidos:]))
+
     def test_listas(self):
         c = cliente()
         rs, mais = c.lista("alta")

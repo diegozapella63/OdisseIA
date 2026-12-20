@@ -75,6 +75,8 @@
     tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+    'clipboard-paste': '<path d="M11 14h10"/><path d="M16 4h2a2 2 0 0 1 2 2v1.344"/><path d="m17 18 4-4-4-4"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
+    'scan-text': '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/>',
     igual: '<path d="M5 9h14M5 15h14"/>',
     gamepad: '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.7-7.26A4 4 0 0 0 17.32 5z"/>',
   };
@@ -1520,6 +1522,10 @@
     // para todos os apps"): o tipo do Adicionar em abas, as mesmas das Configurações e do Concluídos
     const seg = l.length > 1 ? `<div class="abas add-abas" role="tablist" aria-label="O que adicionar">${[['', 'Tudo', 'layers'], ...l.map(k => [k, NOMES[k], (TIPO[k] && TIPO[k][1]) || 'layers'])].map(([v, n, i]) => `<button role="tab" aria-selected="${a.tipo === v}" class="${a.tipo === v ? 'on' : ''}" data-a="add-tipo" data-v="${v}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>` : '';
     let res = '';
+    // 0.72.0 (o dono: "senti falta no odisseia no f2 ele ter a opção de colar mensagem, ler com IA"): com a IA ligada, o
+    // Colar mensagem e o Ler com IA (a foto) em cima das listas; o que a IA achou aparece em capas, como a busca
+    const comIA = iaOn() && !semChave && !busca;
+    const botoesIA = comIA ? `<div class="acoes add-ia dois"><button class="btn out" data-a="add-colar"${a.lendo ? ' disabled' : ''}>${ic('clipboard-paste', 'ic-s')}Colar mensagem</button><button class="btn out" data-a="add-ler"${a.lendo ? ' disabled' : ''}>${ic('scan-text', 'ic-s')}Ler com IA</button></div><input type="file" id="add-ler-foto" accept="image/*" hidden>` : '';
     const faltaJogo = a.tipo === 'jogo' || (!a.tipo && !l.some(ehTV));
     const soLivro = a.tipo === 'livro' || (l.length === 1 && l[0] === 'livro');
     if (semChave) res = `<p class="lead add-msg">${faltaJogo ? 'Falta a conta do IGDB.' : 'Falta a chave do TMDB.'}</p><div class="acoes"><button class="btn pri" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}${faltaJogo ? 'Pôr a conta' : 'Pôr a chave'}</button></div>`;
@@ -1528,12 +1534,18 @@
       else if (!a.res) res = '<p class="vazio add-msg">Procurando…</p>';
       else if (!a.res.length) res = `<p class="vazio add-msg">Nada com esse nome${soLivro ? ' nos livros' : a.tipo === 'jogo' ? ' no IGDB' : a.tipo ? ' no TMDB' : ''}.</p>`;
       else res = grade(a.res, 'busca');
+    } else if (comIA && (a.lendo || a.lidos)) {
+      const L = a.lidos;
+      res = botoesIA + (a.lendo ? `<p class="vazio add-msg">${a.lendo === 'foto' ? 'Lendo a foto…' : 'Lendo a mensagem…'}</p>`
+        : `<p class="${L.res.length ? 'lead' : 'vazio'} add-msg add-lidos">${L.res.length ? `Achei ${L.res.length === 1 ? '1 título' : L.res.length + ' títulos'}` : 'Nenhum título achado'} ${L.de === 'foto' ? 'na foto' : 'na mensagem'}.</p>${L.res.length ? grade(L.res, 'lidos') : ''}
+          ${L.nao.length ? `<p class="lead add-msg">Não achei: ${esc(L.nao.join(', '))}. Procure pelo nome.</p>` : ''}
+          <div class="acoes"><button class="btn out" data-a="add-lidos-x">${ic('list', 'ic-s')}Ver as listas prontas</button></div>`);
     } else if (soLivro) {
       // os livros não têm listas prontas: o nome, o autor ou o código de barras (o ISBN)
       // 0.50.0: sem https não há câmera ao vivo: a foto do código (a câmera do celular abre do mesmo jeito) ou o número.
       // 0.60.0: o texto da câmera dos 8 apps (textos-familia.md), e o número do código, que só o livro tem
       const aoVivo = camPode();
-      res = `${aoVivo ? '' : '<p class="lead add-msg">A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher. Ou escreva na busca o número embaixo do código de barras.</p>'}
+      res = botoesIA + `${aoVivo ? '' : '<p class="lead add-msg">A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher. Ou escreva na busca o número embaixo do código de barras.</p>'}
         <div class="acoes add-cod${aoVivo ? ' dois' : ''}">${aoVivo ? `<button class="btn out" data-a="add-foto">${ic('image', 'ic-s')}Foto do código</button><button class="btn pri" data-a="add-codigo">${ic('camera', 'ic-s')}Ler código de barras</button>` : `<button class="btn pri" data-a="add-foto">${ic('camera', 'ic-s')}Foto do código</button>`}</div>
         <input type="file" id="cod-foto" accept="image/*" capture="environment" hidden>
         <p class="credito">Dados do ${site('https://books.google.com', 'Google Books')}, da ${site('https://brasilapi.com.br', 'BrasilAPI')} e da ${site('https://openlibrary.org', 'Open Library')}.</p>`;
@@ -1542,7 +1554,7 @@
       if (!listas().some(([k]) => k === a.lista)) a.lista = 'alta';
       // a auditoria UX de 9/12 (o PADROES.md, «Escolhas em botões»): as listas prontas são uma escolha, botões com a borda de
       // 50 px numa grade que quebra a linha (eram pílulas pretas de 40 px cortadas na borda), a marcada na cor do app
-      res = `<div class="listas-prontas" role="radiogroup" aria-label="Listas prontas">${listas().map(([k, n, i]) => `<button class="${a.lista === k ? 'on' : ''}" role="radio" aria-checked="${a.lista === k}" data-a="add-lista" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`;
+      res = botoesIA + `<div class="listas-prontas" role="radiogroup" aria-label="Listas prontas">${listas().map(([k, n, i]) => `<button class="${a.lista === k ? 'on' : ''}" role="radio" aria-checked="${a.lista === k}" data-a="add-lista" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`;
       if (!L || (!L.itens.length && L.carregando)) res += '<p class="vazio add-msg">Abrindo…</p>';
       else if (L.erro && !L.itens.length) res += `<p class="status erro add-msg">${esc(L.erro)}</p>`;
       else res += grade(L.itens, 'lista') + (L.mais ? `<div class="acoes mais-pe"><button class="btn out" data-a="add-mais"${L.carregando ? ' disabled' : ''}>${ic('plus', 'ic-s')}Mostrar mais</button></div>` : '');
@@ -1550,6 +1562,23 @@
     }
     return { titulo: 'Adicionar', icone: 'plus', alta: true, corpo: `<label class="busca add-busca">${ic('search')}<input id="add-q" type="search" placeholder="Procurar" aria-label="${procurarPor(a.tipo)}" value="${esc(a.q)}" enterkeyhint="search" autocomplete="off"${semChave ? ' disabled' : ''}>${a.q ? `<button class="limpar" data-a="add-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>
       ${seg}${res}` };
+  }
+  // 0.72.0: o Colar mensagem abre por cima do Adicionar (o Voltar volta a ele); o Ler com IA manda o texto
+  function folhaColar() {
+    return { titulo: 'Colar mensagem', icone: 'clipboard-paste', corpo: `<p class="lead">Cole uma mensagem com filmes, séries, jogos ou livros. A IA acha os títulos.</p>
+      <textarea id="add-colar-txt" class="input" rows="7" placeholder="Cole aqui a mensagem" aria-label="Mensagem">${esc(S.add.colar || '')}</textarea>
+      <div class="acoes"><button class="btn pri" data-a="add-colar-ler">${ic('scan-text', 'ic-s')}Ler com IA</button></div>` };
+  }
+  async function lerComIA(corpo, de) {
+    const a = S.add;
+    a.lendo = de; a.lidos = null; render();
+    try {
+      const r = await api.post('ia/ler', corpo);
+      if (S.add !== a) return;
+      a.lidos = { de, res: r.resultados || [], nao: r.nao_achei || [] };
+      if (de === 'mensagem') a.colar = '';
+    } catch (err) { toast(err.message); }
+    if (S.add === a) { a.lendo = ''; render(); }
   }
   // 0.22.0 (o PADROES.md: "o Falar abre o «adicionar falando» do app"); 0.50.0 (o dono: "O falar do odisseia está fora do
   // padrão"; o EconomIA 1.107.0 e o ResolvIA): o Falar abre a janela Falar, como nos outros apps: o microfone com o nível,
@@ -1721,7 +1750,7 @@
     const el = $('#janela');
     const f = S.folha;
     const t = f && (f.tipo === 'titulo' || f.tipo === 'cat-titulo') ? S.e.titulos.find(x => x.id === f.id) : null;
-    const j = !f || ((f.tipo === 'titulo' || f.tipo === 'cat-titulo') && !t) || (f.tipo === 'conversa' && !iaOn()) || (f.tipo === 'falar' && !S.add) ? null : f.tipo === 'conversa' ? folhaConversa() : f.tipo === 'falar' ? folhaFalar() : f.tipo === 'adicionar' ? folhaAdicionar() : f.tipo === 'colecao' ? folhaColecao(f)
+    const j = !f || ((f.tipo === 'titulo' || f.tipo === 'cat-titulo') && !t) || (f.tipo === 'conversa' && !iaOn()) || (f.tipo === 'falar' && !S.add) ? null : f.tipo === 'conversa' ? folhaConversa() : f.tipo === 'falar' ? folhaFalar() : f.tipo === 'adicionar' ? folhaAdicionar() : f.tipo === 'colar' && S.add ? folhaColar() : f.tipo === 'colecao' ? folhaColecao(f)
       : f.tipo === 'gr-ordem' ? folhaOrdem() : f.tipo === 'categoria' ? folhaCategoria(f) : f.tipo === 'bib' ? folhaBib(f) : f.tipo === 'lote' ? folhaLote() : f.tipo === 'cat-titulo' ? folhaCatTitulo(t)
         : f.tipo === 'backups' || f.tipo === 'versoes' ? folhaZips(f) : folhaTitulo(t);
     if (!j) {
@@ -2236,7 +2265,7 @@
   // o item de uma capa: da busca, da lista pronta ou da coleção aberta
   function itemDe(el) {
     const i = +el.dataset.i, o = el.dataset.o;
-    return o === 'col' ? S.col.dados.itens[i] : o === 'busca' ? S.add.res[i] : S.add.listas[S.add.lista + ':' + S.add.tipo].itens[i];
+    return o === 'col' ? S.col.dados.itens[i] : o === 'busca' ? S.add.res[i] : o === 'lidos' ? S.add.lidos.res[i] : S.add.listas[S.add.lista + ':' + S.add.tipo].itens[i];
   }
   async function adicionarUm(r, situacao) {
     const tipo = r.tipo || (S.col && S.col.jogo ? 'jogo' : 'filme');
@@ -2665,7 +2694,7 @@
   }
   // 0.68.1 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"; "precisa indicar corretamente em todos os
   // cenários e apps com uso de IA"): cada tipo que o servidor grava (o tipo do ia_chamar) com o nome do que é e de onde vem
-  const USO_TIPO = { conversa: 'Conversa por chat', foto: 'Conversa por chat com foto', pesquisa: 'Conversa por chat e pesquisa na internet', novidades: 'Novidades dos jogos' };
+  const USO_TIPO = { conversa: 'Conversa por chat', foto: 'Conversa por chat com foto', pesquisa: 'Conversa por chat e pesquisa na internet', novidades: 'Novidades dos jogos', mensagem: 'Títulos da mensagem colada', foto_titulos: 'Títulos da foto' };
   const USO_RES = { ok: '', cota: 'Recusado pelo limite', formato: 'Resposta que não deu para ler', erro: 'Com erro' };  // 0.60.0: «cota» vira «limite»
   const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   // 0.60.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de
@@ -2829,6 +2858,15 @@
     'add-limpar': () => { S.add.q = ''; S.add.res = null; render(); },
     'add-codigo': () => lerCodigo(),
     'add-foto': () => { const f = $('#cod-foto'); if (f) f.click(); },
+    'add-colar': () => abrirFolha({ tipo: 'colar' }, true),
+    'add-colar-ler': () => {
+      const t = (S.add.colar || '').trim();
+      if (!t) { const x = $('#add-colar-txt'); if (x) x.focus(); return toast('Cole a mensagem.'); }
+      fecharFolha();
+      lerComIA({ texto: t }, 'mensagem');
+    },
+    'add-ler': () => { const f = $('#add-ler-foto'); if (f) f.click(); },
+    'add-lidos-x': () => { S.add.lidos = null; render(); },
     'cod-fechar': () => history.back(),
     'cz-abrir': async el => {
       const r = itemDe(el);
@@ -3288,6 +3326,7 @@
     }
     if (id === 'b-texto') { S.busca.texto = ev.target.value; render(); }
     if (id === 'add-q') { S.add.q = ev.target.value; buscarTMDB(); }
+    if (id === 'add-colar-txt' && S.add) S.add.colar = ev.target.value;
     if (id === 'cat-nome' && S.catf) S.catf.nome = ev.target.value;
     if (id === 'cat-nova-t') S.novaCat = ev.target.value;
     if (id === 'perg-nova' && S.ch.editando) S.ch.editando.rascunho = ev.target.value;
@@ -3301,6 +3340,14 @@
   document.addEventListener('change', ev => {
     const id = ev.target.id, t = S.folha && S.e.titulos.find(x => x.id === S.folha.id);
     if (id === 'cod-foto' && ev.target.files && ev.target.files[0]) { lerFoto(ev.target.files[0]); ev.target.value = ''; return; }
+    if (id === 'add-ler-foto' && ev.target.files && ev.target.files[0]) {  // 0.72.0: a foto diminuída, como na Conversa
+      const arq = ev.target.files[0], url = URL.createObjectURL(arq), img = new Image();
+      ev.target.value = '';
+      img.onload = () => { const b = encolher(img, 1600, 0.85); URL.revokeObjectURL(url); lerComIA({ anexos: [{ tipo: 'image/jpeg', b64: b.split(',')[1] }] }, 'foto'); };
+      img.onerror = () => { URL.revokeObjectURL(url); toast('Não consegui abrir a foto.'); };
+      img.src = url;
+      return;
+    }
     if (id === 'f-temp' && t) {
       const n = +ev.target.value;
       if (!n) { delete S.tempEsc[t.id]; mudar(t.id, { temp: 0, ep: 0 }); return; }
