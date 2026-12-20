@@ -106,6 +106,9 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 .card.fechada > .rot .dobra-ic { transform: none; }
 .card.fechada > :not(.rot) { display: none !important; }
 .card.fechada > .rot { margin-bottom: 0; }
+/* 0.71.0 (o dono, com os prints da CronologIA: "Cards fora do tamanho padrão, revisar todos os apps, os cards devem ter uma altura padrão em TODOS os APPS"): fechado, todo cartão com título tem a mesma altura nos 8 apps, 78 px por dentro, com o título no meio */
+.card.fechada { padding-top: 0 !important; padding-bottom: 0 !important; }
+.card.fechada > .rot { box-sizing: border-box; min-height: 78px; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 8px !important; padding-bottom: 8px !important; }
 .rot[data-dobra]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 12px; }
 .lead { color: var(--muted); margin: -4px 0 16px; font-size: 15px; }
 .lead:last-child { margin-bottom: 0; }

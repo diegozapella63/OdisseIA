@@ -112,6 +112,11 @@ class Novidades(unittest.TestCase):
             larg = pg.evaluate("""() => { const b = document.querySelector('[data-a=nov-testar]'), c = b.closest('.sub-box');
                 const s = getComputedStyle(c); return [b.getBoundingClientRect().width, c.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)]; }""")
             self.assertLess(abs(larg[0] - larg[1]), 2, f"a largura toda a {w} px")
+            # 0.71.0 (achado na revisão dos padrões: o «Avisar de» com 52 px e as pessoas com 50): todos da mesma altura; o
+            # «Só as grandes» quebrava em duas linhas dentro dos dois quadros recuados e virou «Grandes»
+            alt = pg.evaluate("""() => [...document.querySelectorAll('#novidades [data-a=nov-grandes], #novidades [data-a=nov-pessoa]')]
+                .map(b => [b.dataset.a, Math.round(b.getBoundingClientRect().height * 10) / 10, b.textContent.trim()])""")
+            self.assertEqual(len({x[1] for x in alt}), 1, f"a {w} px, os botões do Avisar de e de Quem recebe da mesma altura: {alt}")
         pg.set_viewport_size({"width": 390, "height": 900})
         pg.click("[data-a=nov-testar]")
         pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('celular')")

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.71.0
+
+- **Pesquisas da IA › Novidades dos jogos**: no «Avisar de», a opção **Só as grandes** virou **Grandes**, numa linha só no celular, da mesma altura dos botões de Quem recebe.
+- **Cartões fechados**: todos com a mesma altura, a mesma dos outros apps, com o título no meio.
+- **Botões de escolha no celular**: quando quatro ou mais opções não cabem numa linha, elas vão para duas colunas, com o ícone e a letra de sempre. Antes, a letra diminuía e o ícone sumia.
+- A **Chave de API** sem o «(opcional)».
+
 ## 0.70.0
 
 - **Cor das pessoas**: cada pessoa aparece na cor que tem na CronologIA, na bolinha da lista e nos botões de **Quem**, **Quem recebe**, **Alterar** e do filtro **Quem**: o pontinho na cor e, escolhida, o fundo clarinho nessa cor. Quem não está na CronologIA fica com uma cor da ordem da casa na bolinha, e o botão fica como antes.

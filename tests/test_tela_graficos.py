@@ -145,6 +145,9 @@ class Graficos(unittest.TestCase):
         # 0.62.0: um cartão fechado nos Gráficos
         pg.click("#g-episodios > .rot")
         self.assertIn("fechada", pg.get_attribute("#g-episodios", "class"))
+        # 0.71.0 (o dono: "os cards devem ter uma altura padrão em TODOS os APPS"): fechado, 78 px por dentro mais a borda
+        alt = pg.evaluate("document.querySelector('#g-episodios').getBoundingClientRect().height")
+        self.assertTrue(78 <= alt <= 80.5, alt)
         pg.click("#lado [data-v=relatorio]")
         pg.wait_for_selector(".rel-cab")
         pg.wait_for_selector("#g-episodios")
