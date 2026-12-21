@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.73.0
+
+- **Uso da IA** (Configurações › Integrações): no computador, o cartão ocupa a largura toda. O histórico fica à esquerda, e os **Últimos pedidos** à direita, já abertos.
+
 ## 0.72.0
 
 - **Adicionar** (o **+** e o **F2**): com a IA ligada, **Colar mensagem** e **Ler com IA**. Cole uma mensagem ou escolha a foto de capas, pôsteres ou de uma lista: a IA acha os filmes, as séries, os jogos e os livros, e eles aparecem em capas para pôr na lista. O que ela não achar aparece embaixo, para você procurar pelo nome.

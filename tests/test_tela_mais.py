@@ -307,7 +307,21 @@ class Mais(unittest.TestCase):
         self.assertNotIn("novidades", pg.text_content("#uso-ia details.uso-ult:not(.uso-onde)"))
         self.assertIn("Sem cota agora", pg.text_content("#uso-ia details.uso-ult:not(.uso-onde)"))
         # os Últimos pedidos: o último do cartão, logo depois da dobra das notas
-        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult:not(.uso-onde)", "d => [d.previousElementSibling.className, d.nextElementSibling]"), ["uso-ult uso-onde", None])
+        # 0.73.0: o histórico numa coluna (.uso-hist) e os Últimos pedidos na outra (.uso-cons); no celular, um embaixo do outro
+        self.assertEqual(pg.eval_on_selector("#uso-ia details.uso-ult:not(.uso-onde)", "d => [d.parentElement.className, d.parentElement.previousElementSibling.lastElementChild.className, d.nextElementSibling]"), ["uso-cons", "uso-ult uso-onde", None])
+        # 0.73.0 (o dono: "Uso da IA nas configurações deixar em uma linha só ela inteira separando histórico e consultas em 2
+        # colunas"): no computador, o cartão na largura toda, o histórico à esquerda e os Últimos pedidos à direita, abertos
+        LAY = """() => { const c = document.querySelector('#uso-ia'), g = c.parentElement.getBoundingClientRect(), b = c.getBoundingClientRect();
+          const h = c.querySelector('.uso-hist').getBoundingClientRect(), u = c.querySelector('.uso-cons').getBoundingClientRect();
+          return [Math.round(b.width - g.width), Math.round(u.left - h.right), Math.round(h.top - u.top), Math.abs(h.width - u.width) <= 1, c.querySelector('.uso-ult:not(.uso-onde)').open]; }"""
+        self.assertLess(pg.evaluate(LAY)[2], 0, "no celular, os Últimos pedidos embaixo do histórico")
+        pg.set_viewport_size({"width": 1280, "height": 800})
+        pg.click("#lado [data-v=mais]")  # no computador, a barra lateral; a tela se desenha de novo
+        pg.click("[data-a=ir-config]")
+        pg.wait_for_selector("#uso-ia .uso-cons")
+        self.assertEqual(pg.evaluate(LAY), [0, 18, 0, True, True], "no computador, o Uso da IA na largura toda, em duas colunas, os Últimos pedidos abertos")
+        pg.click("#uso-ia details.uso-ult:not(.uso-onde) summary")  # fecha, para o resto do teste começar como no celular
+        pg.set_viewport_size({"width": 390, "height": 800})
         # a ordem das partes, como no CorrerIA
         PARTES = """() => [...document.querySelectorAll('#uso-ia :is(.lead, .uso-tiles, .uso-chart, .uso-dias, .uso-cap, .uso-sec, .uso-tipos, .uso-custo, .uso-nota, .uso-ult)')]
           .map(e => e.classList[0] === 'uso-sec' || e.classList.contains('uso-nota') ? e.textContent.trim().slice(0, 12) : e.className)"""

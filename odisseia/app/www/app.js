@@ -2773,13 +2773,17 @@
       // as barras (um toque mostra o dia embaixo), o Custo (só com custo), as notas numa dobra e, por último, os Últimos
       // pedidos. 0.68.1 (o dono: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu
       // desnecessário, não acha? tirar fora esse em 7 dias de todos os apps"): sem o Em 7 dias com os tipos
-      corpo = `<div class="uso-tiles">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
+      // 0.73.0 (o dono: "Uso da IA nas configurações deixar em uma linha só ela inteira separando histórico e consultas em 2
+      // colunas para melhor organização, vale para todos os apps"): no computador, o cartão na largura toda das Configurações,
+      // o histórico (os números, as barras, o custo e as notas) à esquerda e os Últimos pedidos à direita, abertos de início
+      const ultAberto = S.usoAberto ?? matchMedia('(min-width: 1000px)').matches;
+      corpo = `<div class="uso-cols"><div class="uso-hist"><div class="uso-tiles">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
         <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
         <div class="uso-dias" aria-hidden="true">${u.dias.map(x => `<span>${nomeDia(x.dia)}</span>`).join('')}</div>
         <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${plural(sel.chamadas || 0, 'pedido', 'pedidos')}</b>${resto(sel)}.</p>
         ${custoUso(u)}
-        ${provedoresIA(u)}
-        <details class="uso-ult"${S.usoAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido.</li>'}</ul></details>`;
+        ${provedoresIA(u)}</div>
+        <div class="uso-cons"><details class="uso-ult"${ultAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido.</li>'}</ul></details></div></div>`;
       // 0.60.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final, abaixo do
       // ultimo texto informativo"): os Últimos pedidos por último, depois das notas, como no CorrerIA (a seta que gira e o
       // relógio; o número só com pedidos); «chamada» vira «pedido» e «cota» vira «limite»

@@ -800,7 +800,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .nota.uso-nota { margin: 10px 0 0; font-size: 13px; line-height: 1.45; }
 .uso-nota + .uso-nota { margin-top: 4px; }
 /* 0.68.1: as notas numa dobra como a dos Últimos pedidos, logo em cima dela, uma embaixo da outra */
-.uso-onde + .uso-ult { margin-top: 0; }
+.uso-hist:has(> .uso-onde) + .uso-cons > .uso-ult { margin-top: 0; }
 .uso-onde .nota.uso-nota:first-of-type { margin-top: 4px; }
 .uso-onde[open] { padding-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) { .uso-bar i { transition: none; } }
@@ -1052,6 +1052,13 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .cfg-grade > .card { margin: 0; }
   .cfg-grade > .card.fechada { align-self: start; }
   .cfg-grade.mos-um > * { grid-column: 1 / -1; }
+  /* 0.73.0 (o dono: "Uso da IA … em uma linha só ela inteira separando histórico e consultas em 2 colunas"): o Uso da IA na
+     largura toda; dentro, o histórico à esquerda e os Últimos pedidos à direita, com o vão de 18 px das colunas */
+  .cfg-grade > #uso-ia { grid-column: 1 / -1; }
+  .uso-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  .uso-hist, .uso-cons { min-width: 0; }
+  .uso-cons > .uso-ult, .uso-hist:has(> .uso-onde) + .uso-cons > .uso-ult { margin-top: 0; }
+  .uso-cons > .uso-ult > summary { padding-top: 0; }
   /* no cartão de meia largura, os botões de ação até 280 px cada, sem sair dele, e o Baixar à direita da linha */
   .cfg-grade .card .acoes { grid-template-columns: minmax(0, 280px); }
   .cfg-grade .card .acoes.dois { grid-template-columns: repeat(2, minmax(0, 280px)); }
