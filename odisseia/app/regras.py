@@ -197,6 +197,8 @@ def limpar_titulo(t):
         o["ol_em"] = str(t.get("ol_em") or "")[:25]
         o["autores"] = _nomes(t.get("autores"), 4)
         o["paginas"] = _int(t.get("paginas"), 0, 20000) or None
+        if t.get("paginas_casa") is True and o["paginas"]:  # 0.74.0: o total que a casa pôs (a edição dela)
+            o["paginas_casa"] = True
         o["isbn"] = str(t.get("isbn") or "") if re.match(r"^[0-9Xx]{10,13}$", str(t.get("isbn") or "")) else ""
         o["link"] = str(t.get("link") or "")[:300] if str(t.get("link") or "").startswith("https://") else ""
         del o["onde"], o["capa_tmdb"], o["tmdb_em"], o["plataforma"]
@@ -346,7 +348,8 @@ def limpar_dados(d):
                "gra_aviso": aj.get("gra_aviso") is True,
                "gra_para": pessoas_validas(aj.get("gra_para")),
                # 0.61.0: a Ordem dos cartões dos Gráficos (a ordem e os escondidos, para a casa toda; vazias, a de sempre)
-               "graficos_ordem": cartoes(aj.get("graficos_ordem")), "graficos_ocultos": cartoes(aj.get("graficos_ocultos"))}
+               "graficos_ordem": cartoes(aj.get("graficos_ordem")), "graficos_ocultos": cartoes(aj.get("graficos_ocultos")),
+               "agora_ordem": cartoes(aj.get("agora_ordem")), "agora_ocultos": cartoes(aj.get("agora_ocultos"))}  # 0.74.0
     return {"versao": 1, "rev": _int(d.get("rev"), 0, 10 ** 12), "titulos": titulos[:MAX_TITULOS], "categorias": categorias, "ajustes": ajustes}
 
 
@@ -449,6 +452,8 @@ def aplicar_detalhes(t, det, agora):
     episódio, fica)."""
     proprios = {"jogo": ("plataformas", "data", "link"), "livro": ("autores", "paginas", "isbn", "link", "editora")}.get(t["tipo"], ("onde",))
     for k in ("nome", "original", "ano", "sinopse", "generos") + proprios:
+        if k == "paginas" and t.get("paginas_casa"):
+            continue
         if det.get(k) not in (None, "") or k in ("generos", "onde", "plataformas", "autores"):
             t[k] = det.get(k) if det.get(k) is not None else t.get(k)
     t["generos"] = generos_pt(t.get("generos"))  # 0.50.0: em português, sem repetir
@@ -562,6 +567,10 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
     hoje = agora[:10]
     if not isinstance(campos, dict):
         raise ErroRegra("Mande os campos num objeto.")
+    # 0.74.0: a ficha manda só quem entrou ou saiu (quem_poe, quem_tira): duas pessoas marcando ao mesmo tempo não se apagam
+    if "quem_poe" in campos or "quem_tira" in campos:
+        poe, tira = (campos.get(k) if isinstance(campos.get(k), list) else [] for k in ("quem_poe", "quem_tira"))
+        campos = dict(campos, quem=[p for p in t["quem"] if p not in tira] + [p for p in poe if p not in t["quem"]])
     if "quem" in campos:
         q = campos["quem"] if isinstance(campos["quem"], list) else []
         if any(not isinstance(p, str) or not PESSOA_RE.match(p) for p in q):
@@ -577,7 +586,13 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
             raise ErroRegra("Categoria desconhecida" + (": valem " + ", ".join(x["nome"] for x in categorias) if categorias else "") + ".")
         t["categoria"] = c
     if "notas" in campos:
-        t["notas"] = str(campos["notas"] or "")[:MAX_NOTAS]
+        nota, era = str(campos["notas"] or ""), campos.get("notas_antes")
+        if isinstance(era, str) and era != t["notas"] and nota != t["notas"] and t["notas"].strip():
+            # 0.74.0: outra pessoa escreveu no meio: ficam os dois textos (o dela em cima), nunca só o último
+            nota = t["notas"] if nota.strip() in t["notas"] else t["notas"].rstrip() + "\n\n" + nota.strip()
+        if len(nota) > MAX_NOTAS:  # antes, o que passava sumia calado
+            raise ErroRegra(f"As notas vão até {MAX_NOTAS} letras, e o texto tem {len(nota)}. Encurte um pouco.")
+        t["notas"] = nota
     if "plataforma" in campos:  # 0.50.0: onde a casa joga ou assiste (uma das do título; vazio tira)
         p = nome_plataforma(campos["plataforma"]) if isinstance(campos["plataforma"], str) else None
         ops = opcoes_onde(t)
@@ -599,6 +614,16 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
             if s and not 1 <= ep <= s["episodios"]:
                 raise ErroRegra(f"A temporada {temp} tem {s['episodios']} episódios.")
             t["temp"], t["ep"] = temp, ep
+    if "paginas" in campos:  # 0.74.0: o total da edição da casa (a fonte diz o de outra); o Atualizar não troca mais
+        n = campos["paginas"]
+        if t["tipo"] != "livro":
+            raise ErroRegra("Página só num livro.")
+        if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 20000:
+            raise ErroRegra("O total de páginas é um número.")
+        if "pagina" not in campos and (t.get("pagina") or 0) > n:
+            raise ErroRegra(f"A página marcada é a {t['pagina']}: o total não pode ser menor.")
+        if n != t.get("paginas"):
+            t["paginas"], t["paginas_casa"] = n, True
     if "pagina" in campos:  # 0.50.0: Lendo, na página tal (num livro em Quero ler)
         p = campos["pagina"]
         if t["tipo"] != "livro":
@@ -606,7 +631,7 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
         if not isinstance(p, int) or isinstance(p, bool) or not 0 <= p <= 20000:
             raise ErroRegra("A página é um número.")
         if t.get("paginas") and p > t["paginas"]:
-            raise ErroRegra(f"Esse livro tem {t['paginas']} páginas.")
+            raise ErroRegra(f"Esse livro tem {t['paginas']} páginas. Se a sua edição tem mais, mude o total.")
         if p and t["situacao"] == "visto" and "situacao" not in campos:
             campos = dict(campos, situacao="quero")  # a página de um Lido: lendo de novo
         ler_paginas(t, p - (t.get("pagina") or 0), hoje[:7])

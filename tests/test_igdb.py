@@ -72,7 +72,8 @@ class TestIGDB(unittest.TestCase):
                 c._pedir("games", "fields name;")
         with mock.patch("urllib.request.urlopen") as u:
             u.return_value.__enter__.return_value.read.return_value = b'{"nao": "lista"}'
-            self.assertEqual(c._pedir("games", "fields name;"), [])
+            with self.assertRaisesRegex(G.ErroIGDB, "não respondeu direito"):  # 0.74.0: antes, virava «nada com esse nome»
+                c._pedir("games", "fields name;")
 
     def test_busca(self):
         c = cliente()

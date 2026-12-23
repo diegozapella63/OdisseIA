@@ -1,4 +1,4 @@
-# OdisseIA
+# OdisseIA para Home Assistant
 
 ![OdisseIA](odisseia/logo.png)
 
@@ -11,12 +11,14 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
   <img src="docs/concluidos.png" width="24%" alt="Concluídos: as séries vistas, em capas ou em lista">
 </p>
 
-- **Agora**: o que a casa está vendo, o episódio em que cada um parou, os episódios e os jogos que vão sair e o que quer ver, jogar ou ler.
+## O que tem
+
+- **Agora**: o que a casa está vendo, o episódio em que cada um parou, os episódios e os jogos que vão sair e o que quer ver, jogar ou ler. A **Ordem dos cartões** muda a ordem e esconde os que a casa não usa.
 - **Adicionar** pelo nome ou pelas listas prontas (em alta, mais populares, mais bem avaliados, estreias e coleções), com a capa: filmes e séries em português (TMDB), jogos (IGDB); uma série ou uma coleção inteira de uma vez. O **Falar** do alto adiciona pela voz.
 - **Livros** (opcional): pelo nome ou pelo autor no Google Books, pelo código de barras (a câmera ou uma foto) na BrasilAPI, com a capa, a sinopse e o autor; Quero ler, Lendo (com a página e o anel) e Lido.
 - **Situação, episódio, categoria (com cor), quem vê, onde assistir no Brasil** (dados da JustWatch) e **onde jogar**.
 - **Categorias** com cor, uma lista para cada tipo ou uma só para tudo (**Categorias únicas**).
-- **Gráficos** e **Relatório da jornada** (com o PDF): o resumo, a fila × concluídos, o que está parado, a idade da lista Quero e os jogos sem plataforma, cada um dizendo se está bom ou ruim; os tipos e quem vê; no Relatório, também os gêneros, as plataformas e as categorias.
+- **Gráficos** e **Relatório da jornada** (com o PDF): o resumo, quantos entraram e quantos foram concluídos por mês, o que está parado, há quanto tempo a lista espera e os jogos sem plataforma, cada um dizendo se está bom ou ruim; os tipos e quem vê; no Relatório, também os gêneros, as plataformas e as categorias.
 - **Buscar** e **Concluídos**, em capas ou em lista, agrupados por categoria ou gênero, com o Selecionar para mudar ou apagar vários de uma vez.
 - **O que controlar**: ligue só o que a casa usa (séries, filmes, jogos, livros). O resto some da tela, sem apagar nada.
 - **IA**: a **Conversa** no alto de toda tela, com a IA do Home Assistant ou com o Claude e o Gemini pelo CorrerIA (as chaves ficam só lá). Pergunte o que ver ou peça para pôr um título; a mudança espera o **Sim**. Mande a foto de um pôster ou de um print e a IA acha os títulos. Ela também pesquisa na internet e usa a Memória da IA da casa. O Uso da IA mostra as chamadas.
@@ -38,6 +40,27 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 
 [![Adicionar o repositório ao Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdiegozapella63%2FOdisseIA)
 
+## Estrutura
+
+```
+repository.yaml               repositório de apps
+odisseia/                     o app (config, Dockerfile, ícone, documentação)
+odisseia/app/server.py        servidor (só biblioteca padrão do Python)
+odisseia/app/regras.py        os títulos, as situações, as categorias e as opções
+odisseia/app/tmdb.py          filmes e séries (TMDB)
+odisseia/app/igdb.py          jogos (IGDB)
+odisseia/app/livros.py        livros (Google Books, BrasilAPI e Open Library)
+odisseia/app/lojas.py         as bibliotecas das lojas de jogos
+odisseia/app/precos.py        o Menor preço e o Grátis na Epic
+odisseia/app/novidades.py     as novidades dos jogos, pela IA
+odisseia/app/relatorio.py     os números dos Gráficos, o Relatório e o PDF
+odisseia/app/ferramentas.py   as ferramentas do CorrerIA
+odisseia/app/www/             interface (HTML, CSS e JavaScript, sem etapa de build)
+docs/                         telas de exemplo do README (tools/prints_readme.py refaz)
+dev/                          para rodar sem o Home Assistant
+tests/                        testes: tests/run.sh (servidor e tela)
+```
+
 ## Desenvolvimento
 
 ```
@@ -48,4 +71,8 @@ python3 tools/prints_readme.py  # refaz as capturas deste README (docs/*.png)
 
 As instruções para quem mexe no código (pessoas ou IAs) estão em [AGENTS.md](AGENTS.md).
 
-Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Os jogos: dados do IGDB. Os livros: dados do Google Books, da BrasilAPI e da Open Library. Os preços: IsThereAnyDeal e CheapShark.
+## Créditos
+
+Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Onde assistir: dados da JustWatch. Os jogos: dados do IGDB. Os livros: dados do Google Books, da BrasilAPI e da Open Library. Os preços: IsThereAnyDeal e CheapShark.
+
+Ícones [Lucide](https://lucide.dev) (ISC), fontes [Barlow](https://fonts.google.com/specimen/Barlow) e [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed) (SIL Open Font License). Licença do app: [MIT](LICENSE).

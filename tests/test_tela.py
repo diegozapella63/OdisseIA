@@ -35,6 +35,7 @@ class TestTela(unittest.TestCase):
         pg = self.nav.new_page(viewport={"width": largura, "height": 800}, color_scheme=tema)
         pg.set_default_timeout(8000)  # um clique ou uma leitura que não acha o que procura desiste em 8 s, não nos 30 s do Playwright
         pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        apoio.filtros_abertos(pg)
         pg.goto(self.base + "/")
         pg.wait_for_selector("#app .card")
         self.addCleanup(pg.close)
@@ -103,12 +104,14 @@ class TestTela(unittest.TestCase):
         self.assertFalse(pg.is_visible(".sfiltros-chips"))
         pg.click("[data-a=filtros]")
         # 0.27.0 (o PADROES.md, «O alto das listas»): a busca em cima e, embaixo, um cartão só com o Filtros, as caixas e o
-        # Agrupar por, sem vão entre eles; 0.38.0: a busca na .busca-linha, com o Abrir tudo ao lado
+        # Agrupar por, sem vão entre eles; 0.38.0: a busca na .busca-linha, com o Abrir tudo ao lado; 0.74.0: no computador, o
+        # Agrupar por e o Ver como dividem a linha (o .alto-dois)
         self.assertEqual(pg.evaluate("[...document.querySelector('.sbar').children].map(c => c.className)"), ["busca-linha", "alto-card"])
         self.assertEqual(pg.locator(".sbar > .busca-linha > .busca #b-texto").count(), 1)
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.replace(/ n\\d+$/, ''))"), ["filtros-h", "sfiltros-chips", "agrupar", "agrupar vercomo"], "0.50.0: o Ver como embaixo do Agrupar por")
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.replace(/ n\\d+$/, ''))"), ["filtros-h", "sfiltros-chips", "alto-dois"])
+        self.assertEqual(pg.evaluate("[...document.querySelector('.alto-dois').children].map(c => c.className)"), ["agrupar", "agrupar vercomo"], "0.50.0: o Ver como embaixo do Agrupar por")
         pg.fill("#b-texto", "zzz")
-        self.assertIn("Nenhum título", pg.inner_text("#resultado"))
+        self.assertIn("Nenhum título com esses filtros.", pg.inner_text("#resultado"))
         self.padrao(pg, "Buscar")
         self.assertEqual(pg.locator('[data-k="categoria"]').count(), 0, "0.5.0: com todos os tipos, a categoria fica inativa")
         pg.click('[data-a="filtro-set"][data-k="tipo"][data-v="filme"]')
@@ -116,12 +119,14 @@ class TestTela(unittest.TestCase):
         pg.wait_for_function("() => document.querySelector('#app h1').textContent.includes('Categorias')")
         pg.go_back()
         pg.click("#nav [data-v=vistos]")
-        self.assertIn("Nenhuma série vista", pg.inner_text("#app"), "abre em Séries")
+        self.assertIn("A Grande Viagem", pg.inner_text("#app"), "0.74.0: abre na primeira aba, Filmes (a ordem dos tipos é a mesma em todas as telas)")
+        pg.click("[data-a=hist][data-v=serie]")
+        self.assertIn("Nenhuma série vista", pg.inner_text("#app"))
         pg.click("[data-a=hist][data-v=filme]")
         self.assertIn("A Grande Viagem", pg.inner_text("#app"))
         self.padrao(pg, "Vistos")
         pg.click("#nav [data-v=mais]")
-        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"), ["graficos", "relatorio", "categorias", "config", "sobre"], "0.27.0: no celular, o Mais tem tudo")
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"), ["categorias", "graficos", "relatorio", "config", "sobre"], "0.27.0: no celular, o Mais tem tudo (0.74.0: na ordem dos outros apps)")
         pg.click("[data-a=ir-config]")
         self.assertIn("••••aaaa", pg.inner_text("#app"))
         self.assertIn("não é endossado nem certificado pelo TMDB", pg.inner_text("#tmdb"), "o crédito do TMDB fica no cartão dele")
@@ -322,7 +327,7 @@ class TestTela(unittest.TestCase):
         pg.click("#nav [data-v=vistos]")
         pg.click("[data-a=hist][data-v=filme]")
         self.assertEqual(pg.locator("#vistos .linha-tit").count(), 3)
-        self.assertEqual(pg.inner_text("#vistos .linha-tit >> nth=0 >> .t-l1 .av"), "A", "quem fica na linha do nome")
+        self.assertEqual(pg.inner_text("#vistos .linha-tit >> nth=0 >> .av"), "A", "quem fica na linha do título")
         pg.click("[data-a=modo][data-v=lista]")
         self.assertEqual(pg.locator("#vistos .curta").count(), 3)
         self.assertEqual(pg.locator("#vistos .capa").count(), 0, "a lista menor, sem as capas")
@@ -443,7 +448,7 @@ class TestTela(unittest.TestCase):
         # 0.27.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"):
         # um cartão só, com o fundo, a borda, os cantos e o respiro dos cartões do app; as categorias abertas dentro dele
         # 0.50.0: embaixo do Agrupar por, o Ver como (as Capas e a Lista), uma linha como ele
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className)"), ["filtros-h", "sfiltros-chips", "agrupar", "agrupar vercomo"])
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.sbar > .alto-card > *, .alto-dois > *')].map(c => c.className)"), ["filtros-h", "sfiltros-chips", "alto-dois", "agrupar", "agrupar vercomo"])
         estilo = "(s => [s.backgroundColor, s.borderTopWidth, s.borderTopColor, s.borderTopLeftRadius])(getComputedStyle(document.querySelector(%r)))"
         self.assertEqual(pg.evaluate(estilo % ".sbar > .alto-card"), pg.evaluate(estilo % "#vistos .gcard"), "o cartão com o visual dos outros")
         self.assertEqual(pg.evaluate("(s => [s.paddingTop, s.paddingBottom, s.paddingLeft])(getComputedStyle(document.querySelector('.sbar > .alto-card')))"),
@@ -458,17 +463,26 @@ class TestTela(unittest.TestCase):
         self.assertEqual(len(set(larg)), 1, f"as escolhas do mesmo tamanho ({larg})")
         pg.click("[data-a=agrupar][data-v=categoria]")
         # 0.50.0 (o dono: "Deleta o «Filmes vistos»… daí os cards de dentro viram os principais"): cada grupo é um cartão
-        self.assertEqual(pg.locator("#app .card h2").all_inner_texts(), ["Favoritos 1", "Sem categoria 1"])
+        grupos = "[...document.querySelectorAll('#vistos .gcard > .rot')].map(g => [g.querySelector('h2').textContent.trim(), g.querySelector('.cont').textContent.trim()])"
+        self.assertEqual(pg.evaluate(grupos), [["Favoritos", "1 filme"], ["Sem categoria", "1 filme"]], "a contagem fora do título (na tela, só o número)")
         self.assertEqual(pg.locator("#vistos .gcard > .rot .rot-ic.cor").count(), 1, "a categoria com o ícone na cor dela")
-        # o Concluídos não tem o Procurar: o Abrir tudo e o Fechar tudo na linha da contagem (0.38.0). O dobrartudo.js mostra o
-        # botão no quadro seguinte ao desenho da lista (requestAnimationFrame): ler antes dele, no GitHub, dava «2 filmes Selecionar»
-        pg.wait_for_selector("#vistos > .ssum .dobrar-tudo:not([hidden])")
-        self.assertEqual(" ".join(pg.inner_text("#vistos > .ssum").split()), "2 filmes Fechar tudo Selecionar", "a contagem, o Fechar tudo e o Selecionar")
+        # 0.74.0: o Concluídos também tem o Procurar, com o Fechar tudo ao lado, como o Buscar. O dobrartudo.js mostra o botão no
+        # quadro seguinte ao desenho da lista (requestAnimationFrame): ler antes dele, no GitHub, dava a linha sem ele
+        pg.wait_for_selector(".sbar > .busca-linha > .dobrar-tudo:not([hidden])")
+        self.assertEqual(pg.inner_text(".sbar > .busca-linha > .dobrar-tudo").strip(), "Fechar tudo")
+        self.assertEqual(" ".join(pg.inner_text("#vistos > .ssum").split()), "2 filmes Selecionar", "a contagem e o Selecionar")
+        pg.fill("#v-texto", "farol")
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('#vistos .linha-tit .t-nome, #vistos .linha-tit .t-n, #vistos .linha-tit b')].map(b => b.textContent.trim())[0]"), "Farol Distante", "o Procurar do Concluídos")
+        self.assertEqual(pg.locator("#vistos .linha-tit").count(), 1)
+        pg.fill("#v-texto", "zzz")
+        self.assertIn("Nada com esse nome. Tente outra palavra.", pg.inner_text("#app"))
+        pg.click("[data-a=v-limpar]")
+        self.assertEqual((pg.input_value("#v-texto"), pg.locator("#vistos .linha-tit").count()), ("", 2), "o Limpar")
         pg.click(".agrupar-l")
         self.assertTrue(pg.is_hidden(".agrupar-seg") and pg.inner_text(".agrupar-val").strip() == "· Categoria", "o título fecha o bloco, com o escolhido ao lado")
         pg.click(".agrupar-l")
         pg.click("[data-a=agrupar][data-v=genero]")
-        self.assertEqual(pg.locator("#vistos .gcard h2").all_inner_texts(), ["Aventura 1", "Suspense 1"], "o primeiro gênero de cada um")
+        self.assertEqual(pg.evaluate(grupos), [["Aventura", "1 filme"], ["Suspense", "1 filme"]], "o primeiro gênero de cada um")
         pg.click("#vistos .gcard > .rot >> text=Aventura")
         pg.wait_for_selector("#vistos .gcard.fechada")
         self.assertEqual(pg.locator("#vistos .linha-tit:visible").count(), 1, "o grupo fecha")
@@ -480,9 +494,9 @@ class TestTela(unittest.TestCase):
         pg.click("[data-a=agrupar][data-v='']")
         # 0.48.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): o Nenhum num grupo só
         pg.wait_for_selector("#vistos .gcard h2 >> text=Filmes")
-        self.assertEqual(pg.locator("#vistos .gcard h2").all_inner_texts(), ["Filmes 2"], "Nenhum: um cartão só, com o nome da aba")
-        pg.wait_for_selector("#vistos .dobrar-tudo:not([hidden])")
-        self.assertEqual(pg.locator("#vistos .dobrar-tudo:not([hidden])").count(), 1, "Nenhum: o Abrir tudo à vista")
+        self.assertEqual(pg.locator("#vistos .gcard h2").all_inner_texts(), ["Filmes"], "Nenhum: um cartão só, com o nome da aba (quantos são, a linha de cima diz)")
+        pg.wait_for_selector(".sbar .dobrar-tudo:not([hidden])")
+        self.assertEqual(pg.locator(".sbar .dobrar-tudo:not([hidden])").count(), 1, "Nenhum: o Abrir tudo à vista")
         # a categoria de todos numa coleção; os campos das janelas fecham pelo título
         pg.click("#nav .add")
         pg.fill("#add-q", "grande viagem")
@@ -649,7 +663,7 @@ class TestTela(unittest.TestCase):
         pg.wait_for_selector("[data-a=add-codigo]")
         self.assertEqual(pg.locator("[data-a=add-tipo]").count(), 0)
         pg.click("[data-a=add-codigo]")
-        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('escreva o número')")
+        pg.wait_for_function("() => document.querySelector('#toast').textContent === 'Não consegui abrir a câmera. Você pode escolher uma foto ou escrever o número do código.'")
         self.assertEqual(pg.locator(".cod-cam").count(), 0)
         self.padrao(pg, "Adicionar só com os livros, em 320 px")
         self.assertEqual(self.erros, [])
@@ -804,7 +818,7 @@ class TestTela(unittest.TestCase):
         pc.set_viewport_size({"width": 390, "height": 800})
         pc.wait_for_function("() => !getComputedStyle(document.querySelector('#lado')).display.startsWith('flex')")
         pc.wait_for_function(f"() => {mais}.length === 5")  # o change do matchMedia chega depois do CSS
-        self.assertEqual(pc.evaluate(mais), ["graficos", "relatorio", "categorias", "config", "sobre"], "no celular, o Mais tem tudo")
+        self.assertEqual(pc.evaluate(mais), ["categorias", "graficos", "relatorio", "config", "sobre"], "no celular, o Mais tem tudo")
         pc.set_viewport_size({"width": 1280, "height": 800})
         pc.wait_for_function("() => getComputedStyle(document.querySelector('#lado')).display === 'flex'")
         pc.wait_for_function(f"() => {mais}.length === 3")  # o change do matchMedia chega depois do CSS
@@ -1077,7 +1091,8 @@ class TestTela(unittest.TestCase):
         self.assertIn("Sem dados de uso ainda.", pg.inner_text("#uso-ia"), "a IA simulada não conta")
         ids = pg.evaluate("[...document.querySelectorAll('#app .card')].map(c => c.id)")
         fontes = [x for x in ("tmdb", "igdb") if x in ids]  # o TMDB e o IGDB, com o tipo deles ligado
-        lojas = [*("loja-" + k for k in S.R.LOJAS), "precos", "gratis"] if "igdb" in ids else []  # 0.54.0: as lojas e os preços, com os jogos ligados
+        lojas = ["lojas", "precos", "gratis"] if "igdb" in ids else []  # 0.54.0: as lojas e os preços, com os jogos ligados; 0.74.0: as lojas num cartão só
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('#lojas .loja')].map(c => c.id)"), ["loja-" + k for k in S.R.LOJAS] if lojas else [])
         self.assertEqual(ids[ids.index("correria"):], ["correria", "ia", "memoria-ia", "falar", "uso-ia", *fontes, *lojas, "sensores"])
         self.assertIn("Pronta. Usando a padrão do Home Assistant.", pg.inner_text("#ia"))
         self.assertIn("Pronto para ouvir", pg.inner_text("#falar"))

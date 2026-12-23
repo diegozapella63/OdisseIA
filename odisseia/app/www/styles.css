@@ -51,6 +51,7 @@ img { display: block; }
 .ic { width: 22px; height: 22px; flex: none; }
 .ic-s { width: 17px; height: 17px; flex: none; }
 .boot { color: var(--muted); text-align: center; margin-top: 30vh; }
+.boot .acoes { max-width: 280px; margin: 0 auto; }
 
 #app {
   max-width: 640px; margin: 0 auto;
@@ -75,18 +76,28 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 .tela-ic { width: 42px; height: 42px; border-radius: 12px; }
 .tela-ic .ic { width: 23px; height: 23px; }
 
-/* ---------- abas (Configurações) */
+/* ---------- abas (Configurações, Concluídos e Adicionar) */
 /* 0.37.2 (o dono: "Padronizar em todos os apps da tela de config o padrão ali do correria"): a barra do CorrerIA, presa no
-   alto ao rolar, com a borda fina, os mesmos espaços e as abas sem encolher */
-.abas { position: sticky; top: 0; z-index: 15; display: flex; gap: 2px; padding: 4px; margin: 0 0 18px; min-height: 50px; align-items: center; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); box-shadow: 0 0 0 8px var(--bg); overflow-x: auto; scrollbar-width: none; }
+   alto ao rolar, com a borda fina, os mesmos espaços e as abas sem encolher. 0.74.0: dentro do .abas-wrap (é ele que fica preso);
+   do lado em que há mais abas, a ponta some aos poucos, com uma seta (o marcarAbas do app.js) */
+.abas-wrap { position: sticky; top: 0; z-index: 15; margin: 0 0 18px; }
+.abas { display: flex; gap: 2px; padding: 4px; min-height: 50px; align-items: center; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); box-shadow: 0 0 0 8px var(--bg); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .abas::-webkit-scrollbar { display: none; }
 .abas button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 10px; border-radius: 10px; color: var(--muted); font: 500 15px/1 var(--font); white-space: nowrap; }
 .abas button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 :root[data-theme="dark"] .abas button.on { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
+.abas-fim { position: absolute; top: 1px; bottom: 1px; z-index: 1; width: 52px; display: none; align-items: center; pointer-events: none; color: var(--text); }
+.abas-fim.dir { right: 1px; justify-content: flex-end; padding-right: 8px; border-radius: 0 13px 13px 0; background: linear-gradient(to right, transparent, var(--card-2) 62%); }
+.abas-fim.esq { left: 1px; justify-content: flex-start; padding-left: 8px; border-radius: 13px 0 0 13px; background: linear-gradient(to left, transparent, var(--card-2) 62%); }
+.abas-fim .ic-s { width: 18px; height: 18px; }
+.abas-wrap.tem-dir > .abas-fim.dir, .abas-wrap.tem-esq > .abas-fim.esq { display: flex; }
+/* 0.74.0: no celular, as das Configurações só com o nome, em 13 px, para caberem todas */
+@media (max-width: 600px) { .abas-wrap.cfg .abas button { padding: 0 6px; font-size: 13px; } .abas-wrap.cfg .abas .ic-s { display: none; } }
 @media (max-width: 400px) { .abas button { padding: 0 6px; font-size: 14px; } }
-@media (max-width: 360px) { .abas { gap: 0; padding: 3px; } .abas button { padding: 0 4px; font-size: 13.5px; } }
+@media (max-width: 360px) { .abas { gap: 0; padding: 3px; } .abas button { padding: 0 4px; font-size: 13.5px; } .abas-wrap.cfg .abas button { padding: 0 4px; } }
 /* 0.44.0: as abas do Adicionar, dentro da janela: sem ficar presas no alto */
-.folha .abas.add-abas { position: static; box-shadow: none; margin: 0 0 14px; }
+.folha .abas-wrap { position: relative; margin: 0 0 14px; }
+.folha .abas { box-shadow: none; }
 
 /* ---------- cartões (cada seção é um cartão; o cabeçalho fecha e abre) */
 /* 0.27.0 (o PADROES.md, «O alto das listas»): o cartão do Filtros e do Agrupar por (.alto-card) tem o mesmo fundo, a borda,
@@ -96,11 +107,23 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
    .alto-lista do EconomIA 1.108.0): 4 px em cima e embaixo, 50 px fechado (a linha de 40 px); aberto, o vão embaixo das
    escolhas igual ao de cima do ícone (4 + 11 px); dos lados, 14 px */
 .alto-card { padding: 4px 14px; }
-.alto-card > :last-child:not(.fechado):not(.filtros-h) { margin-bottom: 11px; }
+.alto-card > :last-child:not(.fechado):not(.filtros-h):not(.alto-dois) { margin-bottom: 11px; }
+/* 0.74.0: o Agrupar por e o Ver como, um embaixo do outro; no computador, lado a lado */
+.alto-card > .alto-dois > .agrupar:last-child:not(.fechado) { margin-bottom: 11px; }
+@media (min-width: 1000px) {
+  .alto-card > .alto-dois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; align-items: start; }
+  .alto-card > .alto-dois > .agrupar:not(.fechado) { margin-bottom: 11px; }
+}
 .rot { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
 .rot h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); } /* o PADROES.md: 23 px, peso 700, o ícone num quadrado de 38 px */
 .rot-ic { width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
 .rot .cont { color: var(--muted); font: 500 16px/1 var(--font-d); }
+/* 0.74.0 (a skill padroes-tela, «Título de um grupo da lista»): o cartão de cada grupo do Agrupar por: o quadrado de 36 px, o nome
+   em 20 px e quantos à direita, antes da seta, em 14 px */
+.gcard > .rot .rot-ic { width: 36px; height: 36px; }
+.gcard > .rot h2 { font: 600 20px/1.2 var(--font-d); }
+.gcard > .rot .cont { flex: none; font: 400 14px/1.2 var(--font); }
+.gcard > .rot .cont + .dobra-ic { margin-left: 0; }
 .rot[data-dobra] { cursor: pointer; user-select: none; }
 .rot .dobra-ic { margin-left: auto; flex: none; width: 20px; height: 20px; color: var(--muted); transform: rotate(90deg); transition: transform .15s; }
 .card.fechada > .rot .dobra-ic { transform: none; }
@@ -117,8 +140,8 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 .add-msg, .acoes.add-cod, .acoes.add-ia { margin-top: 14px; }
 .acoes.mais-pe { margin-top: 16px; }
 .busca.add-busca { margin-bottom: 12px; }
-/* a coleção: a lista dos filmes 14 px abaixo da sinopse */
-.campo.col-itens { margin-top: 14px; }
+/* a coleção: a lista dos filmes 14 px abaixo da sinopse; e o botão embaixo de uma frase de ler (0.74.0) */
+.campo.col-itens, .sinopse + .acoes { margin-top: 14px; }
 /* o CorrerIA: o último uso logo abaixo da chave */
 .lead.correria-uso { margin: 12px 0 0; }
 /* 0.60.0: Onde ficam os dados, um arquivo por linha (como o do CorrerIA) */
@@ -133,7 +156,9 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 /* ---------- campos, botões, chaves */
 .campo { margin-bottom: 18px; }
 .campo:last-child { margin-bottom: 0; }
-.campo > label, .campo > .lbl { display: flex; align-items: center; gap: 7px; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 7px; }
+.campo > label, .campo > .lbl { display: flex; align-items: center; gap: 8px; color: var(--text-2); font: 500 14px/1.3 var(--font); margin-bottom: 7px; }
+/* 0.74.0 (a skill padroes-tela, «Título de campo»): o ícone de 18 px, na cor do app */
+.campo > label > .ic-s:first-child, .campo > .lbl > .ic-s:first-child { width: 18px; height: 18px; color: var(--accent-text); }
 .ajuda { color: var(--muted); font-size: 13px; margin-top: 7px; }
 .inp { width: 100%; min-width: 0; min-height: var(--altura); border: 1.5px solid var(--line-2); background: var(--bg); border-radius: var(--r-ctl); padding: 12px 14px; font: 400 16px/1.4 var(--font); outline: none; color: var(--text); }
 .inp:focus { border-color: var(--accent); }
@@ -144,10 +169,11 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 .inp[aria-required="true"]:focus { border-color: var(--accent); }
 .inp[aria-invalid="true"], .inp[aria-invalid="true"]:focus { border-color: var(--danger); }
 textarea.inp { resize: vertical; min-height: 96px; display: block; }
-.select { appearance: none; -webkit-appearance: none; padding-right: 40px; background-image: var(--sel-arrow); background-repeat: no-repeat; background-position: right 14px center; background-size: 14px; }
+.select { appearance: none; -webkit-appearance: none; padding-right: 40px; background-image: var(--sel-arrow); background-repeat: no-repeat; background-position: right 14px center; background-size: 14px; text-overflow: ellipsis; }
 :root { --sel-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a94a2' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 :root[data-theme="light"] { --sel-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667180' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: var(--altura); padding: 12px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font); border: 1.5px solid var(--line-2); background: var(--card-2); color: var(--text); text-decoration: none; white-space: nowrap; }
+/* 0.74.0: em cima e embaixo, 6 px: o nome que vai para a linha de baixo cabe nos mesmos 50 px, com a letra e o ícone de sempre */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: var(--altura); padding: 6px 18px; border-radius: var(--r-ctl); font: 500 15px/1.2 var(--font); border: 1.5px solid var(--line-2); background: var(--card-2); color: var(--text); text-decoration: none; white-space: nowrap; }
 /* a auditoria UX de 9/12: o nome numa linha só; sem lugar, o semcorte.js tira o ícone da fileira e só depois quebra o nome */
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
 .btn.pri { background: var(--acao, #1a7f37); border-color: transparent; color: #fff; font-weight: 600; }
@@ -159,10 +185,14 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 /* Apagar sempre em vermelho: o contorno e o texto, com a lixeira (também na confirmação, onde é o único vermelho) */
 .btn.perigo { background: transparent; border-color: color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
+/* 0.74.0: o botão que espera a resposta (o Vi o episódio): apagado, sem tirar o foco do teclado */
+.btn[aria-disabled="true"], .mais1[aria-disabled="true"] { opacity: .45; cursor: default; }
 .acoes { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .acoes.dois { grid-template-columns: 1fr 1fr; }
 .acoes .btn { width: 100%; min-width: 0; }
+@media (max-width: 430px) { .acoes.dois .btn { padding-left: 12px; padding-right: 12px; } }  /* 0.74.0: dois por linha no celular */
 .acoes + .acoes, .campo + .acoes, .status + .acoes { margin-top: 10px; }
+.inp + .acoes { margin-top: 18px; }
 @media (min-width: 1000px) { .card .acoes { grid-template-columns: 280px; justify-content: end; } .card .acoes.dois { grid-template-columns: 280px 280px; } }
 /* 0.63.1 (o dono: "botão testar no meu celular deixar na largura completa"): o Testar no meu celular, a largura toda */
 @media (min-width: 1000px) { .card .acoes.larga, .cfg-grade .card .acoes.larga { grid-template-columns: 1fr; justify-content: stretch; } }
@@ -200,7 +230,22 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .titulos { list-style: none; margin: 0; padding: 0; }
 .titulos > li + li { border-top: 1px solid var(--line); }
 .tit { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; text-align: left; color: inherit; min-width: 0; }
-.tit .t-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.tit .t-txt { flex: 1; min-width: 0; display: grid; gap: 2px; container-type: inline-size; }
+/* 0.74.0: o nome e quem na linha de cima (0.4.0); na coluna estreita (o celular com o botão do episódio, as duas colunas do
+   computador), as bolinhas descem para o fim da linha de baixo, e o nome fica com a linha inteira */
+.t-g { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+.t-b { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+@container (max-width: 230px) {
+  .t-g { display: flex; flex-wrap: wrap; }
+  .t-g > b { flex: 0 0 100%; }
+  .t-b { display: contents; }
+  .t-b > * { order: 1; }
+  .t-g > .pessoas-mini { order: 2; margin-left: auto; }
+}
+.t-visto { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; color: var(--accent-text); font-weight: 600; vertical-align: bottom; }
+.t-visto .ic-s { width: 15px; height: 15px; }
+.t-l1 > .t-visto { flex: none; margin-right: 0; }
+.t-l1 > .cat-dot { flex: none; }
 .tit b { font: 600 19px/1.15 var(--font-d); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .tit small { color: var(--muted); font-size: 14px; line-height: 1.3; }
 .tit small.dest { color: var(--accent-text); font-weight: 600; }
@@ -213,23 +258,38 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .mais1 { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 50px; padding: 0 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 600 14px/1 var(--font); }
 .mais1:active { transform: scale(.96); }
 .pessoas-mini { display: inline-flex; gap: 3px; vertical-align: middle; }
-.av { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--c, var(--card-2)); color: #141a22; font: 700 11px/1 var(--font); }
+.av { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--c, var(--card-2)); color: #141a22; font: 700 12px/1 var(--font); }
+.av.mais { width: auto; min-width: 22px; padding: 0 4px; border-radius: 11px; color: var(--text-2); }
 .tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: var(--card-2); color: var(--text-2); font: 600 12px/1.4 var(--font); }
 .recolhido { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 0 2px; color: var(--muted); font: 600 15px/1.2 var(--font); border-top: 1px solid var(--line); margin-top: 6px; }
 .recolhido .ic-s { transition: transform .15s; }
 .recolhido[aria-expanded="true"] .ic-s { transform: rotate(90deg); }
 .ver-todos { margin-top: 10px; }
+.ic-s.abaixo { transform: rotate(90deg); }
+/* 0.74.0: o cartão termina com o respiro de cima: sem o vão de baixo da última linha */
+.card > .titulos:last-child { margin-bottom: -10px; }
+.card > .titulos.curtas:last-child { margin-bottom: -11px; }
+/* 0.74.0 (o PADROES.md, «Tela grande»; como os Itens do InventarIA): no computador, as linhas de cada grupo do Buscar e dos
+   Concluídos em duas colunas, com a linha fina em pé entre elas; a última linha do cartão, sem a de baixo */
+@media (min-width: 1200px) {
+  .gcard > .titulos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gcard > .titulos > li { min-width: 0; border-top: 0; border-bottom: 1px solid var(--line); }
+  .gcard > .titulos > li:nth-child(odd) { padding-right: 14px; box-shadow: inset -1px 0 0 var(--line); }
+  .gcard > .titulos > li:nth-child(even) { padding-left: 14px; }
+  .gcard > .titulos > li:only-child { padding-right: 0; box-shadow: none; }
+  .gcard > .titulos > li:last-child, .gcard > .titulos > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+}
 
 /* ---------- Buscar */
 /* 0.29.0 (o PADROES.md, «Toda busca igual»; o dono: "o buscar deve ser aquele com fundo mais cinza, isso vale para todos os
    apps"): a busca do Buscar e a do Adicionar com o visual do Procurar das Configurações (o .busca-rapida, que é um .inp):
    o fundo, a borda e os cantos dos campos e a lupa dentro, à esquerda */
 .busca { display: flex; align-items: center; gap: 10px; box-sizing: border-box; background: var(--bg); border: 1.5px solid var(--line-2); border-radius: var(--r-ctl); padding: 0 6px 0 14px; margin-bottom: 14px; min-height: var(--altura); }
-.busca input { flex: 1; min-width: 0; border: 0; background: none; padding: 13px 0; outline: none; font-size: 16px; color: var(--text); }
+.busca input { flex: 1; min-width: 0; height: calc(var(--altura) - 3px); border: 0; background: none; padding: 0; outline: none; font-size: 16px; color: var(--text); }
 .busca input::-webkit-search-cancel-button { display: none; }
 .busca:focus-within { border-color: var(--accent); }
-.busca .ic { color: var(--muted); }
-.busca .limpar { width: 34px; height: 34px; margin-right: -8px; display: grid; place-items: center; color: var(--muted); border-radius: 50%; }
+.busca .ic { width: 18px; height: 18px; color: var(--muted); }
+.busca .limpar { flex: none; width: 44px; height: 44px; margin-right: -6px; display: grid; place-items: center; color: var(--muted); border-radius: 50%; }
 .filtros .campo { margin-bottom: 14px; }
 
 /* ---------- a janela (folha de baixo) */
@@ -247,7 +307,7 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .folha.fixa { animation: none; }
 .folha-corpo { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 18px max(20px, env(safe-area-inset-right, 0px)) 22px max(20px, env(safe-area-inset-left, 0px)); }
 .folha-pe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line); padding: 12px max(20px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
-.folha-pe .btn { min-width: 0; padding: 12px 10px; }
+.folha-pe .btn { min-width: 0; padding: 6px 10px; }
 .folha-pe .conf { grid-column: 1 / -1; margin: 0 0 2px; color: var(--text-2); }
 /* 0.37.0 (o dono: "botão de apagar no mesmo padrão dos outros"): o Apagar do pé é só a lixeira, pequeno; o outro botão fica com o resto */
 .folha-pe:has(> .btn.so-ic) { grid-template-columns: 58px 1fr; }
@@ -274,23 +334,37 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .estrelas button.on svg { fill: currentColor; }
 .ep-box { display: grid; gap: 10px; }
 .ep-sel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 359px) { .ep-sel { grid-template-columns: 1fr; } }  /* 0.74.0: lado a lado, o número da temporada sumia */
 .ep-info { color: var(--text-2); font-size: 15px; margin: 0; }
 /* 0.50.0: a página do livro em Lendo, com o anel do «quantos de quantos» */
 .pag-box { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .pag-txt { display: grid; gap: 2px; min-width: 0; }
 .pag-txt b { font-size: 16px; font-weight: 600; }
 .pag-txt small { color: var(--text-2); font-size: 14px; }
-.pag-sel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+/* 0.74.0: a página e o total, lado a lado; o Marcar a página ao lado só quando cabe */
+.pag-sel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pag-sel > .inp { flex: 1 1 84px; width: 84px; }
+.pag-sel > span { color: var(--text-2); }
+.pag-sel > .btn { flex: 1 0 auto; }
 .onde { display: grid; gap: 8px; margin: 0; }
 .onde div { display: grid; grid-template-columns: 96px 1fr; gap: 10px; font-size: 15px; }
 .onde dt { color: var(--muted); }
 .onde dd { margin: 0; overflow-wrap: anywhere; }
 .credito { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+.credito + .status, .credito + .campo, .credito + .lead, .passos-box + .campo { margin-top: 18px; }  /* 0.74.0: nada encostado */
 .sinopse { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.55; }
+/* 0.74.0: no computador, a sinopse ao lado da capa e os campos da ficha em pares, lado a lado */
+.topo-tit .sinopse { max-width: 90ch; margin-top: 6px; }
+.campos-par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; margin-bottom: 18px; }
+.campos-par > .campo { margin-bottom: 0; }
+/* a nota que não foi salva: o porquê e o Tentar de novo */
+.nota-falta { display: grid; gap: 8px; margin-top: 8px; }
+.nota-falta p { margin: 0; color: var(--danger); font-size: 14px; line-height: 1.4; }
 
 /* o Adicionar (0.2.0): as listas prontas em pílulas que rolam para o lado e as capas em grade, com Quero ver e Já vi */
 .cartazes { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
 @media (min-width: 560px) { .cartazes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .cartazes { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }  /* 0.74.0: capas do tamanho de uma capa */
 .cz { min-width: 0; display: grid; gap: 3px; align-content: start; }
 .cz:nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 220px; }
 .cz-quadro { position: relative; }
@@ -302,13 +376,14 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cz-sit .ic-s { width: 13px; height: 13px; }
 .cz-acoes { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 6px; }
 .cz-bt { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(10, 12, 16, .72); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
-.cz-bt.vi { background: var(--accent); color: var(--on-accent); }
+/* 0.74.0: o Já vi com o fundo escuro do outro: a cor do app é só a do marcador ligado */
 /* 0.45.0: o marcador do Quero ver, marcado (o toque tira da lista) */
 .cz-bt[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .cz-bt:active { transform: scale(.92); }
 .cz-nome { font: 600 16px/1.15 var(--font-d); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .cz small { color: var(--muted); font-size: 13px; line-height: 1.3; }
 @media (max-width: 340px) { .cartazes { gap: 14px 8px; } .cz-bt { width: 36px; height: 36px; } }
+@media (max-width: 380px) { .cz-sit { left: 4px; top: 4px; max-width: calc(100% - 8px); padding: 3px 6px; } .cz-sit .ic-s { display: none; } }  /* 0.74.0: «Quero jogar» inteiro */
 .cz-col { justify-self: start; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin-top: 2px; padding: 0 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 600 13px/1 var(--font); }
 .cz-col .ic-s { width: 14px; height: 14px; }
 
@@ -338,7 +413,13 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
    botão de baixo de outro"): o título do grupo do Filtros como o .campo > .lbl, e cada opção com a medida da .escolha */
 .fg-l { display: flex; align-items: center; gap: 8px; font: 500 14px/1.3 var(--font); color: var(--text-2); }
 .fg-l svg { width: 18px; height: 18px; color: var(--accent-text); }
-.fg-ops { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 0.74.0 (o PADROES.md: botões do mesmo tamanho, até a borda, sem vão no fim da linha): as opções em colunas iguais; no computador,
+   os grupos lado a lado, e a Categoria na largura toda */
+.fg-ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr)); gap: 8px; }
+@media (min-width: 1000px) {
+  .sfiltros-chips:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px 18px; align-items: start; }
+  .sfiltros-chips > .fg:has([data-k="categoria"], [data-k="vcat"]) { grid-column: 1 / -1; }
+}
 .f-chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--altura); padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--line-2); background: none; color: var(--text-2); font: 500 14px/1.2 var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .f-chip svg { width: 17px; height: 17px; flex: none; }
 .f-chip.on { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
@@ -375,7 +456,7 @@ textarea.inp.umalinha::placeholder { white-space: nowrap; overflow: hidden; text
 .linha + .linha { border-top: 1px solid var(--line); }
 .linha:nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 74px; }
 .linha-t { flex: 1; min-width: 0; }
-.linha-t b { display: block; font: 600 19px/1.2 var(--font-d); }
+.linha-t b { display: block; font: 600 17px/1.2 var(--font); }  /* 0.74.0: como o Mais dos outros apps */
 .linha-t small { color: var(--muted); font-size: 14px; }
 .linha .chev { color: var(--muted); }
 .sobre-topo { position: relative; overflow: hidden; text-align: center; padding: 30px 20px 26px; margin-bottom: 18px; border-radius: var(--r-card); border: 1px solid var(--line); background: radial-gradient(120% 90% at 50% 0%, var(--accent-soft), transparent 70%), var(--card); }
@@ -403,7 +484,7 @@ textarea.inp.umalinha::placeholder { white-space: nowrap; overflow: hidden; text
 @media (max-width: 380px) { .temas button .ic { display: none; } }
 .temas button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .temas button.on .ic { color: inherit; }
-.listas-prontas { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 14px; }
+.listas-prontas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, calc(50% - 4px)), 1fr)); gap: 8px; margin-top: 14px; }
 .listas-prontas button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: var(--altura); padding: 6px 10px; border: 1.5px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 14px/1.2 var(--font); text-align: center; }
 .listas-prontas button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .listas-prontas button.on .ic-s { color: inherit; }
@@ -427,6 +508,9 @@ ul.zips li > span { flex: 1; min-width: 0; }
 ul.zips small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 ul.zips .conf-box { flex-basis: 100%; }
 .conf-box p { margin: 0 0 10px; overflow-wrap: anywhere; }
+/* 0.74.0: a pergunta que abre no fim da tela rola até aparecer inteira, acima da barra de baixo e da seta de voltar ao começo */
+#app .conf-box { scroll-margin: 20px 0 calc(var(--nav-h) + 68px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 1000px) { #app .conf-box { scroll-margin-bottom: 80px; } }
 code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radius: 6px; }
 
 /* ---------- a barra de baixo (o padrão da família: Agora, Buscar, o + no meio, Mais) */
@@ -442,7 +526,14 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .g-num { min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: auto minmax(44px, auto) auto; align-items: center; align-content: start; gap: 6px 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
 .g-num-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
 .g-num-ic .ic { width: 18px; height: 18px; }
-.g-num-n { min-width: 0; font: 600 14px/1.2 var(--font); color: var(--text); }
+.g-num-n { min-width: 0; font: 600 14px/1.2 var(--font); color: var(--text); overflow-wrap: anywhere; }
+/* 0.74.0: em 320 px, o ícone sem o quadrado: o nome («Concluídos», «Em andamento») cabe sem quebrar no meio da palavra */
+@media (max-width: 359px) {
+  .g-num { grid-template-columns: 18px minmax(0, 1fr); padding: 12px 10px; column-gap: 6px; }
+  .g-nums > .g-num.com-anel { grid-template-columns: 18px minmax(0, 1fr) auto; }
+  .g-num-ic { width: 18px; background: none; }
+  .g-num-n { font-size: 13px; }
+}
 .g-num > b { grid-column: 1 / -1; grid-row: 2; min-width: 0; font: 700 26px/1.1 var(--font-d); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .g-num > small { grid-column: 1 / -1; grid-row: 3; min-width: 0; min-height: 1.3em; margin-top: -4px; font-size: 13px; line-height: 1.3; color: var(--muted); }
 .g-num.com-anel { grid-template-columns: 30px minmax(0, 1fr) auto; }
@@ -471,7 +562,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .rank-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rank-n { flex: none; width: 18px; text-align: center; font: 700 15px/1 var(--font-d); color: var(--muted); }
 .pav { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #141a22; font: 700 15px/1 var(--font-d); }
-.rank-row.lead .pav { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--c); }
+.rank-row.frente .pav { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--c); }
 .rank-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
 .rank-main > b { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; font-weight: 600; }
 .rank-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -488,6 +579,8 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .g-col-t { position: relative; width: min(100%, 26px); height: 110px; border-radius: 6px; background: var(--card-2); overflow: hidden; }
 .g-col-t i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 6px; background: var(--accent); }
 .g-col-m { font-size: 12px; color: var(--muted); }
+/* 0.74.0: em 320 px, doze meses não cabem lado a lado: um sim, um não, e o último sempre */
+@media (max-width: 359px) { .g-cols:has(> :nth-child(9)) > :nth-last-child(even) > .g-col-m { visibility: hidden; } }
 /* 0.50.0 (o dono: "No relatório os filtros não precisam ser retraíveis e nem deve chamar de filtros"; o .panel.rep-tools do
    CronologIA 1.179.0 e do InventarIA): um cartão sem título, com o período, o tipo, o Mostrar itens e o Baixar PDF, na largura
    toda dele: dois por linha; no celular, um embaixo do outro (o Baixar PDF por último); no computador, todos numa linha */
@@ -496,7 +589,8 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .rep-tools.n1 > .select { grid-column: 1 / -1; }
 .rep-tools a.btn { text-decoration: none; }
 @media (max-width: 430px) { .rep-tools { grid-template-columns: minmax(0, 1fr); } .rep-tools.n1 > .select { grid-column: auto; } }
-@media (min-width: 1000px) { .rep-tools { grid-template-columns: minmax(150px, 1fr) minmax(0, 1.6fr) minmax(210px, auto) minmax(210px, auto); } .rep-tools.n1 { grid-template-columns: minmax(0, 1fr) minmax(210px, auto) minmax(210px, auto); } .rep-tools.n1 > .select { grid-column: auto; } }
+/* 0.74.0: numa linha só a partir de 1200 px; antes, com a barra lateral, a caixa dos tipos sumia embaixo do Mostrar itens */
+@media (min-width: 1200px) { .rep-tools { grid-template-columns: minmax(150px, 1fr) minmax(200px, 1.6fr) minmax(210px, auto) minmax(210px, auto); } .rep-tools.n1 { grid-template-columns: minmax(0, 1fr) minmax(210px, auto) minmax(210px, auto); } .rep-tools.n1 > .select { grid-column: auto; } }
 .rep-tools .btn.rel-sw { justify-content: space-between; gap: 10px; padding: 0 12px 0 14px; text-align: left; }
 .rel-sw-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .rel-sw .sw { pointer-events: none; }
@@ -584,12 +678,12 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .t-l1 > b { flex: 1; min-width: 0; }
 .t-l1 .pessoas-mini { flex: none; }
 .t-l1 .ano { flex: none; color: var(--muted); font-size: 13px; }
-.cat-tag { display: inline-flex; align-items: center; max-width: 100%; margin-left: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
+.cat-tag { display: inline-block; box-sizing: border-box; max-width: 100%; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
   background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 78%, #fff); font: 600 12px/1.5 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:root[data-theme="light"] .cat-tag { color: var(--ci); }
-.t-l1 .cat-tag { flex: none; max-width: 40%; margin-left: 0; }
+:root[data-theme="light"] .cat-tag { color: color-mix(in srgb, var(--ci) 88%, #000); }
+.t-l1 .cat-tag { flex: none; max-width: 40%; }
 .titulos.curtas .tit { padding: 11px 0; min-height: 48px; }
-.titulos.curtas .tit b { font-size: 17px; -webkit-line-clamp: 1; }
+.titulos.curtas .tit b { font-size: 16px; -webkit-line-clamp: 1; }
 .titulos.curtas .mais1 { min-height: 50px; }
 .ssum { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -2px 0 6px; }
 .ssum.sel .sel-n { flex: 1; min-width: 0; font-weight: 600; }
@@ -599,13 +693,14 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .modo button { display: inline-flex; align-items: center; gap: 6px; min-height: 50px; padding: 0 11px; border: 1.5px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 14px/1 var(--font); }
 .modo button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.fino { min-height: 36px; padding: 6px 10px; border-color: transparent; background: transparent; color: var(--accent-text); font-size: 14px; font-weight: 600; }
-.marca { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line-2); display: grid; place-items: center; }
+.marca { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line-2); display: grid; place-items: center; }
 .marca .ic-s { width: 15px; height: 15px; stroke-width: 3; opacity: 0; }
 .marca.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .marca.on .ic-s { opacity: 1; }
 .linha-tit.fora { opacity: .38; }
-.selbar { position: sticky; z-index: 5; bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom, 0px)); margin-top: 12px; }
-.selbar .btn { width: 100%; box-shadow: 0 10px 28px -10px rgba(0, 0, 0, .55); }
+/* 0.74.0 (como no InventarIA): os botões do Selecionar numa barra com fundo, encostada na de baixo: a lista não aparece entre elas */
+.selbar { position: sticky; z-index: 5; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 12px -6px 0; padding: 10px 6px; background: var(--bg); border-top: 1px solid var(--line); }
+.selbar .btn { width: 100%; min-width: 0; padding: 0 8px; }
 /* 0.12.0: a contagem fica no título do cartão; à esquerda, Capas ou Lista, e o Selecionar à direita, em 15 px */
 .ssum > .btn.fino { font-size: 15px; }
 .ssum > .dobrar-tudo { margin-left: auto; white-space: nowrap; }
@@ -625,11 +720,11 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .nova-cat .btn { flex: none; }
 .seg.n4 button { padding: 8px 4px; }
 .seg.n5 button { padding: 8px 2px; font-size: 14px; min-width: 0; }
-@media (min-width: 1000px) { .selbar { bottom: 20px; } }
+@media (min-width: 1000px) { .selbar { bottom: 0; } }
 
 /* ---------- 0.5.0: a categoria tocável na linha, Agrupar por, os grupos que fecham e os campos das janelas que fecham */
-.cat-tag.toque { cursor: pointer; }
-.cz > .cat-tag { margin: 4px 0 0; justify-self: start; }
+.cat-toque { display: inline-flex; box-sizing: border-box; min-width: 0; max-width: calc(100% + 12px); margin: 0 -6px -12px; padding: 0 6px 12px; cursor: pointer; }
+.cz > .cat-tag { margin: 4px 0 0; justify-self: start; border-radius: 10px; white-space: normal; }  /* 0.74.0: o nome inteiro */
 /* 0.11.0: o Agrupar por no padrão da família (o dos Consumíveis do InventarIA): o título que fecha o bloco, as escolhas numa
    barra só, do mesmo tamanho, e cada grupo com o ícone num quadrinho, o nome, quantos e a seta */
 .agrupar { display: grid; gap: 4px; margin: 0; }
@@ -644,11 +739,12 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .modo.agrupar-seg button { justify-content: center; min-width: 0; min-height: 50px; padding: 0 6px; }
 .modo.agrupar-seg button > span { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 0.50.0: cada grupo do Agrupar por é um cartão da tela; o de uma categoria, o ícone na cor dela */
-.rot-ic.cor { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--ci); }
+.rot-ic.cor { background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 78%, #fff); }
+:root[data-theme="light"] .rot-ic.cor { color: var(--ci); }
 .modo.agrupar-seg.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* a linha da contagem: «7 filmes» à esquerda e o Selecionar à direita, sem cartão (8 px do bloco de cima e do de baixo) */
 .lista-g > .ssum { margin: -10px 0 8px; }
-.ssum-n { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font: 600 15px/1.2 var(--font); }
+.ssum-n { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font: 400 15px/1.2 var(--font); }
 .dobra-campo { cursor: pointer; display: flex !important; align-items: center; }
 .dobra-campo .seta { margin-left: auto; color: var(--muted); transform: rotate(90deg); transition: transform .15s; }
 .campo.fechado > .dobra-campo .seta { transform: none; }
@@ -746,7 +842,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
    (o Quem recebe do Avisar no celular) fica no tom do cartão, para se ver a diferença. */
 .sub-box > :first-child { margin-top: 0; }
 .sub-box > :last-child { margin-bottom: 0; }
-.sub-box .inp { background: var(--bg); }
+.sub-box .inp { background-color: var(--bg); }  /* 0.74.0: só a cor; o atalho «background» apagava a seta das caixas de seleção */
 .sub-box .sub-box { background: var(--card); }
 @media (max-width: 400px) { .sub-box { margin-left: 0; padding: 12px; } }
 .nota.campo-cima { margin: 0 0 10px; }
@@ -845,7 +941,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .perg-modelo .ic-s { color: var(--accent-text); }
 .perg-nova { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 /* 0.10.0: o Apagar e o Alterar lado a lado na seleção */
-.selbar.dois { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.selbar.dois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .selbar.dois .btn.perigo { background: var(--card); }
 
 /* 0.16.0: a câmera do código de barras de um livro, por cima de tudo */
@@ -865,7 +961,9 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .busca-rapida .busca-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .busca-rapida .busca-x[hidden] { display: none; }
 .card .busca-rapida { margin-top: 12px; }
-.bq-vazio { margin: 0 0 14px; }
+.bq-vazio { margin: 0 0 18px; }
+.bq-vazio .lead { margin: 0 0 12px; }
+.bq-vazio .btn { width: 100%; max-width: 280px; }
 /* 0.37.0: o Procurar das Categorias esconde as linhas que não casam; a linha fina só entre as que ficam */
 .cat-linha[hidden] { display: none; }
 .linha-tit[hidden], .nov-fora[hidden], #app > section.card[hidden] { display: none; }  /* 0.68.0: o Procurar das Pesquisas da IA */
@@ -1037,7 +1135,7 @@ p, .lead, .help, .hint { text-wrap: pretty; }
   .skeleton[aria-busy="true"] { --skeleton-tone: GrayText; --skeleton-highlight: GrayText; }
   .skeleton[aria-busy="true"] .skel-bar { forced-color-adjust: none; }
 }
-::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--accent) 28%, var(--card)); color: inherit; text-decoration: underline 2px var(--accent); text-underline-offset: 2px; }
+::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--accent) 28%, var(--card)); color: var(--text); text-decoration: underline 2px var(--accent); text-underline-offset: 2px; }
 .g-svg, .chart svg { content-visibility: auto; contain-intrinsic-size: auto none auto 200px; }
 [data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
 /* A janela aberta não rola a tela de trás */
@@ -1051,7 +1149,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .cfg-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
   .cfg-grade > .card { margin: 0; }
   .cfg-grade > .card.fechada { align-self: start; }
-  .cfg-grade.mos-um > * { grid-column: 1 / -1; }
+  .cfg-grade.mos-um > *, .cfg-grade > .card.cfg-so { grid-column: 1 / -1; }  /* 0.74.0: também o que sobra sozinho na última linha */
   /* 0.73.0 (o dono: "Uso da IA … em uma linha só ela inteira separando histórico e consultas em 2 colunas"): o Uso da IA na
      largura toda; dentro, o histórico à esquerda e os Últimos pedidos à direita, com o vão de 18 px das colunas */
   .cfg-grade > #uso-ia { grid-column: 1 / -1; }
@@ -1123,6 +1221,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .bib-lojas { margin: 0 0 18px; }
 .bib-lista > li[hidden] { display: none; }
 .acoes + .nov-quando, .lead + .nov-quando { margin-top: 14px; }
+/* 0.74.0: as lojas num cartão só: o quadro de cada uma logo embaixo da chave dela */
+.loja + .loja { margin-top: 16px; }
 .acoes + .linha-sw { margin-top: 14px; }
 .pre-promo { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-weight: 600; color: var(--good); }
 a.tit { color: inherit; text-decoration: none; }

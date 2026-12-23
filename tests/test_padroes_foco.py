@@ -58,7 +58,7 @@ class Agora(unittest.TestCase):
         app = ler("app.js")
         agora = app[app.index("function telaAgora()"):app.index("/* ---------- Buscar */")]
         self.assertIn("""h += '<div class="dobrar-linha agora-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>';""", agora)
-        self.assertLess(agora.index("agora-dobrar"), agora.index("card('vendo'"), "antes dos cartões")
+        self.assertLess(agora.index("agora-dobrar"), agora.index('<div class="g-mosaico">${corpo}'), "antes dos cartões")
 
 
 if __name__ == "__main__":

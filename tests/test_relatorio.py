@@ -43,30 +43,30 @@ class TestConta(unittest.TestCase):
         self.assertEqual((n["lista"]["sub"], n["andamento"]["nome"]), ("", "Em andamento"))
         self.assertEqual((n["quero"]["sub"], n["andamento"]["sub"]), ("1 em andamento", "3 episódios para ver"))
         g = {x["k"]: x for x in r["graficos"]}
-        self.assertEqual([(x["nome"], x["n"]) for x in g["tipos"]["linhas"]], [("Séries", 1), ("Filmes", 2), ("Jogos", 1), ("Livros", 1)])
+        self.assertEqual([(x["nome"], x["n"]) for x in g["tipos"]["linhas"]], [("Filmes", 2), ("Séries", 1), ("Jogos", 1), ("Livros", 1)])
         self.assertEqual(len(g["fila"]["colunas"]), 12, "Tudo: os 12 últimos meses (0.53.0: a fila × concluídos no lugar do Concluídos por mês)")
         self.assertEqual([(c["mes"], c["n"]) for c in g["fila"]["colunas"] if c["n"]], [("2026-04", 1), ("2026-11", 1)], "o de 2024 fica fora dos 12 meses")
         # 0.50.0: um cartão de cada tipo (só os tipos com títulos), com o ícone do tipo
         self.assertEqual([(k, g[k]["titulo"], g[k]["icone"]) for k in g if k.startswith("generos")],
-                         [("generos_serie", "Gêneros das séries", "tv"), ("generos_filme", "Gêneros dos filmes", "film"), ("generos_jogo", "Gêneros dos jogos", "gamepad")])
+                         [("generos_filme", "Gêneros dos filmes", "film"), ("generos_serie", "Gêneros das séries", "tv"), ("generos_jogo", "Gêneros dos jogos", "gamepad")])
         self.assertEqual([(x["nome"], x["n"]) for x in g["generos_filme"]["linhas"]], [("Comédia", 1), ("Drama", 1)])
         # onde a casa assiste ou joga: a escolhida (ou a única); sem ela, «Sem serviço»; nunca todas onde saiu
         self.assertEqual([(k, g[k]["titulo"]) for k in g if k.startswith("plataformas")],
-                         [("plataformas_serie", "Onde assisto as séries"), ("plataformas_filme", "Onde assisto os filmes"), ("plataformas_jogo", "Plataformas dos jogos")])
+                         [("plataformas_filme", "Onde assisto os filmes"), ("plataformas_serie", "Onde assisto as séries"), ("plataformas_jogo", "Plataformas dos jogos")])
         self.assertEqual([(x["nome"], x["n"]) for x in g["plataformas_filme"]["linhas"]], [("Max", 1), ("Sem serviço", 1)])
         self.assertEqual([(x["nome"], x["n"]) for x in g["plataformas_jogo"]["linhas"]], [("Switch", 1)])
         self.assertEqual([(x["nome"], x["n"], x["cor"]) for x in g["categorias"]["linhas"]], [("Clássicos", 1, "azul"), ("Para ver a dois", 1, "rosa"), ("Sem categoria", 3, "")])
         # quem vê mais, de cada tipo: o placar (com o empate, ninguém na frente); uma pessoa só, sem placar
-        self.assertEqual([(k, g[k]["titulo"]) for k in g if k.startswith("quem")], [("quem_serie", "Quem vê as séries"), ("quem_filme", "Quem vê mais filmes"), ("quem_jogo", "Quem joga")])
+        self.assertEqual([(k, g[k]["titulo"]) for k in g if k.startswith("quem")], [("quem_filme", "Quem vê mais filmes"), ("quem_serie", "Quem vê as séries"), ("quem_jogo", "Quem joga")])
         self.assertEqual([(x["nome"], x["n"], x["lider"], x["pcor"]) for x in g["quem_filme"]["linhas"]], [("Ana", 1, False, "azul"), ("Beto", 1, False, "rosa")])
         self.assertEqual((g["quem_filme"]["placar"], g["quem_filme"]["unidade"]), (True, ["filme", "filmes"]))
-        self.assertEqual([s["tipo"] for s in r["itens"]], ["serie", "filme", "jogo", "livro"])
-        f = r["itens"][1]["titulos"]
+        self.assertEqual([s["tipo"] for s in r["itens"]], ["filme", "serie", "jogo", "livro"])
+        f = r["itens"][0]["titulos"]
         self.assertEqual([(x["nome"], x["situacao"], x["data"]) for x in f], [("Cidade Sol", "Visto", "20/11/2026"), ("Noite Clara", "Visto", "01/03/2024")])
-        self.assertEqual((r["itens"][0]["titulos"][0]["ep"], r["itens"][0]["titulos"][0]["categoria"]), ("T1 E2", "Para ver a dois"))
+        self.assertEqual((r["itens"][1]["titulos"][0]["ep"], r["itens"][1]["titulos"][0]["categoria"]), ("T1 E2", "Para ver a dois"))
         txt = REL.texto(r)
-        self.assertTrue(txt.startswith("OdisseIA em números (tudo): 5 títulos.\n- Na lista: 5\n- Quero ver: 2 (1 em andamento)"), txt)
-        self.assertIn("Fila × concluídos (entraram/concluídos): dez/25 0/0,", txt)
+        self.assertTrue(txt.startswith("OdisseIA em números (tudo): 5 títulos.\n- Na lista: 5\n- Quero: 2 (1 em andamento)"), txt)
+        self.assertIn("Entraram e concluídos (entraram/concluídos): dez/25 0/0,", txt)
         self.assertIn("Gêneros dos filmes: Comédia 1, Drama 1", txt)
         self.assertIn("Quem vê mais filmes: Ana 1, Beto 1", txt)
 
@@ -155,7 +155,7 @@ class TestPdf(unittest.TestCase):
         self.assertTrue(b.startswith(b"%PDF-1.4"))
         t = texto_pdf(b)
         self.assertNotIn("Relat\xf3rio da jornada", t, "0.62.2: o título é só Relatório")
-        for s in ("Relat\xf3rio", "Na lista", "Fila \xd7 conclu\xeddos", "Drama", "DESENVOLVIMENTO DE SOFTWARES", "G\xeaneros dos filmes",
+        for s in ("Relat\xf3rio", "Na lista", "Entraram e conclu\xeddos", "Drama", "DESENVOLVIMENTO DE SOFTWARES", "G\xeaneros dos filmes",
                   "Onde assisto os filmes", "Quem v\xea mais filmes", "Quem joga"):
             self.assertIn(s, t)
         self.assertNotIn("p\xe1gina 1 de", texto_pdf(REL.gerar_pdf(REL.dados(casa(), "tudo", "serie", PESSOAS, HOJE))), "uma página só: sem o número")
@@ -224,7 +224,7 @@ class TestRotas(unittest.TestCase):
         S.adicionar({"tipo": "serie", "tmdb": 204, "situacao": "visto"}, "person.beto")
         st, r = pedir(self.base, "GET", "/api/graficos?periodo=mes&tipo=&itens=1")
         self.assertEqual((st, r["periodo"], r["contagem"]), (200, "mes", "2 títulos · este mês"))
-        self.assertEqual([s["nome"] for s in r["itens"]], ["Séries", "Filmes"])
+        self.assertEqual([s["nome"] for s in r["itens"]], ["Filmes", "Séries"], "0.74.0: a mesma ordem dos tipos em todas as telas")
         st, b = pedir(self.base, "GET", "/api/relatorio.pdf?periodo=tudo&itens=0&cor=%23FF5A4F")
         self.assertEqual(st, 200)
         self.assertTrue(b.startswith(b"%PDF"))

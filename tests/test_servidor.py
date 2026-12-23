@@ -372,17 +372,19 @@ class TestBordas(unittest.TestCase):
             voltas.append(s)
             if len(voltas) > 3:
                 raise SystemExit
-        with mock.patch.object(S.time, "sleep", dormir), self.assertRaises(SystemExit):
+        with mock.patch.object(S.time, "sleep", dormir), mock.patch.object(S, "esperar", dormir), self.assertRaises(SystemExit):
             S.laco()
         self.assertEqual(S.ler()["titulos"][0]["proximo"]["ep"], 3, "o laço buscou o próximo episódio")
         d = S.ler()
         d["titulos"][0]["tmdb_em"] = "2000-01-01T00:00:00"
         S.salvar(d)
         voltas.clear()
-        with mock.patch.object(S.time, "sleep", dormir), mock.patch.object(S, "TMDB_API", "http://127.0.0.1:9/3"), self.assertRaises(SystemExit):
+        with mock.patch.object(S.time, "sleep", dormir), mock.patch.object(S, "esperar", dormir), \
+                mock.patch.object(S, "TMDB_API", "http://127.0.0.1:9/3"), self.assertRaises(SystemExit):
             S.laco()
         voltas.clear()
-        with mock.patch.object(S.time, "sleep", dormir), mock.patch.object(S, "ler", side_effect=RuntimeError("quebrou")), self.assertRaises(SystemExit):
+        with mock.patch.object(S.time, "sleep", dormir), mock.patch.object(S, "esperar", dormir), \
+                mock.patch.object(S, "ler", side_effect=RuntimeError("quebrou")), self.assertRaises(SystemExit):
             S.laco()
 
     def test_conexao_e_pessoa_pelo_nome(self):

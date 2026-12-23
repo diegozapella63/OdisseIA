@@ -3,6 +3,7 @@
 
 A chave é de cada casa (a conta grátis do TMDB, uso pessoal): a chave da API (v3, 32 letras) vai no endereço; o token de
 leitura (v4, começa com eyJ) vai no cabeçalho. Nada aqui grava: o server.py guarda o que vier."""
+import http.client
 import json
 import re
 import urllib.error
@@ -22,6 +23,9 @@ MAX_IMG = 3 * 1024 * 1024
 LISTAS = {"alta": "Em alta", "populares": "Mais populares", "avaliados": "Mais bem avaliados", "colecoes": "Coleções", "estreias": "Estreias"}
 ROTAS = {"populares": ("popular", "popular"), "avaliados": ("top_rated", "top_rated"), "estreias": ("now_playing", "on_the_air")}
 MAX_PAGINAS = 20
+
+
+TORTA = "O TMDB não respondeu direito. Tente de novo daqui a pouco."
 
 
 class ErroTMDB(Exception):
@@ -47,7 +51,7 @@ class TMDB:
         url = self.api + caminho + ("?" + urllib.parse.urlencode(q) if q else "")
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=cab), timeout=self.timeout) as r:
-                return json.loads(r.read() or b"{}")
+                j = json.loads(r.read() or b"null")
         except urllib.error.HTTPError as e:
             if e.code == 401:
                 raise ErroTMDB("O TMDB não aceitou a chave. Confira a chave em Mais › Configurações › Integrações.")
@@ -56,8 +60,13 @@ class TMDB:
             if e.code == 429:
                 raise ErroTMDB("O TMDB pediu um tempo: foram muitos pedidos. Tente de novo daqui a pouco.")
             raise ErroTMDB(f"O TMDB respondeu com erro ({e.code}).")
-        except (urllib.error.URLError, OSError, ValueError):
+        except (http.client.HTTPException, ValueError):  # 0.74.0: a resposta que veio pela metade ou não é JSON
+            raise ErroTMDB(TORTA)
+        except (urllib.error.URLError, OSError):
             raise ErroTMDB("Não consegui falar com o TMDB agora. Confira a internet do Home Assistant.")
+        if not isinstance(j, dict):
+            raise ErroTMDB(TORTA)
+        return j
 
     def testar(self):
         """A chave vale? (o /authentication responde com sucesso para as duas formas de chave)"""
@@ -157,6 +166,8 @@ class TMDB:
             raise ErroTMDB("Esse título não tem o número do TMDB.")
         rota = f"/movie/{n}" if tipo == "filme" else f"/tv/{n}"
         x = self._pedir(rota, {"language": IDIOMA, "append_to_response": "watch/providers"})
+        if x.get("id") != n:  # 0.74.0: a resposta vazia (ou a de outro título) apagava onde assistir e o próximo episódio
+            raise ErroTMDB(TORTA)
         return detalhes(x, tipo)
 
     def imagem(self, caminho, tamanho="w342"):

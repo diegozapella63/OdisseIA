@@ -33,22 +33,22 @@ class Graficos(unittest.TestCase):
         pg = self.abrir()
         pg.click("#nav [data-v=mais]")
         pg.click("[data-a=ir-graficos]")
-        pg.wait_for_selector("#g-resumo .vazio >> text=Os números aparecem com o primeiro título na lista.")
+        pg.wait_for_selector("#g-resumo .lead >> text=Os números aparecem com o primeiro título na lista.")
         pg.close()
         self.casa()
         pg = self.abrir()
         pg.click("#nav [data-v=mais]")
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"),
-                         ["graficos", "relatorio", "categorias", "config", "sobre"], "no celular, os dois no Mais")
+                         ["categorias", "graficos", "relatorio", "config", "sobre"], "no celular, os dois no Mais")
         pg.click("[data-a=ir-graficos]")
         pg.wait_for_selector(".g-nums")
-        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.g-num-n')].map(x => x.textContent)"), ["Na lista", "Quero ver", "Concluídos", "Em andamento"])
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.g-num-n')].map(x => x.textContent)"), ["Na lista", "Quero", "Concluídos", "Em andamento"], "0.74.0: com todos os tipos, os nomes que servem a todos")
         self.assertEqual(pg.inner_text(".g-num.com-anel .anel b"), "33%", "o Quantos de quantos: 1 de 3")
         # 0.50.0: os gêneros, onde a casa assiste e quem vê, um cartão de cada tipo, com o ícone do tipo
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#app .card h2')].map(x => x.textContent)"),
-                         ["Resumo", "Fila × concluídos", "Idade da lista Quero", "Episódios por mês", "Por tipo", "Quem vê as séries", "Quem vê mais filmes"],
+                         ["Resumo", "Entraram e concluídos", "Há quanto tempo esperam", "Episódios por mês", "Por tipo", "Quem vê mais filmes", "Quem vê as séries"],
                          "0.53.0: os gêneros e onde a casa assiste, só no Relatório")
-        self.assertEqual(pg.evaluate("[...document.querySelectorAll('#g-quem_filme .rank-row')].map(r => [r.querySelector('.rank-nome').textContent, r.querySelector('.pav').textContent, r.classList.contains('lead')])"),
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('#g-quem_filme .rank-row')].map(r => [r.querySelector('.rank-nome').textContent, r.querySelector('.pav').textContent, r.classList.contains('frente')])"),
                          [["Ana", "A", False], ["Beto", "B", False]], "o placar: empatados, ninguém na frente")
         self.assertEqual(pg.inner_text("#g-quem_serie .rank-um b"), "Ana", "uma pessoa só: sem o placar")
         self.assertEqual(pg.get_attribute(".rel-bar.cor, .rel-bar", "class"), "rel-bar")
@@ -92,7 +92,7 @@ class Graficos(unittest.TestCase):
         pg.click("[data-a=ir-graficos]")
         pg.wait_for_selector(".g-nums")
         cards = lambda: pg.evaluate("[...document.querySelectorAll('#app .card[id^=g-]')].map(c => c.id)")  # noqa: E731
-        sempre = ["g-resumo", "g-fila", "g-idade", "g-episodios", "g-tipos", "g-quem_serie", "g-quem_filme"]
+        sempre = ["g-resumo", "g-fila", "g-idade", "g-episodios", "g-tipos", "g-quem_filme", "g-quem_serie"]
         self.assertEqual(cards(), sempre)
         self.assertEqual(pg.evaluate("(() => { const b = document.querySelector('#app .ordem-fim'); return b && !b.nextElementSibling && b.textContent.trim(); })()"),
                          "Ordem dos cartões", "o botão é o último da aba")
@@ -287,7 +287,7 @@ class Graficos(unittest.TestCase):
         S.salvar(d)
         pg = self.abrir()
         pg.click("#nav [data-v=buscar]")
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className)").count("agrupar vercomo"), 1)
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar .alto-dois').children].map(c => c.className)").count("agrupar vercomo"), 1)
         self.assertEqual(pg.locator("#resultado .ssum .modo").count(), 0, "fora da linha do Selecionar")
         pg.click(".vercomo [data-a=modo][data-v=lista]")
         pg.wait_for_selector("#resultado .titulos.curtas")
@@ -329,9 +329,9 @@ class Graficos(unittest.TestCase):
         pg.click("#nav [data-v=mais]")
         pg.click("[data-a=ir-graficos]")
         pg.wait_for_selector("#g-quem_filme .ranking")
-        linhas = pg.evaluate("[...document.querySelectorAll('#g-quem_filme .rank-row')].map(r => [r.querySelector('.rank-nome').textContent, r.classList.contains('lead'), r.querySelector('.rank-pts').textContent])")
+        linhas = pg.evaluate("[...document.querySelectorAll('#g-quem_filme .rank-row')].map(r => [r.querySelector('.rank-nome').textContent, r.classList.contains('frente'), r.querySelector('.rank-pts').textContent])")
         self.assertEqual(linhas, [["Ana", True, "2filmes"], ["Beto", False, "1filme"]])
-        self.assertIn("Na frente", pg.inner_text("#g-quem_filme .rank-row.lead"))
+        self.assertIn("Na frente", pg.inner_text("#g-quem_filme .rank-row.frente"))
         self.assertEqual(pg.locator("#g-plataformas_filme").count(), 0, "nenhum filme com o serviço marcado: sem o cartão")
         self.padrao(pg, "Gráficos com o placar")
         # onde a casa assiste: dois serviços, um toque
@@ -422,7 +422,7 @@ class Graficos(unittest.TestCase):
             os.remove(S.PROG_ARQ)  # o log diria que andou hoje
         pg = self.abrir()
         pg.click("#nav [data-v=mais]")
-        self.assertIn("O que pede atenção", pg.inner_text("[data-a=ir-graficos]"))
+        self.assertIn("O que está parado, o que espera há muito tempo e quem vê mais.", pg.inner_text("[data-a=ir-graficos]"))
         pg.click("[data-a=ir-graficos]")
         pg.wait_for_selector("#g-fila .g-frase")
         cards = pg.evaluate("[...document.querySelectorAll('#app .card')].map(c => c.id)")
@@ -493,10 +493,14 @@ class Graficos(unittest.TestCase):
         pg.wait_for_selector("#g-paginas .g-cols")
         self.assertIn("40", pg.inner_text("#g-paginas"))
         self.assertEqual(pg.locator("#g-parado .g-parado").count(), 8)
-        self.assertEqual(pg.inner_text("#g-parado .g-mais").strip(), "e mais 2")
+        # 0.74.0: o resto abre aqui mesmo (era um «e mais 2» que não abria nada)
+        self.assertEqual(pg.inner_text("#g-parado [data-a=ver-mais]").strip(), "Ver mais (2)")
         self.assertEqual(pg.locator("#g-sem_plataforma .escolha").count(), 8)
-        self.assertEqual(pg.inner_text("#g-sem_plataforma .g-mais").strip(), "e mais 2")
         self.padrao(pg, "Gráficos com muitos parados")
+        for k, linhas in (("parado", ".g-parado"), ("sem_plataforma", ".escolha")):
+            pg.click(f"#g-{k} [data-a=ver-mais]")
+            pg.wait_for_function("([k, s]) => document.querySelectorAll(`#g-${k} ${s}`).length === 10", arg=[k, linhas])
+            self.assertEqual(pg.locator(f"#g-{k} [data-a=ver-mais]").count(), 0)
         pg.route("**/api/titulo", lambda r: r.fulfill(status=500, content_type="application/json", body='{"erro": "Sem gravar agora."}'))
         pg.click(f"#g-parado [data-a=conf][data-v='largar:{serie['id']}']")
         pg.click("#g-parado [data-a=largar]")
@@ -589,7 +593,7 @@ class Graficos(unittest.TestCase):
         self.padrao(pg, "Gráficos na barra")
         pg.click("#nav [data-v=mais]")
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"),
-                         ["relatorio", "categorias", "config", "sobre"], "o Mais sem os Gráficos; o Relatório fica")
+                         ["categorias", "relatorio", "config", "sobre"], "o Mais sem os Gráficos; o Relatório fica")
         pg.click("[data-a=ir-relatorio]")
         pg.wait_for_selector(".rel-cab")
         self.assertEqual(pg.get_attribute("#nav [data-v=mais]", "aria-current"), "page", "o Relatório é do Mais")
@@ -614,7 +618,7 @@ class Graficos(unittest.TestCase):
         self.assertEqual(pg.evaluate(barra), ["agora", "buscar", "add", "vistos", "mais"])
         pg.click("#nav [data-v=mais]")
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('.linha-card .linha')].map(b => b.dataset.tela)"),
-                         ["graficos", "relatorio", "categorias", "config", "sobre"])
+                         ["categorias", "graficos", "relatorio", "config", "sobre"])
         pg.click("[data-a=ir-graficos]")
         pg.wait_for_selector(".g-nums")
         self.assertEqual(pg.get_attribute("#nav [data-v=mais]", "aria-current"), "page", "ligado, os Gráficos são do Mais")
@@ -694,7 +698,8 @@ class Graficos(unittest.TestCase):
         pc.wait_for_selector("#app .card")
         pc.route(re.compile(r"/api/graficos\?"), lambda rota: rota.fulfill(status=500, body='{"erro": "Sem os números agora."}', content_type="application/json"))
         pc.click("#lado [data-v=graficos]")
-        pc.wait_for_selector("#g-resumo .vazio >> text=Sem os números agora.")
+        pc.wait_for_selector("#g-resumo .lead >> text=Sem os números agora.")
+        self.assertEqual(pc.inner_text("#g-resumo [data-a=gr-de-novo]").strip(), "Tentar de novo")
         self.assertEqual(pc.locator("#g-tipo").count(), 0, "um tipo só: sem a caixa do tipo")
         self.assertEqual(pc.input_value("#g-periodo"), "mes", "o período que o aparelho lembra")
         self.assertEqual(pc.locator(".cab-tela .voltar").count(), 0, "no computador, sem o ‹ Mais")

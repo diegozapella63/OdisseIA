@@ -75,6 +75,22 @@ class Lojas(unittest.TestCase):
         pg.click("[data-a=ir-biblioteca]")
         pg.wait_for_selector("#bib-jogos .bib-lista, #bib-vazia")
 
+    def test_a_biblioteca_sem_conexao(self):
+        """0.74.0: a Biblioteca que não veio diz o que houve, com o Tentar de novo; antes, a tela pedia de novo sem parar."""
+        self.semear(precos=False, gratis=False)
+        pg = self.abrir()
+        pedidos = []
+        pg.route("**/api/biblioteca", lambda r: (pedidos.append(1), r.abort()))
+        self.mais(pg)
+        pg.click("[data-a=ir-biblioteca]")
+        pg.wait_for_selector("#bib-jogos [data-a=bib-de-novo]")
+        pg.wait_for_timeout(400)
+        self.assertEqual(len(pedidos), 1, "um pedido, e espera a pessoa ou a conexão")
+        self.assertIn("Sem conexão com o Home Assistant.", pg.inner_text("#bib-jogos"))
+        pg.unroute("**/api/biblioteca")
+        pg.click("#bib-jogos [data-a=bib-de-novo]")
+        pg.wait_for_selector("#bib-jogos .bib-lista")
+
     def test_desligado_nada_aparece(self):
         pg = self.abrir()
         self.mais(pg)
@@ -392,7 +408,7 @@ class Lojas(unittest.TestCase):
         S._gravar_json(S.PRECOS_ARQ, p)
         pg = self.abrir()
         pg.click(f"[data-a=abrir][data-id={self.torre3}]")
-        self.ver(pg, ".folha", "Ainda sem preço")
+        self.ver(pg, ".folha", "Sem preço. Vem na próxima conferência.")
         self.assertIn("IsThereAnyDeal", pg.inner_text(".folha"))
         S.precos_conferir()
         pg = self.abrir(1280, "light")
@@ -454,7 +470,7 @@ class Lojas(unittest.TestCase):
         self.integracoes(pg)
         pg.click("[data-a=aj][data-k=loja_epic]")
         pg.wait_for_selector("#f-epic-codigo")
-        self.assertIn("authorizationCode", pg.inner_text("#loja-epic"))
+        self.assertIn("copie tudo o que aparecer na página e cole aqui", pg.inner_text("#loja-epic"), "0.74.0: sem o nome do código, que ninguém procura")
         with pg.context.expect_page() as nova:
             pg.click("[data-a=loja-entrar][data-v=epic]")
         aba = nova.value

@@ -4,6 +4,7 @@ as capas. Só biblioteca padrão.
 A conta é de cada casa: um app grátis no Twitch Developers dá o Client ID e o Client Secret; com eles, o acesso (vale uns
 60 dias) sai do id.twitch.tv e fica só na memória. Os pedidos ao IGDB são POST com o texto da consulta (Apicalypse). Os
 nomes e as sinopses vêm em inglês: o IGDB não tem português. Nada aqui grava: o server.py guarda o que vier."""
+import http.client
 import json
 import re
 import threading
@@ -43,6 +44,9 @@ _TOKENS = {}  # (Client ID, Client Secret, endereço) → (acesso, até quando):
 _TRAVA = threading.Lock()
 
 
+TORTA = "O IGDB não respondeu direito. Tente de novo daqui a pouco."
+
+
 class ErroIGDB(Exception):
     """Um erro para mostrar na tela, já em português."""
 
@@ -71,7 +75,7 @@ class IGDB:
             if e.code in (400, 401, 403):
                 raise ErroIGDB("A Twitch não aceitou o Client ID e o Client Secret. Confira em Mais › Configurações › Integrações.")
             raise ErroIGDB(f"A Twitch respondeu com erro ({e.code}).")
-        except (urllib.error.URLError, OSError, ValueError):
+        except (http.client.HTTPException, urllib.error.URLError, OSError, ValueError):
             raise ErroIGDB("Não consegui falar com a Twitch agora. Confira a internet do Home Assistant.")
         tok = j.get("access_token") if isinstance(j, dict) else None
         if not isinstance(tok, str) or not tok:
@@ -102,9 +106,13 @@ class IGDB:
             if e.code == 429:
                 raise ErroIGDB("O IGDB pediu um tempo: foram muitos pedidos. Tente de novo daqui a pouco.")
             raise ErroIGDB(f"O IGDB respondeu com erro ({e.code}).")
-        except (urllib.error.URLError, OSError, ValueError):
+        except (http.client.HTTPException, ValueError):  # 0.74.0: a resposta que veio pela metade ou não é JSON
+            raise ErroIGDB(TORTA)
+        except (urllib.error.URLError, OSError):
             raise ErroIGDB("Não consegui falar com o IGDB agora. Confira a internet do Home Assistant.")
-        return [x for x in j if isinstance(x, dict)] if isinstance(j, list) else []
+        if not isinstance(j, list):
+            raise ErroIGDB(TORTA)
+        return [x for x in j if isinstance(x, dict)]
 
     def testar(self):
         """O Client ID e o Client Secret valem? (um acesso novo e uma consulta pequena)"""

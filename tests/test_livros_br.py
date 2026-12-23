@@ -206,7 +206,7 @@ class TestLivrosBR(unittest.TestCase):
         st, r = self.mudar(t["id"], {"pagina": 60})
         self.assertEqual((st, r["titulo"]["pagina"], r["titulo"]["paginas_mes"]), (200, 60, {"2026-11": 60}))
         self.assertTrue(R.lendo(r["titulo"]))
-        self.assertEqual(self.mudar(t["id"], {"pagina": 241})[1]["erro"], "Esse livro tem 240 páginas.")
+        self.assertEqual(self.mudar(t["id"], {"pagina": 241})[1]["erro"], "Esse livro tem 240 páginas. Se a sua edição tem mais, mude o total.")
         self.assertEqual(self.mudar(t["id"], {"pagina": "60"})[1]["erro"], "A página é um número.")
         self.assertEqual(self.mudar(t["id"], {"pagina": 50})[1]["titulo"]["paginas_mes"], {"2026-11": 50}, "voltar a página desconta")
         st, r = self.mudar(t["id"], {"situacao": "visto"})

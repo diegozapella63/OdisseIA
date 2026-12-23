@@ -8,6 +8,7 @@ import unittest
 
 from tests import apoio, test_tela as T
 from tests import test_tela_mais as M
+from tests.apoio import S
 
 SEL = ".seg > button, .modo > button, .btn, .escolha, .chip"
 CORTADOS = """(sel) => [...document.querySelectorAll(sel)].filter(b => b.offsetParent && b.textContent.trim()
@@ -16,6 +17,20 @@ FILEIRA = """() => { const d = document.createElement('div'); d.className = 'seg
   d.style.cssText = 'display:flex;gap:6px;width:300px;margin:10px';
   d.innerHTML = ['Lançamentos', 'Recebimento', 'Categorias'].map(t => `<button type="button" style="flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;font-size:15px;padding:0 6px;display:flex;align-items:center;gap:5px"><svg width="18" height="18"></svg>${t}</button>`).join('');
   document.body.prepend(d); }"""
+
+
+# 0.74.0 (a revisão da primeira versão): uma fileira com a borda e o ícone, com o que cada nome precisa medido na hora: o
+# botão fica com o nome mais a sobra pedida de cada lado, e o respiro (18 px) não conta
+ENCOSTA = """([nomes, sobra, solto]) => { const d = document.createElement('div'); d.id = 'sc-teste'; d.className = 'seg';
+  d.style.cssText = 'display:flex;gap:8px;margin:10px;width:max-content';
+  d.innerHTML = nomes.map(t => `<button type="button" style="flex:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;box-sizing:border-box;` +
+    `white-space:nowrap;font:500 15px/1.2 sans-serif;padding:0 18px;${solto ? 'border:0;background:none' : 'border:1.5px solid #888;background:#fff'}"><svg style="flex:none" width="17" height="17"><rect width="17" height="17"/></svg><span>${t}</span></button>`).join('');
+  document.body.prepend(d);
+  for (const b of d.children) { const n = b.lastElementChild.getBoundingClientRect().width + 25; b.style.width = (n + 3 + 2 * sobra) + 'px'; b.dataset.cortava = semCorte.corta(b); b.dataset.encostava = semCorte.encosta(b); }
+  semCorte.conferir(document); }"""
+LEU = """() => [...document.querySelectorAll('#sc-teste > button')].map(b => ({ cortava: b.dataset.cortava, encostava: b.dataset.encostava, corta: semCorte.corta(b),
+  linhas: Math.round(b.lastElementChild.getBoundingClientRect().height / (parseFloat(getComputedStyle(b).fontSize) * 1.15)), letra: parseFloat(getComputedStyle(b).fontSize),
+  icone: getComputedStyle(b.querySelector('svg')).display !== 'none', parte: b.classList.contains('sc-parte'), alto: b.offsetHeight }))"""
 
 
 @unittest.skipIf(T.sync_playwright is None, "sem o playwright")
@@ -36,7 +51,7 @@ class SemCorte(unittest.TestCase):
         for v in ("graficos", "relatorio"):
             pg.click("#nav [data-v=mais]")
             pg.click(f"[data-a=ir-{v}]")
-            pg.wait_for_selector("#g-resumo .vazio")  # a lista vazia: o Resumo diz
+            pg.wait_for_selector("#g-resumo .lead")  # a lista vazia: o Resumo diz
             pg.wait_for_timeout(150)
             self.assertEqual(pg.evaluate(CORTADOS, SEL), [], f"{v}: nenhum botão corta")
         pg.evaluate(FILEIRA)
@@ -50,6 +65,61 @@ class SemCorte(unittest.TestCase):
         # a janela: a linha do Abrir tudo logo embaixo do título fica sem o traço
         css = open(os.path.join(apoio.RAIZ, "odisseia/app/www/styles.css"), encoding="utf-8").read()
         self.assertIn(".folha-corpo > .dobrar-linha.dt-janela:first-child::before { background: transparent; }", css)
+
+    def fileira(self, pg, nomes, sobra, solto=False):
+        pg.evaluate("() => { const d = document.getElementById('sc-teste'); if (d) d.remove(); }")
+        pg.evaluate(ENCOSTA, [nomes, sobra, solto])
+        return pg.evaluate(LEU)
+
+    def test_o_nome_que_encosta_na_borda(self):
+        """0.74.0 (a revisão da primeira versão: «Ler código de barras» e «Recebimento» colados nas duas bordas): o nome que cabe
+        mas fica a menos de 6 px da borda vai para a linha de baixo, com a letra e o ícone de sempre; uma palavra sozinha
+        perde no máximo 10% da letra, também com o ícone; com 6 px ou mais, nada muda; e o botão que é só o texto não conta."""
+        pg = self.abrir(largura=390, tema="light")
+        b = self.fileira(pg, ["Ler código de barras"], 2)[0]
+        self.assertEqual([b["cortava"], b["encostava"]], ["false", "true"], "cabia, mas encostado")
+        self.assertEqual([b["corta"], b["linhas"], b["letra"], b["icone"], b["alto"]], [False, 2, 15, True, 50], "em duas linhas, igual aos outros")
+        b = self.fileira(pg, ["Recebimento"], 2)[0]
+        self.assertEqual([b["encostava"], b["corta"], b["linhas"], b["icone"], b["parte"]], ["true", False, 1, True, False], "uma palavra: numa linha, com o ícone e inteira")
+        self.assertGreaterEqual(b["letra"], 13.5, "no máximo 10% menor")
+        self.assertLess(b["letra"], 15)
+        b = self.fileira(pg, ["Ler código de barras"], 7)[0]
+        self.assertEqual([b["encostava"], b["linhas"], b["letra"]], ["false", 1, 15], "com folga, como estava")
+        b = self.fileira(pg, ["Ler código de barras"], 0, True)[0]
+        self.assertEqual([b["encostava"], b["linhas"], b["letra"]], ["false", 1, 15], "sem borda nem fundo não há onde encostar")
+
+    def test_as_reticencias_por_uma_fracao_de_pixel(self):
+        """0.74.0: «Categoria» aparecia «Catego…» no Agrupar por, com 1000 px: o texto passava 0,4 px do espaço, e o
+        scrollWidth arredonda."""
+        d = S.ler()
+        d["titulos"] = [{"id": f"t0000c00{i}", "tipo": t, "nome": n, "situacao": "quero", "quem": []} for i, (t, n) in enumerate((("filme", "Rio Lua"), ("serie", "Casa no Morro"), ("jogo", "Ilha Azul")))]
+        S.salvar(d)
+        pg = self.abrir(largura=390, tema="light")
+        ver = "() => { const s = document.querySelector('#sc-teste span'); return [s.scrollWidth <= s.clientWidth + 1, semCorte.corta(s.parentElement), getComputedStyle(s).textOverflow, parseFloat(getComputedStyle(s).fontSize)]; }"
+        # põe e mede de uma vez: o semCorte.observar conserta a fileira nova sozinho logo depois
+        antes = pg.evaluate("""() => { const d = document.createElement('div'); d.id = 'sc-teste'; d.className = 'seg'; d.style.cssText = 'display:flex;margin:10px;width:max-content';
+          d.innerHTML = '<button type="button" style="display:flex;align-items:center;justify-content:center;min-height:50px;font:500 14px/1.2 sans-serif;padding:0 6px;border:1.5px solid #888"><span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Categoria</span></button>';
+          document.body.prepend(d); const s = d.querySelector('span'); s.style.width = (s.getBoundingClientRect().width - 0.4) + 'px'; return (""" + ver + """)(); }""")
+        self.assertEqual(antes, [True, True, "ellipsis", 14], "a conta de antes não via; a de agora vê")
+        pg.evaluate("() => semCorte.conferir(document)")
+        self.assertEqual(pg.evaluate(ver), [True, False, "clip", 14], "o nome inteiro, com a mesma letra")
+        pg.evaluate("() => { document.getElementById('sc-teste').remove(); }")
+        pg.set_viewport_size({"width": 1000, "height": 800})
+        pg.click("#lado [data-v=buscar]")
+        pg.wait_for_selector(".agrupar-seg")
+        pg.wait_for_timeout(200)
+        self.assertEqual(pg.evaluate(CORTADOS, SEL), [], "com 1000 px, nenhum botão do Buscar corta")
+
+    def test_numa_linha_so_sem_encostar(self):
+        """0.74.0: com 1000 px ou mais, a grade que quebrou vai para uma linha só quando cada nome fica com folga; colado na
+        borda, continua como estava."""
+        pg = self.abrir(largura=1280, tema="light")
+        GRADE = """(sobra) => { let d = document.getElementById('sc-teste'); if (d) d.remove(); d = document.createElement('div'); d.id = 'sc-teste'; d.className = 'escolhas';
+          d.innerHTML = ['Mercado', 'Farmácia', 'Restaurante'].map(t => `<button type="button" class="escolha" style="min-width:0;padding:0 14px"><span>${t}</span></button>`).join('');
+          document.body.prepend(d); const n = Math.max(...[...d.querySelectorAll('span')].map(s => s.getBoundingClientRect().width));
+          d.style.cssText = 'display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));width:' + (3 * (n + 3 + 2 * sobra) + 16) + 'px'; semCorte.conferir(document); return d.classList.contains('sc-linha'); }"""
+        self.assertTrue(pg.evaluate(GRADE, 8), "com folga, uma linha só")
+        self.assertFalse(pg.evaluate(GRADE, 3), "colado na borda, fica como estava")
 
 
 if __name__ == "__main__":

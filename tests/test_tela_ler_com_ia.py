@@ -85,7 +85,11 @@ class TestLerComIA(unittest.TestCase):
         pg = self.abrir()
         pg.click("#nav .add")
         pg.wait_for_selector(".folha .add-ia")
-        pg.set_input_files("#add-ler-foto", files=[{"name": "capa.jpg", "mimeType": "image/jpeg", "buffer": apoio.CAPAS["/viagem.jpg"]}])
+        # 0.74.0: a tela desenhada de novo com o seletor aberto (a lista que acabou de abrir) não perde a foto escolhida
+        with pg.expect_file_chooser() as escolha:
+            pg.click('[data-a="add-ler"]')
+        pg.evaluate("document.querySelector('#add-ler-foto').replaceWith(document.querySelector('#add-ler-foto').cloneNode())")
+        escolha.value.set_files(files=[{"name": "capa.jpg", "mimeType": "image/jpeg", "buffer": apoio.CAPAS["/viagem.jpg"]}])
         pg.wait_for_selector(".add-lidos")
         self.assertIn("na foto", pg.inner_text(".add-lidos"))
         self.assertEqual(self.erros, [])

@@ -185,38 +185,87 @@ class _NaoAbriu(dict):
     dados que vêm de outro lugar (o Importar, o Restaurar) e o Começar do zero gravam: a cópia do ruim ficou ao lado."""
 
 
+NAO_ABRIU = "Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup em Mais › Configurações › Dados."
+VOLTOU_ARQ = os.path.join(DATA_DIR, "voltou.json")  # 0.74.0: a versão a que o app voltou sozinho, até alguém tocar em Entendi
 _COPIA_RUIM = {"de": None}  # o arquivo ruim que já tem a cópia ao lado: (mtime, tamanho)
 
 
 def _guardar_ruim(e):
-    """Uma cópia do odisseia.json que não abriu, ao lado (odisseia.json.ruim-<quando>), uma vez para cada arquivo ruim."""
+    """Uma cópia do odisseia.json que não abriu, ao lado (odisseia.json.ruim-<quando>), uma vez para cada arquivo ruim.
+    Devolve se a cópia está lá."""
     try:
         st = os.stat(DADOS_ARQ)
         if _COPIA_RUIM["de"] != (st.st_mtime, st.st_size):
             destino = f"{DADOS_ARQ}.ruim-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
             shutil.copy2(DADOS_ARQ, destino)
             _COPIA_RUIM["de"] = (st.st_mtime, st.st_size)
-            log("Erro lendo os dados:", e, "· a cópia ficou em", destino, "· nada é gravado por cima até ele abrir")
+            log("Erro lendo os dados:", e, "· a cópia ficou em", destino)
+        return True
     except OSError as e2:
         log("Erro lendo os dados:", e, "· sem a cópia:", e2)
+        return False
+
+
+def _abrir(arq):
+    with open(arq, encoding="utf-8") as f:
+        bruto = json.load(f)
+    if not isinstance(bruto, dict):
+        raise ValueError("o arquivo não tem os dados do OdisseIA")
+    return R.limpar_dados(bruto)
+
+
+def _voltar(e):
+    """0.74.0 (a revisão final): o odisseia.json estragou (cortado, vazio, outra coisa). A cópia dele fica ao lado, a versão
+    anterior mais nova que abre vira os dados de agora, e a tela conta a que dia voltou. Sem nenhuma versão boa (ou sem a
+    cópia), a casa vazia que o salvar não grava por cima."""
+    with TRAVA:
+        try:
+            return _abrir(DADOS_ARQ)  # outro pedido, ao mesmo tempo, já voltou
+        except (OSError, ValueError):
+            pass
+        for v in versoes() if _guardar_ruim(e) else []:
+            try:
+                d = _abrir(os.path.join(VERSOES, v["nome"]))
+                _gravar(DADOS_ARQ, json.dumps(d, ensure_ascii=False, indent=1))
+                _gravar(VOLTOU_ARQ, json.dumps({"em": v["em"]}))
+            except (OSError, ValueError):
+                continue
+            log("Dados: de volta à versão", v["nome"])
+            return d
+    return _NaoAbriu(R.limpar_dados({}))
+
+
+def voltou_a():
+    """Quando era a versão a que o app voltou sozinho, para o aviso do Agora; vazio sem aviso."""
+    try:
+        with open(VOLTOU_ARQ, encoding="utf-8") as f:
+            return str(json.load(f)["em"])
+    except (OSError, ValueError, TypeError, KeyError):
+        return ""
+
+
+def esquecer_volta():
+    """O Entendi do aviso, ou os dados trocados por outros (Importar, Restaurar, Começar do zero)."""
+    try:
+        os.remove(VOLTOU_ARQ)
+    except OSError:
+        pass
 
 
 def ler():
     try:
-        with open(DADOS_ARQ, encoding="utf-8") as f:
-            bruto = json.load(f)
-        if not isinstance(bruto, dict):
-            raise ValueError("o arquivo não tem os dados do OdisseIA")
-        return R.limpar_dados(bruto)
+        return _abrir(DADOS_ARQ)
     except FileNotFoundError:
         # 0.22.0 (o PADROES.md: "De início, o básico"): numa casa nova, o Marcar quem vê começa desligado (como o De quem é
         # do ResolvIA); uma casa que já usava, sem a chave gravada, fica como estava (ligado)
         d = R.limpar_dados({})
         d["ajustes"]["quem"] = False
         return d
-    except (OSError, ValueError) as e:
+    except OSError as e:  # o cartão não leu desta vez: nada muda no arquivo
         _guardar_ruim(e)
         return _NaoAbriu(R.limpar_dados({}))
+    except ValueError as e:
+        return _voltar(e)
 
 
 # 0.20.0 (PADROES.md: "uma cópia… a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3
@@ -232,8 +281,7 @@ MOTIVOS = {"automatica": "automática", "do dia": "automática", "antes de comec
 def salvar(d, motivo=""):
     """Grava com a revisão nova. A cada 10 minutos de uso, a versão de antes vai para as Versões anteriores."""
     if isinstance(d, _NaoAbriu) and os.path.exists(DADOS_ARQ):
-        raise ErroDados("Não consegui abrir os dados guardados, e nada foi gravado. Restaure uma versão anterior ou um backup "
-                        "em Mais › Configurações › Dados.")
+        raise ErroDados(NAO_ABRIU)
     d["rev"] = d.get("rev", 0) + 1
     if os.path.exists(DADOS_ARQ) and time.time() - _versao_auto["em"] >= VERSAO_A_CADA:
         _versao_auto["em"] = time.time()
@@ -306,7 +354,28 @@ def prog_registrar(d):
         corte = (datetime.fromisoformat(hoje) - timedelta(days=PROG_DIAS)).date().isoformat()
         p.update(versao=1, dias={k: v for k, v in p["dias"].items() if k > corte})
         _gravar(PROG_ARQ, json.dumps(p, ensure_ascii=False, separators=(",", ":")), 0o600)
+    except FileNotFoundError:  # a primeira gravação de uma casa nova: não há lista de antes para comparar
+        return
     except Exception as e:  # noqa: BLE001 (o arquivo de antes estragado, um título torto: a lista grava do mesmo jeito)
+        log("Andamento:", type(e).__name__, e)
+
+
+def prog_desfazer(era, t):
+    """0.74.0: o Desfazer de um episódio (ou de uma página): o que tinha andado de era até t sai do dia de hoje."""
+    try:
+        andou = prog_andou(prog_posicoes({"titulos": [era]}), {"titulos": [t]})
+        p = prog_ler()
+        dia = p["dias"].get(agora_iso()[:10]) or {}
+        for k, xs in andou.items():
+            for tid, n in xs.items():
+                resta = (dia.get(k) or {}).get(tid, 0) - n
+                if resta > 0:
+                    dia[k][tid] = resta
+                elif tid in (dia.get(k) or {}):
+                    del dia[k][tid]
+        if andou["ep"] or andou["pg"]:
+            _gravar(PROG_ARQ, json.dumps(p, ensure_ascii=False, separators=(",", ":")), 0o600)
+    except Exception as e:  # noqa: BLE001 (o log do andamento nunca segura a lista)
         log("Andamento:", type(e).__name__, e)
 
 
@@ -594,7 +663,8 @@ EM_DE = {"jogo": "igdb_em", "livro": "ol_em"}  # e quando os detalhes foram lido
 
 # ---------------------------------------------------------------- as pessoas da casa
 
-_pessoas = {"v": None, "t": 0}
+_pessoas = {"v": None, "t": 0, "falhou": 0}
+PESSOAS_ESPERA = 5  # segundos
 
 
 def ha_get(caminho, timeout=10):
@@ -609,14 +679,17 @@ def pessoas():
         return [{"id": "person.ana", "nome": "Ana", "usuario": "u-ana"}, {"id": "person.beto", "nome": "Beto", "usuario": "u-beto"}] if DEV else []
     if _pessoas["v"] is not None and time.time() - _pessoas["t"] < 60:
         return _pessoas["v"]
+    if 0 <= time.time() - _pessoas.get("falhou", 0) < 60:  # 0.74.0: acabou de falhar: a tela abre sem esperar de novo
+        return _pessoas["v"] or []
     try:
         v = sorted(({"id": s["entity_id"], "nome": (s.get("attributes") or {}).get("friendly_name") or s["entity_id"][7:],
                      "usuario": str((s.get("attributes") or {}).get("user_id") or "")}
-                    for s in ha_get("/states") if str(s.get("entity_id", "")).startswith("person.")), key=lambda p: R.sem_acento(p["nome"]))
+                    for s in ha_get("/states", PESSOAS_ESPERA) if str(s.get("entity_id", "")).startswith("person.")), key=lambda p: R.sem_acento(p["nome"]))
     except (urllib.error.URLError, OSError, ValueError, TypeError, KeyError) as e:
         log("Pessoas do Home Assistant:", e)
+        _pessoas["falhou"] = time.time()
         return _pessoas["v"] or []
-    _pessoas.update(v=v, t=time.time())
+    _pessoas.update(v=v, t=time.time(), falhou=0)
     return v
 
 
@@ -767,35 +840,48 @@ def fontes(tipo, livros=True):
 
 
 def juntar(chamadas):
-    """Chama cada fonte e junta: as coleções na frente, depois um resultado de cada fonte por vez. Uma que falha fica de
-    fora se outra deu certo. (resultados, tem_mais)"""
-    partes, erro = [], None
-    for fn in chamadas:
+    """Chama cada fonte ((o que ela traz, a função)) e junta: as coleções na frente, depois um resultado de cada fonte por
+    vez. Uma que falha fica de fora se outra deu certo, e a tela diz (0.74.0). (resultados, tem_mais, falhas)"""
+    partes, falhas, erro = [], [], None
+    for o_que, fn in chamadas:
         try:
             partes.append(fn())
         except ERROS as e:
             erro = erro or e
+            falhas.append(f"{e} Faltam {o_que}.")
     if not partes:
         raise erro
     cols = [[r for r in p[0] if r["tipo"].startswith("colecao")] for p in partes]
     outros = [[r for r in p[0] if not r["tipo"].startswith("colecao")] for p in partes]
     um_de_cada = lambda ls: [x for grupo in zip_longest(*ls) for x in grupo if x]  # noqa: E731
-    return um_de_cada(cols) + um_de_cada(outros), any(p[1] for p in partes)
+    return um_de_cada(cols) + um_de_cada(outros), any(p[1] for p in partes), falhas
+
+
+def do_tmdb_txt():
+    """«os filmes e as séries», ou só os que estão ligados."""
+    lig = R.tipos_ligados(ler())
+    return " e ".join(n for k, n in (("filme", "os filmes"), ("serie", "as séries")) if k in lig)
 
 
 def buscar(q, tipo):
+    return buscar_tela(q, tipo)["resultados"]
+
+
+def buscar_tela(q, tipo):
+    """A busca do Adicionar: {resultados, falhas (as frases das fontes que não responderam)}."""
     tipo = tipo_de_busca(tipo)
     tm, ig, ol = fontes(tipo)
     if ol and L.isbn_de(q):  # o número do código de barras de um livro: só as fontes dos livros sabem
         tm = ig = False
     chamadas = []
     if tm:
-        chamadas.append(lambda: (com_colecao(so_ligados(tmdb_fez(cliente().buscar, q, tipo))), False))
+        chamadas.append((do_tmdb_txt(), lambda: (com_colecao(so_ligados(tmdb_fez(cliente().buscar, q, tipo))), False)))
     if ig:
-        chamadas.append(lambda: (so_ligados(igdb_fez(cliente_igdb().buscar, q)), False))
+        chamadas.append(("os jogos", lambda: (so_ligados(igdb_fez(cliente_igdb().buscar, q)), False)))
     if ol:
-        chamadas.append(lambda: (buscar_livros(q), False))
-    return marcar_ja(juntar(chamadas)[0])
+        chamadas.append(("os livros", lambda: (buscar_livros(q), False)))
+    rs, _mais, falhas = juntar(chamadas)
+    return {"resultados": marcar_ja(rs), "falhas": falhas}
 
 
 def detalhes_da_fonte(tipo, n):
@@ -885,9 +971,9 @@ def lista_pronta(nome, tipo="", pagina=1):
     chamadas = []
     if nome == "colecoes":
         if tm and "filme" in lig and tipo != "serie":
-            chamadas.append(lambda: lista_colecoes(pagina))
+            chamadas.append(("os filmes", lambda: lista_colecoes(pagina)))
         if ig:
-            chamadas.append(lambda: lista_colecoes_jogos(pagina))
+            chamadas.append(("os jogos", lambda: lista_colecoes_jogos(pagina)))
         if not chamadas:
             return {"resultados": [], "mais": False}
     else:
@@ -895,11 +981,11 @@ def lista_pronta(nome, tipo="", pagina=1):
             def do_tmdb():
                 rs, mais = tmdb_fez(cliente().lista, nome, tipo, pagina)
                 return com_colecao(so_ligados(rs)), mais
-            chamadas.append(do_tmdb)
+            chamadas.append((do_tmdb_txt(), do_tmdb))
         if ig:
-            chamadas.append(lambda: igdb_fez(cliente_igdb().lista, nome, pagina))
-    rs, mais = juntar(chamadas)
-    return {"resultados": marcar_ja(rs), "mais": mais}
+            chamadas.append(("os jogos", lambda: igdb_fez(cliente_igdb().lista, nome, pagina)))
+    rs, mais, falhas = juntar(chamadas)
+    return {"resultados": marcar_ja(rs), "mais": mais, "falhas": falhas}
 
 
 def colecao_de(tipo, n):
@@ -1003,8 +1089,22 @@ def atualizar(tid):
         R.aplicar_detalhes(t, det, agora_iso())
         if capa:
             gravar_capa(t, capa)
+        elif sem_capa_no_disco(t):  # 0.74.0: a fonte não tem mais a capa, ou três tentativas sem conseguir: fica o ícone do tipo
+            CAPA_TENTOU[tid] = CAPA_TENTOU.get(tid, 0) + 1
+            if not det.get("capa") or CAPA_TENTOU[tid] >= 3:
+                t["capa"] = ""
+        if capa or not t.get("capa"):
+            CAPA_TENTOU.pop(tid, None)
         salvar(d)
     return t
+
+
+CAPA_TENTOU = {}  # título → quantas vezes o laço já tentou baixar de novo a capa que não está na pasta
+
+
+def sem_capa_no_disco(t):
+    """0.74.0: a capa que o título diz ter e a pasta não tem (uma versão anterior traz a lista, não as capas)."""
+    return bool(t.get("capa")) and not os.path.exists(caminho_capa(t["capa"]))
 
 
 def copias(d):
@@ -1023,6 +1123,15 @@ def capas_para_o_lixo(saem, d):
                 os.utime(os.path.join(_lixo(), t["capa"]))
             except OSError:
                 pass
+
+
+def capa_do_lixo(nome):
+    """A capa que o Apagar ou o Começar do zero guardou por um dia volta para a pasta. Devolve se voltou."""
+    try:
+        os.replace(os.path.join(_lixo(), nome), caminho_capa(nome))
+        return True
+    except OSError:
+        return False
 
 
 def tirar_concluidos(d, antes):
@@ -1109,11 +1218,8 @@ def restaurar_titulos(corpo):
         if len(d["titulos"]) + len(voltam) > R.MAX_TITULOS:
             raise ValueError("A lista está cheia.")
         for t in voltam:
-            if t.get("capa"):
-                try:
-                    os.replace(os.path.join(_lixo(), t["capa"]), caminho_capa(t["capa"]))
-                except OSError:
-                    t["capa"] = ""  # sem a capa guardada: a do TMDB volta no laço
+            if t.get("capa") and not capa_do_lixo(t["capa"]):
+                t["capa"] = ""  # sem a capa guardada: a do TMDB volta no laço
         d["titulos"] = voltam + d["titulos"]
         salvar(d)
     return {"titulos": voltam, "rev": d["rev"]}
@@ -1132,11 +1238,21 @@ def mudar_titulo(corpo):
         t = next((x for x in d["titulos"] if x["id"] == tid), None)
         if not t:
             raise ValueError("Esse título não está mais na lista.")
-        antes = copias(d)
+        antes, era = copias(d), andamento_de(t)
         if acao == "mudar":
             R.mudar(t, corpo.get("campos"), {p["id"] for p in pessoas()} | set(t["quem"]), agora_iso(), d["categorias"][t["tipo"]])
         elif acao == "proximo":
+            # 0.74.0: a tela diz qual episódio o botão mostrava: o segundo toque de um toque duplo não anda mais um
+            if isinstance(corpo.get("ep"), list) and corpo["ep"] != list(R.seguinte(t) or ()):
+                return {"titulo": t, "rev": d["rev"], "concluidos": [], "antes": None}
             R.proximo_ep(t, agora_iso())
+        elif acao == "desfazer":  # 0.74.0: a situação, o episódio, a página e a data como estavam
+            volta = corpo.get("antes")
+            novo = R.limpar_titulo(dict(t, **{k: volta[k] for k in ANDAMENTO if k in volta})) if isinstance(volta, dict) else None
+            if not novo:
+                raise ValueError("Mande o que desfazer.")
+            prog_desfazer(novo, t)
+            t.update(novo, atualizado=agora_iso())
         elif acao == "apagar":
             d["titulos"] = [x for x in d["titulos"] if x["id"] != tid]
             apagar_capa(t.get("capa"))
@@ -1144,7 +1260,16 @@ def mudar_titulo(corpo):
             raise ValueError("Ação desconhecida.")
         fora = tirar_concluidos(d, antes)  # 0.49.0: concluído sem guardar o que foi concluído: sai da lista
         salvar(d)
-    return {"titulo": None if acao == "apagar" or fora else t, "rev": d["rev"], "concluidos": fora}
+    mudou = acao in ("mudar", "proximo") and era != andamento_de(t)
+    return {"titulo": None if acao == "apagar" or fora else t, "rev": d["rev"], "concluidos": fora, "antes": era if mudou and not fora else None}
+
+
+# 0.74.0: onde a casa está num título: o que o Desfazer da Situação e do «Vi o episódio» põe de volta
+ANDAMENTO = ("situacao", "visto_em", "temp", "ep", "pagina", "paginas_mes", "jogando", "acompanhando")
+
+
+def andamento_de(t):
+    return json.loads(json.dumps({k: t[k] for k in ANDAMENTO if k in t}))
 
 
 def precisa_atualizar(t, agora):
@@ -1152,6 +1277,8 @@ def precisa_atualizar(t, agora):
     data); o resto, de semana em semana."""
     if not R.ref(t):
         return False
+    if sem_capa_no_disco(t):
+        return True
     try:
         idade = agora - datetime.fromisoformat(t.get(EM_DE.get(t["tipo"], "tmdb_em")) or "2000-01-01T00:00:00")
     except ValueError:
@@ -1291,7 +1418,7 @@ def publicar_sensores(forcar=False):
             _sensores.update(sig=sig, em=time.time(), tirados=fora, pub=set(corpos))
             return len(corpos)
         except IA.ErroIA as e:
-            log("Sensores:", e)
+            log("Sensores:", getattr(e, "detalhe", e))
             _sensores.update(sig=None)
             return 0
 
@@ -1352,11 +1479,30 @@ def laco_sensores():
 def laco():
     time.sleep(60)
     while True:
+        pausa = 30 * 60
         try:
             uma_volta()
+            if CAPAS_JA["ate"] > time.time() and any(map(sem_capa_no_disco, R.visiveis(ler()))):
+                pausa = 60  # 0.74.0: depois de restaurar uma versão, volta logo enquanto faltarem capas
         except Exception as e:  # noqa: BLE001 (o laço nunca para)
             log("Laço:", e)
-        time.sleep(30 * 60)
+        esperar(pausa)
+
+
+ACORDA = threading.Event()
+CAPAS_JA = {"ate": 0.0}
+
+
+def esperar(seg):
+    """A espera entre duas voltas do laço, ou até alguém pedir a volta já."""
+    ACORDA.wait(seg)
+    ACORDA.clear()
+
+
+def buscar_capas_ja():
+    """0.74.0: o laço busca já as capas que faltam (até uma hora de voltas seguidas)."""
+    CAPAS_JA["ate"] = time.time() + 3600
+    ACORDA.set()
 
 
 # ---------------------------------------------------------------- Dados: exportar, backup, importar, versões, começar do zero
@@ -1364,6 +1510,8 @@ def laco():
 def montar_zip():
     with TRAVA:
         d = ler()
+    if isinstance(d, _NaoAbriu):  # 0.74.0: a casa vazia de quem não abriu: guardada dez vezes, tirava o último backup bom
+        raise ErroDados(NAO_ABRIU)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("odisseia.json", json.dumps(d, ensure_ascii=False, indent=1))
@@ -1452,16 +1600,21 @@ def ler_pacote(dado):
 def trocar_tudo(novos, capas, motivo):
     """Troca os dados (e as capas) pelos de um arquivo: antes, a versão de agora vai para as Versões anteriores."""
     with TRAVA:
-        guardar_versao(motivo)
         atual = ler()
+        if not isinstance(atual, _NaoAbriu):  # a cópia do que não abriu já ficou ao lado
+            guardar_versao(motivo)
+        esquecer_volta()
         novos["rev"] = atual["rev"]
         novos["ajustes"]["correria"] = atual["ajustes"]["correria"]  # a ligação com o CorrerIA é desta casa
         usados = set()
         for t in novos["titulos"]:
             if t.get("capa") in capas:
                 _gravar(caminho_capa(t["capa"]), capas[t["capa"]])
+            elif sem_capa_no_disco(t):  # 0.74.0: uma versão não traz as capas: a do lixo de um dia, ou o laço baixa de novo
+                capa_do_lixo(t["capa"])
             if t.get("capa"):
                 usados.add(t["capa"])
+        capas_para_o_lixo([t for t in atual["titulos"] if t.get("capa") not in usados], {"titulos": []})
         try:
             for n in os.listdir(CAPAS):
                 if n not in usados:
@@ -1470,6 +1623,8 @@ def trocar_tudo(novos, capas, motivo):
             pass
         salvar(novos)
         APAGADOS.update(em=0.0, titulos=[])  # a revisão: os apagados pela conversa eram dos dados de antes
+    if any(map(sem_capa_no_disco, novos["titulos"])):
+        buscar_capas_ja()
     publicar_correria()
     return novos
 
@@ -1495,10 +1650,12 @@ def zerar():
     as capas e a Conversa; ficam as categorias, as chaves e os ajustes. Antes, uma versão com tudo (restaurar põe os
     títulos de volta, e o laço baixa as capas de novo)."""
     with TRAVA:
-        guardar_versao("antes de comecar do zero")
-        d = dict(ler())  # o dict: um odisseia.json que não abre também sai (a cópia dele ficou ao lado), ou nada gravaria mais
-        for t in d["titulos"]:
-            apagar_capa(t.get("capa"))
+        d = ler()
+        if not isinstance(d, _NaoAbriu):
+            guardar_versao("antes de comecar do zero")
+        esquecer_volta()
+        d = dict(d)  # o dict: um odisseia.json que não abre também sai (a cópia dele ficou ao lado), ou nada gravaria mais
+        capas_para_o_lixo(d["titulos"], {"titulos": []})  # 0.74.0: ficam um dia: restaurar a versão traz as capas junto
         d["titulos"] = []
         salvar(d)
     nova_conversa()
@@ -1942,9 +2099,19 @@ def ha_post(caminho, corpo, timeout=180):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read() or b"null")
     except urllib.error.HTTPError as e:
-        raise IA.ErroIA(f"O Home Assistant respondeu {e.code}: {e.read().decode('utf-8', 'replace')[:400]}") from None
+        raise ErroHA(f"O Home Assistant respondeu {e.code}: {e.read().decode('utf-8', 'replace')[:400]}") from None
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise IA.ErroIA(f"Não consegui falar com o Home Assistant ({e}).") from None
+        raise ErroHA(f"Não consegui falar com o Home Assistant ({e}).") from None
+
+
+HA_MUDO = "O Home Assistant não respondeu. Espere um pouco e tente de novo."
+
+
+class ErroHA(IA.ErroIA):
+    """0.74.0: a pessoa lê o que fazer; a resposta do Home Assistant (em inglês) fica no detalhe, para o Registro."""
+    def __init__(self, detalhe):
+        super().__init__(HA_MUDO)
+        self.detalhe = detalhe
 
 
 def ia_ent(d, uso="conversa"):
@@ -1999,7 +2166,9 @@ def ia_chamar(tipo, instrucoes, uso="conversa", foto=None):
         erro, cota = str(e), e.codigo == "cota"
         raise ia_erro(str(e), STATUS_CENTRAL.get(e.codigo, 502)) from None
     except IA.ErroIA as e:
-        erro = str(e)
+        erro = getattr(e, "detalhe", None) or str(e)
+        if erro != str(e):
+            log("IA:", erro)
         if USO_M.resultado(erro) == "cota":
             raise IA.ErroIA(IA_COTA) from None
         if _IA_FORA_RE.search(erro):
@@ -3090,7 +3259,7 @@ def graficos(q):
     """0.49.0: os números e os gráficos (q: o período, o tipo e, no Mostrar itens, itens=1), do jeito do relatorio.py."""
     um = lambda k: (q.get(k) or [""])[0]  # noqa: E731
     hoje = datetime.fromisoformat(agora_iso()).date()
-    return relatorio.dados(ler(), um("periodo"), um("tipo"), pessoas(), hoje, um("itens") == "1", datetime.fromisoformat(agora_iso()), prog_ler())
+    return relatorio.dados(ler(), um("periodo"), um("tipo"), pessoas_tela(), hoje, um("itens") == "1", datetime.fromisoformat(agora_iso()), prog_ler())
 
 
 def indicadores(a):
@@ -3101,7 +3270,8 @@ def indicadores(a):
 
 def estado(usuario=""):
     d = ler()
-    return {"versao": VERSAO, "rev": d["rev"], "titulos": R.visiveis(d), "categorias": d["categorias"], "ajustes": d["ajustes"], "hoje": agora_iso()[:10],
+    return {"versao": VERSAO, "rev": d["rev"], "nao_abriu": isinstance(d, _NaoAbriu), "voltou": voltou_a(), "titulos": R.visiveis(d),
+            "categorias": d["categorias"], "ajustes": d["ajustes"], "hoje": agora_iso()[:10],
             "pessoas": pessoas_tela(), "eu": eu(usuario), "tmdb": estado_tmdb(), "igdb": estado_igdb(), "gb": estado_gb(),
             "correria": {"ligado": d["ajustes"]["correria"], "ultimo": CORRERIA.ultimo}, "lojas": estado_lojas(d)}
 
@@ -3166,7 +3336,7 @@ def mudar_ajustes(corpo):
             if not any(novos.values()):
                 raise ValueError("Deixe pelo menos um ligado.")
             a["tipos"] = novos
-        for k in ("graficos_ordem", "graficos_ocultos"):  # 0.61.0: a Ordem dos cartões dos Gráficos
+        for k in ("graficos_ordem", "graficos_ocultos", "agora_ordem", "agora_ocultos"):  # 0.61.0: a Ordem dos cartões (0.74.0: e a do Agora)
             if k in corpo:
                 if not isinstance(corpo[k], list) or len(corpo[k]) > R.MAX_CARTOES or R.cartoes(corpo[k]) != corpo[k]:
                     raise ValueError("Essa ordem dos cartões não vale.")
@@ -3337,7 +3507,7 @@ class Handler(BaseHTTPRequestHandler):
                 # a revisão: o hoje também, para a tela aberta de um dia para o outro ver que o dia virou
                 return self.enviar(200, {"rev": ler()["rev"], "hoje": agora_iso()[:10]})
             if c == "/api/busca":
-                return self.enviar(200, {"resultados": buscar((q.get("q") or [""])[0], (q.get("tipo") or [""])[0])})
+                return self.enviar(200, buscar_tela((q.get("q") or [""])[0], (q.get("tipo") or [""])[0]))
             if c == "/api/graficos":  # 0.49.0: os Gráficos e o Relatório (a mesma conta do PDF)
                 return self.enviar(200, graficos(q))
             if c == "/api/relatorio.pdf":  # 0.49.0: o Baixar PDF do Relatório
@@ -3540,6 +3710,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, {"nome": fazer_backup(), "backups": backups()})
             if c == "/api/dados/restaurar":
                 return self.enviar(200, {"rev": restaurar(corpo.get("origem"), corpo.get("nome"))["rev"]})
+            if c == "/api/dados/entendi":  # 0.74.0: o aviso de que o app voltou a uma versão anterior sai para a casa toda
+                esquecer_volta()
+                return self.enviar(200, {})
             if c == "/api/dados/zerar":
                 if corpo.get("confirmar") is not True:
                     raise ValueError("Confirme para apagar.")

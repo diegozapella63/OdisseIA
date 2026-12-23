@@ -24,7 +24,7 @@ class TestSinais(unittest.TestCase):
     def test_fila(self):
         g = g_de(REL.dados(casa(), "tudo", "", PESSOAS, HOJE))
         f = g["fila"]
-        self.assertEqual((f["titulo"], f["sinal"], f["rel"]), ("Fila × concluídos", "neutro", False))
+        self.assertEqual((f["titulo"], f["sinal"], f["rel"]), ("Entraram e concluídos", "neutro", False))
         self.assertEqual(f["frase"], "2 entraram e 2 foram concluídos: a fila ficou do mesmo tamanho.")
         self.assertEqual([(c["mes"], c["entrou"], c["n"]) for c in f["colunas"] if c["entrou"] or c["n"]],
                          [("2026-03", 1, 0), ("2026-04", 0, 1), ("2026-11", 1, 1)], "o Cidade Sol entrou em 2025: fora dos 12 meses")
@@ -77,7 +77,7 @@ class TestSinais(unittest.TestCase):
     def test_idade(self):
         d = casa()
         i = g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE))["idade"]
-        self.assertEqual((i["titulo"], i["icone"], i["total"], i["velhos"], i["sinal"]), ("Idade da lista Quero", "hourglass", 1, 1, "ruim"))
+        self.assertEqual((i["titulo"], i["icone"], i["total"], i["velhos"], i["sinal"]), ("Há quanto tempo esperam", "hourglass", 1, 1, "ruim"))
         self.assertEqual(i["frase"], "1 de 1 espera há mais de 6 meses: veja se ainda interessam.")
         self.assertEqual([(x["nome"], x["n"], x.get("cor")) for x in i["linhas"]],
                          [("Até 1 mês", 0, None), ("1 a 3 meses", 0, None), ("3 a 6 meses", 0, None), ("6 meses a 1 ano", 0, "laranja"), ("Mais de 1 ano", 1, "laranja")])
@@ -92,7 +92,7 @@ class TestSinais(unittest.TestCase):
         self.assertEqual(g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE))["idade"]["sinal"], "neutro")
         d["titulos"] = [t for t in d["titulos"] if t["criado"] >= "2026-11"]
         self.assertEqual(g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE))["idade"]["frase"], "Nenhum espera há mais de 6 meses.")
-        self.assertEqual(g_de(REL.dados(casa(), "tudo", "livro", PESSOAS, HOJE))["idade"]["titulo"], "Idade do Quero ler")
+        self.assertEqual(g_de(REL.dados(casa(), "tudo", "livro", PESSOAS, HOJE))["idade"]["titulo"], "Há quanto tempo esperam", "0.74.0: o mesmo nome em todos os tipos")
 
     def test_so_no_relatorio_e_o_aviso(self):
         d = casa()
@@ -105,16 +105,16 @@ class TestSinais(unittest.TestCase):
             "plataformas_serie": True, "plataformas_filme": True, "plataformas_jogo": True, "categorias": True, "quem_serie": False,
             "quem_filme": False, "quem_jogo": False})
         self.assertEqual(r["alertas"], [{"k": "sem_plataforma", "icone": "gamepad", "titulo": "Jogos sem plataforma", "n": 1,
-                                         "texto": "1 jogo sem plataforma: diga na ficha onde a casa joga.", "titulos": [{"id": "t00000070", "nome": "Torre Inventada"}]}],
+                                         "texto": "1 jogo sem plataforma: diga na ficha onde a casa joga.", "titulos": [{"id": "t00000070", "nome": "Torre Inventada"}], "mais": []}],
                          "o de uma plataforma só já tem onde jogar")
         txt = REL.texto(r)
         self.assertIn("Atenção: 1 jogo sem plataforma: diga na ficha onde a casa joga. (Torre Inventada)", txt)
-        self.assertIn("Fila × concluídos (entraram/concluídos): dez/25 0/0,", txt)
+        self.assertIn("Entraram e concluídos (entraram/concluídos): dez/25 0/0,", txt)
         self.assertIn("mar/26 3/0, abr/26 0/1,", txt)
         self.assertIn("— 4 entraram e 2 foram concluídos: a fila cresceu 2.", txt)
         self.assertIn("O que está parado: nada — O que está em andamento andou no último mês.", txt)
         t = texto_pdf(REL.gerar_pdf(r))
-        for s in ("Fila \xd7 conclu\xeddos", "Entraram 4", "Conclu\xeddos 2", "O que est\xe1 parado", "Idade da lista Quero", "1 jogo sem plataforma",
+        for s in ("Entraram e conclu\xeddos", "Entraram 4", "Conclu\xeddos 2", "O que est\xe1 parado", "H\xe1 quanto tempo esperam", "1 jogo sem plataforma",
                   "Torre Inventada", "a fila cresceu 2", "G\xeaneros dos filmes"):
             self.assertIn(s, t)
         self.assertEqual(REL.dados(casa(), "tudo", "jogo", PESSOAS, HOJE)["alertas"], [])
@@ -240,12 +240,12 @@ class TestIndicadores(unittest.TestCase):
                          "0.58.0: o Cidade Sol, visto dia 20 pelos dois (o Jogo Coral, de abril, não conta)")
         self.assertNotIn("graficos", r)
         r = json.loads(self.usar({"graficos": True}))
-        self.assertEqual([g["id"] for g in r["graficos"]], ["fila", "parado", "idade", "episodios", "tipos", "quem_serie", "quem_filme", "quem_jogo"],
+        self.assertEqual([g["id"] for g in r["graficos"]], ["fila", "parado", "idade", "episodios", "tipos", "quem_filme", "quem_serie", "quem_jogo"],
                          "só os da tela Gráficos (os gêneros, as plataformas e as categorias ficam no Relatório)")
         g = {x["id"]: x for x in r["graficos"]}
         self.assertEqual(g["fila"]["serie"][-1], {"mes": "2026-11", "entraram": 1, "concluidos": 1})
         self.assertIn("pergunta", g["idade"])
-        self.assertEqual(g["tipos"]["serie"][0], {"nome": "Séries", "n": 1})
+        self.assertEqual(g["tipos"]["serie"][1], {"nome": "Séries", "n": 1})
         # uma casa grande: pequeno (menos de 6 KB)
         d = S.ler()
         d["titulos"] += [dict(d["titulos"][0], id=f"t{200 + k:08x}", nome=f"Série Inventada de Nome Comprido {k}") for k in range(300)]

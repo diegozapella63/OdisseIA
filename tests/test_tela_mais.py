@@ -27,6 +27,7 @@ class Mais(unittest.TestCase):
         # todos os avisos (o #toast), em ordem: dois que chegam juntos não se perdem
         pg.add_init_script("""addEventListener('DOMContentLoaded', () => { const t = document.querySelector('#toast'); window.__avisos = [];
             if (t) new MutationObserver(() => { const x = t.querySelector('.toast-t'); if (x) window.__avisos.push(x.textContent); }).observe(t, { childList: true, subtree: true }); });""")
+        apoio.filtros_abertos(pg)
         if antes:
             antes(pg)
         pg.goto(self.base + "/")
@@ -488,7 +489,7 @@ class Mais(unittest.TestCase):
         pg.click("#app .chat-top")
         pg.wait_for_selector(".folha [data-a=conv-falar]")
         for nome, aviso in (("NotAllowedError", "O microfone está bloqueado para o Home Assistant."), ("NotFoundError", "Não achei um microfone neste aparelho."),
-                            ("NotReadableError", "O microfone está sendo usado por outro app."), ("OutroErro", "Não consegui abrir o microfone (não deu)."),
+                            ("NotReadableError", "O microfone está sendo usado por outro app."), ("OutroErro", "Não consegui abrir o microfone. Tente de novo."),
                             ("sem", "Este navegador não deixa usar o microfone aqui.")):
             pg.evaluate("n => { window.__mic = n; window.__avisos = []; }", nome)
             pg.click(".folha [data-a=conv-falar]")
@@ -581,8 +582,12 @@ class Mais(unittest.TestCase):
         pg = self.abrir(antes=antes)
         pg.click("#nav .add")
         pg.fill("#add-q", "estrelas")
-        pg.wait_for_selector(".folha .status.erro")
+        # 0.74.0: o erro com o Tentar de novo, que busca outra vez
+        pg.wait_for_selector(".folha [data-a=add-de-novo]")
         self.assertIn("O TMDB não respondeu.", pg.inner_text(".folha"))
+        with pg.expect_request("**/api/busca?*"):
+            pg.click(".folha [data-a=add-de-novo]")
+        pg.wait_for_selector(".folha [data-a=add-de-novo]")
         pg.keyboard.press("Escape")
         pg.click("#app .chat-top")
         pg.fill("#conv-texto", "o que ver hoje?")
@@ -596,7 +601,7 @@ class Mais(unittest.TestCase):
         pg.click("#nav .add")
         pg.click("[data-a=add-tipo][data-v=livro]")
         pg.click("[data-a=add-codigo]")
-        self.viu(pg, "Sem a câmera: tire uma foto do código ou escreva o número que fica embaixo dele.")
+        self.viu(pg, "Não consegui abrir a câmera. Você pode escolher uma foto ou escrever o número do código.")
 
     def test_no_painel_do_home_assistant(self):
         """Dentro do painel do Home Assistant (um quadro na mesma origem): o tema de lá e os caminhos que ele passa
@@ -720,25 +725,39 @@ class Mais(unittest.TestCase):
         self.assertIn("Não consegui ver a IA do Home Assistant.", pg.inner_text("#app"))
         self.assertEqual(pg.locator("[data-a=mem-del]").count(), 0, "a Memória da IA vazia")
         pg.click("[data-a=aba][data-v=dados]")
-        self.viu(pg, "Sem dados agora.")
+        pg.click("[data-a=ver-zips][data-v=backups]")
+        pg.wait_for_selector(".folha [data-a=dados-de-novo]")  # 0.74.0: na janela, com o Tentar de novo (era só um aviso que sumia)
+        self.assertIn("Sem dados agora.", pg.inner_text(".folha"))
+        with pg.expect_request("**/api/dados"):
+            pg.click(".folha [data-a=dados-de-novo]")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
         pg.click("#nav .add")
-        pg.wait_for_selector(".folha .status.erro")
+        pg.wait_for_selector(".folha [data-a=add-de-novo]")
         self.assertIn("Sem lista agora.", pg.inner_text(".folha"))
+        with pg.expect_request("**/api/lista?*"):
+            pg.click(".folha [data-a=add-de-novo]")
         pg.keyboard.press("Escape")
         pg.click("#nav [data-v=buscar]")
         pg.click("#resultado .tit")
         pg.click(".folha [data-a=abrir-colecao]")
-        pg.wait_for_selector(".folha .status.erro")
+        pg.wait_for_selector(".folha [data-a=col-de-novo]")
         self.assertIn("Sem colecao agora.", pg.inner_text(".folha"))
+        with pg.expect_request("**/api/colecao*"):
+            pg.click(".folha [data-a=col-de-novo]")
 
     def test_o_app_que_nao_abre(self):
-        """Sem o estado do servidor ao abrir, a tela diz que não conseguiu abrir e o porquê."""
+        """Sem o estado do servidor ao abrir, a tela diz que não conseguiu abrir e o porquê; o Tentar de novo abre."""
         pg = self.nav.new_page(viewport={"width": 390, "height": 800})
         self.addCleanup(pg.close)
         pg.route("**/api/estado", lambda r: r.fulfill(status=500, json={"erro": "O servidor caiu."}))
         pg.goto(self.base + "/")
-        pg.wait_for_selector("p.boot")
-        self.assertIn("Não consegui abrir: O servidor caiu.", pg.inner_text("p.boot"))
+        pg.wait_for_selector(".boot [data-a=abrir-de-novo]")
+        self.assertIn("Não consegui abrir o OdisseIA. O servidor caiu.", pg.inner_text(".boot"))
+        pg.unroute("**/api/estado")
+        pg.click(".boot [data-a=abrir-de-novo]")
+        pg.wait_for_selector("#app .card")
+        self.assertEqual(pg.locator(".boot").count(), 0)
 
     def test_categoria_sem_nome_e_a_caixa_da_temporada(self):
         """A Nova categoria sem nome: o aviso e a borda vermelha (no computador, com o foco nela). A temporada de uma série
@@ -852,7 +871,8 @@ class Mais(unittest.TestCase):
         self.assertEqual(pg.evaluate(vis), [["cat-serie", ["Para ver a dois"]]], "o tipo que casa fica inteiro")
         pg.fill("#bq-cat", "zzzz")
         pg.wait_for_selector("[data-bq-vazio=cat]:not([hidden])")
-        self.assertEqual(pg.inner_text("[data-bq-vazio=cat]"), "Nenhuma categoria com isso.")
+        self.assertEqual(pg.inner_text("[data-bq-vazio=cat]").split("\n")[0], "Nada com esse nome. Tente outra palavra.")
+        self.assertEqual(pg.inner_text("[data-bq-vazio=cat] .btn").strip(), "Limpar", "0.74.0: o próximo passo embaixo da frase, em toda busca")
         pg.click("[data-a=bq-limpar][data-v=cat]")
         self.assertEqual(pg.input_value("#bq-cat"), "")
         self.assertEqual(len(pg.evaluate(vis)), pg.locator("#app > section.card").count(), "a lista volta inteira")
@@ -978,7 +998,7 @@ class Mais(unittest.TestCase):
         self.viu(pg, "Recusado: categorias nova.")
         pg.click(".folha [data-a=conf][data-v^='apagar:']")
         pg.click(".folha [data-a=apagar]")
-        self.viu(pg, "Recusado: titulo apagar.")
+        self.viu(pg, "Recusado: titulo apagar_varios.")  # 0.74.0: o Apagar da ficha também tem o Desfazer
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
         # o Selecionar: os do tipo do primeiro da lista
@@ -998,8 +1018,7 @@ class Mais(unittest.TestCase):
         if pg.locator("[data-a=sair-descartar]").count():
             pg.click("[data-a=sair-descartar]")
         pg.wait_for_selector(".folha", state="detached")
-        pg.click("[data-a=sel-apagar]")
-        self.viu(pg, "Recusado: titulo apagar_varios.")
+        self.tocar_e_ver(pg, "[data-a=sel-apagar]", "Recusado: titulo apagar_varios.")
         pg.click("[data-a=sel-fim]")
         # as Configurações
         self.config(pg)
@@ -1727,15 +1746,19 @@ class Mais(unittest.TestCase):
         apoio.pedir(self.base, "POST", "/api/igdb", {})
         pg.reload()
         pg.wait_for_selector("#comeco")
-        self.assertIn("Pôr a conta", pg.inner_text("#comeco"))
+        self.assertIn("Conectar a conta", pg.inner_text("#comeco"))
         pg.click("#nav .add")
         pg.click("[data-a=add-tipo][data-v=jogo]")
         pg.wait_for_selector(".folha:has-text('Falta a conta do IGDB.')")
+        self.assertEqual(pg.inner_text(".folha [data-a=ir-config]").strip(), "Conectar a conta", "o mesmo nome do Comece aqui")
         pg.click("[data-a=add-tipo][data-v=filme]")
         pg.fill("#add-q", "zzzz nada")
-        pg.wait_for_selector(".folha:has-text('Nada com esse nome no TMDB.')")
-        pg.click("[data-a=add-tipo][data-v=serie]")
-        pg.wait_for_selector(".folha:has-text('Nada com esse nome no TMDB.')")
+        pg.wait_for_selector(".folha:has-text('Nada com esse nome. Tente o nome original.')")
+        with pg.expect_response("**/api/busca?*"):
+            pg.click("[data-a=add-tipo][data-v=serie]")
+        pg.wait_for_selector(".folha:has-text('Nada com esse nome. Tente o nome original.')")
+        pg.click(".folha [data-a=add-limpar]")
+        self.assertEqual(pg.input_value("#add-q"), "", "o Limpar esvazia a busca")
         pg.fill("#add-q", "estrelas")
         pg.wait_for_selector(".cz [data-a=cz-quero]")
         self.tocar_e_ver(pg, ".cz [data-a=cz-quero] >> nth=0", "Erro 502")
@@ -1903,7 +1926,7 @@ class Mais(unittest.TestCase):
             pg.wait_for_timeout(200)
             self.assertEqual(pg.locator(".folha").count(), 0, "a resposta que chegou depois não abre nada")
         pg.click("#app .chat-top")
-        for erro, aviso in (("({})", "Não consegui abrir o microfone (erro)."), ("null", "Este navegador não deixa usar o microfone aqui.")):
+        for erro, aviso in (("({})", "Não consegui abrir o microfone. Tente de novo."), ("null", "Este navegador não deixa usar o microfone aqui.")):
             if erro == "null":
                 pg.evaluate("navigator.mediaDevices.getUserMedia = undefined")
             else:
@@ -1936,7 +1959,7 @@ class Mais(unittest.TestCase):
             p.route("**/api/ajustes", ajuste)
         pg = self.abrir(1280, antes=antes)
         pg.click(".add-top")
-        for tipo, texto in (("jogo", "Nada com esse nome no IGDB."), ("livro", "Nada com esse nome nos livros."), ("", "Nada com esse nome.")):
+        for tipo, texto in (("jogo", "Nada com esse nome. Tente o nome original."), ("livro", "Nada com esse nome. Tente outra palavra."), ("", "Nada com esse nome. Tente o nome original.")):
             pg.click(f"[data-a=add-tipo][data-v='{tipo}']")
             pg.fill("#add-q", "zzzz nada")
             pg.wait_for_selector(f".folha:has-text('{texto}')")
@@ -2036,6 +2059,7 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector(".folha", state="detached")
         pg.click("[data-a=sel-fim]")
         pg.click("#nav [data-v=vistos]")
+        pg.click("[data-a=hist][data-v=serie]")
         self.assertIn("Vista Toda", pg.inner_text("#app"))
         self.assertEqual(pg.get_attribute('[data-k="vcat"].on', "data-v"), "", "volta para Todas")
         pg.click("[data-a=hist][data-v=filme]")
@@ -2175,6 +2199,7 @@ class Mais(unittest.TestCase):
         pg.set_default_timeout(8000)
         pg.on("pageerror", lambda e: self.erros.append(str(e)))
         self.addCleanup(pg.close)
+        apoio.filtros_abertos(pg)
         pg.route("**/casa-falsa.html", lambda r: r.fulfill(body=casa, content_type="text/html"))
         pg.goto(self.base + "/casa-falsa.html")
         pg.frame_locator("#app").locator("#app .card").first.wait_for()

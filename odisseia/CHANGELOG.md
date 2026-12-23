@@ -1,5 +1,25 @@
 # Mudanças
 
+## 0.74.0
+
+A revisão para a primeira versão: o app ficou com o desenho, os textos e os cuidados dos outros apps da família.
+
+- **Dados**: se o arquivo dos dados estragar, o app volta sozinho à última versão boa e avisa no **Agora**. Antes, a casa via uma lista vazia.
+- **Notas**: sem conexão, o que você escreveu fica no aparelho e vai quando ela volta. Duas pessoas na mesma nota ficam com os dois textos.
+- **Desfazer** também ao marcar um episódio, mudar a situação ou a página, apagar pela janela do título e **Largar** nos Gráficos. Um toque duplo no episódio conta um só.
+- **Agora**: a **Ordem dos cartões**, que só os Gráficos tinham, muda a ordem e esconde os cartões que a casa não usa. Os jogos que saem hoje também aparecem.
+- **Buscar** e **Concluídos**: no celular, o alto começa fechado, e a lista aparece logo. O Concluídos ganhou o **Procurar**. Cada tipo de lista tem os mesmos nomes, ícones e ordem em todas as telas.
+- **A categoria de cada linha** virou uma etiqueta separada, mais fácil de tocar.
+- **Adicionar**: se uma das fontes não responde, o que as outras acharam aparece, com o **Tentar de novo** para a que faltou. O texto colado não some quando a IA falha.
+- **Janela do título**: um campo fechado mostra o que está escolhido, e no computador os campos curtos ficam lado a lado. No livro, dá para mudar também o total de páginas.
+- **Sem conexão**: cada tela diz o que houve, com o **Tentar de novo**, e se completa sozinha quando a conexão volta.
+- **Configurações**: as lojas de jogos ficam juntas num cartão só, e no celular as quatro abas cabem na tela. Restaurar pergunta antes, com a data do que vai voltar.
+- **Gráficos**: a **Fila × concluídos** agora se chama **Entraram e concluídos**, e a **Idade da lista Quero**, **Há quanto tempo esperam**.
+- **No computador**: a barra do lado mostra quantos títulos há em cada situação. A seta para baixo, no Procurar, anda pelos títulos achados.
+- **Fotos**: a foto escolhida para a IA não se perde mais quando a tela muda enquanto você escolhe.
+- **Capas**: as que faltam depois de restaurar voltam na hora, e o Desfazer traz a capa junto.
+- A seta de ir para o começo não cobre mais os botões do **Selecionar**, e nenhum nome encosta na borda do botão.
+
 ## 0.73.0
 
 - **Uso da IA** (Configurações › Integrações): no computador, o cartão ocupa a largura toda. O histórico fica à esquerda, e os **Últimos pedidos** à direita, já abertos.

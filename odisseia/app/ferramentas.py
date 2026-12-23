@@ -41,7 +41,7 @@ SEM_HISTORICO_DESC = {
     "marcar_varios": ("a categoria, quem vê e a situação de vários títulos", "a categoria e quem vê de vários títulos"),
     "proximo_episodio": ("Marca como visto o episódio seguinte ao último visto de uma série.",
                          "Marca o episódio seguinte ao último assistido de uma série (no último de uma série que acabou, ela sai da lista)."),
-    "graficos": ("em Quero ver, concluídos e em andamento; a fila × concluídos por mês,", "em Quero ver e em andamento;"),
+    "graficos": ("em Quero ver, concluídos e em andamento; quantos entraram e quantos foram concluídos por mês,", "em Quero ver e em andamento;"),
     "indicadores": (", quantos entraram na lista e quantos foram concluídos (e a fila do mês)", ""),
 }
 
@@ -158,7 +158,7 @@ FERRAMENTAS = [
     # 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): o que a tela Gráficos mostra
     # 0.53.0 (o estudo dos gráficos; o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»)
     _f("graficos", "Gráficos", "Os números e os gráficos da tela Gráficos e do Relatório, em texto: quantos na lista, "
-       "em Quero ver, concluídos e em andamento; a fila × concluídos por mês, o que está parado e a idade da lista Quero (cada um "
+       "em Quero ver, concluídos e em andamento; quantos entraram e quantos foram concluídos por mês, o que está parado e há quanto tempo a lista espera (cada um "
        "com a frase do bom ou do ruim); os jogos sem plataforma; por tipo; de cada tipo, os gêneros, onde a casa assiste ou joga "
        "(o serviço ou a plataforma escolhida, nunca todas onde saiu) e quem vê mais; as categorias e as páginas lidas por mês (os "
        "livros em Lendo). Num período (tudo, mes, 90d, ano ou 12m) e num tipo. Para uma análise, use indicadores.",
