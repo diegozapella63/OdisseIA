@@ -815,11 +815,11 @@ class TestTela(unittest.TestCase):
         lado = pc.evaluate("[...document.querySelectorAll('#lado [data-a=ir]')].map(b => b.dataset.v)")
         self.assertEqual(set(pc.evaluate(mais)) & set(lado), set())
         self.assertEqual(pc.evaluate(mais), ["categorias", "config", "sobre"])
-        pc.set_viewport_size({"width": 390, "height": 800})
+        apoio.tamanho(pc, 390, 800)
         pc.wait_for_function("() => !getComputedStyle(document.querySelector('#lado')).display.startsWith('flex')")
         pc.wait_for_function(f"() => {mais}.length === 5")  # o change do matchMedia chega depois do CSS
         self.assertEqual(pc.evaluate(mais), ["categorias", "graficos", "relatorio", "config", "sobre"], "no celular, o Mais tem tudo")
-        pc.set_viewport_size({"width": 1280, "height": 800})
+        apoio.tamanho(pc, 1280, 800)
         pc.wait_for_function("() => getComputedStyle(document.querySelector('#lado')).display === 'flex'")
         pc.wait_for_function(f"() => {mais}.length === 3")  # o change do matchMedia chega depois do CSS
         self.assertEqual(pc.evaluate(mais), ["categorias", "config", "sobre"], "a largura volta e o Mais desenha de novo")
@@ -1158,7 +1158,7 @@ class TestTela(unittest.TestCase):
         larg = pc.evaluate("[document.querySelector('#app .cfg-grade > section.card:not([hidden])').getBoundingClientRect().width, document.querySelector('#app .cfg-grade').getBoundingClientRect().width]")
         self.assertAlmostEqual(larg[0], larg[1], delta=1, msg="um cartão só, na largura toda")
         pc.click("[data-a=bq-limpar][data-v=config]")
-        pc.set_viewport_size({"width": 390, "height": 800})
+        apoio.tamanho(pc, 390, 800)
         pc.wait_for_timeout(500)
         self.assertEqual(pc.evaluate(mede)[0], 1, "no celular, uma coluna")
         self.assertEqual(self.erros, [])

@@ -130,7 +130,7 @@ class Graficos(unittest.TestCase):
         pg.wait_for_selector("#janela .folha", state="detached")
         self.assertEqual(S.ler()["ajustes"]["graficos_ocultos"], [])
         for larg in (390, 320):
-            pg.set_viewport_size({"width": larg, "height": 800})
+            apoio.tamanho(pg, larg, 800)
             self.assertFalse(pg.evaluate("document.documentElement.scrollWidth > innerWidth"), f"{larg} px: nada sai da tela")
 
     def test_os_graficos_tambem_no_relatorio(self):

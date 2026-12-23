@@ -104,7 +104,7 @@ class SemCorte(unittest.TestCase):
         pg.evaluate("() => semCorte.conferir(document)")
         self.assertEqual(pg.evaluate(ver), [True, False, "clip", 14], "o nome inteiro, com a mesma letra")
         pg.evaluate("() => { document.getElementById('sc-teste').remove(); }")
-        pg.set_viewport_size({"width": 1000, "height": 800})
+        apoio.tamanho(pg, 1000, 800)
         pg.click("#lado [data-v=buscar]")
         pg.wait_for_selector(".agrupar-seg")
         pg.wait_for_timeout(200)

@@ -434,6 +434,13 @@ def limpar():
     S.CAPA_TENTOU.clear()
 
 
+def tamanho(pg, largura, altura):
+    """Muda o tamanho da tela e espera ela se desenhar de novo (o render do «change» da largura vem no quadro seguinte: sem
+    esperar, o teste pega as peças do desenho antigo, já fora da página, e o innerText delas vem sem os espaços)."""
+    pg.set_viewport_size({"width": largura, "height": altura})
+    pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
 def filtros_abertos(pg):
     """0.74.0: no celular, os Filtros, o Agrupar por e o Ver como começam fechados, com o escolhido ao lado. O teste que não é
     disso abre o app com eles abertos (o que o aparelho já lembra vale mais)."""

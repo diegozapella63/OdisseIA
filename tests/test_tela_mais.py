@@ -316,13 +316,13 @@ class Mais(unittest.TestCase):
           const h = c.querySelector('.uso-hist').getBoundingClientRect(), u = c.querySelector('.uso-cons').getBoundingClientRect();
           return [Math.round(b.width - g.width), Math.round(u.left - h.right), Math.round(h.top - u.top), Math.abs(h.width - u.width) <= 1, c.querySelector('.uso-ult:not(.uso-onde)').open]; }"""
         self.assertLess(pg.evaluate(LAY)[2], 0, "no celular, os Últimos pedidos embaixo do histórico")
-        pg.set_viewport_size({"width": 1280, "height": 800})
+        apoio.tamanho(pg, 1280, 800)
         pg.click("#lado [data-v=mais]")  # no computador, a barra lateral; a tela se desenha de novo
         pg.click("[data-a=ir-config]")
         pg.wait_for_selector("#uso-ia .uso-cons")
         self.assertEqual(pg.evaluate(LAY), [0, 18, 0, True, True], "no computador, o Uso da IA na largura toda, em duas colunas, os Últimos pedidos abertos")
         pg.click("#uso-ia details.uso-ult:not(.uso-onde) summary")  # fecha, para o resto do teste começar como no celular
-        pg.set_viewport_size({"width": 390, "height": 800})
+        apoio.tamanho(pg, 390, 800)
         # a ordem das partes, como no CorrerIA
         PARTES = """() => [...document.querySelectorAll('#uso-ia :is(.lead, .uso-tiles, .uso-chart, .uso-dias, .uso-cap, .uso-sec, .uso-tipos, .uso-custo, .uso-nota, .uso-ult)')]
           .map(e => e.classList[0] === 'uso-sec' || e.classList.contains('uso-nota') ? e.textContent.trim().slice(0, 12) : e.className)"""
@@ -355,7 +355,7 @@ class Mais(unittest.TestCase):
         self.assertEqual(vis[2][5], [vis[3], "1"], "a escolhida na cor do app")
         self.assertEqual(len({x[0] for i, x in enumerate(vis[2]) if i != 5}), 1, "as outras, do mesmo cinza")
         self.assertNotEqual(vis[2][0][0], vis[3])
-        pg.set_viewport_size({"width": 390, "height": 1400})
+        apoio.tamanho(pg, 390, 1400)
         pg.locator("#uso-ia").screenshot(path=os.path.join(os.environ.get("ODISSEIA_SHOTS") or tempfile.gettempdir(), "uso-ia-390.png"))
         self.assertEqual(pg.inner_text("#uso-ia details.uso-ult:not(.uso-onde) summary").strip(), "Últimos pedidos (2)")
         RESUMO = """s => { const c = getComputedStyle(s), i = s.querySelectorAll('svg');
@@ -779,7 +779,7 @@ class Mais(unittest.TestCase):
         pg.click("[data-a=sair-descartar]")
         pg.wait_for_selector(".folha", state="detached")
         pg.goto(self.base + "/")  # a série, no celular
-        pg.set_viewport_size({"width": 390, "height": 800})
+        apoio.tamanho(pg, 390, 800)
         pg.wait_for_selector("#app .card")
         pg.click("#nav [data-v=buscar]")
         pg.click("#resultado .tit")
@@ -838,7 +838,7 @@ class Mais(unittest.TestCase):
         self.assertEqual(pg.get_attribute(b, "aria-label"), "Abrir tudo")
         pg.click(b)
         pg.wait_for_function("() => !document.querySelector('.folha .campo > .dobra-campo[aria-expanded=\"false\"]')")
-        pg.set_viewport_size({"width": 1280, "height": 800})
+        apoio.tamanho(pg, 1280, 800)
         pg.wait_for_function(f"() => {dl} !== 'none'")
 
     def test_categorias_procurar_e_abrir_tudo(self):
