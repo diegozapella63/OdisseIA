@@ -30,6 +30,8 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 
 ## Instalação
 
+Precisa do Home Assistant 2025.8 ou mais novo.
+
 1. No Home Assistant: **Configurações → Aplicativos → Loja de aplicativos**.
 2. No menu **⋮ → Repositórios**, adicione:
    ```

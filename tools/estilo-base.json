@@ -1,15 +1,8 @@
 {
  "sobre": "Os casos fora do padrão de antes da conferência (tools/estilo.py). Só desce: corrigiu, rode python3 tools/estilo.py --base. Subir só com o sim do dono (--aceitar).",
  "arquivos": {
-  "odisseia/app/www/selectsheet.js": {
-   "letra|17px": 1
-  },
   "odisseia/app/www/styles.css": {
    "letra|10.5px": 1,
-   "letra|17px": 2,
-   "letra|19px": 3,
-   "letra|21px": 2,
-   "letra|22px": 1,
    "letra|25px": 1,
    "letra|26px": 1,
    "letra|30px": 1,

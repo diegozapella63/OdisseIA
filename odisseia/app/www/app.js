@@ -7,6 +7,9 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const IC = {
+  activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+  blocks: '<path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/>',
+  relatorio: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     // 0.61.0: a Ordem dos cartões (os desenhos do ResolvIA)
     'grip-vertical': '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
@@ -39,8 +42,8 @@
     layers: '<path d="m12 2 10 5-10 5L2 7l10-5Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
     key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2 2"/>',
     database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
-    baixar: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
-    subir: '<path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/>',
+    baixar: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+    subir: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
     arquivo: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
     palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
     contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
@@ -49,17 +52,17 @@
     phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
     toggle: '<rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="16" cy="12" r="3"/>',
     chev: '<path d="m9 18 6-6-6-6"/>',
-    sparkles: '<path d="M11 3.5 12.8 9l5.7 1.8-5.7 1.8L11 18.3l-1.8-5.7-5.7-1.8L9.2 9z"/><path d="M19 3v4M17 5h4"/>',
+    sparkles: '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
     'external-link': '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
     gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 11 5 12 8c1-3 2.5-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
     library: '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
     percent: '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
-    chat: '<path d="M21 12a8 8 0 0 1-11.7 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z"/>',
+    chat: '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>',
     mic: '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/>',
     send: '<path d="m21.5 2.5-9 19-2.5-8.5L1.5 10z"/><path d="m21.5 2.5-11.5 10.5"/>',
-    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
     hourglass: '<path d="M5 22h14M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>',
     'calendar-days': '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',
     'list-checks': '<path d="M13 5h8M13 12h8M13 19h8"/><path d="m3 17 2 2 4-4M3 7l2 2 4-4"/>',
@@ -67,7 +70,7 @@
     package: '<path d="M11 21.7a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7z"/><path d="M12 22V12M3.3 7 12 12l8.7-5"/>',
     receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
     'book-open': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
-    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    sliders: '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>',
     ajustes: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     nota: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     texto: '<path d="M4 6h16M4 12h16M4 18h10"/>',
@@ -138,7 +141,7 @@
   // ou, com tipos de nomes diferentes, Quero e Concluídos
   const VARIOS = { jogo: 'Jogados', livro: 'Lidos' };
   const nomeSit = (k, tipos) => { const n = [...new Set(tipos.map(t => k === 'quero' ? sitN(t, k) : VARIOS[t] || 'Vistos'))]; return n.length === 1 ? n[0] : k === 'quero' ? 'Quero' : 'Concluídos'; };
-  const ABAS = [['integracoes', 'Integrações', 'layers'], ['dados', 'Dados', 'database'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle']];
+  const ABAS = [['integracoes', 'Integrações', 'blocks'], ['dados', 'Dados', 'archive'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle']];
   // 0.49.0: o período dos Gráficos e do Relatório (o aparelho lembra)
   function G_PER0() { const v = guardada('odisseia-g-periodo'); return ['tudo', 'mes', '90d', 'ano', '12m'].includes(v) ? v : 'tudo'; }
   const S = {
@@ -304,7 +307,7 @@
   const cab = (icone, titulo, chave, extra = '') => semDobra ? `<div class="rot"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}</div>` : `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(chave || titulo)}" aria-expanded="${!fechadas().has(chave || titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
   const card = (id, icone, titulo, corpo, chave) => `<section class="card${!semDobra && fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
   const lbl = (icone, titulo, para) => para ? `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>` : `<span class="lbl">${ic(icone, 'ic-s')}${titulo}</span>`;
-  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório': 'arquivo', 'Pesquisas da IA': 'sparkles', 'Biblioteca de jogos': 'library' };
+  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório': 'relatorio', 'Pesquisas da IA': 'sparkles', 'Biblioteca de jogos': 'library' };
   // 0.60.0 (o dono: "na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve sempre
   // se chamar Adicionar"): o laranja do alto e o + da barra dizem sempre Adicionar, com a ação da tela (o adicionar das
   // ACOES). Como o botaoAdicionar do CorrerIA: quando cria uma coisa só (a categoria, em Mais › Categorias), o aria-label
@@ -566,7 +569,7 @@
   }
   // 0.74.0: o arquivo dos dados não abriu: a casa sabe, em vez de ver uma lista vazia
   const cardNaoAbriu = () => card('nao-abriu', 'alert', 'Os dados não abriram', `<p class="lead">Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.</p>
-      <div class="acoes"><button class="btn out" data-a="ver-zips" data-v="backups">${ic('list-checks', 'ic-s')}Ver backups</button></div>`);
+      <div class="acoes"><button class="btn out" data-a="ver-zips" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button></div>`);
   // e quando o app voltou sozinho à última versão boa, até alguém tocar em Entendi
   const cardVoltou = () => S.e.voltou ? card('voltou', 'alert', 'Os dados não abriram', `<p class="lead">O arquivo dos dados estragou. Voltei à versão de ${esc(dataHora(S.e.voltou))}. O que mudou depois dela se perdeu.</p>
       <div class="acoes dois"><button class="btn out" data-a="entendi">${ic('check', 'ic-s')}Entendi</button><button class="btn out" data-a="ver-zips" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div>`) : '';
@@ -994,7 +997,7 @@
     ['biblioteca', 'ir-biblioteca', 'library', 'Biblioteca de jogos', 'Os jogos das lojas, as horas e os preços.'],  // 0.54.0: só com uma loja ligada
     ['categorias', 'ir-categorias', 'tag', 'Categorias', 'Para agrupar os títulos, cada uma com a sua cor.'],
     ['graficos', 'ir-graficos', 'chart', 'Gráficos', 'O que está parado, o que espera há muito tempo e quem vê mais.'],
-    ['relatorio', 'ir-relatorio', 'arquivo', 'Relatório', 'Os gráficos, os gêneros, as plataformas e os títulos, em PDF.'],
+    ['relatorio', 'ir-relatorio', 'relatorio', 'Relatório', 'Os gráficos, os gêneros, as plataformas e os títulos, em PDF.'],
     ['config', 'ir-config', 'ajustes', 'Configurações', 'Integrações, dados, aparência e opções.'], ['sobre', 'sobre', 'info', 'Sobre', 'CorrerIA Code, os apps e o GitHub.']];
   function telaMais() {
     const linha = ([k, a, icone, titulo, txt]) => `<button class="linha" data-a="${a}" data-tela="${k}"><span class="rot-ic">${ic(icone)}</span><span class="linha-t"><b>${titulo}</b><small>${txt}</small></span>${ic('chev', 'ic-s chev')}</button>`;
@@ -1457,7 +1460,7 @@
       (l.includes('serie') || l.includes('jogo')) && ['sensor.odisseia_sai_hoje', 'os episódios e os jogos que saem hoje'],
       preOn() && ['binary_sensor.odisseia_promocao', 'ligado com um jogo da lista em promoção'],
     ].filter(Boolean);
-    return card('sensores', 'gauge', 'Sensores no Home Assistant', `<div class="linha-sw"><div><b>${ic('gauge', 'ic-s')}Criar sensores</b><span>O que a casa quer ver e já viu aparece no Home Assistant, para usar em painéis e automações.</span></div>
+    return card('sensores', 'activity', 'Sensores no Home Assistant', `<div class="linha-sw"><div><b>${ic('activity', 'ic-s')}Criar sensores</b><span>O que a casa quer ver e já viu aparece no Home Assistant, para usar em painéis e automações.</span></div>
         <button class="sw${on ? ' on' : ''}" data-a="aj" data-k="sensores" role="switch" aria-checked="${on}" aria-label="Criar sensores"></button></div>
       ${on ? `<div class="sub-box sensor-list">${lista.map(([id, o]) => `<div class="sensor-row"><code>${id}</code><span>${o}</span></div>`).join('')}</div>` : ''}`);
   }
@@ -1493,7 +1496,7 @@
       + card('exportar', 'baixar', 'Exportar', `<p class="lead">Um arquivo para guardar ou levar para outra casa.</p>
         ${linha('package', 'Tudo (ZIP)', 'A lista, as categorias e as capas. As chaves e as contas das lojas não vão junto.', ruim ? `<button type="button" class="btn out" disabled>${zip}</button>` : `<a class="btn out" href="api/dados/exportar" download>${zip}</a>`)}`)
       + card('backup', 'archive', 'Backup na pasta share', `<p class="lead">Cópia completa em <code>share/odisseia/backups</code>. Os backups do Home Assistant também incluem o OdisseIA.</p>
-        <div class="acoes dois"><button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button><button class="btn out" data-a="ver-zips" data-v="backups">${ic('list-checks', 'ic-s')}Ver backups</button></div>`)
+        <div class="acoes dois"><button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button><button class="btn out" data-a="ver-zips" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button></div>`)
       + card('importar', 'subir', 'Importar', `<p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
         ${S.importar ? confirma(`Trocar tudo pelo arquivo ${S.importar.nome}?`, 'importar', 'subir', 'Importar') : `<div class="acoes"><button class="btn out" data-a="escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}`)
       + card('versoes', 'archive-restore', 'Versões anteriores', `<p class="lead">O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.</p>
@@ -2059,7 +2062,7 @@
   }
   const aba = () => (S.tela === 'graficos' && !guarda() ? 'graficos' : ['config', 'sobre', 'categorias', 'graficos', 'relatorio', 'pesquisas', 'biblioteca'].includes(S.tela) ? 'mais' : S.tela);
   // 0.49.0: na barra lateral também os Gráficos e o Relatório (o PADROES.md, «Tela grande»), antes do Mais
-  const LADO_MAIS = [['graficos', 'Gráficos', 'chart'], ['relatorio', 'Relatório', 'arquivo']];
+  const LADO_MAIS = [['graficos', 'Gráficos', 'chart'], ['relatorio', 'Relatório', 'relatorio']];
   const ladoMais = () => LADO_MAIS.filter(([k]) => !navItens().some(x => x[0] === k));
   // a barra lateral à vista: o mesmo @media do styles.css (#lado); as telas que ela lista (as situações abrem o Buscar)
   const LADO_MQ = '(min-width: 1000px)';
@@ -2880,9 +2883,9 @@
   const nomeIA = id => { if (IA_CENTRAL[id]) return IA_CENTRAL[id]; const e = ((S.ia && S.ia.entidades) || []).find(x => x.id === id); return e ? e.nome : id || 'a padrão do Home Assistant'; };
   function cardIA() {
     const a = S.e.ajustes, i = S.ia, on = a.ia;
-    const chave = `<div class="linha-sw"><div><b>${ic('zap', 'ic-s')}Usar IA</b><span>Você pergunta e pede à IA, fala em vez de digitar e manda a foto de um pôster.</span></div>
+    const chave = `<div class="linha-sw"><div><b>${ic('sparkles', 'ic-s')}Usar IA</b><span>Você pergunta e pede à IA, fala em vez de digitar e manda a foto de um pôster.</span></div>
       <button class="sw${on ? ' on' : ''}" data-a="aj" data-k="ia" role="switch" aria-checked="${on}" aria-label="Usar IA"></button></div>`;
-    if (!on) return card('ia', 'zap', 'IA', `<p class="lead">Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.</p>${chave}`);
+    if (!on) return card('ia', 'sparkles', 'IA', `<p class="lead">Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.</p>${chave}`);
     // 0.59.0: o Claude ou o Gemini do CorrerIA que saiu: o porquê no alto do cartão (i.saiu), e ele fica na caixa
     const st = !i ? ['manual', 'Verificando a IA do Home Assistant…'] : i.pronta ? ['', `Pronta. Usando ${esc(nomeIA(i.conversa))}.`] : ['erro', esc(i.motivo || 'A IA não está pronta.')];
     const saiu = i && i.pronta && i.saiu ? `<p class="status erro">${esc(i.saiu)}</p>` : '';
@@ -2901,7 +2904,7 @@
       return `<option value="">${primeira}</option>${lista.map(e => `<option value="${esc(e.id)}"${e.id === sel ? ' selected' : ''}${soImagem && !e.imagens ? ' disabled' : ''}>${esc(e.nome)}${soImagem && !e.imagens ? ' (só texto)' : ''}</option>`).join('')}`
         + (IA_CENTRAL[sel] && !lista.some(e => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(IA_CENTRAL[sel])}</option>` : '');
     };
-    return card('ia', 'zap', 'IA', `<p class="lead">Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.</p>${chave}
+    return card('ia', 'sparkles', 'IA', `<p class="lead">Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.</p>${chave}
       <div class="sub-box"><p class="status ${st[0]}">${st[1]}</p>${saiu}
         <div class="campo">${lbl('chat', 'Para conversar', 'ia-conversa')}<select id="ia-conversa" class="inp select" data-aj-sel="ia_conversa">${op('ia_conversa', 'Padrão do Home Assistant')}</select></div>
         <div class="campo">${lbl('image', 'Para ler fotos', 'ia-fotos')}<select id="ia-fotos" class="inp select" data-aj-sel="ia_fotos">${op('ia_fotos', 'Igual à de conversar', true)}</select></div>
@@ -2913,7 +2916,7 @@
     if (!S.mem && !S.memPedida) { S.memPedida = true; api.get('memoria-ia').then(r => { S.mem = r; render(); }).catch(() => { S.mem = { lista: [] }; render(); }); }
     const lista = (S.mem && S.mem.lista) || [];
     const quando = x => { const t = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(x.em || ''); return [t ? `${t[3]}/${t[2]}/${t[1]} ${t[4]}:${t[5]}` : '', x.app, x.quem].filter(Boolean).join(' · '); };
-    return card('memoria-ia', 'nota', 'Memória da IA', `<p class="lead">O que você escreve aqui a IA lembra em toda conversa, em todos os apps.</p>
+    return card('memoria-ia', 'sparkles', 'Memória da IA', `<p class="lead">O que você escreve aqui a IA lembra em toda conversa, em todos os apps.</p>
       <div class="campo">${lbl('texto', 'O que lembrar', 'mem-texto')}<textarea id="mem-texto" class="inp umalinha" rows="1" maxlength="240" placeholder="A Ana não gosta de filme de terror"></textarea></div>
       <div class="acoes"><button class="btn nova" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
       ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória') : ''}

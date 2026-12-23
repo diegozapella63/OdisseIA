@@ -1,11 +1,12 @@
 name: OdisseIA
-version: "0.74.0"
+version: "0.74.1"
 slug: odisseia
 description: Os filmes, as séries, os jogos e os livros da casa, com o que cada um quer ver ou já viu, o próximo episódio e onde assistir no Brasil.
 url: https://github.com/diegozapella63/OdisseIA
 arch:
   - amd64
   - aarch64
+homeassistant: "2025.8.0"
 startup: application
 boot: auto
 ingress: true

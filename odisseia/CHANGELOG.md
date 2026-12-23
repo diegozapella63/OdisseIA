@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.74.1
+
+- **Ícones**: cada coisa tem o mesmo ícone nos apps da casa, como o do **Relatório**, o das **Integrações** e o do **Ver backups**.
+- **PDF do Relatório**: as setas e os sinais de conta saem certos, e um emoji no nome não vira mais «?».
+- O app precisa do **Home Assistant 2025.8** ou mais novo.
+
 ## 0.74.0
 
 A revisão para a primeira versão: o app ficou com o desenho, os textos e os cuidados dos outros apps da família.
