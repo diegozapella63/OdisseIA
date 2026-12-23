@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.74.2
+
+- **IA**: quando o limite de uso acaba ou a IA não responde, a frase é a mesma dos outros apps, como «A IA chegou ao limite de uso por agora. Tente de novo mais tarde.» Na **Conversa**, ela vem sozinha, sem o «Não consegui responder agora» antes.
+- **Listas de escolha**: a busca que não acha nada diz «Nada com esse nome. Tente outra palavra.», como nos outros apps.
+
 ## 0.74.1
 
 - **Ícones**: cada coisa tem o mesmo ícone nos apps da casa, como o do **Relatório**, o das **Integrações** e o do **Ver backups**.

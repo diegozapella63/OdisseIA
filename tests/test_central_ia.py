@@ -302,7 +302,7 @@ class TestNoServidor(ComCorreria):
             self.assertEqual(base64.b64decode(corpo["anexos"][0]["base64"]), JPG)
             # mais de 5 fotos: pelo CorrerIA não vão (o texto diz), e nada é pedido
             n = len(self.cr.pedidos)
-            self.assertEqual(self.falar("e estas?", anexos=[{"tipo": "image/jpeg", "b64": foto}] * 6), "Não consegui responder agora: " + C.LIMITE)
+            self.assertEqual(self.falar("e estas?", anexos=[{"tipo": "image/jpeg", "b64": foto}] * 6), C.LIMITE)
             self.assertEqual(len(self.cr.pedidos), n)
         self.assertEqual(self.pedir("GET", "/api/uso")[1]["hoje"]["tipos"], {"foto": 2})
 
@@ -312,7 +312,7 @@ class TestNoServidor(ComCorreria):
         i = self.pedir("GET", "/api/ia?novo=1")[1]
         self.assertEqual((i["pronta"], i["motivo"], i["saiu"], i["conversa"]), (False, SAIU, SAIU, "correria.claude"), "fica escolhida, sem IA")
         with mock.patch.object(S, "ha_post", side_effect=AssertionError("nunca outra no lugar")):
-            self.assertEqual(self.falar("Oi"), "Não consegui responder agora: " + SAIU)
+            self.assertEqual(self.falar("Oi"), SAIU)
         central(S.CENTRAL_ARQ, self.cr.url)
         self.ajustar(correria=False)  # a opção CorrerIA desligada aqui: o mesmo
         with self.assertRaises(IA.ErroIA) as e:
@@ -339,7 +339,7 @@ class TestNoServidor(ComCorreria):
     def test_cada_erro_com_o_status_e_o_uso(self):
         self.ajustar(correria=True, ia_conversa="correria.claude")
         for resp, status, texto in (((429, {"erro": "Limite.", "espera": 12000}, {}), 429, "O limite do dia no CorrerIA acabou. Tente de novo em 3 h 20 min."),
-                                    ((401, {"erro": "não"}, {}), 502, C.NEGOU), ((503, {}, {}), 502, C.FORA), ((200, {"data": None}, {}), 502, "A IA não devolveu resposta.")):
+                                    ((401, {"erro": "não"}, {}), 502, C.NEGOU), ((503, {}, {}), 502, C.FORA), ((200, {"data": None}, {}), 502, S.IA_FORA)):
             self.cr.responder = lambda c, r=resp: r
             with self.assertRaises(IA.ErroIA) as e:
                 S.ia_chamar("conversa", "Oi")

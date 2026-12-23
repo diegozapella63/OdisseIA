@@ -116,7 +116,7 @@ class TestConversa(Base):
     def test_um_erro_da_ia_fica_na_conversa(self):
         with mock.patch.object(S, "IA_MOCK", False), mock.patch.object(S, "ha_post", side_effect=IA.ErroIA('{"code": 503, "status": "UNAVAILABLE"}')):
             r = self.falar("Oi")
-        self.assertEqual(r["mensagens"][-1]["texto"], "Não consegui responder agora: " + S.IA_FORA)
+        self.assertEqual(r["mensagens"][-1]["texto"], S.IA_FORA)
         self.assertTrue(r["mensagens"][-1]["erro"])
 
 
@@ -242,7 +242,7 @@ class TestIADeVerdade(Base):
         self.pedidos.clear()
         with mock.patch.object(S, "MEDIA_ROOT", os.path.join(apoio.PASTA, "sem-media")), self.ha([]):
             r = self.falar("e esta?", anexo={"tipo": "image/jpeg", "b64": foto})
-        self.assertEqual(r["mensagens"][-1]["texto"], "Não consegui responder agora: O app não consegue gravar na pasta de mídia do Home "
+        self.assertEqual(r["mensagens"][-1]["texto"], "O app não consegue gravar na pasta de mídia do Home "
                          "Assistant, por onde os arquivos vão à IA. Confira se há espaço livre e reinicie o OdisseIA em Configurações › "
                          "Aplicativos do Home Assistant.")
         self.assertEqual(self.pedidos, [])
@@ -269,9 +269,9 @@ class TestIADeVerdade(Base):
 
     def test_a_cota_e_sem_resposta(self):
         with self.ha([IA.ErroIA("429 RESOURCE_EXHAUSTED")]):
-            self.assertEqual(self.falar("Oi")["mensagens"][-1]["texto"], "Não consegui responder agora: " + S.IA_COTA)
+            self.assertEqual(self.falar("Oi")["mensagens"][-1]["texto"], "A IA chegou ao limite de uso por agora. Tente de novo mais tarde.")
         with self.ha([None]):
-            self.assertEqual(self.falar("Oi")["mensagens"][-1]["texto"], "Não consegui responder agora: A IA não devolveu resposta.")
+            self.assertEqual(self.falar("Oi")["mensagens"][-1]["texto"], "A IA não respondeu. Tente de novo.")
         u = self.pedir("GET", "/api/uso")[1]["hoje"]
         self.assertEqual((u["chamadas"], u["cota"], u["erros"]), (2, 1, 1))
 

@@ -53,6 +53,11 @@ class Mouse(unittest.TestCase):
                     self.assertEqual([p for p in props if p not in PODE], [])
 
 
+class Escolhas(unittest.TestCase):
+    def test_a_busca_que_nao_acha_diz_a_frase_da_familia(self):
+        self.assertIn('nada.textContent = "Nada com esse nome. Tente outra palavra.";', ler("selectsheet.js"))
+
+
 class Agora(unittest.TestCase):
     def test_o_abrir_tudo_dos_cartoes(self):
         app = ler("app.js")
