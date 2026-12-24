@@ -593,6 +593,37 @@
     }
     return c;
   }
+  /* 0.76.0 (o dossiê, OD-A01; o dono: "sim para todos"): o desenho de abertura do Agora, como o caderno do ResolvIA e a
+     etiqueta do InventarIA: um ingresso de cinema na cor do app. O número grande é o que sai hoje, os episódios e os jogos (a
+     mesma conta do sensor sai_hoje); sem nada hoje, o próximo, com o dia; sem nada com data, os títulos da lista. Embaixo,
+     quantos estão na lista e em andamento (as contas dos Gráficos). Sem nenhum título, só o convite */
+  function ingresso() {
+    const ts = S.e.titulos, h = hojeISO(), quando = t => t.tipo === 'serie' ? (t.proximo || {}).data : t.tipo === 'jogo' && t.situacao === 'quero' ? t.data : '';
+    if (!ts.length) return '';
+    const saem = ts.filter(t => (quando(t) || '') >= h).sort((a, b) => quando(a).localeCompare(quando(b)) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    const doDia = saem.filter(t => quando(t) === quando(saem[0])), n = doDia.length, anda = ts.filter(t => emAndamento(t) || lendoLivro(t) || jogandoJogo(t)).length;
+    const partes = [[ts.length, ts.length === 1 ? 'título na lista' : 'títulos na lista'], [anda, 'em andamento']].filter(p => p[0]);
+    let rot, num, un = '', nome = '', dito;
+    if (!n) {
+      const [q, tit] = partes.shift();
+      [rot, num, un, dito] = ['Na lista', q, tit.split(' ')[0], `${q} ${tit}`];
+    } else if (quando(saem[0]) === h) {
+      const eps = doDia.filter(t => t.tipo === 'serie').length, jgs = n - eps;
+      const tudo = [eps && plural(eps, 'episódio', 'episódios'), jgs && plural(jgs, 'jogo', 'jogos')].filter(Boolean).join(' e ');
+      [rot, num, un] = [n === 1 ? 'Sai hoje' : 'Saem hoje', n, eps && jgs ? tudo : tudo.replace(/^\d+ /, '')];
+      dito = `${rot}: ${tudo}`;
+    } else {
+      const d = new Date(quando(saem[0]) + 'T12:00:00'), outroAno = d.getFullYear() !== Number(h.slice(0, 4));
+      const f = o => d.toLocaleDateString('pt-BR', o), semana = f({ weekday: 'long' }).replace('-feira', '');
+      rot = 'Próximo a sair';
+      [num, un] = dia(quando(saem[0])) === 'amanhã' ? ['Amanhã', ''] : [f({ day: '2-digit', month: '2-digit' }), outroAno ? `de ${d.getFullYear()}` : semana];
+      nome = doDia[0].nome + (n > 1 ? ` e mais ${n - 1}` : '');
+      dito = `${rot}: ${nome}, ${un === semana ? `${semana}, ${num}` : `${num} ${un}`.trim().toLowerCase()}`;
+    }
+    return `<div class="ingresso" role="img" aria-label="${esc([dito].concat(partes.map(p => p.join(' '))).join('. '))}."><div class="ing-corpo"><div class="ing-t"><p class="ing-rot">${rot}</p>
+      <p class="ing-n">${num}${un ? `<small>${esc(un)}</small>` : ''}</p>${nome ? `<p class="ing-nome">${esc(nome)}</p>` : ''}</div>
+      ${partes.length ? `<p class="ing-l">${partes.map(([q, x]) => `<span><b>${q}</b> ${x}</span>`).join('')}</p>` : ''}</div><div class="ing-canhoto"><span class="ing-play">${ic('play')}</span></div></div>`;
+  }
   // 0.74.0: o arquivo dos dados não abriu: a casa sabe, em vez de ver uma lista vazia
   const cardNaoAbriu = () => card('nao-abriu', 'alert', 'Os dados não abriram', `<p class="lead">Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.</p>
       <div class="acoes"><button class="btn out" data-a="ver-zips" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button></div>`);
@@ -603,7 +634,9 @@
     const e = S.e, ts = e.titulos;
     let h = topo('Agora');
     if (e.nao_abriu) return h + cardNaoAbriu();
-    h += cardVoltou();
+    // 0.76.0: no celular, o ingresso logo embaixo do título; no computador, o primeiro do mosaico, com um cartão ao lado
+    const ing = ingresso(), lado = comLado();
+    h += cardVoltou() + (lado ? '' : ing);
     const l = ligados(), faltaTV = !e.tmdb.chave && l.some(ehTV), faltaJG = !e.igdb.chave && l.includes('jogo');
     if (faltaTV || faltaJG) {
       const txt = faltaTV && faltaJG ? `Para procurar filmes e séries, crie a chave grátis no ${site('https://www.themoviedb.org/settings/api', 'TMDB')}. Para os jogos, crie um app grátis no ${site('https://dev.twitch.tv/console', 'Twitch Developers')}. Depois, cole tudo em Configurações.`
@@ -620,11 +653,11 @@
     // e o Fechar tudo dos cartões, sem busca: no fim da linha fina, à direita, antes deles
     // 0.49.0 (o PADROES.md, «Tela grande»: os cartões do Agora em duas colunas, em mosaico): no computador, o mosaicoG()
     // 0.74.0: a Ordem dos cartões, como nos Gráficos e no Agora dos outros apps, no fim da aba
-    const cs = cartoesDe('agora'), corpo = cs.filter(r => !r.off).map(r => r.html()).join('');
+    const cs = cartoesDe('agora'), cartoes = cs.filter(r => !r.off).map(r => r.html()).join(''), corpo = (lado ? ing : '') + cartoes;
     h += '<div class="dobrar-linha agora-dobrar"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>';
-    if (corpo) h += `<div class="g-mosaico">${corpo}</div>`;
-    else if (cs.some(r => r.off && r.html())) h += '<p class="vazio gr-todos-off">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p>';
-    else h += card('nada-agora', 'film', 'Nada esperando', `<p class="lead">Tudo o que está na lista já foi concluído.</p>
+    if (cartoes) h += `<div class="g-mosaico">${corpo}</div>`;
+    else if (cs.some(r => r.off && r.html())) h += corpo + '<p class="vazio gr-todos-off">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p>';
+    else h += corpo + card('nada-agora', 'film', 'Nada esperando', `<p class="lead">Tudo o que está na lista já foi concluído.</p>
         <div class="acoes"><button class="btn nova" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button></div>`);
     return h + botaoOrdem('agora');
   }
@@ -1039,14 +1072,17 @@
   // curta, sem buraco; as linhas da grade têm 2 px e cada cartão ocupa as da altura dele; no fim, o último de cada coluna
   // estica até o mais comprido
   const MOSAICO_LINHA = 2;
-  function mosaicoG() { document.querySelectorAll('#app .g-mosaico').forEach(mosaicoGrade); }
+  function mosaicoG() { document.querySelectorAll('#app .g-mosaico').forEach(g => mosaicoGrade(g)); }
   let MOS_T = 0;
   addEventListener('resize', () => { clearTimeout(MOS_T); MOS_T = setTimeout(mosaicoG, 120); });
-  function mosaicoGrade(g) {
-    const cards = [...g.children].filter(c => !c.hidden);
+  // 0.76.0: o ingresso do Agora sozinho na coluna dele cresce até o fim da coluna do lado; se fosse deixar de parecer um
+  // ingresso, vai para a largura toda (o inteiro), com os cartões embaixo
+  function mosaicoGrade(g, inteiro) {
+    const cards = [...g.children].filter(c => !c.hidden), ing = cards.find(c => c.classList.contains('ingresso'));
     cards.forEach(c => c.style.removeProperty('--mos'));
     g.classList.remove('mos-on');
-    g.classList.toggle('mos-um', cards.length < 2);
+    g.classList.toggle('mos-um', cards.length - (inteiro ? 1 : 0) < 2);
+    if (ing) ing.classList.toggle('inteiro', !!inteiro);
     if (cards.length < 2 || getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
     g.classList.add('mos-on', 'medindo');
     const vao = parseFloat(getComputedStyle(g).getPropertyValue('--mos-vao')) || 0;
@@ -1059,6 +1095,10 @@
       if (!ult.has(x) || r.bottom > ult.get(x).b) ult.set(x, { i, b: r.bottom });
     });
     const max = Math.max(...[...ult.values()].map(u => u.b));
+    if (ing && !inteiro && [...ult.values()].some(u => cards[u.i] === ing && max > u.b)) {
+      const r = ing.getBoundingClientRect();
+      if (max - r.top > Math.min(320, r.width / 1.5)) { mosaicoGrade(g, true); return; }
+    }
     ult.forEach(({ i, b }) => {
       const n = Math.round((max - b) / MOSAICO_LINHA);
       if (n > 0 && !cards[i].classList.contains('fechada')) cards[i].style.setProperty('--mos', span[i] + n);
