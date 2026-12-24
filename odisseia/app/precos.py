@@ -20,7 +20,6 @@ EPIC_LOJA = "https://store.epicgames.com/pt-BR/p/"
 ITAD_CHAVE_RE = re.compile(r"^[0-9A-Za-z]{20,64}$")
 PERTO = 1.10        # até 10% acima do menor de todos ainda é promoção
 CS_POR_VEZ = 20     # a CheapShark pede calma: até 20 jogos novos procurados por conferência (os outros na próxima)
-CADA_NOMES = {0: "Só quando eu pedir", 1: "Todo dia", 3: "A cada 3 dias", 7: "Toda semana"}
 EDICOES = re.compile(r"\b(game of the year|goty|definitive|deluxe|complete|ultimate|gold|standard|enhanced|digital deluxe)\s+edition\b"
                      r"|\bedicao\s+(definitiva|completa|deluxe|de luxo|jogo do ano)\b")
 

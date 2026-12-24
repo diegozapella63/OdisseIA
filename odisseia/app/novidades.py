@@ -18,7 +18,7 @@ MAX = 4             # por jogo, só as mais recentes
 DIAS = 183          # o que saiu nos últimos 6 meses (e o que já foi anunciado para a frente)
 CACHE_DIAS = 3      # conferido há menos que isso: a conferência de todos, a sozinha e o CorrerIA usam o guardado
 LIMITE = 8          # jogos por conferência (o custo da IA); os que ficam vão na próxima, os mais antigos primeiro
-CADA_NOMES = {0: "Só quando eu pedir", 1: "Todo dia", 3: "A cada 3 dias", 7: "Toda semana", 15: "A cada 15 dias", 30: "Todo mês"}
+CADA_NOMES = {0: "Só quando eu pedir", 1: "Todo dia", 7: "Toda semana", 30: "Todo mês"}  # os outros: «A cada 10 dias»
 ESPERA_ERRO = timedelta(hours=6)  # depois de uma conferência sozinha que deu erro, para não gastar a IA à toa
 
 MOCK = [  # a IA simulada (fora do Home Assistant e nos testes): novidades inventadas, com a data contada de hoje
@@ -205,6 +205,11 @@ def fila(jogos, guardados, agora, forcar=False):
     return lista[:LIMITE]
 
 
+def cada_nome(n):
+    """0.75.0: o Conferir a cada por extenso, também o número que a pessoa escreveu no Outro («A cada 10 dias»)."""
+    return CADA_NOMES.get(n or 0) or f"A cada {n} dias"
+
+
 def devido(aj, dados, agora):
     """Está na hora de conferir sozinho? A cada N dias (Conferir a cada), a partir do horário: N dias depois do dia da
     última conferência; nunca conferido, hoje a partir do horário. Depois de uma tentativa, 6 horas de espera."""
@@ -249,8 +254,7 @@ def _data_txt(v):
 def texto(jogos, aj, quem):
     """A ferramenta novidades (o CorrerIA e a Conversa): as opções e, de cada jogo, o que foi achado. jogos: [(o título,
     o guardado ou None)]; quem: os nomes de quem recebe o aviso."""
-    cada = CADA_NOMES.get(aj.get("nov_cada"), "") or "Só quando eu pedir"
-    linhas = [f"Novidades dos jogos: conferir {cada.lower()}" + (f", às {aj.get('nov_hora')}" if aj.get("nov_cada") else "") + "; "
+    linhas = [f"Novidades dos jogos: conferir {cada_nome(aj.get('nov_cada')).lower()}" + (f", às {aj.get('nov_hora')}" if aj.get("nov_cada") else "") + "; "
               + (f"aviso no celular para {', '.join(quem)} ({'só as grandes' if aj.get('nov_grandes') else 'todas'})" if aj.get("nov_aviso") and quem and aj.get("nov_cada")
                  else "sem aviso no celular") + "."]
     if not jogos:

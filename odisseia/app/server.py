@@ -1823,6 +1823,7 @@ def ferramenta_do_servidor(nome, args):
                            "categorias_unicas": aj.get("cat_unicas") is True, "marcar_quem_ve": aj.get("quem") is not False,
                            "sensores": aj.get("sensores") is True, "usar_ia": aj.get("ia") is not False,
                            "guardar_concluidos": R.guarda_concluidos(d), "novidades_dos_jogos": aj.get("novidades") is True,
+                           "novidades_a_cada": aj["nov_cada"], "menor_preco_a_cada": aj["pre_cada"],  # 0.75.0: em dias (0: só quando pedir)
                            "lojas": {x["id"]: {"ligada": x["ligada"], "conectada": x["conectada"]} for x in estado_lojas(d)["lojas"]},
                            "menor_preco": aj.get("precos") is True, "gratis_na_epic": aj.get("gratis") is True,
                            "cor": aj["cor"], "cor_do_dia": aj.get("cor_dia") is not False,
@@ -1839,6 +1840,10 @@ def ferramenta_do_servidor(nome, args):
             if k in a:
                 corpo[c] = a[k]
                 mud.append(f"{rot} {'ligado' if a[k] else 'desligado'}")
+        for k, c, rot in (("novidades_a_cada", "nov_cada", "as novidades dos jogos"), ("menor_preco_a_cada", "pre_cada", "os preços")):  # 0.75.0
+            if k in a:
+                corpo[c] = a[k]
+                mud.append(f"conferir {rot} {NV.cada_nome(a[k]).lower() if a[k] else 'só quando pedir'}")
         if "cor" in a:  # 0.49.0: a cor do app (Aparência), da paleta da família; escolher uma desliga a Cor do dia
             corpo["cor"] = a["cor"]
             mud.append(f"cor do app {a['cor']}")
@@ -3301,10 +3306,11 @@ def mudar_ajustes(corpo):
                     raise ValueError(f"{k}: ligado ou desligado.")
                 a[k] = corpo[k]
         # 0.52.0: as Novidades dos jogos: o Conferir a cada, o Horário e Quem recebe
-        if "nov_cada" in corpo:
-            if corpo["nov_cada"] not in R.NOV_CADA or isinstance(corpo["nov_cada"], bool):
-                raise ValueError("nov_cada: 0 (só pedindo), 1, 3, 7, 15 ou 30 dias.")
-            a["nov_cada"] = corpo["nov_cada"]
+        for k in ("nov_cada", "pre_cada"):  # 0.75.0: qualquer número de dias (o Outro da tela)
+            if k in corpo:
+                if not R.cada_vale(corpo[k]):
+                    raise ValueError(f"{k}: de 1 a {R.CADA_MAX} dias (0: só quando pedir).")
+                a[k] = corpo[k]
         if "nov_hora" in corpo:
             if not isinstance(corpo["nov_hora"], str) or not R.NOV_HORA_RE.match(corpo["nov_hora"]):
                 raise ValueError("nov_hora: de meia em meia hora, como 10:00 ou 10:30.")
@@ -3315,10 +3321,6 @@ def mudar_ajustes(corpo):
                 if not isinstance(p, list) or R.pessoas_validas(p) != list(dict.fromkeys(p)):
                     raise ValueError(f"{k}: as pessoas do Home Assistant (person.…).")
                 a[k] = R.pessoas_validas(p)
-        if "pre_cada" in corpo:
-            if corpo["pre_cada"] not in R.PRE_CADA or isinstance(corpo["pre_cada"], bool):
-                raise ValueError("pre_cada: 0 (só pedindo), 1, 3 ou 7 dias.")
-            a["pre_cada"] = corpo["pre_cada"]
         if "pre_hora" in corpo:
             if not isinstance(corpo["pre_hora"], str) or not R.NOV_HORA_RE.match(corpo["pre_hora"]):
                 raise ValueError("pre_hora: de meia em meia hora, como 10:00 ou 10:30.")

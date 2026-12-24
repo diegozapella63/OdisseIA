@@ -331,7 +331,7 @@ def limpar_dados(d):
                # 0.52.0: Opções › Novidades dos jogos (desligadas de início): o Conferir a cada (dias; 0, só pedindo), o Horário,
                # o Avisar no celular, Quem recebe (ninguém de início) e o Só as grandes
                "novidades": aj.get("novidades") is True,
-               "nov_cada": aj["nov_cada"] if aj.get("nov_cada") in NOV_CADA and not isinstance(aj.get("nov_cada"), bool) else 7,
+               "nov_cada": aj["nov_cada"] if cada_vale(aj.get("nov_cada")) else 7,
                "nov_hora": aj["nov_hora"] if isinstance(aj.get("nov_hora"), str) and NOV_HORA_RE.match(aj["nov_hora"]) else "10:00",
                "nov_aviso": aj.get("nov_aviso") is True,
                "nov_para": pessoas_validas(aj.get("nov_para")),
@@ -340,7 +340,7 @@ def limpar_dados(d):
                # Avisar no celular e Quem recebe) e o Grátis na Epic (com o aviso), tudo desligado de início
                **{"loja_" + k: aj.get("loja_" + k) is True for k in LOJAS},
                "precos": aj.get("precos") is True,
-               "pre_cada": aj["pre_cada"] if aj.get("pre_cada") in PRE_CADA and not isinstance(aj.get("pre_cada"), bool) else 1,
+               "pre_cada": aj["pre_cada"] if cada_vale(aj.get("pre_cada")) else 1,
                "pre_hora": aj["pre_hora"] if isinstance(aj.get("pre_hora"), str) and NOV_HORA_RE.match(aj["pre_hora"]) else "10:00",
                "pre_aviso": aj.get("pre_aviso") is True,
                "pre_para": pessoas_validas(aj.get("pre_para")),
@@ -718,9 +718,15 @@ def data_br(iso):
 
 IA_CENTRAL_RE = re.compile(r"^(?:ai_task\.[a-z0-9_]{1,80}|correria\.(?:claude|gemini))?$")  # 0.59.0: conversar e ler fotos; 0.64.0: e pesquisar
 STT_RE = re.compile(r"^(?:stt\.[a-z0-9_]{1,80})?$")
-NOV_CADA = (0, 1, 3, 7, 15, 30)  # 0.52.0: o Conferir a cada das Novidades dos jogos (dias); o novidades.py usa os mesmos
+CADA_MAX = 365  # 0.75.0: o Conferir a cada (das Novidades dos jogos e do Menor preço), em dias
 NOV_HORA_RE = re.compile(r"^(?:[01]\d|2[0-3]):(?:00|30)$")
 PESSOA_RE = re.compile(r"^person\.[a-z0-9_]{1,80}$")
+
+
+def cada_vale(v):
+    """0.75.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a
+    cada quantos dias ela quer fazer"): 0 (só quando pedir) ou qualquer número de dias, de 1 a 365."""
+    return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= CADA_MAX
 
 
 def tipos_ligados(d):
@@ -735,7 +741,6 @@ def guarda_concluidos(d):
 
 
 LOJAS = ("steam", "epic", "gog", "xbox", "amazon", "ea", "ubisoft")  # 0.54.0 (0.55.0: a Epic e a GOG; 0.56.0: o Xbox e a Amazon; 0.57.0: a EA e a Ubisoft): as lojas das bibliotecas de jogos, na ordem da tela (cada uma com a chave loja_<id>)
-PRE_CADA = (0, 1, 3, 7)  # o Conferir a cada dos preços (dias; 0: só quando pedir)
 
 
 def loja_ligada(d, loja):

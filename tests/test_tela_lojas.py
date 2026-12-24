@@ -261,8 +261,18 @@ class Lojas(unittest.TestCase):
                 pg.click("[data-a=itad-apagar]")
                 pg.wait_for_selector("#f-itad")
                 self.assertFalse(S.itad_chave())
-                pg.select_option("#pre-cada", "3")
+                pg.click("#precos [data-a=cada][data-v='3']")
                 self.esperar(lambda: S.ler()["ajustes"]["pre_cada"] == 3, "o Conferir a cada")
+                pg.wait_for_selector("#precos [data-a=cada][data-v='3'].on")
+                # 0.75.0 (o dono: "tem lugares que não tem esse 'Outro'"): o Outro, com o número de dias
+                self.assertEqual(pg.eval_on_selector_all("#precos [data-a=cada]", "l => l.map(b => b.innerText.trim())"),
+                                 ["Só quando eu pedir", "Todo dia", "A cada 3 dias", "Toda semana", "Outro"])
+                pg.click("#precos [data-a=cada][data-v=outro]")
+                pg.fill("#cada-pre_cada", "20")
+                pg.keyboard.press("Enter")
+                self.esperar(lambda: S.ler()["ajustes"]["pre_cada"] == 20, "os dias que a pessoa escreveu")
+                self.ver(pg, "#toast", "Conferir a cada 20 dias.")
+                self.assertEqual((pg.locator("#precos [data-a=cada].on").inner_text().strip(), pg.input_value("#cada-pre_cada")), ("Outro", "20"))
                 pg.wait_for_selector("#pre-hora")
                 pg.select_option("#pre-hora", "08:30")
                 self.esperar(lambda: S.ler()["ajustes"]["pre_hora"] == "08:30", "o Horário")
@@ -284,10 +294,10 @@ class Lojas(unittest.TestCase):
                 self.esperar(lambda: S.ler()["ajustes"]["gra_para"] == ["person.ana"], "Quem recebe o Grátis na Epic")
                 pg.click("#gratis [data-a=nov-testar][data-p=gra]")
                 self.esperar(lambda: S.AVISOS.enviados[-1][3]["channel"] == "Grátis na Epic", "o teste do Grátis na Epic")
-                pg.select_option("#pre-cada", "0")
+                pg.click("#precos [data-a=cada][data-v='0']")
                 pg.wait_for_selector("#pre-hora", state="detached")
             self.padrao(pg, f"Preços {largura} {tema}")
-            self.assertEqual(pg.locator("#precos .nov-quando").count(), 1)
+            self.assertEqual(pg.locator("#precos [data-a=cada].on").inner_text().strip(), "Só quando eu pedir")
 
     def test_estados_da_biblioteca(self):
         # ligada sem conectar: o vazio leva às Integrações

@@ -417,7 +417,9 @@ class TestPrecos(Base):
         self.assertEqual(len(S.AVISOS.enviados), 2, "Avisar desligado")
 
     def test_conferir_a_cada_e_horario(self):
-        self.assertEqual(self.pedir("POST", "/api/ajustes", {"pre_cada": 5})[0], 400)
+        self.assertEqual(self.pedir("POST", "/api/ajustes", {"pre_cada": 366})[0], 400)
+        self.ajustar(pre_cada=5)  # 0.75.0: qualquer número de dias, de 1 a 365
+        self.assertEqual(S.ler()["ajustes"]["pre_cada"], 5)
         self.assertEqual(self.pedir("POST", "/api/ajustes", {"pre_hora": "25:00"})[0], 400)
         self.assertEqual(self.pedir("POST", "/api/ajustes", {"pre_para": "person.ana"})[0], 400)
         self.ajustar(pre_cada=1, pre_hora="09:00")

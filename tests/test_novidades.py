@@ -331,11 +331,30 @@ class TestSozinhoEAviso(Base):
 
     def test_os_ajustes_conferidos(self):
         self.ligar()
-        for corpo in ({"nov_cada": 2}, {"nov_cada": True}, {"nov_hora": "10:15"}, {"nov_para": ["ana"]}, {"nov_para": "person.ana"},
+        for corpo in ({"nov_cada": 366}, {"nov_cada": -1}, {"nov_cada": "3"}, {"nov_cada": True}, {"nov_hora": "10:15"}, {"nov_para": ["ana"]}, {"nov_para": "person.ana"},
                       {"nov_aviso": "sim"}, {"novidades": 1}):
             self.assertEqual(self.pedir("POST", "/api/ajustes", corpo)[0], 400, corpo)
         aj = self.ligar(nov_cada=30, nov_hora="23:30", nov_para=["person.beto", "person.beto"], nov_grandes=False)
         self.assertEqual((aj["nov_cada"], aj["nov_hora"], aj["nov_para"], aj["nov_grandes"]), (30, "23:30", ["person.beto"], False))
+
+    def test_o_outro_qualquer_numero_de_dias(self):
+        """0.75.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a
+        cada quantos dias ela quer fazer"): de 1 a 365 dias, no servidor também; o que não vale fica como estava."""
+        for n in (1, 2, 10, 364, 365):
+            self.assertEqual(self.ligar(nov_cada=n)["nov_cada"], n)
+        st, r = self.pedir("POST", "/api/ajustes", {"nov_cada": 366})
+        self.assertEqual((st, r["erro"]), (400, "nov_cada: de 1 a 365 dias (0: só quando pedir)."))
+        self.assertEqual(S.ler()["ajustes"]["nov_cada"], 365, "fora da faixa: nada gravado")
+        # o arquivo com o número da pessoa abre com ele; estragado, volta ao de início (toda semana e todo dia)
+        for guardado, nov, pre in ((10, 10, 10), (0, 0, 0), (400, 7, 1), (True, 7, 1), ("10", 7, 1), (None, 7, 1)):
+            aj = S.R.limpar_dados({"ajustes": {"nov_cada": guardado, "pre_cada": guardado}})["ajustes"]
+            self.assertEqual((aj["nov_cada"], aj["pre_cada"]), (nov, pre), guardado)
+        # a conferência sozinha conta os dias da pessoa
+        aj, ult = {"nov_cada": 10, "nov_hora": "09:00"}, {"ultima": {"at": "2026-11-20T21:00:00"}}
+        self.assertFalse(NV.devido(aj, ult, datetime(2026, 11, 30, 8, 59)))
+        self.assertTrue(NV.devido(aj, ult, datetime(2026, 11, 30, 9, 0)), "10 dias depois do dia da última")
+        self.assertEqual([NV.cada_nome(n) for n in (0, 1, 3, 7, 10, 15, 30, 365)],
+                         ["Só quando eu pedir", "Todo dia", "A cada 3 dias", "Toda semana", "A cada 10 dias", "A cada 15 dias", "Todo mês", "A cada 365 dias"])
 
     def test_apagar_novidades_e_fase_acompanhando(self):
         # 0.67.0: apagar novidades encontradas + fase Acompanhando (antes de concluir)
@@ -482,6 +501,9 @@ class TestFerramenta(Base):
         self.assertEqual(len(self.pedidos), 1, "o guardado: sem chamar a IA de novo")
         self.assertIn("Diga qual jogo", self.usar({"buscar": True}, 400))
         self.assertIn("Nenhum título", self.usar({"jogo": "Jogo que não existe"}, 400))
+        # 0.75.0: o número que a pessoa escreveu no Outro
+        self.pedir("POST", "/api/ajustes", {"nov_cada": 10})
+        self.assertIn("conferir a cada 10 dias, às 08:30;", self.usar({}))
         # sem ninguém para avisar e só pedindo
         self.pedir("POST", "/api/ajustes", {"nov_cada": 0})
         self.assertIn("conferir só quando eu pedir; sem aviso no celular.", self.usar({}))
@@ -489,6 +511,14 @@ class TestFerramenta(Base):
         self.assertIn("Nenhum jogo acompanhado", self.usar({}))
         # as opções pela conversa
         self.assertIn('"novidades_dos_jogos": true', self.usar_ferr("opcoes", {}))
+        # 0.75.0: os dias das duas conferências, também os que não são uma das opções prontas
+        t = self.usar_ferr("mudar_opcoes", {"novidades_a_cada": 45, "menor_preco_a_cada": 0})
+        self.assertEqual(t, "Opções mudadas: conferir as novidades dos jogos a cada 45 dias; conferir os preços só quando pedir.")
+        o = json.loads(self.usar_ferr("opcoes", {}))
+        self.assertEqual((o["novidades_a_cada"], o["menor_preco_a_cada"]), (45, 0))
+        self.assertIn("conferir a cada 45 dias", self.usar({}))
+        st, r = self.pedir("POST", "/api/integracao/ferramentas", {"nome": "mudar_opcoes", "argumentos": {"novidades_a_cada": 366}}, cab={"Authorization": "Bearer " + S.CORRERIA.chave()})
+        self.assertEqual((st, r["erro"]), (400, "novidades_a_cada vai de 0 a 365."))
         self.assertIn("novidades dos jogos desligado", self.usar_ferr("mudar_opcoes", {"novidades_dos_jogos": False}))
         self.assertNotIn("novidades", [f["nome"] for f in self.pedir("GET", "/api/integracao/ferramentas", cab={"Authorization": "Bearer " + S.CORRERIA.chave()})[1]["ferramentas"]])
 

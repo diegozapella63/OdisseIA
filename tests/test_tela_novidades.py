@@ -40,6 +40,118 @@ class Novidades(unittest.TestCase):
         pg.click("[data-a=ir-config]")
         pg.click("[data-a=aba][data-v=opcoes]")
 
+    def celular(self):
+        """Um celular de verdade: o toque, sem o mouse (o app não abre o teclado sozinho)."""
+        pg = self.nav.new_page(viewport={"width": 390, "height": 800}, has_touch=True, is_mobile=True)
+        pg.set_default_timeout(8000)
+        pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        self.addCleanup(lambda: self.assertEqual(self.erros, [], "nenhum erro na página"))
+        pg.goto(self.base + "/")
+        pg.wait_for_selector("#app .card")
+        self.addCleanup(pg.close)
+        return pg
+
+    def marcadas(self, pg, cartao="#novidades"):
+        return pg.eval_on_selector_all(cartao + " [data-a=cada].on", "l => l.map(b => b.innerText.trim())")
+
+    def tocar(self, pg, campo):
+        """O toque no número, que já o marca (o que se escreve entra no lugar dele)."""
+        pg.click(campo)
+        pg.wait_for_function("c => { const i = document.querySelector(c); return i === document.activeElement && i.selectionStart === 0 && i.selectionEnd === i.value.length; }", arg=campo)
+
+    def test_o_outro_do_conferir_a_cada(self):
+        """0.75.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a
+        cada quantos dias ela quer fazer"; "os padrões estão legais, mas tem lugares que não tem esse 'Outro'"): os botões, com o
+        Outro no fim, e o número de dias logo abaixo dele."""
+        S.mudar_ajustes({"novidades": True})
+        bt, campo, erro = "#novidades [data-a=cada][data-v='{}']".format, "#cada-nov_cada", "#cada-nov_cada-erro"
+        for largura in (390, 1280):
+            with self.subTest(largura=largura):
+                S.mudar_ajustes({"nov_cada": 7})
+                pg = self.celular() if largura == 390 else self.abrir(largura)
+                self.opcoes(pg)
+                pg.wait_for_selector(bt("outro"))
+                self.assertEqual(pg.eval_on_selector_all("#novidades [data-a=cada]", "l => l.map(b => b.innerText.trim())"),
+                                 ["Só quando eu pedir", "Todo dia", "A cada 3 dias", "Toda semana", "A cada 15 dias", "Todo mês", "Outro"])
+                self.assertEqual((self.marcadas(pg), pg.locator(campo).count()), (["Toda semana"], 0))
+                # o toque no Outro abre o número com o que está guardado, e nada muda
+                pg.click(bt("outro"))
+                pg.wait_for_selector(campo)
+                self.assertEqual((self.marcadas(pg), pg.input_value(campo)), (["Outro"], "7"))
+                self.assertEqual(pg.evaluate("document.activeElement.id"), "cada-nov_cada" if largura > 1000 else "", "no celular, nada abre o teclado sozinho")
+                self.assertTrue(pg.is_hidden(erro))
+                # o toque no campo já marca o número: escrever troca
+                self.tocar(pg, campo)
+                pg.keyboard.type("400")
+                self.assertEqual((pg.input_value(campo), pg.inner_text(erro), pg.get_attribute(campo, "aria-invalid")), ("400", "De 1 a 365 dias.", "true"))
+                pg.wait_for_timeout(1000)
+                self.assertEqual(S.ler()["ajustes"]["nov_cada"], 7, "fora da faixa: nada gravado")
+                # só os números entram; um instante depois da última tecla, grava, com a pessoa ainda no campo
+                for _ in range(3):
+                    pg.keyboard.press("Backspace")
+                pg.keyboard.type("1a0")
+                self.assertEqual((pg.input_value(campo), pg.is_hidden(erro), pg.get_attribute(campo, "aria-invalid")), ("10", True, None))
+                self.esperar(lambda: S.ler()["ajustes"]["nov_cada"] == 10, "o número da pessoa guardado")
+                pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Conferir a cada 10 dias.')")
+                self.assertEqual((self.marcadas(pg), pg.evaluate("document.activeElement.id")), (["Outro"], "cada-nov_cada"))
+                self.padrao(pg, f"o Outro {largura}")
+                # de volta: o que não é uma das prontas abre com o Outro marcado e o número no campo
+                pg.close()
+                pg = self.abrir(largura)
+                self.opcoes(pg)
+                pg.wait_for_selector(campo)
+                self.assertEqual((self.marcadas(pg), pg.input_value(campo)), (["Outro"], "10"))
+                # uma das prontas fecha o Outro
+                pg.click(bt(3))
+                pg.wait_for_selector(bt(3) + ".on")
+                self.assertEqual((self.marcadas(pg), pg.locator(campo).count(), S.ler()["ajustes"]["nov_cada"]), (["A cada 3 dias"], 0, 3))
+                # um número que é uma das prontas: ao sair do campo (o Enter), ela fica marcada e o Outro fecha
+                pg.click(bt("outro"))
+                self.tocar(pg, campo)
+                pg.keyboard.type("15")
+                pg.keyboard.press("Enter")
+                pg.wait_for_selector(bt(15) + ".on")
+                self.assertEqual((self.marcadas(pg), pg.locator(campo).count(), S.ler()["ajustes"]["nov_cada"]), (["A cada 15 dias"], 0, 15))
+                # o número pela metade e, logo em seguida, uma pronta: vale a pronta
+                pg.click(bt("outro"))
+                self.tocar(pg, campo)
+                pg.keyboard.type("20")
+                pg.click(bt(1))
+                pg.wait_for_selector(bt(1) + ".on")
+                pg.wait_for_timeout(1100)
+                self.assertEqual((self.marcadas(pg), S.ler()["ajustes"]["nov_cada"]), (["Todo dia"], 1))
+                # apagou o número e saiu: a frase diz o que vale, e o guardado fica
+                pg.click(bt("outro"))
+                self.tocar(pg, campo)
+                pg.keyboard.press("Backspace")
+                pg.click("#novidades .card-cab, #novidades h2")
+                pg.wait_for_function("() => { const e = document.querySelector('#cada-nov_cada-erro'); return e && !e.hidden; }")
+                self.assertEqual(S.ler()["ajustes"]["nov_cada"], 1)
+                pg.close()
+
+    def test_o_outro_grava_ao_sair_da_tela(self):
+        """0.75.0: escrever o número e já tocar noutra tela não perde o que foi escrito; sem escrever, o Outro fecha na volta."""
+        S.mudar_ajustes({"novidades": True, "nov_cada": 0})
+        pg = self.abrir()
+        self.opcoes(pg)
+        pg.click("#novidades [data-a=cada][data-v=outro]")
+        self.assertEqual(pg.input_value("#cada-nov_cada"), "", "só quando pedir: sem número")
+        self.assertEqual(pg.locator("#nov-hora").count(), 0)
+        pg.click("#cada-nov_cada")
+        pg.keyboard.type("90")
+        pg.click("#nav [data-v=agora]")
+        self.esperar(lambda: S.ler()["ajustes"]["nov_cada"] == 90, "o número da pessoa guardado")
+        S.mudar_ajustes({"nov_cada": 7})
+        pg.reload()
+        pg.wait_for_selector("#app .card")
+        self.opcoes(pg)
+        pg.click("#novidades [data-a=cada][data-v=outro]")
+        pg.click("#cada-nov_cada")
+        pg.click("[data-a=aba][data-v=dados]")
+        pg.wait_for_timeout(400)
+        pg.click("[data-a=aba][data-v=opcoes]")
+        self.assertEqual(self.marcadas(pg), ["Toda semana"])
+
     def test_desligado_nada_aparece(self):
         pg = self.abrir()
         pg.click("#nav [data-v=mais]")
@@ -69,12 +181,12 @@ class Novidades(unittest.TestCase):
         pg = self.abrir()
         self.opcoes(pg)
         pg.click("[data-a=aj][data-k=novidades]")
-        pg.wait_for_selector("#novidades .sub-box #nov-cada")
-        self.assertEqual(pg.input_value("#nov-cada"), "7", "Toda semana de início")
+        pg.wait_for_selector("#novidades .sub-box [data-a=cada]")
+        self.assertEqual(self.marcadas(pg), ["Toda semana"], "de início")
         self.assertEqual(pg.input_value("#nov-hora"), "10:00")
-        self.assertEqual(pg.locator("#novidades .nov-quando .campo").count(), 2, "o Conferir a cada e o Horário lado a lado")
-        pg.select_option("#nov-cada", "3")
+        pg.click("#novidades [data-a=cada][data-v='3']")
         self.esperar(lambda: S.ler()["ajustes"]["nov_cada"] == 3, "o Conferir a cada guardado")
+        pg.wait_for_selector("#novidades [data-a=cada][data-v='3'].on")
         pg.select_option("#nov-hora", "08:30")
         self.esperar(lambda: S.ler()["ajustes"]["nov_hora"] == "08:30", "o Horário guardado")
         pg.click("[data-a=aj][data-k=nov_aviso]")
@@ -375,7 +487,7 @@ class Novidades(unittest.TestCase):
         self.assertTrue(pg.is_disabled("[data-a=nov-testar]"))
         self.assertIn("Ana", pg.inner_text("[data-a=nov-pessoa]"))
         # Só quando eu pedir: sem o Horário e sem o Avisar no celular
-        pg.select_option("#nov-cada", "0")
+        pg.click("#novidades [data-a=cada][data-v='0']")
         pg.wait_for_selector("#nov-hora", state="detached")
         self.assertEqual(pg.locator("[data-a=aj][data-k=nov_aviso]").count(), 0)
         self.esperar(lambda: S.ler()["ajustes"]["nov_cada"] == 0, "o Só quando eu pedir guardado")

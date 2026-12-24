@@ -81,6 +81,7 @@
     'clipboard-paste': '<path d="M11 14h10"/><path d="M16 4h2a2 2 0 0 1 2 2v1.344"/><path d="m17 18 4-4-4-4"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
     'scan-text': '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/>',
     igual: '<path d="M5 9h14M5 15h14"/>',
+    hand: '<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
     clip: '<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 1 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8-8"/>',
     alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
     gamepad: '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.7-7.26A4 4 0 0 0 17.32 5z"/>',
@@ -152,6 +153,7 @@
     gr: { periodo: G_PER0(), tipo: '', dados: null, qs: '', rev: -1, lendo: false, erro: '' },  // 0.49.0: os Gráficos e o Relatório
     nov: null, novErro: '', novPedindo: false, novBusca: null, novSujo: false, novP: null, novPPedindo: false, novTimer: 0,  // 0.52.0: as Novidades dos jogos
     bib: null, bibErro: '', bibPedindo: false, bibLoja: '', bibMovendo: false, pre: null, prePedindo: false, lojaTimer: 0, trocarITAD: false,  // 0.54.0
+    cada: {},  // 0.75.0: o Outro aberto do Conferir a cada (nov_cada, pre_cada), com o que a pessoa escreveu
     ia: null, conv: null, ch: { texto: '', anexos: [], enviando: false, fala: '', rolar: false, rapidas: false, editando: null }, mem: null, uso: null,
   };
   // 0.74.0: sem rede, o navegador responde em inglês («Failed to fetch»); a frase da família, num lugar só
@@ -1013,7 +1015,6 @@
   const novOn = () => !!(S.e && S.e.ajustes.ia && S.e.ajustes.novidades && S.e.ajustes.tipos.jogo);
   const NOV_TIPO = { atualizacao: 'Atualização', temporada: 'Temporada', expansao: 'Expansão', evento: 'Evento', servidores: 'Fim dos servidores', anuncio: 'Anúncio', outro: 'Novidade' };
   const NOV_GRANDES = ['temporada', 'expansao', 'servidores'];
-  const NOV_CADA = [[0, 'Só quando eu pedir'], [1, 'Todo dia'], [3, 'A cada 3 dias'], [7, 'Toda semana'], [15, 'A cada 15 dias'], [30, 'Todo mês']];
   const NOV_HORAS = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, '0')}:${k % 2 ? '30' : '00'}`);
   const MES = ['jan.', 'fev.', 'mar.', 'abr.', 'maio', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
   const novData = d => { const [y, m, dd] = String(d).split('-'); return dd ? `${+dd} ${MES[+m - 1]} ${y}` : m ? `${MES[+m - 1]} ${y}` : y; };
@@ -1107,6 +1108,55 @@
   // Opções › Novidades dos jogos: a chave (só com o Usar IA e os Jogos ligados) e, embaixo dela, o Conferir a cada e o
   // Horário, lado a lado, e o Avisar no celular, com o Avisar de, o Quem recebe (um botão por pessoa) e o Testar no meu
   // celular (o componente dos avisos da família, o PADROES.md, «Pessoas, não aparelhos»)
+  /* 0.75.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a
+     cada quantos dias ela quer fazer"; o PADROES.md, «O Outro em toda escolha de tempo»): o Conferir a cada (das Novidades dos
+     jogos e do Menor preço) em botões, com o Outro no fim. Marcado, o número de dias abre logo embaixo; o guardado só muda com
+     um número que vale (ao sair do campo, no Enter ou um instante depois da última tecla) ou com o toque numa das prontas. O
+     que está guardado e não é uma delas abre com o Outro marcado */
+  const CADA = {
+    nov_cada: [[0, 'Só quando eu pedir'], [1, 'Todo dia'], [3, 'A cada 3 dias'], [7, 'Toda semana'], [15, 'A cada 15 dias'], [30, 'Todo mês']],
+    pre_cada: [[0, 'Só quando eu pedir'], [1, 'Todo dia'], [3, 'A cada 3 dias'], [7, 'Toda semana']],
+  };
+  const CADA_MAX = 365, cadaT = {};
+  const cadaNome = (k, n) => (CADA[k].find(x => x[0] === n) || [n, `A cada ${n} dias`])[1];
+  const cadaVale = t => (/^\d{1,3}$/.test(t) && +t >= 1 && +t <= CADA_MAX ? +t : 0);
+  function campoCada(k) {
+    const n = S.e.ajustes[k], ab = S.cada[k], outro = !!ab || !CADA[k].some(x => x[0] === n), txt = ab ? ab.txt : String(n), erro = !!(ab && ab.erro);
+    const bt = (v, nome, i, on) => `<button type="button" class="escolha${on ? ' on' : ''}" data-a="cada" data-k="${k}" data-v="${v}" aria-pressed="${on}">${ic(i, 'ic-s')}${nome}</button>`;
+    return `<div class="campo">${lbl('refresh', 'Conferir a cada')}<div class="escolhas cada${CADA[k].length > 5 ? ' c4' : ''}" role="group" aria-label="Conferir a cada">${CADA[k].map(([v, nome]) => bt(v, nome, v ? 'refresh' : 'hand', !outro && v === n)).join('')}${bt('outro', 'Outro', 'nota', outro)}</div>${!outro ? '' : `
+      <div class="pag-sel"><span aria-hidden="true">A cada</span><input class="inp" id="cada-${k}" data-cada="${k}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" value="${esc(txt)}" placeholder="10" aria-label="A cada quantos dias" aria-describedby="cada-${k}-erro"${erro ? ' aria-invalid="true"' : ''}><span aria-hidden="true">${txt === '1' ? 'dia' : 'dias'}</span></div>
+      <p class="status erro" id="cada-${k}-erro" role="alert"${erro ? '' : ' hidden'}>De 1 a ${CADA_MAX} dias.</p>`}</div>`;
+  }
+  // escrevendo: só os números entram, e fora da faixa a frase aparece na hora (sem desenhar a tela, que tiraria o campo da mão)
+  function cadaEscreveu(c) {
+    const k = c.dataset.cada, so = c.value.replace(/\D/g, '');
+    if (c.value !== so) c.value = so;
+    S.cada[k] = { txt: so, escreveu: true };
+    cadaErro(k, !!so && !cadaVale(so));
+    c.nextElementSibling.textContent = so === '1' ? 'dia' : 'dias';
+    clearTimeout(cadaT[k]);
+    if (cadaVale(so)) cadaT[k] = setTimeout(() => cadaGravar(k), 800);
+  }
+  function cadaErro(k, erro) {
+    const c = $('#cada-' + k);
+    S.cada[k].erro = erro;
+    if (!c) return;
+    if (erro) c.setAttribute('aria-invalid', 'true'); else c.removeAttribute('aria-invalid');
+    $(`#cada-${k}-erro`).hidden = !erro;
+  }
+  // fim: a pessoa saiu do campo; um número que é uma das prontas fecha o Outro e marca a pronta. Sem escrever nada, o Outro
+  // continua aberto (até ela sair da tela)
+  async function cadaGravar(k, fim) {
+    const ab = S.cada[k], n = ab ? cadaVale(ab.txt) : 0;
+    clearTimeout(cadaT[k]);
+    if (!ab) return;
+    if (!n || !ab.escreveu) { if (!$('#cada-' + k)) delete S.cada[k]; else if (ab.escreveu) cadaErro(k, true); return; }
+    try {
+      if (n !== S.e.ajustes[k]) { S.e.ajustes = (await api.post('ajustes', { [k]: n })).ajustes; toast(`Conferir ${cadaNome(k, n).toLowerCase()}.`); }
+      if (fim && S.cada[k] === ab) delete S.cada[k];
+      render();
+    } catch (err) { toast(err.message); }
+  }
   function cardNovidades() {
     const a = S.e.ajustes;
     if (!a.ia || !a.tipos.jogo) return '';
@@ -1115,8 +1165,8 @@
       <button class="sw${a[k] ? ' on' : ''}" data-a="aj" data-k="${k}" role="switch" aria-checked="${!!a[k]}" aria-label="${nome}"></button></div>`;
     let h = sw('novidades', 'Novidades dos jogos', 'A IA acha as atualizações, temporadas, expansões, eventos e o fim dos servidores dos jogos que vocês acompanham.', 'sparkles');
     if (a.novidades) {
-      h += `<div class="sub-box"><div class="nov-quando"><div class="campo">${lbl('refresh', 'Conferir a cada', 'nov-cada')}<select class="inp select" id="nov-cada" data-ic="refresh">${NOV_CADA.map(([k, n]) => opt(k, n, a.nov_cada)).join('')}</select></div>
-        ${a.nov_cada ? `<div class="campo">${lbl('clock', 'Horário', 'nov-hora')}<select class="inp select" id="nov-hora" data-ic="clock">${NOV_HORAS.map(x => opt(x, x, a.nov_hora)).join('')}</select></div>` : ''}</div>
+      h += `<div class="sub-box">${campoCada('nov_cada')}
+        ${a.nov_cada ? `<div class="campo">${lbl('clock', 'Horário', 'nov-hora')}<select class="inp select" id="nov-hora" data-ic="clock">${NOV_HORAS.map(x => opt(x, x, a.nov_hora)).join('')}</select></div>` : ''}
         ${a.nov_cada ? sw('nov_aviso', 'Avisar no celular', 'Um aviso com os jogos que tiveram novidade, depois de cada conferência.', 'send') : ''}
         ${a.nov_cada && a.nov_aviso ? `<div class="sub-box">${quemRecebe()}</div>` : ''}</div>`;
     }
@@ -1167,7 +1217,6 @@
       campos: [['email', 'E-mail da conta Ubisoft', 'user', 'email', 'voce@exemplo.com'], ['senha', 'Senha', 'key', 'password', ''], ['codigo2', 'Código de 2 etapas', 'phone', 'text', '123456']] },
   };
   const NOME_LOJA = { steam: 'Steam', epic: 'Epic', gog: 'GOG', xbox: 'Xbox', amazon: 'Amazon', ea: 'EA', ubisoft: 'Ubisoft' };
-  const PRE_CADA = [[0, 'Só quando eu pedir'], [1, 'Todo dia'], [3, 'A cada 3 dias'], [7, 'Toda semana']];
   const BIB_SIT = { quero: 'Quero jogar', jogando: 'Jogando', acompanhando: 'Acompanhando', visto: 'Jogado' };
   const lojasL = () => S.e.lojas.lojas;
   const bibOn = () => !!(S.e && S.e.ajustes.tipos.jogo && lojasL().some(x => x.ligada));
@@ -1214,8 +1263,8 @@
         ${mostrar ? `<div class="campo">${lbl('key', 'Chave do IsThereAnyDeal', 'f-itad')}<input class="inp" id="f-itad" type="password" autocomplete="new-password" spellcheck="false" placeholder="Cole aqui (se quiser)"></div>
           <div class="acoes${it.chave ? ' dois' : ''}">${it.chave ? `<button class="btn out" data-a="itad-cancelar">${ic('x', 'ic-s')}Cancelar</button>` : ''}<button class="btn pri" data-a="itad-salvar">${ic('check', 'ic-s')}Salvar a chave</button></div>`
         : `<p class="lead">Chave do IsThereAnyDeal ${esc(it.fim)}</p><div class="acoes dois"><button class="btn perigo" data-a="itad-apagar">${ic('trash', 'ic-s')}Apagar</button><button class="btn out" data-a="itad-trocar">${ic('key', 'ic-s')}Trocar</button></div>`}
-        <div class="nov-quando"><div class="campo">${lbl('refresh', 'Conferir a cada', 'pre-cada')}<select class="inp select" id="pre-cada" data-ic="refresh">${PRE_CADA.map(([k, n]) => opt(k, n, a.pre_cada)).join('')}</select></div>
-        ${a.pre_cada ? `<div class="campo">${lbl('clock', 'Horário', 'pre-hora')}<select class="inp select" id="pre-hora" data-ic="clock">${NOV_HORAS.map(x => opt(x, x, a.pre_hora)).join('')}</select></div>` : ''}</div>
+        ${campoCada('pre_cada')}
+        ${a.pre_cada ? `<div class="campo">${lbl('clock', 'Horário', 'pre-hora')}<select class="inp select" id="pre-hora" data-ic="clock">${NOV_HORAS.map(x => opt(x, x, a.pre_hora)).join('')}</select></div>` : ''}
         ${st}<div class="acoes"><button class="btn out" data-a="pre-conferir"${P && P.ativo ? ' disabled' : ''}>${ic('refresh', 'ic-s')}Conferir agora</button></div>
         ${a.pre_cada ? swAj('pre_aviso', 'Avisar no celular', 'Quando um jogo que vocês querem chega perto do menor preço de todos.', 'send') : ''}
         ${a.pre_cada && a.pre_aviso ? `<div class="sub-box">${quemRecebe('pre')}</div>` : ''}</div>`;
@@ -3336,6 +3385,19 @@
       if (para.has(v)) para.delete(v); else para.add(v);
       try { S.e.ajustes = (await api.post('ajustes', { [q + '_para']: [...para] })).ajustes; render(); } catch (err) { toast(err.message); }
     },
+    cada: async el => {  // 0.75.0: o Conferir a cada
+      const k = el.dataset.k, v = el.dataset.v;
+      clearTimeout(cadaT[k]);
+      if (v === 'outro') {
+        if (!S.cada[k]) { S.cada[k] = { txt: S.e.ajustes[k] ? String(S.e.ajustes[k]) : '' }; render(); }
+        const c = $('#cada-' + k);
+        if (teclado()) { c.focus({ preventScroll: true }); c.select(); }  // no celular, o teclado só abre com o toque no campo
+        return;
+      }
+      delete S.cada[k];
+      try { if (+v !== S.e.ajustes[k]) S.e.ajustes = (await api.post('ajustes', { [k]: +v })).ajustes; } catch (err) { toast(err.message); }
+      render();
+    },
     'nov-grandes': async el => {
       try { S.e.ajustes = (await api.post('ajustes', { nov_grandes: el.dataset.v === '1' })).ajustes; render(); } catch (err) { toast(err.message); }
     },
@@ -3551,6 +3613,9 @@
     if (titulo) lembrarLista(titulo.parentElement);
     const el = ev.target.closest('[data-a]');
     if (el && ACOES[el.dataset.a] && !el.disabled) { ev.preventDefault(); ACOES[el.dataset.a](el); return; }
+    // 0.75.0: o toque no número do Outro já o marca (escrever troca, sem apagar antes), depois de o navegador pôr o cursor
+    const dias = ev.target.dataset && ev.target.dataset.cada;
+    if (dias) setTimeout(() => { if (!(S.cada[dias] || {}).escreveu) ev.target.select(); });
     const campo = ev.target.closest('[data-campo]');
     if (campo) {
       ev.preventDefault();
@@ -3588,6 +3653,7 @@
     if (ev.key === 'Enter' && ev.target.id === 'f-chave') { ev.preventDefault(); ACOES['chave-salvar']($('[data-a="chave-salvar"]')); }
     if (ev.key === 'Enter' && ev.target.id === 'f-gb') { ev.preventDefault(); ACOES['gb-salvar']($('[data-a="gb-salvar"]')); }
     if (ev.key === 'Enter' && (ev.target.id === 'f-pagina' || ev.target.id === 'f-paginas')) { ev.preventDefault(); ACOES.pagina(); }
+    if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.cada) { ev.preventDefault(); ev.target.blur(); }  // 0.75.0: sair do campo grava
     if (ev.key === 'Enter' && ev.target.id === 'f-igdb-segredo') { ev.preventDefault(); ACOES['igdb-salvar']($('[data-a="igdb-salvar"]')); }
     if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.loja) { ev.preventDefault(); ACOES['loja-conectar']($(`[data-a="loja-conectar"][data-v="${ev.target.dataset.loja}"]`)); }
     if (ev.key === 'Enter' && ev.target.id === 'f-itad') { ev.preventDefault(); ACOES['itad-salvar']($('[data-a="itad-salvar"]')); }
@@ -3603,6 +3669,7 @@
       if (k === 'config' && antes !== !!semAcento(ev.target.value)) render(); else aplicarBuscas();
       return;
     }
+    if (ev.target.dataset && ev.target.dataset.cada) { cadaEscreveu(ev.target); return; }  // 0.75.0: o Outro do Conferir a cada
     if (id === 'b-texto') { S.busca.texto = ev.target.value; render(); }
     if (id === 'v-texto') { S.vtexto = ev.target.value; render(); }
     if (id === 'f-notas') { const t = S.folha && S.e.titulos.find(x => x.id === S.folha.id); if (t) escreverNota(t, ev.target.value); }
@@ -3617,6 +3684,12 @@
       S.ch.texto = ev.target.value;
       if (antes !== !S.ch.texto.trim()) pintarJanela();
     }
+  });
+  // 0.75.0: ao sair do número do Outro. Um instante depois, para o toque numa das prontas vir antes; a tela desenhada de novo
+  // com a pessoa escrevendo devolve o foco ao campo, e aí ela não saiu
+  document.addEventListener('focusout', ev => {
+    const k = ev.target.dataset && ev.target.dataset.cada;
+    if (k) setTimeout(() => { const c = $('#cada-' + k); if (S.cada[k] && !(c && c === document.activeElement)) cadaGravar(k, true); }, 200);
   });
   /* 0.74.0: a tela desenhada de novo enquanto a pessoa escolhe o arquivo (a lista acabou de abrir, outro aparelho mudou algo)
      troca o <input>, e o «change» do antigo não chegava ao documento: a foto escolhida se perdia. O próprio <input> avisa */
@@ -3645,13 +3718,8 @@
       mudar(t.id, { temp, ep: +ev.target.value }, x => `${x.nome}: parou em ${ep(x.temp, x.ep)}.`).then(foi => { if (!foi) render(); });  // não gravou: a caixa volta ao que está guardado
     }
     if (id === 'f-notas' && t) salvarNota(t.id);
-    // 0.52.0: o Conferir a cada e o Horário das Novidades dos jogos
-    if (id === 'nov-cada' || id === 'nov-hora') {
-      api.post('ajustes', id === 'nov-cada' ? { nov_cada: +ev.target.value } : { nov_hora: ev.target.value }).then(r => { S.e.ajustes = r.ajustes; render(); }).catch(err => toast(err.message));
-      return;
-    }
-    if (id === 'pre-cada' || id === 'pre-hora') {  // 0.54.0: o Conferir a cada e o Horário dos preços
-      api.post('ajustes', id === 'pre-cada' ? { pre_cada: +ev.target.value } : { pre_hora: ev.target.value }).then(r => { S.e.ajustes = r.ajustes; render(); }).catch(err => toast(err.message));
+    if (id === 'nov-hora' || id === 'pre-hora') {  // 0.52.0: o Horário das Novidades dos jogos; 0.54.0: o dos preços
+      api.post('ajustes', { [id.replace('-', '_')]: ev.target.value }).then(r => { S.e.ajustes = r.ajustes; render(); }).catch(err => toast(err.message));
       return;
     }
     // 0.49.0: o período e o tipo dos Gráficos e do Relatório (o período, o aparelho lembra)

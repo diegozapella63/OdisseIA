@@ -222,6 +222,22 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .escolhas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .escolhas.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 0.75.0 (o PADROES.md: "a grade estica até a borda do campo, sem vão no fim da linha"): a que sobra sozinha ocupa a linha
+   toda. No Conferir a cada (.cada), quem fica na linha toda é a primeira, o Só quando eu pedir, de nome comprido; e as sete
+   das Novidades (.c4), com lugar, são quatro por linha, com a largura da última linha dividida entre as que sobraram */
+.escolhas:not(.sc-linha) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.escolhas.cada:not(.sc-linha, .sc-duas) > :first-child { grid-column: 1 / -1; }
+.escolhas.cada:not(.sc-linha) > :last-child { grid-column: auto; }
+@media (min-width: 700px) {
+  .escolhas.c4:not(.sc-linha) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .escolhas.c4:not(.sc-linha) > :nth-child(n) { grid-column: span 3; }
+  .escolhas.c4:not(.sc-linha) > :nth-child(4n+1):nth-last-child(3), .escolhas.c4:not(.sc-linha) > :nth-child(4n+1):nth-last-child(3) ~ * { grid-column: span 4; }
+  .escolhas.c4:not(.sc-linha) > :nth-child(4n+1):nth-last-child(2), .escolhas.c4:not(.sc-linha) > :nth-child(4n+1):nth-last-child(2) ~ * { grid-column: span 6; }
+  .escolhas.c4:not(.sc-linha) > :nth-child(4n+1):last-child { grid-column: 1 / -1; }
+}
+/* 0.75.0: o Outro: o número logo abaixo dos botões, no mesmo campo, e embaixo dele a faixa que vale */
+.escolhas + .pag-sel, .pag-sel + .status { margin-top: 10px; margin-bottom: 0; }
+.status[hidden] { display: none; }
 .escolha { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--altura); min-width: 0; padding: 8px 10px; border-radius: 12px; border: 1.5px solid var(--line-2); color: var(--text-2); font: 500 14px/1.2 var(--font); text-align: center; }
 .escolha.on { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
 .escolha .ic-s { flex: none; }
@@ -1175,12 +1191,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .tag.novo { background: var(--accent); color: var(--on-accent); }
 .tag.grande { color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
 .nov-campo .acoes { margin-top: 10px; }
-.nov-quando { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 10px; }
-.nov-quando .campo:only-child { grid-column: 1 / -1; }
-@media (max-width: 359px) { .nov-quando { grid-template-columns: minmax(0, 1fr); } }
-.nov-quando .campo { margin-bottom: 14px; }
-.nov-quando + .linha-sw { margin-top: 2px; }
 .escolha small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.escolha:has(> small) { flex-wrap: wrap; row-gap: 0; }  /* 0.75.0: o «sem celular» sem lugar ao lado do nome vai para baixo dele */
 .nov-fora { margin-top: 12px; }
 /* 0.60.0 (o dono: "quem usou deve estar no mesmo padrão de como criar outra chave"): os Deixados de fora com o resumo dos
    Últimos pedidos (o .uso-ult do CorrerIA): a seta, que gira ao abrir, o ícone, o título e o número, na cor do app */
@@ -1220,7 +1232,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .bib-sit { flex: none; font-size: 12px; font-weight: 600; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 999px; padding: 2px 8px; }
 .bib-lojas { margin: 0 0 18px; }
 .bib-lista > li[hidden] { display: none; }
-.acoes + .nov-quando, .lead + .nov-quando { margin-top: 14px; }
+.sub-box > .acoes + .campo { margin-top: 14px; }
 /* 0.74.0: as lojas num cartão só: o quadro de cada uma logo embaixo da chave dela */
 .loja + .loja { margin-top: 16px; }
 .acoes + .linha-sw { margin-top: 14px; }
