@@ -500,19 +500,35 @@
       if (t && t.setAttribute) t.setAttribute("data-offscreen", e.skipped ? "true" : "false");
     }, true);
 
-    // O termo procurado fica marcado na lista (sem mexer no texto). Espera 150 ms sem tecla e só refaz quando o termo
-    // muda. Nos apps em Lit (realce: false), quem marca é o app, depois de desenhar a lista.
+    // O termo procurado fica marcado na lista (sem mexer no texto). Espera 150 ms sem tecla. Enquanto há um termo, a tela que
+    // se desenha de novo (um dado que chega, a leitura de cada minuto) é marcada outra vez no mesmo quadro; o campo que
+    // esvazia (o X, o Limpar) ou some (a janela que fecha) tira a marca. Nos apps em Lit (realce: false), quem marca é o
+    // app, depois de desenhar a lista.
     let realceT = 0;
+    let realceQuadro = 0;
+    let realceCampo = null;
     let realceQ = "";
+    const realceObs = o.realce !== false && typeof MutationObserver === "function" && typeof requestAnimationFrame === "function"
+      ? new MutationObserver(() => { if (!realceT && !realceQuadro) realceQuadro = requestAnimationFrame(() => refazerRealce()); })
+      : null;
+    const refazerRealce = (soSeMudou) => {
+      realceT = realceQuadro = 0;
+      const raiz = o.raiz();
+      // a tela desenhada de novo traz outro campo no lugar do que a pessoa usou: o do mesmo id ou, sem ele, o da tela
+      if (realceCampo && !realceCampo.isConnected) realceCampo = (realceCampo.id && raiz && [...raiz.querySelectorAll(BUSCAS)].find((c) => c.id === realceCampo.id)) || campoBusca();
+      const q = realceCampo && visivel(realceCampo) ? realceCampo.value || "" : "";
+      if (soSeMudou && q === realceQ) return;
+      realceQ = q;
+      realcarBusca(raiz, q);
+      if (!realceObs) return;
+      realceObs.disconnect();
+      if (q.trim() && raiz) realceObs.observe(raiz, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+    };
     const atualizarBusca = (e) => {
       if (o.realce === false || !ehBusca(e.target)) return;
-      const q = e.target.value || "";
+      realceCampo = e.target;
       clearTimeout(realceT);
-      realceT = setTimeout(() => {
-        if (q === realceQ) return;
-        realceQ = q;
-        realcarBusca(o.raiz(), q);
-      }, 150);
+      realceT = setTimeout(() => refazerRealce(true), 150);
     };
     bindRoot("input", atualizarBusca, true);
     bindRoot("search", atualizarBusca, true);
@@ -536,6 +552,7 @@
       for (const off of offs) off();
       offs.length = 0;
       clearTimeout(realceT);
+      realceObs?.disconnect();
       stopRolagem?.();
     };
   };
