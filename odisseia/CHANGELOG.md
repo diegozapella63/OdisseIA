@@ -1,5 +1,19 @@
 # Mudanças
 
+## 0.75.0
+
+- **Outro em toda escolha de tempo**: as opções prontas continuam, e o **Outro**, no fim delas, abre o campo para você escrever.
+  - **Conferir a cada**, das Novidades dos jogos e do Menor preço: a cada quantos dias você quiser, de 1 a 365. A escolha virou botões.
+  - **Período**, dos Gráficos e do Relatório: o **De** e o **Até**, com as datas que você quiser.
+- **Gráficos** e **Relatório**: o **Período** e o **Tipo** são botões, iguais nas duas telas. O **Mês passado** é novo, e o Últimos 12 meses agora se chama **Último ano**. O PDF também diz o período.
+- **Agora › Novidades para ler**: os jogos com novidade que ninguém da casa leu ainda. Um toque abre a ficha do jogo, e a linha sai.
+- **O número vermelho ao lado do Agora**: quantos jogos têm novidade para ler. Se você esconder o cartão na **Ordem dos cartões**, o número some.
+- **Categoria**: o **Nome** vem primeiro na janela e fica sempre aberto.
+- **Botões de escolha**: vão até a borda da tela, e todos têm o ícone também no celular estreito. Antes, o **Tema** e o **Agrupar por** ficavam sem ele.
+- **Buscar**: a parte do nome que você procurou continua marcada quando a lista muda.
+- **Falar**: quando o Home Assistant não responde ou não aceita o áudio, o aviso diz o que fazer.
+- **CorrerIA**: você pode pedir os números de um período, como de 1 a 15 de dezembro. Pode também mudar a cada quantos dias o app confere as novidades e os preços.
+
 ## 0.74.2
 
 - **IA**: quando o limite de uso acaba ou a IA não responde, a frase é a mesma dos outros apps, como «A IA chegou ao limite de uso por agora. Tente de novo mais tarde.» Na **Conversa**, ela vem sozinha, sem o «Não consegui responder agora» antes.
