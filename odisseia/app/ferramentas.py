@@ -164,8 +164,12 @@ FERRAMENTAS = [
        "em Quero ver, concluídos e em andamento; quantos entraram e quantos foram concluídos por mês, o que está parado e há quanto tempo a lista espera (cada um "
        "com a frase do bom ou do ruim); os jogos sem plataforma; por tipo; de cada tipo, os gêneros, onde a casa assiste ou joga "
        "(o serviço ou a plataforma escolhida, nunca todas onde saiu) e quem vê mais; as categorias e as páginas lidas por mês (os "
-       "livros em Lendo). Num período (tudo, mes, 90d, ano ou 12m) e num tipo. Para uma análise, use indicadores.",
-       {"periodo": {"type": "string", "enum": ["tudo", "mes", "90d", "ano", "12m"]}, "tipo": {"type": "string", "enum": TIPOS}}),
+       "livros em Lendo). Num período e num tipo. Para uma análise, use indicadores.",
+       {"periodo": {"type": "string", "enum": ["mes", "mes-passado", "90d", "ano", "12m", "tudo", "outro"],
+                    "description": "mes: este mês; 90d: os últimos 3 meses; 12m: o último ano; outro: as datas de de e ate. Sem ele, tudo."},
+        "de": {"type": "string", "description": "No outro: o primeiro dia (AAAA-MM-DD)."},
+        "ate": {"type": "string", "description": "No outro: o último dia (AAAA-MM-DD); sem ele, até hoje."},
+        "tipo": {"type": "string", "enum": TIPOS}}),
     # 0.53.0: o CorrerIA monta os gráficos da casa com os dos apps e, a pedido, a Conversa analisa
     _f("indicadores", "Indicadores e gráficos", "A fonte para os pedidos de análise, «como estamos», «o que piorou» e «o que "
        "melhorou» no que a casa vê, joga e lê, sem IA, em JSON: os números que importam agora, cada um com o sinal (ruim, bom ou "

@@ -311,6 +311,25 @@ class TestMesAMes(unittest.TestCase):
         d["ajustes"]["tipos"]["serie"] = False
         self.assertNotIn("episodios", g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE, prog=prog)))
 
+    def test_so_os_dias_do_outro(self):
+        """0.75.0: com as datas escolhidas (o Outro), a coluna do mês que elas cortam conta só os dias delas, e só os meses
+        inteiros entram na comparação."""
+        d = casa()
+        d["titulos"][3].update(paginas_mes={"2026-10": 40, "2026-11": 100})
+        prog = {"dias": {"2026-09-10": {"ep": {"t00000001": 5}}, "2026-10-03": {"ep": {"t00000001": 3}}, "2026-10-08": {"pg": {"t00000004": 28}},
+                         "2026-10-20": {"pg": {"t00000004": 12, "tsumiu": 7}}, "2026-11-02": {"ep": {"t00000001": 2}}, "2026-11-20": {"ep": {"t00000001": 9}}}}
+        ver = lambda k, de, ate: g_de(REL.dados(d, "outro", "", PESSOAS, HOJE, prog=prog, de=de, ate=ate))[k]  # noqa: E731
+        g = ver("episodios", "2026-09-01", "2026-11-10")
+        self.assertEqual([(c["mes"], c["n"]) for c in g["colunas"]], [("2026-09", 5), ("2026-10", 3), ("2026-11", 2)], "o do dia 20 fica fora")
+        self.assertEqual((g["frase"], g["sinal"]), ("Em outubro, 3 episódios: 2 a menos que no mês antes.", "ruim"), "novembro não está inteiro")
+        self.assertIsNone(ver("episodios", "2026-09-05", "2026-11-10").get("frase"), "nem setembro: um mês inteiro só, sem com quem comparar")
+        g = ver("episodios", "2026-09-01", "2026-10-31")
+        self.assertEqual(g["frase"], "Em outubro, 3 episódios: 2 a menos que no mês antes.", "outubro fechou e entra na comparação")
+        self.assertEqual([(c["mes"], c["n"]) for c in ver("paginas", "2026-10-10", "2026-11-24")["colunas"]], [("2026-10", 12), ("2026-11", 100)],
+                         "outubro só do dia 10 em diante; novembro inteiro, até hoje")
+        self.assertEqual(ver("paginas", "2026-10-01", "2026-10-31")["total"], 40, "o mês inteiro é o guardado no livro")
+        self.assertEqual(g_de(REL.dados(d, "90d", "", PESSOAS, HOJE, prog=prog))["paginas"]["total"], 140, "nos outros períodos, os meses inteiros")
+
     def test_paginas_com_o_sinal(self):
         d = casa()
         d["titulos"][3].update(paginas_mes={"2026-09": 10, "2026-10": 40}, atualizado="2026-11-20T10:00:00")

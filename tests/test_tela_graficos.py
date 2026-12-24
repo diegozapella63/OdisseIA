@@ -10,6 +10,7 @@ import unittest
 from tests import apoio
 from tests import test_tela as T
 from tests.apoio import S, pedir
+from tests.test_relatorio import texto_pdf
 
 
 @unittest.skipIf(T.sync_playwright is None, "sem o playwright")
@@ -23,6 +24,10 @@ class Graficos(unittest.TestCase):
         pg = T.TestTela.abrir(self, largura, tema)
         self.addCleanup(lambda: self.assertEqual(self.erros, [], "nenhum erro na página"))
         return pg
+
+    def filtro(self, pg, k, v):
+        """0.75.0: o Período e o Tipo são botões, nos Gráficos e no Relatório."""
+        pg.click(f'[data-a="filtro-set"][data-k="{k}"][data-v="{v}"]')
 
     def casa(self):
         S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "quero"}, "person.ana")
@@ -58,13 +63,13 @@ class Graficos(unittest.TestCase):
         # trocar o filtro não pisca: o de antes fica (sem o esqueleto) até o novo chegar
         pg.evaluate("""window.__pisca = false; new MutationObserver(() => { if (document.querySelector('#app .skeleton')) window.__pisca = true; })
             .observe(document.querySelector('#app'), { childList: true, subtree: true });""")
-        pg.select_option("#g-tipo", "serie")
+        self.filtro(pg, "g-tipo", "serie")
         pg.wait_for_function("() => document.querySelector('.g-num b').textContent === '1' && !document.querySelector('#app .lendo')")
         self.assertFalse(pg.evaluate("window.__pisca"), "sem o esqueleto ao trocar o filtro")
         self.assertNotIn("Por tipo", pg.inner_text("#app"), "com um tipo, sem o Por tipo")
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#app .card h2')].filter(x => /Gêneros|Quem/.test(x.textContent)).map(x => x.textContent)"),
                          ["Quem vê as séries"], "com o tipo escolhido, só os cartões dele")
-        pg.select_option("#g-periodo", "ano")
+        self.filtro(pg, "g-periodo", "ano")
         pg.wait_for_function("() => !document.querySelector('#app .lendo')")
         self.assertEqual(pg.evaluate("localStorage.getItem('odisseia-g-periodo')"), "ano", "o aparelho lembra o período")
         # o Voltar do celular volta para o Mais
@@ -169,6 +174,130 @@ class Graficos(unittest.TestCase):
         self.assertIn("episódio", pg.inner_text("#g-episodios .g-frase"))
         self.padrao(pg, "Relatório com o Episódios por mês")
 
+    def datas(self, *quando):
+        """As datas dos títulos da casa: quando cada um entrou (e, no que foi concluído, quando foi)."""
+        d = S.ler()
+        for t, x in zip(sorted(d["titulos"], key=lambda t: t["tmdb"]), quando):
+            t.update(criado=x + "T10:00:00", visto_em=x if t["situacao"] == "visto" else None)
+        S.salvar(d)
+
+    def pronto(self, pg, n):
+        pg.wait_for_function("n => { const b = document.querySelector('.g-num b'); return b && b.textContent === String(n) && !document.querySelector('#app .lendo'); }", arg=n)
+
+    def test_0_75_o_outro_do_periodo(self):
+        """0.75.0 (o dono: "filtros por data também precisam de um Outro"; "o filtro dos gráficos… está diferente dos filtros do
+        relatório"): o Período em botões, com o Outro no fim: ele abre o De e o Até com as datas do que está na tela, cada um
+        com o mês logo embaixo; o Filtros fechado, o Relatório e o PDF dizem as datas, nunca «Outro»; o aparelho lembra."""
+        self.casa()
+        self.datas("2026-11-20", "2026-10-15", "2026-09-10")
+        pg = self.abrir()
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-graficos]")
+        self.pronto(pg, 3)
+        nomes = ["Este mês", "Mês passado", "Últimos 3 meses", "Este ano", "Último ano", "Tudo", "Outro"]
+        ver = """() => { const g = document.querySelector('.fg-ops[aria-label="Período"]'), bs = [...g.children];
+            return [bs.map(b => b.textContent), bs.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent), bs.every(b => b.querySelector('svg'))]; }"""
+        self.assertEqual(pg.evaluate(ver), [nomes, ["Tudo"], True])
+        self.assertEqual(pg.locator(".fg-datas").count(), 0, "o De e o Até só com o Outro")
+        self.filtro(pg, "g-periodo", "mes-passado")
+        self.pronto(pg, 1)
+        self.assertEqual(pg.inner_text(".g-num small"), "mês passado")
+        # o Outro abre com as datas do que está na tela, e o que ela mostra não muda
+        self.filtro(pg, "g-periodo", "outro")
+        self.assertEqual((pg.inner_text("#g-de").strip(), pg.inner_text("#g-ate").strip()), ("De 1 de out", "Até 31 de out"))
+        self.pronto(pg, 1)
+        self.assertEqual(pg.inner_text(".g-num small"), "1 a 31 de out", "o número diz as datas, nunca «Outro»")
+        self.filtro(pg, "g-periodo", "tudo")
+        self.assertEqual(pg.locator(".fg-datas").count(), 0, "uma das prontas fecha o De e o Até")
+        self.pronto(pg, 3)
+        self.filtro(pg, "g-periodo", "outro")
+        self.assertEqual((pg.inner_text("#g-de").strip(), pg.inner_text("#g-ate").strip()), ("De 10 de set", "Até 24 de nov"), "no Tudo, do título mais antigo até hoje")
+        # o De: o mês logo embaixo dele, com o dia marcado; no outro mês, a data escolhida fecha o mês
+        pg.click("#g-de")
+        self.assertEqual((pg.inner_text(".cal-tit"), pg.inner_text(".cal-d.on"), pg.get_attribute("#g-de", "aria-expanded")), ("Setembro de 2026", "10", "true"))
+        self.assertTrue(pg.evaluate("() => { const b = document.querySelector('#g-de').getBoundingClientRect(), c = document.querySelector('.cal').getBoundingClientRect(), a = document.querySelector('#g-ate').getBoundingClientRect(); return c.top >= b.bottom && c.bottom <= a.top; }"))
+        self.assertTrue(pg.evaluate("() => document.querySelector('.cal').getBoundingClientRect().bottom <= document.querySelector('#nav').getBoundingClientRect().top"), "o mês inteiro à vista, em cima da barra de baixo")
+        self.assertEqual(pg.get_attribute('.cal-d[data-v="2026-09-10"]', "aria-label"), "quinta, 10 de setembro de 2026")
+        pg.click("#cal-depois")
+        self.assertEqual((pg.inner_text(".cal-tit"), pg.evaluate("document.activeElement.id")), ("Outubro de 2026", "cal-depois"), "o foco fica na seta")
+        pg.click('.cal-d[data-v="2026-10-01"]')
+        self.pronto(pg, 2)
+        self.assertEqual((pg.inner_text("#g-de").strip(), pg.locator(".cal").count(), pg.evaluate("document.activeElement.id")), ("De 1 de out", 0, "g-de"))
+        # o Até: nada depois de hoje nem antes do De
+        pg.click("#g-ate")
+        self.assertEqual((pg.inner_text(".cal-tit"), pg.inner_text(".cal-d.on.hoje"), pg.is_disabled("#cal-depois")), ("Novembro de 2026", "24", True))
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.cal-d:disabled')].map(b => b.textContent)"), ["25", "26", "27", "28", "29", "30"])
+        pg.click("#cal-antes")
+        self.assertTrue(pg.is_disabled("#cal-antes"), "o De é de outubro")
+        self.assertEqual(pg.evaluate("document.activeElement.id"), "cal-tit", "a seta apagou: o foco vai para o nome do mês")
+        pg.click('.cal-d[data-v="2026-10-31"]')
+        self.pronto(pg, 1)
+        # o De depois do Até: o Até acompanha; pelos meses do ano, com os que não valem apagados
+        pg.click("#g-de")
+        pg.click(".cal-tit")
+        self.assertEqual((pg.inner_text(".cal-tit"), pg.inner_text(".cal-m.on"), pg.evaluate("[...document.querySelectorAll('.cal-m:disabled')].map(b => b.textContent)")), ("2026", "out", ["dez"]))
+        self.assertTrue(pg.is_disabled("#cal-depois"), "nada de um ano que não chegou")
+        pg.click('.cal-m[data-v="2026-11"]')
+        pg.click('.cal-d[data-v="2026-11-05"]')
+        pg.wait_for_selector("#g-resumo .vazio >> text=Nenhum título nesse período.")
+        self.assertEqual((pg.inner_text("#g-de").strip(), pg.inner_text("#g-ate").strip()), ("De 5 de nov", "Até 5 de nov"))
+        pg.click("#g-ate")
+        pg.click('.cal-d[data-v="2026-11-22"]')
+        self.pronto(pg, 1)
+        # tocar de novo no botão fecha o mês sem mudar nada
+        pg.click("#g-ate")
+        pg.click("#g-ate")
+        self.assertEqual((pg.locator(".cal").count(), pg.inner_text("#g-ate").strip()), (0, "Até 22 de nov"))
+        # fechado, o Filtros diz as datas e o tipo; o aparelho lembra
+        self.filtro(pg, "g-tipo", "filme")
+        pg.click(".g-filtros .filtros-h")
+        self.assertEqual(pg.inner_text(".g-filtros .filtros-h").strip(), "Filtros · 5 a 22 de nov, Filmes")
+        self.assertEqual(pg.evaluate("[localStorage.getItem('odisseia-g-periodo'), JSON.parse(localStorage.getItem('odisseia-g-datas'))]"), ["outro", {"de": "2026-11-05", "ate": "2026-11-22"}])
+        pg.reload()
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-relatorio]")
+        pg.wait_for_selector(".rel-cab")
+        self.assertIn("1 título · 5 a 22 de nov", pg.inner_text(".rel-meta"))
+        self.assertEqual(pg.evaluate(ver), [nomes, ["Outro"], True], "o mesmo Período no Relatório")
+        self.padrao(pg, "Relatório com o Outro")
+        pg.click("#g-de")
+        self.padrao(pg, "Relatório com o mês aberto")
+        href = pg.get_attribute(".rep-tools a.btn", "href")
+        self.assertIn("periodo=outro&de=2026-11-05&ate=2026-11-22", href)
+        r = pg.request.get(self.base + "/" + href)
+        self.assertEqual((r.status, "5 a 22 de nov" in texto_pdf(r.body())), (200, True), "o PDF com as mesmas datas")
+        # de um ano para o outro, a tela e o servidor escrevem igual; uma data torta no aparelho volta para o Tudo
+        for datas, nome in (({"de": "2025-12-23", "ate": "2026-01-05"}, "23 dez 2025 a 5 jan"), ({"de": "2025-03-01", "ate": "2025-03-09"}, "1 a 9 de mar de 2025"), ({"de": "ontem"}, "Tudo")):
+            pg.evaluate("d => localStorage.setItem('odisseia-g-datas', JSON.stringify(d))", datas)
+            pg.reload()
+            pg.click("#nav [data-v=mais]")
+            pg.click("[data-a=ir-graficos]")
+            pg.wait_for_selector("#g-resumo")
+            self.assertEqual(pg.inner_text(".g-filtros .filtros-h").strip(), "Filtros · " + nome)
+            if nome != "Tudo":
+                self.assertIn(nome, pedir(self.base, "GET", f"/api/graficos?periodo=outro&de={datas['de']}&ate={datas['ate']}")[1]["contagem"])
+
+    def test_0_75_o_periodo_no_computador(self):
+        """0.75.0: no computador, quatro e três por linha, o De e o Até lado a lado, tudo até a borda; pelo teclado, o foco fica no
+        botão escolhido quando os números chegam; e nem os Gráficos nem o Relatório filtram por pessoa."""
+        self.casa()
+        pg = self.abrir(1280, "light")
+        for tela in ("graficos", "relatorio"):
+            pg.click(f"#lado [data-v={tela}]")
+            self.pronto(pg, 3)
+            pg.focus("#fs-g-periodo-mes")
+            pg.keyboard.press("Enter")
+            self.pronto(pg, 3)
+            self.assertEqual(pg.evaluate("document.activeElement.id"), "fs-g-periodo-mes", tela)
+            self.filtro(pg, "g-periodo", "outro")
+            linhas = pg.evaluate("""() => [...document.querySelectorAll('.fg-ops, .fg-datas')].map(g => { const c = g.getBoundingClientRect(), l = {};
+                [...g.children].forEach(b => { const r = b.getBoundingClientRect(); (l[Math.round(r.top)] = l[Math.round(r.top)] || []).push(r); });
+                return Object.values(l).map(q => [q.length, Math.round(q[0].left - c.left), Math.round(c.right - q[q.length - 1].right)]); })""")
+            self.assertEqual(linhas, [[[4, 0, 0], [3, 0, 0]], [[2, 0, 0]], [[4, 0, 0]]], tela)
+            self.assertEqual(pg.evaluate("[...new Set([...document.querySelectorAll('[data-a=filtro-set]')].map(b => b.dataset.k))]"), ["g-periodo", "g-tipo"], "sem o filtro por pessoa")
+            self.assertEqual(pg.locator("text=De quem").count(), 0)
+        self.assertNotIn("quem", pg.get_attribute(".rep-tools a.btn", "href"))
+
     def test_relatorio_no_computador(self):
         self.casa()
         pg = self.abrir(1280, "light")
@@ -237,16 +366,16 @@ class Graficos(unittest.TestCase):
             # o Filtros aberto: o mesmo vão em cima (até o ícone) e embaixo (das caixas até a borda)
             vaos = pg.evaluate("""(() => { const c = document.querySelector('.g-filtros .alto-card').getBoundingClientRect();
               const ic = document.querySelector('.g-filtros .filtros-h > svg').getBoundingClientRect();
-              const sf = document.querySelector('.g-filtros .sfiltros').getBoundingClientRect();
+              const sf = document.querySelector('.g-filtros .sfiltros-chips').getBoundingClientRect();
               return [ic.top - c.top, c.bottom - sf.bottom]; })()""")
             self.assertLess(abs(vaos[0] - vaos[1]), 2.5, f"{largura}: aberto, o vão de cima igual ao de baixo ({vaos})")
             pg.click(".g-filtros .filtros-h")
-            pg.wait_for_selector(".g-filtros .sfiltros[hidden]", state="attached")
+            pg.wait_for_selector(".g-filtros .sfiltros-chips[hidden]", state="attached")
             m = self.medidas(pg)
             self.assertTrue(50 <= m["filtros"] <= 68, f"{largura}: o Filtros fechado com {m['filtros']} px")
             self.assertEqual(round(m["resumo"] - m["sbar"]), 18, f"{largura}: fechado, do Filtros ao Resumo")
-            # o Relatório: o cartão das opções, sem título; no celular um embaixo do outro (o Baixar PDF por último, na
-            # largura toda); no computador, todos numa linha
+            # o Relatório: o cartão das opções, sem título: o Período e o Tipo (0.75.0: em botões, na largura toda), o Mostrar
+            # itens e o Baixar PDF, no celular um embaixo do outro; no computador, um em cada ponta, com 280 px
             if largura < 1000:
                 pg.go_back()
                 pg.click("[data-a=ir-relatorio]")
@@ -255,19 +384,20 @@ class Graficos(unittest.TestCase):
             pg.wait_for_selector(".rep-tools")
             self.assertEqual((pg.locator(".rep-tools .filtros-h").count(), pg.locator(".rep-tools .rot").count()), (0, 0), "sem título e sem fechar")
             caixas = pg.evaluate("[...document.querySelector('.rep-tools').children].map(c => { const r = c.getBoundingClientRect(); return [c.className.split(' ').pop(), Math.round(r.top), Math.round(r.width)]; })")
-            self.assertEqual([c[0] for c in caixas], ["select", "select", "rel-sw", "rep-pdf"])
+            self.assertEqual([c[0] for c in caixas], ["fg", "fg", "rel-sw", "rep-pdf"])
             if largura < 1000:
                 self.assertEqual(len({c[1] for c in caixas}), 4, "no celular, um por linha")
                 self.assertEqual(len({c[2] for c in caixas}), 1, "todos na largura do cartão")
             else:
-                self.assertEqual(len({c[1] for c in caixas}), 1, "no computador, numa linha só")
+                self.assertEqual((len({c[1] for c in caixas}), caixas[2][1] == caixas[3][1], [c[2] for c in caixas[2:]]), (3, True, [280, 280]))
+                self.assertEqual(caixas[0][2], caixas[1][2])
                 # o Mostrar mais (das listas do TMDB) como os botões de ação: à direita, com 280 px
                 mp = pg.evaluate("""(() => { document.querySelector('#app').insertAdjacentHTML('beforeend', '<div class="acoes mais-pe" id="mp"><button class="btn out">Mostrar mais</button></div>');
                   const d = document.querySelector('#mp').getBoundingClientRect(), b = document.querySelector('#mp .btn').getBoundingClientRect();
                   document.querySelector('#mp').remove(); return [Math.round(b.width), Math.round(d.right - b.right)]; })()""")
                 self.assertEqual(mp, [280, 0])
-            sem_corte = pg.evaluate("[...document.querySelectorAll('.rep-tools select')].every(s => s.scrollWidth <= s.clientWidth + 1)")
-            self.assertTrue(sem_corte, "as caixas sem o texto cortado")
+            sem_corte = pg.evaluate("[...document.querySelectorAll('.rep-tools button')].every(s => s.scrollWidth <= s.clientWidth + 1)")
+            self.assertTrue(sem_corte, "os botões sem o texto cortado")
             self.assertEqual(len(set(self.medidas_rel(pg))), 1, f"{largura}: no Relatório, os números do mesmo tamanho")
             self.padrao(pg, f"Relatório em {largura}")
             pg.close()
@@ -682,13 +812,13 @@ class Graficos(unittest.TestCase):
         self.assertEqual(pg.evaluate("localStorage.getItem('odisseia-rel-itens')"), "0")
         # 0.50.0 (o dono: "No relatório os filtros não precisam ser retraíveis e nem deve chamar de filtros"): as opções
         # num cartão sem título, sempre abertas
-        self.assertEqual((pg.locator(".g-filtros").count(), pg.locator(".rep-tools #g-periodo").count()), (0, 1))
+        self.assertEqual((pg.locator(".g-filtros").count(), pg.locator(".rep-tools .fg-ops[aria-label=Período]").count()), (0, 1))
         # nada no período: os títulos são de antes
         d = S.ler()
         for t in d["titulos"]:
             t.update(criado="2020-01-01T10:00:00", visto_em="2020-01-01" if t["situacao"] == "visto" else None)
         S.salvar(d)
-        pg.select_option("#g-periodo", "mes")
+        self.filtro(pg, "g-periodo", "mes")
         pg.wait_for_selector("#g-resumo .vazio >> text=Nenhum título nesse período.")
         # os Gráficos no computador, com um tipo só e o período lembrado; a resposta que falha
         S.mudar_ajustes({"tipos": {"serie": False, "jogo": False}})
@@ -700,10 +830,10 @@ class Graficos(unittest.TestCase):
         pc.click("#lado [data-v=graficos]")
         pc.wait_for_selector("#g-resumo .lead >> text=Sem os números agora.")
         self.assertEqual(pc.inner_text("#g-resumo [data-a=gr-de-novo]").strip(), "Tentar de novo")
-        self.assertEqual(pc.locator("#g-tipo").count(), 0, "um tipo só: sem a caixa do tipo")
-        self.assertEqual(pc.input_value("#g-periodo"), "mes", "o período que o aparelho lembra")
+        self.assertEqual(pc.locator('[data-k="g-tipo"]').count(), 0, "um tipo só: sem o filtro do tipo")
+        self.assertEqual(pc.inner_text('[data-k="g-periodo"].on').strip(), "Este mês", "o período que o aparelho lembra")
         self.assertEqual(pc.locator(".cab-tela .voltar").count(), 0, "no computador, sem o ‹ Mais")
         pc.unroute(re.compile(r"/api/graficos\?"))
-        pc.select_option("#g-periodo", "tudo")
+        self.filtro(pc, "g-periodo", "tudo")
         pc.wait_for_selector(".g-num.com-anel .anel")
         self.assertEqual(pc.locator(".anel .a-fg").count(), 1)

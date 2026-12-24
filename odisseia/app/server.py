@@ -1805,7 +1805,12 @@ def ferramenta_do_servidor(nome, args):
     if nome == "precos":  # 0.54.0: o menor preço e o Grátis na Epic (só lê o que já foi conferido)
         return precos_texto(a)
     if nome == "graficos":  # 0.49.0: a tela Gráficos (e o Relatório) para o CorrerIA
-        return relatorio.texto(graficos({"periodo": [a.get("periodo") or ""], "tipo": [a.get("tipo") or ""]}))
+        # 0.75.0: só com as datas, sem o período, é o Outro
+        per = a.get("periodo") or ("outro" if a.get("de") or a.get("ate") else "")
+        try:
+            return relatorio.texto(graficos({"periodo": [per], "tipo": [a.get("tipo") or ""], "de": [a.get("de") or ""], "ate": [a.get("ate") or ""]}))
+        except ValueError as e:
+            raise ferramentas.ErroFerramenta(str(e)) from e
     if nome == "indicadores":
         return indicadores(a)
     if nome == "cotas":
@@ -3271,10 +3276,12 @@ def memoria_mudar(corpo, usuario):
 # ---------------------------------------------------------------- a tela
 
 def graficos(q):
-    """0.49.0: os números e os gráficos (q: o período, o tipo e, no Mostrar itens, itens=1), do jeito do relatorio.py."""
+    """0.49.0: os números e os gráficos (q: o período, com de e ate no Outro, o tipo e, no Mostrar itens, itens=1), do jeito do
+    relatorio.py. Uma data que não vale: ValueError, com o que vale."""
     um = lambda k: (q.get(k) or [""])[0]  # noqa: E731
     hoje = datetime.fromisoformat(agora_iso()).date()
-    return relatorio.dados(ler(), um("periodo"), um("tipo"), pessoas_tela(), hoje, um("itens") == "1", datetime.fromisoformat(agora_iso()), prog_ler())
+    return relatorio.dados(ler(), um("periodo"), um("tipo"), pessoas_tela(), hoje, um("itens") == "1", datetime.fromisoformat(agora_iso()), prog_ler(),
+                           um("de"), um("ate"))
 
 
 def indicadores(a):

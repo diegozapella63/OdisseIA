@@ -143,14 +143,18 @@
   const VARIOS = { jogo: 'Jogados', livro: 'Lidos' };
   const nomeSit = (k, tipos) => { const n = [...new Set(tipos.map(t => k === 'quero' ? sitN(t, k) : VARIOS[t] || 'Vistos'))]; return n.length === 1 ? n[0] : k === 'quero' ? 'Quero' : 'Concluídos'; };
   const ABAS = [['integracoes', 'Integrações', 'blocks'], ['dados', 'Dados', 'archive'], ['aparencia', 'Aparência', 'palette'], ['opcoes', 'Opções', 'toggle']];
-  // 0.49.0: o período dos Gráficos e do Relatório (o aparelho lembra)
-  function G_PER0() { const v = guardada('odisseia-g-periodo'); return ['tudo', 'mes', '90d', 'ano', '12m'].includes(v) ? v : 'tudo'; }
+  // 0.49.0: o período dos Gráficos e do Relatório (o aparelho lembra; 0.75.0: no Outro, também o De e o Até)
+  function G_PER0() {
+    const v = guardada('odisseia-g-periodo'), d = lerJSON('odisseia-g-datas', {}), boa = x => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
+    if (v === 'outro' && boa(d.de) && boa(d.ate)) return { periodo: v, de: d.de, ate: d.ate };
+    return { periodo: ['mes', 'mes-passado', '90d', 'ano', '12m'].includes(v) ? v : 'tudo', de: '', ate: '' };
+  }
   const S = {
     e: null, tela: 'agora', aba: guardada('odisseia-aba') || 'integracoes', tema: guardada('odisseia-tema') || 'auto',
     folha: null, folhas: [], col: null, hist: guardada('odisseia-vistos') || 'filme', vcat: lerJSON('odisseia-vistos-cat', {}), sel: null, lote: null, catf: null, busca: Object.assign({ texto: '', tipo: '', situacao: '', quem: '', categoria: '' }, lerJSON('odisseia-busca', {})),
     vtexto: '', abertos: new Set(),  // 0.74.0: o Procurar dos Concluídos e os cartões abertos no Ver mais
     add: { q: '', tipo: '', res: null, erro: '', buscando: false, lista: 'alta', listas: {} }, aband: false, tempEsc: {}, conf: '', dados: null, trocarChave: false,
-    gr: { periodo: G_PER0(), tipo: '', dados: null, qs: '', rev: -1, lendo: false, erro: '' },  // 0.49.0: os Gráficos e o Relatório
+    gr: Object.assign(G_PER0(), { cal: null, tipo: '', dados: null, qs: '', rev: -1, lendo: false, erro: '' }),  // 0.49.0: os Gráficos e o Relatório; cal: o mês aberto do De ou do Até
     nov: null, novErro: '', novPedindo: false, novBusca: null, novSujo: false, novP: null, novPPedindo: false, novTimer: 0,  // 0.52.0: as Novidades dos jogos
     bib: null, bibErro: '', bibPedindo: false, bibLoja: '', bibMovendo: false, pre: null, prePedindo: false, lojaTimer: 0, trocarITAD: false,  // 0.54.0
     cada: {},  // 0.75.0: o Outro aberto do Conferir a cada (nov_cada, pre_cada), com o que a pessoa escreveu
@@ -627,19 +631,13 @@
     const t = v.length ? v.join(', ') : (grupos[0] ? grupos[0].todos : '');
     return t ? `<span class="filtros-val"> · ${esc(t)}</span>` : '';
   }
-  // 0.67.1: o resumo do Filtros fechado dos Gráficos, que continuam com as caixas (a 0.67.0 tirou a função, e a tela dos
-  // Gráficos quebrava com o Filtros fechado)
-  function filtrosVal(caixas) {
-    const sel = h => /<option value="([^"]*)" selected>([^<]*)</.exec(h) || /<option value="([^"]*)">([^<]*)</.exec(h);
-    const v = caixas.map(h => { const m = sel(h); return m && m[1] && !/^__/.test(m[1]) ? m[2] : ''; }).filter(Boolean);
-    // sem nada escolhido, o que vale na primeira caixa («Filmes, séries e jogos», «Todas as situações»)
-    const m0 = caixas.length ? sel(caixas[0]) : null;
-    const t = v.length ? v.join(', ') : m0 ? m0[2] : '';
-    return t ? `<span class="filtros-val"> · ${t}</span>` : '';
+  // embaixo (0.75.0): o que o grupo abre depois dos botões (o De e o Até do Período). O id de cada botão é o que devolve o foco
+  // a ele quando a tela se redesenha. O Período fica em quatro e três também no computador (o data-sc-grade do semcorte.js): os
+  // sete numa linha só quebravam o nome de dois
+  function filtroGrupo(k, ic_, rot, opcoes, atual, embaixo = '') {
+    return `<div class="fg"><span class="fg-l">${ic(ic_, 'ic-s')}${esc(rot)}</span><div class="fg-ops" role="group" aria-label="${esc(rot)}"${k === 'g-periodo' ? ' data-sc-grade' : ''}>${opcoes.map(([v, n, extra, cor]) => `<button type="button" id="fs-${esc(k)}-${esc(v)}" class="f-chip${cor ? ' cor' : ''}${v === atual ? ' on' : ''}"${cor ? ` style="${estiloCor(cor)}"` : ''} data-a="filtro-set" data-k="${esc(k)}" data-v="${esc(v)}" aria-pressed="${v === atual}">${cor ? '<span class="dot"></span>' : extra || ''}${esc(n)}</button>`).join('')}</div>${embaixo}</div>`;
   }
-  function filtroGrupo(k, ic_, rot, opcoes, atual) {
-    return `<div class="fg"><span class="fg-l">${ic(ic_, 'ic-s')}${esc(rot)}</span><div class="fg-ops" role="group" aria-label="${esc(rot)}">${opcoes.map(([v, n, extra, cor]) => `<button type="button" class="f-chip${cor ? ' cor' : ''}${v === atual ? ' on' : ''}"${cor ? ` style="${estiloCor(cor)}"` : ''} data-a="filtro-set" data-k="${esc(k)}" data-v="${esc(v)}" aria-pressed="${v === atual}">${cor ? '<span class="dot"></span>' : extra || ''}${esc(n)}</button>`).join('')}</div></div>`;
-  }
+  const opsTipo = () => [['', 'Todos', ic('layers', 'ic-s')]].concat(ligados().map(k => [k, NOMES[k], ic(IC_TIPO[k], 'ic-s')]));
   function telaBuscar() {
     const b = S.busca, e = S.e, tipos = ligados(), aberto = filtrosAbertos('odisseia-filtros');
     const tipoUm = unicas() ? tipos[0] : tipos.length === 1 ? tipos[0] : tipos.includes(b.tipo) ? b.tipo : '';
@@ -649,8 +647,7 @@
     // 0.74.0: todos os botões com o ícone da opção (ou o pontinho da cor), em colunas iguais
     const mini = n => ic(n, 'ic-s');
     if (tipos.length > 1) {
-      const ops = [['', 'Todos', mini('layers')]].concat(tipos.map(k => [k, NOMES[k], mini(IC_TIPO[k])]));
-      grupos.push({ html: filtroGrupo('tipo', 'film', 'Tipo', ops, tipo), ativo: tipo ? NOMES[tipo] : '', todos: todos.slice(0, -1).join(', ') + ' e ' + todos[todos.length - 1] });
+      grupos.push({ html: filtroGrupo('tipo', 'film', 'Tipo', opsTipo(), tipo), ativo: tipo ? NOMES[tipo] : '', todos: todos.slice(0, -1).join(', ') + ' e ' + todos[todos.length - 1] });
     }
     if (guarda()) {
       const quais = tipo ? [tipo] : tipos, qRot = nomeSit('quero', quais), vRot = nomeSit('visto', quais);
@@ -723,13 +720,16 @@
      OdisseIA, no Mais (no computador, na barra lateral, e o Mais não repete). A conta é a do servidor (relatorio.py), a
      mesma do PDF e da ferramenta graficos. Trocar o filtro não pisca: o de antes fica à vista, apagado se a espera passa de
      150 ms, até o novo chegar; o esqueleto só na primeira vez */
-  const G_PERIODOS = [['tudo', 'Tudo'], ['mes', 'Este mês'], ['90d', 'Últimos 3 meses'], ['ano', 'Este ano'], ['12m', 'Últimos 12 meses']];
+  // 0.75.0: as opções na ordem e com os nomes de todos os apps, mais o Outro, no fim (o PADROES.md, «O mesmo Período nos
+  // Gráficos e no Relatório»)
+  const G_PERIODOS = [['mes', 'Este mês'], ['mes-passado', 'Mês passado'], ['90d', 'Últimos 3 meses'], ['ano', 'Este ano'], ['12m', 'Último ano'], ['tudo', 'Tudo']];
   const REL_ITENS = 'odisseia-rel-itens';  // o Mostrar itens do Relatório (o aparelho lembra; desligado de início)
   const relItens = () => guardada(REL_ITENS) === '1';
   const telaGr = () => S.tela === 'graficos' || S.tela === 'relatorio';
   function grQuery(rel) {
     const q = new URLSearchParams();
     q.set('periodo', S.gr.periodo);
+    if (S.gr.periodo === 'outro') { q.set('de', S.gr.de); q.set('ate', S.gr.ate); }
     if (ligados().includes(S.gr.tipo)) q.set('tipo', S.gr.tipo);
     if (rel && relItens()) q.set('itens', '1');
     return q.toString();
@@ -801,26 +801,72 @@
     return card('g-' + a.k, a.icone, esc(a.titulo), `<p class="g-frase s-ruim"><i aria-hidden="true"></i><span>${esc(a.texto)}</span></p>
     <div class="escolhas">${quais.map(x => `<button class="escolha" data-a="abrir" data-id="${x.id}">${ic('gamepad', 'ic-s')}${esc(x.nome)}</button>`).join('')}</div>${restoG(a.k, a.n - quais.length, acoes)}`, 'g-' + a.k);
   }).join('');
-  // os filtros: o período e o tipo (com mais de um ligado); no Relatório, o Mostrar itens ao lado do Baixar PDF
+  /* 0.75.0 (o dono: "filtros por data também precisam de um Outro"): o Outro do Período abre o De e o Até embaixo dos botões, com
+     as datas do que está na tela. Cada um é um botão que abre o mês logo embaixo dele (o campo de data dos outros apps, nunca a
+     janela de data do celular); tocar no nome do mês mostra os meses do ano. Nada depois de hoje, e o Até não vem antes do De. */
+  const MES_C = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const MES_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const DIA_L = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  // «1 a 15 de dez», «23 dez a 5 jan»; um dia só, «15 de dez»; com o ano quando não é o de agora (o datas_texto do relatorio.py)
+  function datasTexto(de, ate) {
+    const [a, b] = [de, ate].map(x => x.split('-').map(Number)), este = +hojeISO().slice(0, 4), ano = (x, antes) => x[0] === este ? '' : antes + x[0];
+    if (a[0] === b[0] && a[1] === b[1]) return `${a[2]}${de === ate ? '' : ` a ${b[2]}`} de ${MES_C[b[1] - 1]}${ano(b, ' de ')}`;
+    return [a, b].map(x => `${x[2]} ${MES_C[x[1] - 1]}${ano(x, ' ')}`).join(' a ');
+  }
+  const anoMes = (a, m) => { const d = new Date(a, m, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  function mesG(c) {
+    const v = S.gr[c.qual], hj = hojeISO(), min = c.qual === 'ate' ? S.gr.de : '', [a, m] = c.mes.split('-').map(Number), marca = (sim, eHoje) => (sim ? ' on' : '') + (eHoje ? ' hoje' : '');
+    const cab = (n, antes, depois, temAntes, temDepois, nome, dito) => `<div class="cal-cab"><button type="button" class="icbtn cal-nav" id="cal-antes" data-a="cal-mes" data-v="${-n}" aria-label="${antes}"${temAntes ? '' : ' disabled'}>${ic('back')}</button><button type="button" class="cal-tit" id="cal-tit" data-a="cal-meses" aria-label="${dito}">${nome}</button><button type="button" class="icbtn cal-nav" id="cal-depois" data-a="cal-mes" data-v="${n}" aria-label="${depois}"${temDepois ? '' : ' disabled'}>${ic('chev')}</button></div>`;
+    if (c.meses) return `<div class="cal" role="group" aria-label="Escolher o mês">${cab(12, 'Ano anterior', 'Próximo ano', min.slice(0, 4) < c.mes.slice(0, 4), hj.slice(0, 4) > c.mes.slice(0, 4), a, 'Voltar aos dias')}
+      <div class="cal-meses">${MES_C.map((t, k) => { const x = anoMes(a, k); return `<button type="button" class="cal-m${marca(x === v.slice(0, 7), x === hj.slice(0, 7))}" data-a="cal-ir" data-v="${x}" aria-pressed="${x === v.slice(0, 7)}"${x > hj.slice(0, 7) || x < min.slice(0, 7) ? ' disabled' : ''}>${t}</button>`; }).join('')}</div></div>`;
+    const dias = Array.from({ length: new Date(a, m, 0).getDate() }, (_, i) => {
+      const x = `${c.mes}-${String(i + 1).padStart(2, '0')}`;
+      return `<button type="button" class="cal-d${marca(x === v, x === hj)}" data-a="cal-dia" data-v="${x}" aria-pressed="${x === v}"${x === hj ? ' aria-current="date"' : ''} aria-label="${DIA_L[new Date(a, m - 1, i + 1).getDay()]}, ${i + 1} de ${MES_L[m - 1]} de ${a}"${x > hj || x < min ? ' disabled' : ''}>${i + 1}</button>`;
+    });
+    return `<div class="cal" role="group" aria-label="Escolher a data">${cab(1, 'Mês anterior', 'Próximo mês', min.slice(0, 7) < c.mes, hj.slice(0, 7) > c.mes, `${MES_L[m - 1][0].toUpperCase()}${MES_L[m - 1].slice(1)} de ${a}`, `${MES_L[m - 1]} de ${a}: escolher o mês`)}
+      <div class="cal-grade">${DIA_L.map(t => `<span class="cal-s" aria-hidden="true">${t[0].toUpperCase()}</span>`).join('')}${'<span></span>'.repeat(new Date(a, m - 1, 1).getDay())}${dias.join('')}</div></div>`;
+  }
+  const grDatas = () => `<div class="fg-datas">${[['de', 'De'], ['ate', 'Até']].map(([q, t]) => {
+    const aberto = !!S.gr.cal && S.gr.cal.qual === q;
+    return `<div><button type="button" class="f-chip" id="g-${q}" data-a="g-data" data-v="${q}" aria-expanded="${aberto}">${ic('calendar', 'ic-s')}${t} ${datasTexto(S.gr[q], S.gr[q])}</button>${aberto ? mesG(S.gr.cal) : ''}</div>`;
+  }).join('')}</div>`;
+  const guardarPer = () => { guardar('odisseia-g-periodo', S.gr.periodo); guardar('odisseia-g-datas', JSON.stringify({ de: S.gr.de, ate: S.gr.ate })); };
+  function grFiltro(k, v) {
+    const g = S.gr, d = g.dados, hj = hojeISO();
+    if (k === 'g-tipo') g.tipo = v;
+    else {
+      if (v === 'outro' && g.periodo !== v) Object.assign(g, { de: (d && d.de) || hj.slice(0, 8) + '01', ate: (d && d.ate) || hj });
+      Object.assign(g, { periodo: v, cal: null });
+      guardarPer();
+    }
+    render();
+  }
+  const focar = id => { const el = document.getElementById(id); if (el) el.focus({ preventScroll: true }); };
+  // o mês redesenhado: o foco continua na seta tocada; quando ela apaga (ou o mês foi escolhido), vai para o nome do mês
+  function pintarMes(muda) {
+    Object.assign(S.gr.cal, muda);
+    render();
+    if (!document.activeElement || !document.activeElement.closest('.cal')) focar('cal-tit');
+  }
+  // os filtros: o período e o tipo (com mais de um ligado), em botões (0.75.0); no Relatório, o Mostrar itens ao lado do Baixar PDF
   function grFiltros(rel) {
-    const g = S.gr, tipos = ligados(), aberto = filtrosAbertos('odisseia-filtros');
-    const opt = (v, n, atual) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(n)}</option>`;
-    const sel = [`<select class="inp select" id="g-periodo" data-ic="calendar" aria-label="Período">${G_PERIODOS.map(([k, n]) => opt(k, n, g.periodo)).join('')}</select>`];
-    const todos = tipos.map((k, i) => i ? NOMES[k].toLowerCase() : NOMES[k]);
-    if (tipos.length > 1) sel.push(`<select class="inp select" id="g-tipo" data-ic="film" aria-label="Tipo">${opt('', todos.slice(0, -1).join(', ') + ' e ' + todos[todos.length - 1], tipos.includes(g.tipo) ? g.tipo : '')}${tipos.map(k => opt(k, NOMES[k], g.tipo)).join('')}</select>`);
+    const g = S.gr, tipos = ligados(), aberto = filtrosAbertos('odisseia-filtros'), outro = g.periodo === 'outro', tipo = tipos.includes(g.tipo) ? g.tipo : '';
+    const ops = G_PERIODOS.map(([k, n]) => [k, n, ic('calendar', 'ic-s')]).concat([['outro', 'Outro', ic('nota', 'ic-s')]]);
+    const grupos = [{ html: filtroGrupo('g-periodo', 'calendar', 'Período', ops, g.periodo, outro ? grDatas() : ''), ativo: outro ? datasTexto(g.de, g.ate) : G_PERIODOS.find(([k]) => k === g.periodo)[1] }];
+    if (tipos.length > 1) grupos.push({ html: filtroGrupo('g-tipo', 'film', 'Tipo', opsTipo(), tipo), ativo: tipo ? NOMES[tipo] : '' });
     const dobrar = '<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="#app .card > .rot" data-escopo="#app" hidden></button></div>';
     // 0.50.0 (o dono: "No relatório os filtros não precisam ser retraíveis e nem deve chamar de filtros, considerar igual dos
     // outros apps"): no Relatório, o cartão das opções (o .rep-tools do CronologIA e do InventarIA), sem título e sem fechar:
-    // o período, o tipo, o Mostrar itens e o Baixar PDF; no computador, numa linha da largura do cartão; no celular, um
-    // embaixo do outro, o Baixar PDF por último, na largura toda
+    // o período, o tipo, o Mostrar itens e o Baixar PDF (0.75.0: os dois últimos lado a lado; no celular, um embaixo do outro,
+    // o Baixar PDF por último, na largura toda)
     if (rel) {
       // 0.74.0: sem nenhum título no período, o Baixar PDF fica apagado
       const nada = g.dados && !g.dados.numeros[0].valor, pdf = ic('baixar', 'ic-s') + 'Baixar PDF';
-      return `<section class="rep-tools n${sel.length}">${sel.join('')}<button type="button" class="btn out rel-sw" data-a="rel-itens" role="switch" aria-checked="${relItens()}"><span class="rel-sw-l">${ic('list', 'ic-s')}<span>Mostrar itens</span></span><span class="sw${relItens() ? ' on' : ''}" aria-hidden="true"></span></button>
+      return `<section class="rep-tools">${grupos.map(x => x.html).join('')}<button type="button" class="btn out rel-sw" data-a="rel-itens" role="switch" aria-checked="${relItens()}"><span class="rel-sw-l">${ic('list', 'ic-s')}<span>Mostrar itens</span></span><span class="sw${relItens() ? ' on' : ''}" aria-hidden="true"></span></button>
       ${nada ? `<button type="button" class="btn pri rep-pdf" disabled>${pdf}</button>` : `<a class="btn pri rep-pdf" href="api/relatorio.pdf?${esc(pdfQuery())}" download="relatorio-da-jornada-${esc(hojeISO())}.pdf">${pdf}</a>`}</section>`;
     }
-    return dobrar + `<section class="sbar g-filtros"><div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosVal(sel)}</span>${ic('chev', 'ic-s seta')}</button>
-      <div class="sfiltros n${sel.length}"${aberto ? '' : ' hidden'}>${sel.join('')}</div></div></section>`;
+    return dobrar + `<section class="sbar g-filtros"><div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosResumo(grupos)}</span>${ic('chev', 'ic-s seta')}</button>
+      <div class="sfiltros-chips"${aberto ? '' : ' hidden'}>${grupos.map(x => x.html).join('')}</div></div></section>`;
   }
   // o de antes, apagado, enquanto o novo não chega (os blocos do #app ganham o .lendo e o aria-busy)
   const lendo = h => S.gr.lendo ? h.replace(/<(header|section|footer|div) class="(card|rel-cab|rel-marca|g-mosaico)/g, '<$1 aria-busy="true" class="lendo $2') : h;
@@ -2158,7 +2204,8 @@
     const sel = foco && selecaoDe(document.activeElement);
     app.innerHTML = h;
     mosaicoG();
-    if (foco && $('#' + foco)) { const x = $('#' + foco); x.focus({ preventScroll: true }); voltarSelecao(x, sel); }
+    const volta = foco && document.getElementById(foco);  // 0.75.0: pelo id inteiro (o de uma pessoa tem ponto)
+    if (volta) { volta.focus({ preventScroll: true }); voltarSelecao(volta, sel); }
     pintarNav();
     pintarJanela();
     marcarAbas(true);
@@ -2200,7 +2247,7 @@
     S.sel = null; // o Selecionar acaba ao sair da tela
     S.bq = {};  // 0.23.0: a busca rápida é da tela de onde se saiu
     S.vtexto = '';
-    if (tela === 'graficos' || tela === 'relatorio') S.gr.erro = '';  // 0.74.0: abrir de novo tenta de novo
+    if (tela === 'graficos' || tela === 'relatorio') Object.assign(S.gr, { erro: '', cal: null });  // 0.74.0: abrir de novo tenta de novo
     if (tela === 'config') { S.uso = null; S.usoPedido = false; S.memPedida = false; }  // o Uso e a Memória de agora
     if (!sem) history.pushState({ t: tela }, '');
     render();
@@ -3361,10 +3408,34 @@
       if (v === '__criar') { ir('categorias'); return; }
       // 0.67.1: o aparelho lembra de novo (como nas caixas): a categoria dos Concluídos (o vCat) e os filtros do Buscar
       if (k === 'vcat') { vCat(v); return; }
+      if (k === 'g-periodo' || k === 'g-tipo') { grFiltro(k, v); return; }  // 0.75.0: os dos Gráficos e do Relatório
       S.busca[k] = v;
       if (k === 'tipo' && !unicas()) S.busca.categoria = '';
       salvarBusca();
       render();
+    },
+    // 0.75.0: o De e o Até do Período: o botão abre e fecha o mês; a data escolhida fecha ele, e o Até acompanha o De
+    'g-data': el => {
+      const g = S.gr, q = el.dataset.v;
+      g.cal = g.cal && g.cal.qual === q ? null : { qual: q, mes: g[q].slice(0, 7), meses: false };
+      semPular('#g-' + q, render);
+      const c = $('#app .cal');
+      if (c) c.scrollIntoView({ block: 'nearest' });
+    },
+    'cal-mes': el => {
+      const [a, m] = S.gr.cal.mes.split('-').map(Number), hj = hojeISO().slice(0, 7), min = S.gr.cal.qual === 'ate' ? S.gr.de.slice(0, 7) : '', x = anoMes(a, m - 1 + +el.dataset.v);
+      pintarMes({ mes: x > hj ? hj : x < min ? min : x });
+    },
+    'cal-meses': () => pintarMes({ meses: !S.gr.cal.meses }),
+    'cal-ir': el => pintarMes({ mes: el.dataset.v, meses: false }),
+    'cal-dia': el => {
+      const g = S.gr, q = g.cal.qual;
+      g[q] = el.dataset.v;
+      if (g.ate < g.de) g.ate = g.de;
+      g.cal = null;
+      guardarPer();
+      render();
+      focar('g-' + q);
     },
     'nov-apagar': async el => {
       try { S.nov = await api.post('novidades', { acao: 'apagar', id: el.dataset.id }); toast('Novidades apagadas.'); render(); } catch (err) { toast(err.message); }
@@ -3722,12 +3793,6 @@
       api.post('ajustes', { [id.replace('-', '_')]: ev.target.value }).then(r => { S.e.ajustes = r.ajustes; render(); }).catch(err => toast(err.message));
       return;
     }
-    // 0.49.0: o período e o tipo dos Gráficos e do Relatório (o período, o aparelho lembra)
-    if (id === 'g-periodo' || id === 'g-tipo') {
-      if (id === 'g-periodo') { S.gr.periodo = ev.target.value; guardar('odisseia-g-periodo', S.gr.periodo); } else S.gr.tipo = ev.target.value;
-      render();
-      return;
-    }
     const filtro = { 'f-tipo': 'tipo', 'f-sit': 'situacao', 'f-cat': 'categoria', 'f-quem': 'quem' }[id];
     if (id === 'f-cat' && ev.target.value === '__criar') { ev.target.value = S.busca.categoria; ir('categorias'); return; }
     if (id === 'v-cat') { if (ev.target.value === '__criar') { ev.target.value = ''; ir('categorias'); } else vCat(ev.target.value); return; }
@@ -3786,7 +3851,7 @@
   if (window.abaNova) window.abaNova.ligar(document);
   // 0.44.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra
   // menor (o semcorte.js, o mesmo em todos os apps)
-  if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .modo > button, .btn, .escolha, .chip' });
+  if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .modo > button, .btn, .escolha, .chip, .f-chip' });
   // 0.31.0: a ordem da página em volta (o CorrerIA), só dela e da mesma origem: fechar é o mesmo que tocar no X (o + daqui
   // não tem Salvar: nunca pergunta)
   if (JANELA) {

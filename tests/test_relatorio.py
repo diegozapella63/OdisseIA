@@ -72,7 +72,8 @@ class TestConta(unittest.TestCase):
 
     def test_periodos_e_tipo(self):
         d = casa()
-        self.assertEqual([REL.inicio(p, HOJE) for p in ("tudo", "mes", "90d", "ano", "12m")], [None, "2026-11-01", "2026-08-27", "2026-01-01", "2025-12-01"])
+        self.assertEqual([REL.limites(p, HOJE) for p in ("tudo", "mes", "90d", "ano", "12m")],
+                         [(None, None), ("2026-11-01", None), ("2026-08-27", None), ("2026-01-01", None), ("2025-12-01", None)])
         r = REL.dados(d, "mes", "", PESSOAS, HOJE)
         self.assertEqual((r["contagem"], [c["mes"] for c in next(g for g in r["graficos"] if g["k"] == "fila")["colunas"]]), ("2 títulos · este mês", ["2026-11"]))
         self.assertEqual(next(n for n in r["numeros"] if n["k"] == "lista")["sub"], "este mês")
@@ -86,6 +87,47 @@ class TestConta(unittest.TestCase):
         self.assertEqual(REL.parte(1, 3), "33%")
         self.assertEqual(REL.parte(1, 40), "2,5%")
         self.assertEqual(REL.parte(0, 0), "0%")
+
+    def test_o_mes_passado_e_o_outro(self):
+        """0.75.0 (o dono: "filtros por data também precisam de um Outro"): as opções do Período da família, com o Mês passado, que
+        tem fim, e o Outro, com as duas datas; o nome dele são as datas, nunca «Outro»."""
+        self.assertEqual(list(REL.PERIODOS.values()), ["Este mês", "Mês passado", "Últimos 3 meses", "Este ano", "Último ano", "Tudo", "Outro"])
+        self.assertEqual(REL.limites("mes-passado", HOJE), ("2026-10-01", "2026-10-31"))
+        self.assertEqual(REL.limites("mes-passado", date(2026, 1, 31)), ("2025-12-01", "2025-12-31"), "em janeiro, o dezembro do ano de antes")
+        self.assertEqual(REL.limites("outro", HOJE, "2026-11-01", "2026-11-15"), ("2026-11-01", "2026-11-15"))
+        self.assertEqual(REL.limites("outro", HOJE, "2026-11-01"), ("2026-11-01", "2026-11-24"), "sem o fim, até hoje")
+        self.assertEqual(REL.limites("outro", HOJE, "2026-11-01", "2027-02-01"), ("2026-11-01", "2026-11-24"), "nada depois de hoje")
+        for de, ate in (("", ""), ("", "2026-11-01"), ("ontem", "2026-11-01"), ("2026-02-30", ""), ("2026-11-01", "20261115"), (None, None)):
+            with self.assertRaisesRegex(ValueError, "Diga o começo e o fim do período"):
+                REL.limites("outro", HOJE, de, ate)
+        for de, ate in (("2026-11-10", "2026-11-01"), ("2026-11-25", "")):
+            with self.assertRaisesRegex(ValueError, "precisa ser antes do fim"):
+                REL.limites("outro", HOJE, de, ate)
+        nome = lambda de, ate: REL.datas_texto(de, ate, HOJE)  # noqa: E731
+        self.assertEqual([nome("2026-11-01", "2026-11-15"), nome("2026-11-15", "2026-11-15"), nome("2026-09-23", "2026-10-05"), nome("2025-12-23", "2026-01-05"),
+                          nome("2025-03-01", "2025-03-09"), nome("2024-02-20", "2024-06-10"), nome("2025-03-01", "2025-03-01"), nome("2025-03-01", "2026-03-01")],
+                         ["1 a 15 de nov", "15 de nov", "23 set a 5 out", "23 dez 2025 a 5 jan", "1 a 9 de mar de 2025", "20 fev 2024 a 10 jun 2024",
+                          "1 de mar de 2025", "1 mar 2025 a 1 mar"])
+        # os títulos do período, o número Na lista, a contagem e as datas com que o Outro abre
+        d = casa()
+        r = REL.dados(d, "outro", "", PESSOAS, HOJE, itens=True, de="2026-11-01", ate="2026-11-15")
+        self.assertEqual((r["periodo"], r["periodo_nome"], r["contagem"], r["numeros"][0]["sub"]), ("outro", "1 a 15 de nov", "1 título · 1 a 15 de nov", "1 a 15 de nov"))
+        self.assertEqual([x["nome"] for s in r["itens"] for x in s["titulos"]], ["Rio Lua"], "o que foi concluído no dia 20 fica fora")
+        self.assertEqual((r["de"], r["ate"]), ("2026-11-01", "2026-11-15"))
+        f = next(g for g in r["graficos"] if g["k"] == "fila")
+        self.assertEqual([(c["mes"], c["entrou"], c["n"]) for c in f["colunas"]], [("2026-11", 1, 0)], "a coluna do mês só com os dias do período")
+        self.assertTrue(REL.texto(r).startswith("OdisseIA em números (1 a 15 de nov): 1 título."), REL.texto(r))
+        self.assertIn("1 t\xedtulo \xb7 1 a 15 de nov", texto_pdf(REL.gerar_pdf(r)), "o nome do período também no PDF")
+        r = REL.dados(d, "outro", "filme", PESSOAS, HOJE, de="2024-02-20", ate="2024-06-10")
+        self.assertEqual((r["contagem"], len(next(g for g in r["graficos"] if g["k"] == "fila")["colunas"])), ("1 título · 20 fev 2024 a 10 jun 2024", 5))
+        # o Mês passado: outubro inteiro, sem o que é de novembro; num período que já acabou não há o que esperar
+        r = REL.dados(d, "mes-passado", "", PESSOAS, HOJE)
+        self.assertEqual((r["contagem"], r["de"], r["ate"]), ("0 títulos · mês passado", "2026-10-01", "2026-10-31"))
+        self.assertEqual({g["k"]: g["vazio"] for g in r["graficos"] if g.get("vazio")}, {"fila": "Nada nesse período.", "episodios": "Nada nesse período."})
+        # nos outros, até hoje; no Tudo, do título mais antigo
+        self.assertEqual([(r["de"], r["ate"]) for r in (REL.dados(d, p, "", PESSOAS, HOJE) for p in ("mes", "tudo"))], [("2026-11-01", "2026-11-24"), ("2024-03-01", "2026-11-24")])
+        r = REL.dados(R.limpar_dados({}), "tudo", "", PESSOAS, HOJE)
+        self.assertEqual((r["de"], r["ate"]), ("2026-11-24", "2026-11-24"), "sem nenhum título, hoje")
 
     def test_por_tipo_em_portugues_e_o_placar(self):
         """0.50.0 (o dono: "Criar cards separados dos gêneros"; "Mesma coisa do plataforma"; "Separar quem vê mais bonito"): os
@@ -235,6 +277,19 @@ class TestRotas(unittest.TestCase):
         usar = lambda nome, a: pedir(self.base, "POST", "/api/integracao/ferramentas", {"nome": nome, "argumentos": a, "cliente": "WhatsApp"}, cab=cab)[1]  # noqa: E731
         self.assertTrue(usar("graficos", {"periodo": "mes"})["texto"].startswith("OdisseIA em números (este mês): 2 títulos."))
         self.assertIn("filmes", usar("graficos", {"tipo": "filme"})["texto"])
+        # 0.75.0: o Mês passado e o Outro, na rota, no PDF e na ferramenta (só com as datas também); a data que não vale diz o que vale
+        self.assertEqual(pedir(self.base, "GET", "/api/graficos?periodo=mes-passado")[1]["contagem"], "0 títulos · mês passado")
+        st, r = pedir(self.base, "GET", "/api/graficos?periodo=outro&de=2026-11-10&ate=2026-11-24&tipo=filme")
+        self.assertEqual((st, r["periodo"], r["contagem"], r["de"], r["ate"]), (200, "outro", "1 título · 10 a 24 de nov", "2026-11-10", "2026-11-24"))
+        for q in ("periodo=outro", "periodo=outro&de=2026-13-01"):
+            self.assertEqual(pedir(self.base, "GET", "/api/graficos?" + q), (400, {"erro": REL.DATAS}))
+        self.assertEqual(pedir(self.base, "GET", "/api/relatorio.pdf?periodo=outro&de=2026-11-24&ate=2026-11-01")[0], 400)
+        self.assertIn("10 a 24 de nov", texto_pdf(pedir(self.base, "GET", "/api/relatorio.pdf?periodo=outro&de=2026-11-10&ate=2026-11-24")[1]))
+        self.assertTrue(usar("graficos", {"periodo": "outro", "de": "2026-11-10", "ate": "2026-11-24"})["texto"].startswith("OdisseIA em números (10 a 24 de nov): 2 títulos."))
+        self.assertTrue(usar("graficos", {"de": "2026-11-20"})["texto"].startswith("OdisseIA em números (20 a 24 de nov): 2 títulos."))
+        self.assertEqual(usar("graficos", {"periodo": "outro"})["erro"], REL.DATAS)
+        campos = next(f for f in S.ferramentas.lista(S.ler()) if f["nome"] == "graficos")["entrada"]["properties"]
+        self.assertEqual((campos["periodo"]["enum"], [k for k in campos if k != "tipo"]), (list(REL.PERIODOS), ["periodo", "de", "ate"]))
         self.assertEqual(usar("categoria", {"acao": "nova", "tipo": "filme", "nome": "Clássicos", "cor": "azul"})["texto"], "Categoria criada nos filmes: Clássicos.")
         self.assertEqual(S.ler()["categorias"]["filme"][0]["cor"], "azul")
         self.assertEqual(usar("categoria", {"acao": "mudar", "tipo": "filme", "nome": "Clássicos", "cor": "verde"})["texto"], "Categoria Clássicos: cor verde.")

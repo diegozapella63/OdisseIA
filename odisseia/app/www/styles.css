@@ -421,34 +421,59 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .sbar .alto-card > :last-child { margin-bottom: 0; }
 .filtros-h .seta { color: var(--muted); transform: rotate(90deg); transition: transform .2s; }
 .filtros-h[aria-expanded="false"] .seta { transform: none; }
-.sfiltros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
-.sfiltros[hidden], .sfiltros-chips[hidden] { display: none; }
+.sfiltros-chips[hidden] { display: none; }
 .sfiltros-chips { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 8px; }
-.fg { display: flex; flex-direction: column; gap: 8px; }
+.fg { display: flex; flex-direction: column; gap: 8px; container-type: inline-size; }
 /* 0.69.0 (a skill padroes-tela: título de grupo e botão de escolha; o dono: "é raio de fonte que uma hora tá de um tamanho, do nada no
    botão de baixo de outro"): o título do grupo do Filtros como o .campo > .lbl, e cada opção com a medida da .escolha */
 .fg-l { display: flex; align-items: center; gap: 8px; font: 500 14px/1.3 var(--font); color: var(--text-2); }
 .fg-l svg { width: 18px; height: 18px; color: var(--accent-text); }
 /* 0.74.0 (o PADROES.md: botões do mesmo tamanho, até a borda, sem vão no fim da linha): as opções em colunas iguais; no computador,
    os grupos lado a lado, e a Categoria na largura toda */
-.fg-ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr)); gap: 8px; }
-@media (min-width: 1000px) {
-  .sfiltros-chips:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px 18px; align-items: start; }
-  .sfiltros-chips > .fg:has([data-k="categoria"], [data-k="vcat"]) { grid-column: 1 / -1; }
+/* 0.75.0 (o dono: "botões devem ocupar a largura inteira da tela"): duas por linha, a última sozinha na linha toda; com lugar,
+   quatro por linha, e a última linha estica até a borda (as cinco últimas, em três e duas) */
+.fg-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fg-ops:not(.sc-linha) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@container (min-width: 560px) {
+  .fg-ops:not(.sc-linha) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .fg-ops:not(.sc-linha) > :nth-child(n) { grid-column: span 3; }
+  .fg-ops:not(.sc-linha) > :nth-child(4n+1):nth-last-child(3), .fg-ops:not(.sc-linha) > :nth-child(4n+1):nth-last-child(3) ~ *,
+  .fg-ops:not(.sc-linha) > :nth-child(4n+1):nth-last-child(5), .fg-ops:not(.sc-linha) > :nth-child(4n+1):nth-last-child(5) ~ * { grid-column: span 4; }
+  .fg-ops:not(.sc-linha) > :nth-child(4n+1):nth-last-child(2), .fg-ops:not(.sc-linha) > :nth-child(4n+1):nth-last-child(2) ~ *,
+  .fg-ops:not(.sc-linha) > :nth-child(4n+1):nth-last-child(5) ~ :nth-last-child(-n+2) { grid-column: span 6; }
+  .fg-ops:not(.sc-linha) > :only-child { grid-column: 1 / -1; }
 }
-.f-chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--altura); padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--line-2); background: none; color: var(--text-2); font: 500 14px/1.2 var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+@media (min-width: 1000px) {
+  .sfiltros-chips { flex-flow: row wrap; gap: 14px 18px; align-items: flex-start; }
+  .sfiltros-chips > .fg { flex: 1 1 280px; }  /* 0.75.0: o grupo que sobra sozinho na linha ocupa ela toda (o Quem ficava na metade) */
+  .sfiltros-chips > .fg:has([data-k="categoria"], [data-k="vcat"], [data-k="g-periodo"], [data-k="g-tipo"]) { flex-basis: 100%; }
+}
+/* 0.75.0: o Outro do Período: o De e o Até, um embaixo do outro no celular e lado a lado com lugar, cada um com o mês logo embaixo
+   (o campo de data e o .cal do GerencIA e do ResolvIA) */
+.fg-datas { display: grid; gap: 8px; margin-top: 6px; align-items: start; }
+.fg-datas > div { display: grid; min-width: 0; }
+@container (min-width: 560px) { .fg-datas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cal { margin-top: 10px; padding: 8px 8px 10px; border-radius: 18px; border: 1.5px solid var(--line-2); background: var(--bg); }
+.cal-cab { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+.cal-nav { color: var(--text-2); }
+.cal-nav:disabled { opacity: .3; }
+.cal-tit { flex: 1; min-width: 0; min-height: 40px; border-radius: var(--r-ctl); text-align: center; color: var(--text); font: 600 16px/1.2 var(--font); }
+.cal-tit:active { background: var(--card-2); }
+.cal-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; }
+.cal-s { padding: 4px 0 6px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.cal-d { justify-self: center; width: min(100%, 42px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; color: var(--text); font: 400 15px/1 var(--font); font-variant-numeric: tabular-nums; }
+.cal-d:disabled, .cal-m:disabled { opacity: .3; }
+.cal-d.hoje, .cal-m.hoje { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-text); font-weight: 600; }
+.cal-d.on, .cal-m.on { background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: none; }
+.cal-meses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px 2px 2px; }
+.cal-m { min-height: 44px; border-radius: var(--r-ctl); color: var(--text); font: 500 15px/1 var(--font); }
+.f-chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--altura); min-width: 0; padding: 0 10px; border-radius: 12px; border: 1.5px solid var(--line-2); background: none; color: var(--text-2); font: 500 14px/1.2 var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .f-chip svg { width: 17px; height: 17px; flex: none; }
+@media (max-width: 359px) { .f-chip { padding: 0 7px; } }  /* 0.75.0: em 320 px, «Mês passado» numa linha só */
 .f-chip.on { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
 /* a categoria no Filtros com a cor dela (o dono: "as cores das categorias ... serve somente para o botão"), como a .escolha.cor */
 .f-chip.cor.on { background: color-mix(in srgb, var(--c) 18%, transparent); border-color: var(--c); color: var(--text); }
 .f-chip.on svg { color: currentColor; }
-.sfiltros.n1 { grid-template-columns: 1fr; }
-.sfiltros.n3 > :first-child { grid-column: 1 / -1; }
-.sfiltros .select { font-size: 15px; padding-left: 12px; padding-right: 32px; background-position: right 10px center; }
-/* 0.22.4: no celular, um filtro por linha: «Filmes, séries, jogos e livros» não cabe em meia largura (nada cortado) */
-@media (max-width: 430px) { .sfiltros { grid-template-columns: 1fr; } .sfiltros.n3 > :first-child { grid-column: auto; } }
-/* as categorias do Concluídos quebram a linha, em vez de sumir na borda do cartão */
-@media (min-width: 1000px) { .sfiltros { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sfiltros.n3 > :first-child { grid-column: auto; } .sfiltros.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sfiltros.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Mais › Categorias */
 .cats { list-style: none; margin: 0; padding: 0; }
@@ -525,8 +550,8 @@ ul.zips small { display: block; color: var(--muted); font-size: 13px; margin-top
 ul.zips .conf-box { flex-basis: 100%; }
 .conf-box p { margin: 0 0 10px; overflow-wrap: anywhere; }
 /* 0.74.0: a pergunta que abre no fim da tela rola até aparecer inteira, acima da barra de baixo e da seta de voltar ao começo */
-#app .conf-box { scroll-margin: 20px 0 calc(var(--nav-h) + 68px + env(safe-area-inset-bottom, 0px)); }
-@media (min-width: 1000px) { #app .conf-box { scroll-margin-bottom: 80px; } }
+#app :is(.conf-box, .cal) { scroll-margin: 20px 0 calc(var(--nav-h) + 68px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 1000px) { #app :is(.conf-box, .cal) { scroll-margin-bottom: 80px; } }
 code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radius: 6px; }
 
 /* ---------- a barra de baixo (o padrão da família: Agora, Buscar, o + no meio, Mais) */
@@ -598,15 +623,15 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 /* 0.74.0: em 320 px, doze meses não cabem lado a lado: um sim, um não, e o último sempre */
 @media (max-width: 359px) { .g-cols:has(> :nth-child(9)) > :nth-last-child(even) > .g-col-m { visibility: hidden; } }
 /* 0.50.0 (o dono: "No relatório os filtros não precisam ser retraíveis e nem deve chamar de filtros"; o .panel.rep-tools do
-   CronologIA 1.179.0 e do InventarIA): um cartão sem título, com o período, o tipo, o Mostrar itens e o Baixar PDF, na largura
-   toda dele: dois por linha; no celular, um embaixo do outro (o Baixar PDF por último); no computador, todos numa linha */
-.rep-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: center; padding: 14px; margin: 0 0 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
-.rep-tools > .select, .rep-tools > .btn { min-width: 0; width: 100%; }
-.rep-tools.n1 > .select { grid-column: 1 / -1; }
+   CronologIA 1.179.0 e do InventarIA): um cartão sem título, com o período, o tipo, o Mostrar itens e o Baixar PDF. 0.75.0: o
+   período e o tipo em botões, na largura toda; o Mostrar itens e o Baixar PDF lado a lado (no computador, um em cada ponta, com
+   a largura dos botões de ação); no celular, um embaixo do outro, o Baixar PDF por último */
+.rep-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: center; padding: 18px; margin: 0 0 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
+.rep-tools > .fg { grid-column: 1 / -1; margin-bottom: 10px; }
+.rep-tools > .btn { min-width: 0; width: 100%; }
 .rep-tools a.btn { text-decoration: none; }
-@media (max-width: 430px) { .rep-tools { grid-template-columns: minmax(0, 1fr); } .rep-tools.n1 > .select { grid-column: auto; } }
-/* 0.74.0: numa linha só a partir de 1200 px; antes, com a barra lateral, a caixa dos tipos sumia embaixo do Mostrar itens */
-@media (min-width: 1200px) { .rep-tools { grid-template-columns: minmax(150px, 1fr) minmax(200px, 1.6fr) minmax(210px, auto) minmax(210px, auto); } .rep-tools.n1 { grid-template-columns: minmax(0, 1fr) minmax(210px, auto) minmax(210px, auto); } .rep-tools.n1 > .select { grid-column: auto; } }
+@media (max-width: 430px) { .rep-tools { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1000px) { .rep-tools { grid-template-columns: repeat(2, 280px); justify-content: space-between; } }
 .rep-tools .btn.rel-sw { justify-content: space-between; gap: 10px; padding: 0 12px 0 14px; text-align: left; }
 .rel-sw-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .rel-sw .sw { pointer-events: none; }

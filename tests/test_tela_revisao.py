@@ -293,15 +293,16 @@ class Revisao(unittest.TestCase):
         self.assertEqual(pg.locator("#lojas .loja > .linha-sw .sw").count(), 7)
 
     def test_o_relatorio_no_notebook_estreito(self):
-        """Com 1000 px e a barra do lado, a caixa dos tipos sumia embaixo do Mostrar itens: as opções em duas linhas."""
+        """Com 1000 px e a barra do lado, a caixa dos tipos sumia embaixo do Mostrar itens. 0.75.0: o período, o tipo e os dois
+        botões, em três linhas."""
         self.casa(FILME, SERIE)
-        for largura, linhas in ((1000, 2), (1280, 1)):
+        for largura in (1000, 1280):
             pg = self.abrir(largura=largura)
             pg.click("#lado [data-v=relatorio]")
-            pg.wait_for_selector(".rep-tools #g-tipo")
+            pg.wait_for_selector('.rep-tools [data-k="g-tipo"]')
             cx = pg.evaluate("() => [...document.querySelectorAll('.rep-tools > *')].map(e => e.getBoundingClientRect()).map(r => [r.left, r.right, r.top, r.width])")
-            self.assertEqual(len({round(c[2]) for c in cx}), linhas, largura)
-            self.assertGreaterEqual(min(c[3] for c in cx), 145, largura)
+            self.assertEqual(len({round(c[2]) for c in cx}), 3, largura)
+            self.assertGreaterEqual(round(min(c[3] for c in cx)), 280, largura)
             for i, a in enumerate(cx):
                 for b in cx[i + 1:]:
                     self.assertTrue(a[2] != b[2] or a[1] <= b[0] + 0.5, f"{largura}: um embaixo do outro")

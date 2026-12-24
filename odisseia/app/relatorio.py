@@ -10,7 +10,11 @@ import pdf
 import regras as R
 
 # o período: um título entra pela data dele, a de quando foi concluído (visto) ou, no Quero ver, a de quando entrou na lista
-PERIODOS = {"tudo": "Tudo", "mes": "Este mês", "90d": "Últimos 3 meses", "ano": "Este ano", "12m": "Últimos 12 meses"}
+# 0.75.0 (o dono: "filtros por data também precisam de um Outro"): as opções do Período da família, na ordem de todos os apps, e
+# o Outro, com as duas datas escolhidas (de e ate)
+PERIODOS = {"mes": "Este mês", "mes-passado": "Mês passado", "90d": "Últimos 3 meses", "ano": "Este ano", "12m": "Último ano",
+            "tudo": "Tudo", "outro": "Outro"}
+DATAS = "Diga o começo e o fim do período em de e ate (AAAA-MM-DD); sem o ate, vale até hoje."
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
 TOP = 10  # as linhas de um gráfico (os gêneros, as plataformas)
@@ -30,18 +34,48 @@ CORES = {"vermelho": "#C42A1F", "coral": "#C2410C", "laranja": "#B45309", "ouro"
          "turquesa": "#0B7285", "azul": "#0B67A8", "indigo": "#3D4BC2", "lilas": "#6D3FD6", "rosa": "#BE185D", "grafite": "#4E5560"}
 
 
-def inicio(periodo, hoje):
-    """O primeiro dia do período (AAAA-MM-DD), ou None (Tudo)."""
+def data_iso(v):
+    """A data escrita AAAA-MM-DD, ou None."""
+    try:
+        return date.fromisoformat(v) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(v or "")) else None
+    except ValueError:
+        return None
+
+
+def limites(periodo, hoje, de="", ate=""):
+    """O primeiro e o último dia do período (AAAA-MM-DD). None: sem começo (o Tudo) ou até hoje. No Outro (0.75.0), as duas
+    datas escolhidas: sem o ate, ou com um depois de hoje, até hoje."""
     if periodo == "mes":
-        return hoje.replace(day=1).isoformat()
+        return hoje.replace(day=1).isoformat(), None
+    if periodo == "mes-passado":
+        fim = hoje.replace(day=1) - timedelta(days=1)
+        return fim.replace(day=1).isoformat(), fim.isoformat()
     if periodo == "90d":
-        return (hoje - timedelta(days=89)).isoformat()
+        return (hoje - timedelta(days=89)).isoformat(), None
     if periodo == "ano":
-        return date(hoje.year, 1, 1).isoformat()
+        return date(hoje.year, 1, 1).isoformat(), None
     if periodo == "12m":
         a, m = divmod(hoje.year * 12 + hoje.month - 1 - 11, 12)
-        return date(a, m + 1, 1).isoformat()
-    return None
+        return date(a, m + 1, 1).isoformat(), None
+    if periodo == "outro":
+        ini, fim = data_iso(de), data_iso(ate) if ate else hoje
+        if not ini or not fim:
+            raise ValueError(DATAS)
+        fim = min(fim, hoje)
+        if ini > fim:
+            raise ValueError("O começo do período (de) precisa ser antes do fim (ate) e até hoje.")
+        return ini.isoformat(), fim.isoformat()
+    return None, None
+
+
+def datas_texto(de, ate, hoje):
+    """0.75.0: o Outro pelo nome das datas, como na tela (o datasTexto do app.js): «1 a 15 de dez», «23 dez a 5 jan»; um dia só,
+    «15 de dez»; com o ano quando não é o de agora."""
+    a, b = date.fromisoformat(de), date.fromisoformat(ate)
+    ano = lambda x, antes: "" if x.year == hoje.year else f"{antes}{x.year}"  # noqa: E731
+    if (a.year, a.month) == (b.year, b.month):
+        return f"{a.day}{'' if a == b else f' a {b.day}'} de {MESES[b.month - 1]}{ano(b, ' de ')}"
+    return " a ".join(f"{x.day} {MESES[x.month - 1]}{ano(x, ' ')}" for x in (a, b))
 
 
 def data_de(t):
@@ -73,9 +107,9 @@ def _contar(pares):
     return [{"nome": k, "n": v} for k, v in sorted(c.items(), key=lambda kv: (-kv[1], R.sem_acento(kv[0])))]
 
 
-def _meses(ini, hoje):
-    """Os meses do gráfico Fila × concluídos: os do período, até 12 (Tudo: os 12 últimos)."""
-    fim = hoje.year * 12 + hoje.month - 1
+def _meses(ini, ate):
+    """Os meses dos gráficos de um mês a mês: os do período, até 12 (Tudo: os 12 últimos). ate: o último dia (uma data)."""
+    fim = ate.year * 12 + ate.month - 1
     primeiro = fim - 11 if not ini else max(fim - 11, int(ini[:4]) * 12 + int(ini[5:7]) - 1)
     return [f"{k // 12:04d}-{k % 12 + 1:02d}" for k in range(primeiro, fim + 1)]
 
@@ -122,16 +156,45 @@ def ultimo_avanco(prog):
     return out
 
 
-def episodios_por_mes(prog):
+def _cabe(dia, corta):
+    """0.75.0: o dia está no período do Outro? (corta: as duas datas; None: nos outros períodos, os meses contam inteiros)"""
+    return not corta or corta[0] <= dia <= corta[1]
+
+
+def cortados(corta, hoje):
+    """0.75.0: os meses que as datas do Outro não pegam inteiros (AAAA-MM)."""
+    if not corta:
+        return set()
+    de, ate = (date.fromisoformat(x) for x in corta)
+    return ({corta[0][:7]} if de.day > 1 else set()) | ({corta[1][:7]} if ate != hoje and (ate + timedelta(days=1)).day > 1 else set())
+
+
+def paginas_por_mes(livros, prog, meses, corta=None, hoje=None):
+    """{AAAA-MM: as páginas lidas no mês}, pelo paginas_mes de cada livro; o mês que as datas do Outro cortam, só com os dias
+    delas (o log do andamento)."""
+    out = {m: sum((t.get("paginas_mes") or {}).get(m, 0) for t in livros) for m in meses}
+    ids, corte = {t["id"] for t in livros}, cortados(corta, hoje) & set(meses)
+    out.update(dict.fromkeys(corte, 0))
+    for dia, v in _log_dias(prog).items() if corte else ():
+        if dia[:7] in corte and _cabe(dia, corta):
+            pg = v.get("pg") if isinstance(v.get("pg"), dict) else {}
+            out[dia[:7]] += sum(n for i, n in pg.items() if i in ids and isinstance(n, int) and not isinstance(n, bool))
+    return out
+
+
+def episodios_por_mes(prog, corta=None):
     """{AAAA-MM: os episódios vistos no mês}, pelo log do andamento."""
     out = {}
     for dia, v in _log_dias(prog).items():
+        if not _cabe(dia, corta):
+            continue
         ep = v.get("ep") if isinstance(v.get("ep"), dict) else {}
         out[dia[:7]] = out.get(dia[:7], 0) + sum(n for n in ep.values() if isinstance(n, int) and not isinstance(n, bool))
     return out
 
 
 AINDA_FILA = "Ainda juntando dados: o gráfico aparece quando um título entrar na lista ou for concluído."
+NADA_NO_PERIODO = "Nada nesse período."  # 0.75.0: num período que já acabou, não há o que esperar
 
 
 def ainda(k, icone, titulo, texto):
@@ -139,15 +202,17 @@ def ainda(k, icone, titulo, texto):
     return {"k": k, "icone": icone, "titulo": titulo, "vazio": texto, "linhas": [], "total": 0, "sinal": "neutro"}
 
 
-def mes_a_mes(k, icone, titulo, por_mes, meses, unidade, ainda_txt):
+def mes_a_mes(k, icone, titulo, por_mes, meses, unidade, ainda_txt, abertos):
     """0.58.0: as colunas de um mês a mês (os episódios, as páginas) com o sinal de subir ou cair: o último mês fechado
-    contra o de antes (subiu: bom; caiu: ruim). Sem nada no período, o «Ainda juntando dados»."""
+    contra o de antes (subiu: bom; caiu: ruim). Sem nada no período, o «Ainda juntando dados». abertos (0.75.0): os meses que
+    ainda não fecharam (o de agora) ou que as datas do Outro cortam: ficam fora da comparação."""
     cols = [{"mes": m, "rotulo": MESES[int(m[5:7]) - 1], "ano": m[:4], "n": por_mes.get(m, 0)} for m in meses]
     if not any(c["n"] for c in cols):
         return ainda(k, icone, titulo, ainda_txt)
     g = {"k": k, "icone": icone, "titulo": titulo, "total": sum(c["n"] for c in cols), "colunas": cols, "sinal": "neutro"}
-    if len(cols) >= 3:
-        a, b = cols[-2], cols[-3]
+    fechados = [c for c in cols if c["mes"] not in abertos]
+    if len(fechados) >= 2:
+        a, b = fechados[-1], fechados[-2]
         dif = a["n"] - b["n"]
         nome = f"{MESES_LONGOS[int(a['mes'][5:7]) - 1]}"
         g["frase"] = f"Em {nome}, {plural(a['n'], *unidade)}: " + (
@@ -165,7 +230,7 @@ def cores_pessoas(pessoas):
     return {p["id"]: p["cor"] if p.get("cor") in CORES else livres[sem.index(p["id"]) % len(livres)] for p in pessoas}
 
 
-def fila(base, meses):
+def fila(base, meses, corta=None, vazio=AINDA_FILA):
     """Entraram e concluídos (até a 0.73, Fila × concluídos): de cada mês, quantos entraram na lista e quantos foram
     concluídos. O que entrou já concluído (no mesmo dia) não passou pela fila. A frase: a fila cresceu (ruim), diminuiu (bom)
     ou ficou igual."""
@@ -175,13 +240,13 @@ def fila(base, meses):
         v = str(t.get("visto_em") or "") if t["situacao"] == "visto" else ""
         if v and v == c:
             continue
-        if c[:7] in ent:
+        if c[:7] in ent and _cabe(c, corta):
             ent[c[:7]] += 1
-        if v[:7] in sai:
+        if v[:7] in sai and _cabe(v, corta):
             sai[v[:7]] += 1
     e, s = sum(ent.values()), sum(sai.values())
     if not e and not s:  # 0.58.0: sem nada no período, o «Ainda juntando dados» (antes, o gráfico sumia)
-        return ainda("fila", "calendar-days", FILA, AINDA_FILA)
+        return ainda("fila", "calendar-days", FILA, vazio)
     dif = e - s
     frase = f"{plural(e, 'entrou', 'entraram')} e {plural(s, 'foi concluído', 'foram concluídos')}: " + (
         f"a fila cresceu {dif}." if dif > 0 else f"a fila diminuiu {-dif}." if dif < 0 else "a fila ficou do mesmo tamanho.")
@@ -247,16 +312,17 @@ def idade(base, hoje, um=""):
                        for i, (lim, rot) in enumerate(FAIXAS)]}
 
 
-def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=None, prog=None):
+def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=None, prog=None, de="", ate=""):
     """O que os Gráficos e o Relatório mostram. pessoas: [{id, nome}] da casa; itens: a lista dos títulos (o Mostrar itens);
-    prog: o log do andamento (o O que está parado)."""
+    prog: o log do andamento (o O que está parado); de e ate: as datas do Outro."""
     hoje = hoje or date.today()
     periodo = periodo if periodo in PERIODOS else "tudo"
     lig = [k for k in ORDEM if k in R.tipos_ligados(d)]
     tipo = tipo if tipo in lig else ""
     guarda = R.guarda_concluidos(d)
-    ini = inicio(periodo, hoje)
-    ts = [t for t in R.visiveis(d) if (not tipo or t["tipo"] == tipo) and (not ini or data_de(t) >= ini)]
+    ini, fim = limites(periodo, hoje, de, ate)
+    nome_per = datas_texto(ini, fim, hoje) if periodo == "outro" else PERIODOS[periodo]
+    ts = [t for t in R.visiveis(d) if (not tipo or t["tipo"] == tipo) and (not ini or data_de(t) >= ini) and (not fim or data_de(t) <= fim)]
     um = tipo or (lig[0] if len(lig) == 1 else "")
     nome_sit = (lambda k: R.nome_sit(um, k)) if um else (lambda k: {"quero": "Quero", "visto": "Concluídos"}[k])
     quero = [t for t in ts if t["situacao"] == "quero"]
@@ -265,10 +331,13 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
     lendo = [t for t in ts if R.lendo(t)]  # 0.50.0: os livros em Lendo também estão em andamento
     jogando = [t for t in ts if R.jogando(t)]  # 0.74.0: e os jogos em Jogando
     andam = len(vendo) + len(lendo) + len(jogando)
-    meses = _meses(ini, hoje)
-    pags = {m: sum((t.get("paginas_mes") or {}).get(m, 0) for t in R.visiveis(d) if t["tipo"] == "livro") for m in meses} if tipo in ("", "livro") else {}
+    meses = _meses(ini, date.fromisoformat(fim) if fim else hoje)
+    corta = (ini, fim) if periodo == "outro" else None
+    abertos = cortados(corta, hoje) | {hoje.isoformat()[:7]}
+    acabou = bool(fim) and fim < hoje.isoformat()
+    pags = paginas_por_mes([t for t in R.visiveis(d) if t["tipo"] == "livro"], prog, meses, corta, hoje) if tipo in ("", "livro") else {}
     # de cada número, o nome em cima e, embaixo, uma linha curta (quanto de cada tipo está no gráfico Por tipo)
-    numeros = [{"k": "lista", "icone": "list", "nome": "Na lista", "valor": len(ts), "sub": "" if periodo == "tudo" else PERIODOS[periodo].lower()},
+    numeros = [{"k": "lista", "icone": "list", "nome": "Na lista", "valor": len(ts), "sub": "" if periodo == "tudo" else nome_per.lower()},
                {"k": "quero", "icone": "bookmark", "nome": nome_sit("quero"), "valor": len(quero),
                 "sub": plural(andam, "em andamento", "em andamento") if andam else ""}]
     if guarda:  # sem guardar o que foi concluído, nada do que foi concluído aparece
@@ -290,17 +359,17 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
         if linhas:
             graficos.append(dict({"k": k, "icone": icone, "titulo": titulo, "linhas": linhas, "total": len(ts)}, **extra))
     base = [t for t in R.visiveis(d) if not tipo or t["tipo"] == tipo]  # 0.53.0: os sinais de agora, sem o período
-    for g in (fila(base, meses) if guarda else None, parado(base, prog, hoje), idade(base, hoje, um)):
+    for g in (fila(base, meses, corta, NADA_NO_PERIODO if acabou else AINDA_FILA) if guarda else None, parado(base, prog, hoje), idade(base, hoje, um)):
         if g:  # a fila precisa do que foi concluído: sem guardar, não aparece (o PADROES.md, «Opção desligada some de tudo»)
             graficos.append(g)
     if "serie" in lig and tipo in ("", "serie"):  # 0.58.0: os episódios vistos em cada mês (pelo log do andamento)
-        graficos.append(mes_a_mes("episodios", "tv", "Episódios por mês", episodios_por_mes(prog), meses, ("episódio", "episódios"),
-                                  "Ainda juntando dados: o gráfico aparece quando um episódio for marcado como visto."))
+        graficos.append(mes_a_mes("episodios", "tv", "Episódios por mês", episodios_por_mes(prog, corta), meses, ("episódio", "episódios"),
+                                  NADA_NO_PERIODO if acabou else "Ainda juntando dados: o gráfico aparece quando um episódio for marcado como visto.", abertos))
     if not tipo and len(lig) > 1:
         grafico("tipos", "layers", "Por tipo", [{"nome": NOMES[k], "n": n, "icone": TIPO_IC[k], "tipo": k}
                                                for k in lig for n in [sum(1 for t in ts if t["tipo"] == k)] if n])
     if any(pags.values()):  # 0.50.0: o quanto a página andou nos livros em Lendo, mês a mês; 0.58.0: com o sinal
-        graficos.append(mes_a_mes("paginas", "book-open", "Páginas lidas por mês", pags, meses, ("página", "páginas"), ""))
+        graficos.append(mes_a_mes("paginas", "book-open", "Páginas lidas por mês", pags, meses, ("página", "páginas"), "", abertos))
     por_tipo = {k: [t for t in ts if t["tipo"] == k] for k in lig if not tipo or k == tipo}
     for k, xs in por_tipo.items():  # os gêneros, um cartão de cada tipo (em português: o regras.generos_pt)
         grafico("generos_" + k, TIPO_IC[k], "Gêneros " + DOS[k], _contar(g for t in xs for g in dict.fromkeys(t.get("generos") or []))[:TOP], total=len(xs))
@@ -338,8 +407,10 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
                         "titulos": [{"id": t["id"], "nome": t["nome"]} for t in sem[:MAX_PARADOS]],
                         "mais": [{"id": t["id"], "nome": t["nome"]} for t in sem[MAX_PARADOS:]]})
     agora = agora or datetime.now()
-    out = {"periodo": periodo, "periodo_nome": PERIODOS[periodo], "inicio": ini, "tipo": tipo, "tipos": lig, "historico": guarda,
-           "contagem": plural(len(ts), "título", "títulos") + ("" if periodo == "tudo" else f" · {PERIODOS[periodo].lower()}"),
+    # de e ate (0.75.0): as datas do que está na tela, com que o Outro abre (no Tudo, do título mais antigo até hoje)
+    out = {"periodo": periodo, "periodo_nome": nome_per, "inicio": ini, "tipo": tipo, "tipos": lig, "historico": guarda,
+           "de": ini or min([x for x in map(data_de, ts) if data_iso(x)] + [hoje.isoformat()]), "ate": fim or hoje.isoformat(),
+           "contagem": plural(len(ts), "título", "títulos") + ("" if periodo == "tudo" else f" · {nome_per.lower()}"),
            "quando": agora.strftime("%d/%m/%Y às %H:%M"), "dia": agora.strftime("%Y-%m-%d"), "numeros": numeros, "graficos": graficos,
            "alertas": alertas}
     if itens:
