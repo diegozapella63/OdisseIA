@@ -15,7 +15,7 @@ WWW = Path(__file__).resolve().parent.parent / "odisseia" / "app" / "www"
 ler = lambda nome: (WWW / nome).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 PODE = {"cursor", "text-decoration", "text-decoration-line", "text-underline-offset", "opacity"}
-LATERAL = re.compile(r"^\.side-link:hover$")
+LATERAL = re.compile(r"^\.side-link:hover(, \.side-list:hover)?$")  # 0.76.0: as Categorias também são linhas da barra do lado
 
 
 def hovers(css):

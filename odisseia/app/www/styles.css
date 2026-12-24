@@ -246,7 +246,7 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .titulos { list-style: none; margin: 0; padding: 0; }
 .titulos > li + li { border-top: 1px solid var(--line); }
 .tit { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; text-align: left; color: inherit; min-width: 0; }
-.tit .t-txt { flex: 1; min-width: 0; display: grid; gap: 2px; container-type: inline-size; }
+.tit .t-txt { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; container-type: inline-size; }
 /* 0.74.0: o nome e quem na linha de cima (0.4.0); na coluna estreita (o celular com o botão do episódio, as duas colunas do
    computador), as bolinhas descem para o fim da linha de baixo, e o nome fica com a linha inteira */
 .t-g { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
@@ -729,15 +729,35 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 #lado { display: none; }
 .side-brand { font: 700 25px/1 var(--font-d); padding: 4px 10px 18px; color: var(--text); }
 .side-brand span { color: var(--accent-text); }
-.side-nav { display: grid; gap: 2px; }
+.side-nav, .side-lists, .side-grupo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .side-link { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 10px; text-align: left; color: var(--text); font-weight: 500; }
 .side-link .ic { width: 20px; height: 20px; color: var(--muted); }
-.side-link:hover { background: var(--card-2); }
-.side-link[aria-current="page"] { background: var(--card); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+.side-link:hover, .side-list:hover { background: var(--card-2); }
+.side-link[aria-current="page"], .side-list[aria-current="page"] { background: var(--card); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
 .side-link[aria-current="page"] .ic { color: var(--accent-text); }
 .side-link.add .ic { color: var(--accent-text); }
-.side-h { padding: 22px 10px 8px; font: 600 17px/1.2 var(--font-d); }
-.side-num { margin-left: auto; font: 500 15px/1 var(--font-d); color: var(--muted); }
+.side-h { display: flex; align-items: baseline; justify-content: space-between; padding: 22px 10px 8px; font: 600 17px/1.2 var(--font-d); }
+.side-h small { font: 400 13px/1.2 var(--font); color: var(--muted); }
+.side-num { flex: none; margin-left: auto; font: 500 15px/1 var(--font-d); color: var(--muted); }
+/* 0.76.0 (o dossiê, OD-K06): as Categorias na barra do lado, com as medidas das Listas do ResolvIA. A letra dos nomes é a que o
+   letraLado() mediu (data-letra); o .comprido é o nome que não cabe numa linha nem com a menor */
+.side-busca { display: flex; align-items: center; gap: 8px; margin: 0 4px 8px; padding: 0 10px; min-height: 40px; border: 1px solid var(--line-2); border-radius: var(--r-ctl); background: var(--card-2); }
+.side-busca:focus-within { border-color: var(--accent); }
+.side-busca .ic { width: 18px; height: 18px; color: var(--muted); }
+.side-busca input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; outline: none; font-size: 14px; color: var(--text); }
+.side-grupo + .side-grupo { margin-top: 8px; }
+.side-sub { margin: 0; padding: 4px 10px; font: 500 13px/1.2 var(--font); color: var(--muted); }
+.side-list { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 5px 10px; border-radius: 10px; text-align: left; color: var(--text); }
+.sl-name { flex: 1; min-width: 0; line-height: 1.25; white-space: nowrap; }
+.sl-name.comprido { white-space: normal; overflow-wrap: anywhere; }
+.side-lists[data-letra="15"] .sl-name { font-size: 15px; }
+.side-lists[data-letra="14"] .sl-name { font-size: 14px; }
+.side-lists[data-letra="13"] .sl-name { font-size: 13px; }
+.side-vazio { margin: 0; padding: 6px 10px; font-size: 14px; color: var(--muted); }
+.side-grupo[hidden], .side-list[hidden], .side-vazio[hidden] { display: none; }
+.side-lists.medindo .side-grupo { display: grid; }
+.side-lists.medindo .side-list { display: flex; font-weight: 600; }
+.side-lists.medindo .sl-name { white-space: nowrap; }
 /* 0.75.0: o número do que pede uma ação, ao lado do Agora (o .side-badge do ResolvIA): na lateral, na ponta da linha; na barra de
    baixo, no canto do ícone */
 .side-badge { margin-left: auto; flex: none; box-sizing: border-box; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 11px;
@@ -763,6 +783,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
   background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 78%, #fff); font: 600 12px/1.5 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root[data-theme="light"] .cat-tag { color: color-mix(in srgb, var(--ci) 88%, #000); }
 .t-l1 .cat-tag { flex: none; max-width: 40%; }
+.t-g .cat-tag { border-radius: 10px; white-space: normal; }  /* 0.76.0: o nome inteiro, como nas capas; o comprido entrava embaixo do botão do episódio */
 .titulos.curtas .tit { padding: 11px 0; min-height: 48px; }
 .titulos.curtas .tit b { font-size: 16px; -webkit-line-clamp: 1; }
 .titulos.curtas .mais1 { min-height: 50px; }
@@ -1148,6 +1169,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
    cantos do próprio elemento; nas linhas de lista, por dentro. Com o mouse e o dedo, e no foco que o app põe de volta depois
    de desenhar a tela, nada: o campo de texto fica só com a borda dele. */
 .linha:focus-visible, .side-link:focus-visible, .menu-row:focus-visible, .linha-tit > .tit:focus-visible { outline-offset: -2px; }
+.side-list:focus-visible { outline-offset: -2px; }
 html:not([data-foco="teclado"]) :focus-visible,
 html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !important; }
 

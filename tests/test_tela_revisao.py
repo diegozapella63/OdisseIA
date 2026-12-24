@@ -88,6 +88,22 @@ class Revisao(unittest.TestCase):
         pg.wait_for_selector(".folha [data-a=cat]")
         self.assertEqual(pg.locator(".folha #f-notas").count(), 0, "na etiqueta, só a categoria")
 
+    def test_a_etiqueta_comprida_nao_entra_embaixo_do_botao(self):
+        """0.76.0: a categoria de nome comprido quebra entre as palavras. Antes, na coluna estreita (o celular de 320 px, as duas
+        colunas do computador), ela e a linha do episódio entravam embaixo do botão do próximo episódio."""
+        self.casa(dict(SERIE, categoria="c0000e1"), FILME, categorias={"serie": [{"id": "c0000e1", "nome": "Para ver com os avós no fim de semana", "cor": "azul"}]})
+        for larg in (320, 390, 1000, 1280):
+            with self.subTest(larg=larg):
+                pg = self.abrir(largura=larg)
+                li = "#app .linha-tit:has(.mais1):has-text('Casa no Morro')"
+                pg.wait_for_selector(li)
+                sobra, cortada = pg.eval_on_selector(li, """l => {
+                    const b = l.querySelector('.mais1').getBoundingClientRect().left, t = l.querySelector('.cat-tag');
+                    return [Math.max(...[...l.querySelectorAll('.t-g b, .t-g small, .cat-tag, .pessoas-mini')].map(e => e.getBoundingClientRect().right)) - b, t.scrollWidth > t.clientWidth + 1];
+                }""")
+                self.assertLessEqual(sobra, 0, "nada da linha embaixo do botão")
+                self.assertFalse(cortada, "o nome inteiro")
+
     def test_procurar_no_concluidos_e_limpar(self):
         """O Concluídos também tem o Procurar; sem nada achado, o que fazer e o botão que limpa."""
         self.casa(*[dict(FILME, id=f"t0000e01{i}", nome=n, situacao="visto", visto_em=dia(-i) + "T20:00:00") for i, n in enumerate(("Rio Lua", "Mar Aberto"))])

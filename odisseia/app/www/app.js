@@ -2240,11 +2240,63 @@
   // 0.74.0: o Buscar mostrando só uma situação (o toque na linha dela na barra lateral): a linha acesa é a dela
   const soSit = () => { const b = S.busca; return S.tela === 'buscar' && !b.texto && !b.tipo && !b.quem && !b.categoria ? b.situacao : ''; };
   // e o toque (nela, no Ver todos do Agora e no link /buscar/quero) deixa só a situação: o número da linha é o da lista que abre
-  function soSituacao(situacao, tipo = '') {
-    Object.assign(S.busca, { texto: '', tipo, situacao, quem: '', categoria: '' });
+  const soSituacao = (situacao, tipo = '') => soFiltro({ situacao, tipo });
+  function soFiltro(f) {
+    Object.assign(S.busca, { texto: '', tipo: '', situacao: '', quem: '', categoria: '' }, f);
     salvarBusca();
-    if (S.tela === 'buscar' && !S.folha) render(); else ir('buscar');
+    if (S.tela !== 'buscar' || S.folha) { ir('buscar'); return; }
+    render();
+    window.scrollTo(0, 0);  // 0.76.0: a lista nova pelo começo
   }
+  /* 0.76.0 (o dossiê, OD-K06; o dono: "sim para todos"): no computador, as Categorias embaixo do Quero ver e do Visto, como as
+     Listas no ResolvIA e os Cômodos no InventarIA: a cor, o nome inteiro e quantos títulos, com o Procurar em cima. O toque
+     (e o link /categoria/<id>) abre o Buscar só com ela, e a linha acesa é a dela. Sem as categorias únicas, por tipo */
+  const catsLado = () => (unicas() ? ligados().slice(0, 1) : ligados()).map(k => [k, S.e.categorias[k] || []]).filter(([, cs]) => cs.length);
+  function soCategoria(id) {
+    const g = catsLado().find(([, cs]) => cs.some(c => c.id === id));
+    soFiltro(g ? { categoria: id, tipo: unicas() || ligados().length === 1 ? '' : g[0] } : {});  // a que não existe mais: tudo
+  }
+  function soCat() {
+    const b = S.busca, id = S.tela === 'buscar' && !b.texto && !b.quem && !b.situacao && !(b.tipo && unicas()) ? catDaBusca() : '';
+    return id && catsLado().some(([, cs]) => cs.some(c => c.id === id)) ? id : '';
+  }
+  function ladoCategorias() {
+    const gs = catsLado(), acesa = soCat(), conta = new Map(), chave = (k, id) => (unicas() ? '' : k) + id;
+    if (!gs.length) return '';
+    S.e.titulos.forEach(t => { const k = chave(t.tipo, t.categoria); conta.set(k, (conta.get(k) || 0) + 1); });
+    const linhas = gs.map(([k, cs]) => [k, cs.map(c => `<button type="button" class="side-list" data-resultado data-a="lado-cat" data-v="${esc(c.id)}" data-caminho="/categoria/${esc(c.id)}" style="${estiloCor(c.cor)}"${acesa === c.id ? ' aria-current="page"' : ''}><span class="dot"></span><span class="sl-name">${esc(c.nome)}</span><span class="side-num">${conta.get(chave(k, c.id)) || 0}</span></button>`).join('')]);
+    return `<div class="side-h">Categorias<small>${gs.reduce((n, [, cs]) => n + cs.length, 0)}</small></div>
+      <label class="side-busca">${ic('search')}<input id="lado-q" type="search" placeholder="Procurar" aria-label="Procurar categoria" enterkeyhint="search" autocomplete="off"></label>
+      <div class="side-lists" data-resultados>${linhas.map(([k, h]) => `<div class="side-grupo">${gs.length > 1 ? `<p class="side-sub">${NOMES[k]}</p>` : ''}${h}</div>`).join('')}<p class="side-vazio" hidden>Nada com esse nome. Tente outra palavra.</p></div>`;
+  }
+  // o Procurar da barra: esconde as linhas que não casam (sem acento nem maiúscula) e o nome do tipo que ficou sem nenhuma
+  let LADO_Q = '';
+  function filtrarLado() {
+    const alvo = semAcento(LADO_Q.trim()), gs = [...document.querySelectorAll('#lado .side-grupo')];
+    gs.forEach(g => {
+      const ls = [...g.querySelectorAll('.side-list')];
+      ls.forEach(b => { b.hidden = !!alvo && !semAcento(b.querySelector('.sl-name').textContent).includes(alvo); });
+      g.hidden = ls.every(b => b.hidden);
+    });
+    const vazio = $('#lado .side-vazio');
+    if (vazio) vazio.hidden = gs.some(g => !g.hidden);
+  }
+  /* o nome nunca corta nem dobra: a letra da lista inteira (a mesma em todas as linhas) é a maior em que todos cabem numa
+     linha, de 16 a 13 px, medida em negrito, como fica a linha acesa. O nome que nem com 13 px cabe continua na linha de
+     baixo, entre as palavras, sem encolher os outros */
+  function letraLado() {
+    const lista = $('#lado .side-lists');
+    if (!lista) return;
+    const nomes = [...lista.querySelectorAll('.sl-name')], larg = x => x.getBoundingClientRect().width, texto = document.createRange();
+    const passam = px => { lista.dataset.letra = px; return nomes.filter(n => { texto.selectNodeContents(n); return larg(texto) > larg(n); }); };
+    lista.classList.add('medindo');
+    const compridos = new Set(passam(13));
+    [16, 15, 14, 13].find(px => passam(px).length <= compridos.size);
+    nomes.forEach(n => n.classList.toggle('comprido', compridos.has(n)));
+    lista.classList.remove('medindo');
+  }
+  addEventListener('resize', () => { clearTimeout(letraLado.t); letraLado.t = setTimeout(letraLado, 120); });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', letraLado);
   const aba = () => (S.tela === 'graficos' && !guarda() ? 'graficos' : ['config', 'sobre', 'categorias', 'graficos', 'relatorio', 'pesquisas', 'biblioteca'].includes(S.tela) ? 'mais' : S.tela);
   // 0.49.0: na barra lateral também os Gráficos e o Relatório (o PADROES.md, «Tela grande»), antes do Mais
   const LADO_MAIS = [['graficos', 'Gráficos', 'chart'], ['relatorio', 'Relatório', 'relatorio']];
@@ -2260,10 +2312,24 @@
     $('#nav').innerHTML = `<div class="in n${navItens().length}">${navItens().map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" ${addRotulo()}><span class="pill">${ic(i)}</span></button>`
       : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}${dito(k)}>${ic(i)}<span>${n}</span>${k === 'agora' ? selo : ''}</button>`).join('')}</div>`;
     const ts = S.e.titulos, n = k => ts.filter(t => t.situacao === k).length;
-    $('#lado').innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button><nav class="side-nav">${navItens().flatMap(x => x[0] === 'mais' ? [...ladoMais(), x] : [x]).map(([k, nome, i]) => k === '+' ? ''
-      : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${(LADO_MAIS.some(l => l[0] === S.tela) ? S.tela : aba()) === k && !(k === 'buscar' && soSit()) ? ' aria-current="page"' : ''}${dito(k)}>${ic(i)}${nome}${k === 'agora' ? selo : ''}</button>`).join('')}</nav>
+    pintarLado(`<button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button><nav class="side-nav">${navItens().flatMap(x => x[0] === 'mais' ? [...ladoMais(), x] : [x]).map(([k, nome, i]) => k === '+' ? ''
+      : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${(LADO_MAIS.some(l => l[0] === S.tela) ? S.tela : aba()) === k && !(k === 'buscar' && (soSit() || soCat())) ? ' aria-current="page"' : ''}${dito(k)}>${ic(i)}${nome}${k === 'agora' ? selo : ''}</button>`).join('')}</nav>
       <div class="side-h">Na lista</div><nav class="side-nav">${sitsLado().map(([k, nome, i]) => `<button class="side-link" data-a="lado-sit" data-v="${k}" data-caminho="/buscar/${k}"${soSit() === k ? ' aria-current="page"' : ''}>${ic(i)}${nome}<span class="side-num">${n(k)}</span></button>`).join('')}</nav>
-      <div class="side-foot">OdisseIA v${esc(S.e.versao)}</div>`;
+      ${comLado() ? ladoCategorias() : ''}
+      <div class="side-foot">OdisseIA v${esc(S.e.versao)}</div>`);
+  }
+  // 0.76.0: a barra do lado só se redesenha quando muda, e o foco (o Procurar com o cursor, a linha das setas) fica onde estava
+  let LADO_HTML = '';
+  function pintarLado(html) {
+    const lado = $('#lado'), a = lado.contains(document.activeElement) ? document.activeElement : null, sel = a && selecaoDe(a);
+    if (html === LADO_HTML) return;
+    lado.innerHTML = LADO_HTML = html;
+    const q = $('#lado-q'), caminho = a && a.dataset.caminho;
+    if (q) q.value = LADO_Q;
+    letraLado();
+    filtrarLado();
+    const volta = !a ? null : a.id === 'lado-q' ? q : caminho != null ? lado.querySelector(`[data-caminho="${CSS.escape(caminho)}"]`) : null;
+    if (volta) { volta.focus({ preventScroll: true }); voltarSelecao(volta, sel); }
   }
 
   // 0.68.1 (o dono: "se eu clico em expandir, o scroll sobe e some o uso da ia, tendo que ir no scroll de novo, pq? parece
@@ -3501,7 +3567,7 @@
     'v-limpar-filtros': () => vCat(''),
     'ver-mais': el => { S.abertos.add(el.dataset.v); semPular('#' + CSS.escape((el.closest('.card') || {}).id || 'app') + ' > .rot', render); },
     'ver-quero': el => soSituacao('quero', el.dataset.v || ''),
-    'lado-sit': el => soSituacao(el.dataset.v),
+    'lado-sit': el => soSituacao(el.dataset.v), 'lado-cat': el => soCategoria(el.dataset.v),
     'ir-config': el => { if (el.dataset.v) { S.aba = el.dataset.v; guardar('odisseia-aba', S.aba); } if (S.folha) { S.folha = null; S.folhas = []; history.replaceState({ t: S.tela }, ''); } ir('config'); },
     sobre: () => ir('sobre'),
     'ir-graficos': () => ir('graficos'),
@@ -3869,6 +3935,7 @@
       return;
     }
     if (ev.target.dataset && ev.target.dataset.cada) { cadaEscreveu(ev.target); return; }  // 0.75.0: o Outro do Conferir a cada
+    if (id === 'lado-q') { LADO_Q = ev.target.value; filtrarLado(); }  // 0.76.0: o Procurar das Categorias, na barra do lado
     if (id === 'b-texto') { S.busca.texto = ev.target.value; render(); }
     if (id === 'v-texto') { S.vtexto = ev.target.value; render(); }
     if (id === 'f-notas') { const t = S.folha && S.e.titulos.find(x => x.id === S.folha.id); if (t) escreverNota(t, ev.target.value); }
@@ -3941,8 +4008,10 @@
   }
 
   // a lista muda pelo CorrerIA ou em outro aparelho: a tela vê pela revisão (a cada 20 s, com a tela à vista)
+  // (0.76.0: o cursor no Procurar da barra do lado não segura: o pintarLado guarda o campo)
   setInterval(async () => {
-    if (!S.e || document.visibilityState !== 'visible' || document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+    const a = document.activeElement;
+    if (!S.e || document.visibilityState !== 'visible' || a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.id !== 'lado-q') return;
     try { await conferirRev(); religar(); } catch (e) { /* sem conexão agora */ }
   }, 20000);
   addEventListener('online', () => { if (S.e) religar(); else if ($('#app [data-a="abrir-de-novo"]')) abrir(); });
@@ -3993,9 +4062,10 @@
       const p = String((e.data.route && e.data.route.path) || '').replace(/\/+$/, '');
       if (p === visto) return;
       visto = p;
-      const m = /^\/buscar\/([a-z]+)$/.exec(p), nv = /^\/novo\/([a-z_]{1,20})$/.exec(p);
+      const m = /^\/buscar\/([a-z]+)$/.exec(p), nv = /^\/novo\/([a-z_]{1,20})$/.exec(p), ct = /^\/categoria\/(\w+)$/.exec(p);
       if (nv) abrirNovo(nv[1]);
       else if (m && SIT[m[1]]) soSituacao(m[1]);
+      else if (ct) soCategoria(ct[1]);  // 0.76.0
       else if (/^\/(agora|buscar|vistos|mais|config|sobre|categorias|graficos|relatorio|pesquisas|biblioteca)$/.test(p)) ir(p.slice(1));
     });
     try { window.parent.postMessage({ type: 'home-assistant/subscribe-properties' }, '*'); } catch (e) { /* fora do Home Assistant */ }

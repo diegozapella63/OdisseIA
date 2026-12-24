@@ -34,7 +34,7 @@ class Busca(unittest.TestCase):
         for b in buscas:
             with self.subTest(b=b[:70]):
                 self.assertIn('placeholder="Procurar"', b)
-                self.assertRegex(b, r'aria-label="\$\{(procurarPor\([^)]*\)|ph)\}"')
+                self.assertRegex(b, r'aria-label="(\$\{(procurarPor\([^)]*\)|ph)\}|Procurar categoria)"')  # 0.76.0: o da barra do lado
         self.assertNotIn('placeholder="${oQue', APP)
 
     @unittest.skipUnless(shutil.which("node"), "sem o Node")

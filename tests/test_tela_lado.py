@@ -1,0 +1,224 @@
+"""OdisseIA 0.76.0 (o dossiê, OD-K06; o dono: "sim para todos"): no computador, as Categorias na barra do lado, embaixo do
+Quero ver e do Visto, no navegador de verdade: a cor, o nome inteiro, quantos títulos e o Procurar em cima, como as Listas no
+ResolvIA e os Cômodos no InventarIA. O toque abre o Buscar já naquela categoria, com tantos títulos quantos a linha diz, e a
+linha fica marcada. No celular, nada muda. A casa é inventada (Ana e Beto)."""
+import unittest
+
+from tests import apoio, test_tela as T, test_tela_mais as M
+from tests.apoio import S
+
+ANA = "person.ana"
+LETRA_LINUX = "* { letter-spacing: 0.3px !important }"
+LINHAS = """() => [...document.querySelectorAll('#lado .side-list')].filter(b => b.offsetWidth).map(b => [b.querySelector('.sl-name').textContent, b.querySelector('.side-num').textContent])"""
+
+
+@unittest.skipIf(T.sync_playwright is None, "sem o playwright")
+class Lado(unittest.TestCase):
+    setUpClass = classmethod(T.TestTela.setUpClass.__func__)
+    tearDownClass = classmethod(T.TestTela.tearDownClass.__func__)
+    setUp = T.TestTela.setUp
+    abrir = M.Mais.abrir
+
+    def casa(self, categorias, unicas=False):
+        """categorias: {tipo: [(nome, cor, quantos títulos)]}; mais um filme sem categoria. Devolve {nome: id}."""
+        d, ids, n = S.ler(), {}, 0
+        d["titulos"] = [{"id": "t0000f000", "tipo": "filme", "nome": "Sem Nenhuma", "quem": [ANA], "situacao": "quero"}]
+        d["ajustes"].update(tipos={"filme": True, "serie": True, "jogo": True, "livro": True}, cat_unicas=unicas)
+        d["categorias"] = {k: [] for k in ("filme", "serie", "jogo", "livro")}
+        for tipo, cats in categorias.items():
+            for nome, cor, quantos in cats:
+                i = f"c{len(ids) + 1:06x}"
+                ids[nome] = i
+                for k in (d["categorias"] if unicas else (tipo,)):
+                    d["categorias"][k].append({"id": i, "nome": nome, "cor": cor})
+                for q in range(quantos):
+                    n += 1
+                    d["titulos"].append({"id": f"t{n:08x}", "tipo": ("filme", "serie", "jogo")[q % 3] if unicas else tipo, "nome": f"Título {n}", "categoria": i, "quem": [ANA],
+                                         "situacao": "visto" if q == 1 else "quero", **({"visto_em": "2026-11-02"} if q == 1 else {})})
+        S.salvar(d)
+        return ids
+
+    def marcadas(self, pg):
+        return pg.evaluate("() => [...document.querySelectorAll('#lado [aria-current=page]')].map(b => (b.querySelector('.sl-name') || b.childNodes[1]).textContent)")
+
+    def test_a_lista_por_tipo_e_o_toque(self):
+        """Um grupo por tipo que tem categoria, na ordem da tela Categorias; o número é o da lista que o toque abre."""
+        ids = self.casa({"filme": [("Para ver a dois", "rosa", 3), ("Domingo", "ouro", 0)], "jogo": [("No sofá", "verde", 1)]})
+        pg = self.abrir(largura=1280)
+        self.assertEqual(pg.evaluate("() => [...document.querySelectorAll('#lado > .side-h')].map(h => h.innerText.replace(/\\s+/g, ' '))"), ["Na lista", "Categorias 3"])
+        self.assertEqual(pg.locator("#lado .side-sub").all_inner_texts(), ["Filmes", "Jogos"], "as Séries e os Livros não têm categoria")
+        self.assertEqual(pg.evaluate(LINHAS), [["Para ver a dois", "3"], ["Domingo", "0"], ["No sofá", "1"]])
+        self.assertEqual(pg.locator("#lado .side-list").evaluate_all("bs => bs.map(b => b.dataset.caminho)"), [f"/categoria/{ids[n]}" for n in ("Para ver a dois", "Domingo", "No sofá")], "o endereço da aba nova")
+        cores = pg.locator("#lado .side-list .dot").evaluate_all("ds => ds.map(d => getComputedStyle(d).backgroundColor)")
+        self.assertEqual(cores, ["rgb(255, 119, 169)", "rgb(242, 193, 78)", "rgb(139, 212, 95)"])
+        # o que estava filtrado sai; fica só a categoria, e a linha dela acesa
+        pg.click("#lado [data-a=lado-sit][data-v=visto]")
+        for nome, tipo, quantos in (("Para ver a dois", "filme", 3), ("No sofá", "jogo", 1)):
+            pg.click(f"#lado .side-list:has-text('{nome}')")
+            pg.wait_for_function("n => document.querySelectorAll('#resultado .tit').length === n", arg=quantos)
+            self.assertEqual(self.marcadas(pg), [nome], "nem o Buscar nem a situação")
+            self.assertEqual(pg.get_attribute("[data-k=tipo].on", "data-v"), tipo)
+            self.assertEqual(pg.get_attribute("[data-k=categoria].on", "data-v"), ids[nome])
+            self.assertEqual(pg.get_attribute("[data-k=situacao].on", "data-v"), "")
+        pg.click("#lado .side-list:has-text('Domingo')")
+        pg.wait_for_function("() => !document.querySelector('#resultado .tit')")
+        # com mais um filtro, a lista já não é a da linha: quem acende é o Buscar
+        pg.fill("#b-texto", "x")
+        pg.wait_for_function("() => !document.querySelector('#lado .side-list[aria-current]')")
+        self.assertEqual(self.marcadas(pg), ["Buscar"])
+        pg.click("#lado [data-v=agora].side-link")
+        self.assertEqual(self.marcadas(pg), ["Agora"])
+
+    def test_a_lista_nova_comeca_do_alto(self):
+        """Com o Buscar rolado, o toque noutra categoria (ou numa situação) mostra a lista dela pelo começo."""
+        self.casa({"filme": [("Para ver a dois", "rosa", 40), ("Domingo", "ouro", 38)]})
+        pg = self.abrir(largura=1280)
+        for alvo in (".side-list:has-text('Domingo')", ".side-list:has-text('Para ver a dois')", "[data-a=lado-sit][data-v=quero]"):
+            pg.click("#lado " + alvo)
+            pg.wait_for_selector("#resultado .tit")
+            self.assertEqual(pg.evaluate("window.scrollY"), 0, alvo)
+            pg.evaluate("window.scrollTo(0, 900)")
+            pg.wait_for_function("() => window.scrollY > 300")
+
+    def test_as_categorias_unicas(self):
+        """Uma lista só, sem os nomes dos tipos; o número e o Buscar com os títulos de todos os tipos."""
+        self.casa({"filme": [("Para ver a dois", "rosa", 5), ("Domingo", "ouro", 2)]}, unicas=True)
+        pg = self.abrir(largura=1280)
+        self.assertEqual(pg.locator("#lado .side-sub").count(), 0)
+        self.assertEqual(pg.evaluate(LINHAS), [["Para ver a dois", "5"], ["Domingo", "2"]])
+        pg.click("#lado .side-list:has-text('Para ver a dois')")
+        pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 5")
+        self.assertEqual(pg.get_attribute("[data-k=tipo].on", "data-v"), "")
+        self.assertEqual(self.marcadas(pg), ["Para ver a dois"])
+        pg.click("[data-k=tipo][data-v=filme]")
+        pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 2")
+        self.assertEqual(self.marcadas(pg), ["Buscar"], "só os filmes dela não são os 5 da linha")
+
+    def test_sem_categoria_e_no_celular(self):
+        self.casa({})
+        pg = self.abrir(largura=1280)
+        self.assertEqual(pg.locator("#lado .side-h").all_inner_texts(), ["Na lista"], "sem nenhuma, a lista não aparece")
+        self.assertEqual(pg.locator("#lado-q").count(), 0)
+        self.casa({"filme": [("Domingo", "ouro", 1)]})
+        pg = self.abrir(largura=390)
+        self.assertEqual(pg.locator("#lado-q, .side-list").count(), 0, "no celular, nada muda")
+        apoio.tamanho(pg, 1000, 800)
+        pg.wait_for_selector("#lado .side-list")
+        self.assertEqual(pg.locator("#lado .side-sub").count(), 0, "um tipo só com categoria: sem o nome dele")
+        self.assertTrue(pg.is_visible("#lado-q"), "o Procurar à vista também com uma só")
+        # num tipo desligado, as categorias dele saem
+        S.mudar_ajustes({"tipos": {"filme": False}})
+        pg = self.abrir(largura=1280)
+        self.assertEqual(pg.locator("#lado-q").count(), 0)
+
+    def test_o_procurar_as_setas_e_o_tab(self):
+        self.casa({"filme": [("Ficção científica", "azul", 2), ("Domingo", "ouro", 1)], "serie": [("Só ficção leve", "rosa", 1), ("Noite", "lilas", 0)], "livro": [("Férias", "verde", 0)]})
+        # a conferida de 20 em 20 segundos (o que mudou em outro aparelho), na mão do teste
+        pg = self.abrir(largura=1280, antes=lambda p: p.add_init_script("const si = window.setInterval; window.setInterval = (f, t, ...r) => { if (t === 20000) window.__conferir = f; return si(f, t, ...r); };"))
+        self.assertEqual((pg.get_attribute("#lado-q", "placeholder"), pg.get_attribute("#lado-q", "aria-label")), ("Procurar", "Procurar categoria"))
+        pg.fill("#lado-q", "FICCAO")
+        self.assertEqual([n for n, _ in pg.evaluate(LINHAS)], ["Ficção científica", "Só ficção leve"])
+        self.assertEqual(pg.evaluate("() => [...document.querySelectorAll('#lado .side-sub')].filter(x => x.offsetWidth).map(x => x.textContent)"), ["Filmes", "Séries"], "o tipo sem nenhuma sai")
+        self.assertFalse(pg.is_visible("#lado .side-vazio"))
+        # as setas andam na lista e o Enter abre; o foco fica na linha, com a tela nova
+        nome = "() => { const n = document.activeElement.querySelector('.sl-name'); return n ? n.textContent : document.activeElement.id; }"
+        pg.keyboard.press("ArrowDown")
+        self.assertEqual(pg.evaluate(nome), "Ficção científica")
+        pg.keyboard.press("ArrowDown")
+        self.assertEqual(pg.evaluate(nome), "Só ficção leve")
+        pg.keyboard.press("ArrowUp")
+        self.assertEqual(pg.evaluate(nome), "Ficção científica")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 2")
+        self.assertEqual((pg.evaluate(nome), self.marcadas(pg)), ("Ficção científica", ["Ficção científica"]))
+        self.assertEqual((pg.input_value("#lado-q"), len(pg.evaluate(LINHAS))), ("FICCAO", 2), "o que a pessoa procurou continua")
+        # o Tab sai da lista para o próximo bloco, e o Shift+Tab volta para o Procurar
+        pg.keyboard.press("Tab")
+        self.assertFalse(pg.evaluate("() => !!document.activeElement.closest('#lado')"), "o Tab passa para a tela")
+        pg.focus("#lado-q")
+        pg.keyboard.press("Tab")
+        self.assertFalse(pg.evaluate("() => !!document.activeElement.closest('#lado')"))
+        # um dado novo de outro aparelho redesenha a barra: o foco e o cursor continuam no Procurar
+        pg.focus("#lado-q")
+        pg.evaluate("() => document.querySelector('#lado-q').setSelectionRange(2, 2)")
+        d = S.ler()
+        d["categorias"]["filme"].append({"id": "c0000ff", "nome": "Ficção nova", "cor": "menta"})
+        S.salvar(d)
+        pg.evaluate("() => window.__conferir()")
+        pg.wait_for_function("() => document.querySelectorAll('#lado .side-list').length === 6")
+        self.assertEqual(pg.evaluate("() => { const a = document.activeElement; return [a.id, a.value, a.selectionStart]; }"), ["lado-q", "FICCAO", 2])
+        self.assertEqual([n for n, _ in pg.evaluate(LINHAS)], ["Ficção científica", "Ficção nova", "Só ficção leve"])
+        # nada com esse nome: só a frase; vazio, todas
+        pg.fill("#lado-q", "zzz")
+        self.assertEqual((pg.evaluate(LINHAS), pg.inner_text("#lado .side-lists").strip()), ([], "Nada com esse nome. Tente outra palavra."))
+        pg.fill("#lado-q", "")
+        self.assertEqual(len(pg.evaluate(LINHAS)), 6)
+        self.assertFalse(pg.is_visible("#lado .side-vazio"))
+
+    LETRA = """() => { const o = []; for (const b of document.querySelectorAll('#lado .side-list')) { const n = b.querySelector('.sl-name'), g = document.createRange(); g.selectNodeContents(n);
+        const t = g.getBoundingClientRect(), r = n.getBoundingClientRect(), l = b.getBoundingClientRect(), q = b.querySelector('.side-num').getBoundingClientRect();
+        o.push({ nome: n.textContent, letra: getComputedStyle(n).fontSize, linhas: Math.round(t.height / parseFloat(getComputedStyle(n).lineHeight)), alta: Math.round(l.height),
+                 fora: t.right > q.left - 6 || t.right > r.right + .5 || q.right > l.right || t.top < l.top || t.bottom > l.bottom }); } return o; }"""
+
+    def test_o_nome_inteiro_numa_linha(self):
+        """O nome nunca corta nem dobra: a letra da lista toda, igual em todas, desce até 13 px, com a linha acesa em negrito e
+        também na letra mais larga do Linux. O nome que nem com 13 px cabe vai para a linha de baixo, sem encolher os outros."""
+        curtos = [("Para ver a dois", "rosa", 2), ("Domingo", "ouro", 1)]
+        for extra, letras, dobra in (([], ("16px",), False), ([("Para ver com as crianças", "azul", 12)], ("16px", "15px", "14px"), False), ([("Clássicos do cinema antigo", "azul", 3)], ("15px", "14px", "13px"), False),
+                                     ([("Documentários de natureza e de história", "azul", 3)], ("16px",), True), ([("Supercalifragilisticoespialidoso e tudo!", "azul", 3)], ("16px",), True)):
+            self.casa({"filme": curtos + extra})
+            for largura in (1000, 1920):
+                pg = self.abrir(largura=largura)
+                pg.wait_for_selector("#lado .side-list")
+                for css in ("", LETRA_LINUX):
+                    if css:
+                        pg.add_style_tag(content=css)
+                        pg.evaluate("() => { delete document.querySelector('#lado .side-lists').dataset.letra; dispatchEvent(new Event('resize')); }")
+                        pg.wait_for_selector("#lado .side-lists[data-letra]")
+                    pg.click("#lado .side-list >> nth=-1")
+                    pg.wait_for_selector("#lado .side-list[aria-current]")
+                    m = pg.evaluate(self.LETRA)
+                    self.assertEqual([x["nome"] for x in m if x["fora"]], [], f"{largura} {css}: {m}")
+                    self.assertEqual(len({x["letra"] for x in m}), 1, "a mesma letra em toda a lista")
+                    self.assertIn(m[0]["letra"], letras, f"{largura} {css}: {m}")
+                    self.assertEqual([x["linhas"] for x in m], [1] * (len(m) - 1) + [2 if dobra else 1], f"{largura} {css}: {m}")
+                    self.assertTrue(all(x["alta"] == 38 for x in m[:2]), m)
+
+    def test_muitas_categorias(self):
+        """Com muitas, a lista vai inteira e a barra rola; o toque lá embaixo não volta a barra para o começo."""
+        self.casa({k: [(f"{n} {i}", "azul", 1 if i < 3 else 0) for i in range(20)] for k, n in (("filme", "Cinema"), ("serie", "Sofá"))})
+        pg = self.abrir(largura=1280)
+        self.assertEqual(len(pg.evaluate(LINHAS)), 40)
+        self.assertTrue(pg.evaluate("() => { const l = document.querySelector('#lado'); return l.scrollHeight > l.clientHeight && l.scrollWidth <= l.clientWidth; }"))
+        ultima = pg.locator("#lado .side-list:has-text('Sofá 19')")
+        ultima.scroll_into_view_if_needed()
+        antes = pg.evaluate("document.querySelector('#lado').scrollTop")
+        self.assertGreater(antes, 500)
+        ultima.click()
+        pg.wait_for_selector("#lado .side-list[aria-current]")
+        self.assertEqual(self.marcadas(pg), ["Sofá 19"])
+        self.assertEqual(pg.evaluate("document.querySelector('#lado').scrollTop"), antes)
+
+    def test_o_caminho_da_aba_nova(self):
+        """No painel do Home Assistant, /categoria/<id> abre o Buscar naquela categoria; a que não existe mais, o Buscar inteiro."""
+        ids = self.casa({"serie": [("Noite", "lilas", 2)]})
+        casa = """<!doctype html><html><body style="margin:0"><home-assistant></home-assistant><iframe id="app" src="/" style="width:1200px;height:800px;border:0"></iframe>
+<script>document.querySelector('home-assistant').hass = { themes: { darkMode: false } };</script></body></html>"""
+        pg = self.nav.new_page(viewport={"width": 1240, "height": 820})
+        pg.set_default_timeout(8000)
+        self.addCleanup(pg.close)
+        pg.route("**/casa-falsa.html", lambda r: r.fulfill(body=casa, content_type="text/html"))
+        pg.goto(self.base + "/casa-falsa.html")
+        pg.frame_locator("#app").locator("#app .card").first.wait_for()
+        app = next(f for f in pg.frames if f != pg.main_frame)
+        mandar = lambda p: pg.evaluate("p => document.querySelector('#app').contentWindow.postMessage({type: 'home-assistant/properties', route: {path: p}}, '*')", p)
+        mandar("/categoria/" + ids["Noite"])
+        app.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 2")
+        self.assertEqual(self.marcadas(app), ["Noite"])
+        mandar("/categoria/c0000aa")
+        app.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 3")
+        self.assertEqual(self.marcadas(app), ["Buscar"])
+
+
+if __name__ == "__main__":
+    unittest.main()
