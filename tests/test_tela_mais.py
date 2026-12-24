@@ -47,6 +47,26 @@ class Mais(unittest.TestCase):
             pg.click(f"[data-a=aba][data-v={aba}]")
             pg.wait_for_selector(f"[data-a=aba][data-v={aba}].on")
 
+    def test_cantos_e_chave_iguais_nos_8(self):
+        """"Igualar nos 8": o cartão com 20 px de canto; o botão, a escolha e o campo com 12; a chave de ligar 50×30, com a
+        bolinha branca de 24."""
+        medir = """() => { const um = (s) => [...document.querySelectorAll(s)].filter(e => e.offsetParent);
+            const r = (s) => um(s).map(e => getComputedStyle(e).borderTopLeftRadius);
+            return [r('#app .card'), r('#app .btn'), r('#app .escolha, #app .seg button, #app .temas button'), r('#app input.inp, #app select.inp'),
+              um('#app .sw').map(sw => { const b = getComputedStyle(sw, '::after');
+                return [sw.offsetWidth, sw.offsetHeight, b.width, b.height, b.top, b.left, b.backgroundColor].join(' '); })]; }"""
+        for tema in ("light", "dark"):
+            pg = self.abrir(tema=tema)
+            self.config(pg)
+            vistos = [set(), set(), set(), set(), set()]
+            for aba in ("integracoes", "dados", "aparencia", "opcoes"):
+                pg.click(f"[data-a=aba][data-v={aba}]")
+                pg.wait_for_selector(f"[data-a=aba][data-v={aba}].on")
+                for i, v in enumerate(pg.evaluate(medir)):
+                    vistos[i].update(v)
+            self.assertEqual(vistos, [{"20px"}, {"12px"}, {"12px"}, {"12px"}, {"50 30 24px 24px 3px 3px rgb(255, 255, 255)"}],
+                             f"{tema}: cartão, botão, escolha, campo e chave")
+
     def test_abrir_e_fechar_cartao_sem_pular(self):
         """0.68.1 (o dono: "se eu clico em expandir, o scroll sobe e some o uso da ia, tendo que ir no scroll de novo, pq? parece
         um bug geral nos apps"): fechar e abrir um cartão perto do fim da tela não mexe na rolagem (o semPular)."""

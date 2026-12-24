@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.77.3
+
+- **Aparência**: os cantos dos quadros, dos botões e dos campos e a chave de ligar têm a mesma medida nos 8 apps.
+
 ## 0.77.2
 
 - **Conversa**: se a conexão cai enquanto a IA pensa, como ao bloquear o celular, a resposta aparece quando ela volta, também depois do **Sim**. Antes, a mensagem voltava para o campo, e mandar de novo a punha em dobro.
