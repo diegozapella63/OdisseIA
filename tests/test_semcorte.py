@@ -33,6 +33,27 @@ LEU = """() => [...document.querySelectorAll('#sc-teste > button')].map(b => ({ 
   icone: getComputedStyle(b.querySelector('svg')).display !== 'none', parte: b.classList.contains('sc-parte'), alto: b.offsetHeight }))"""
 
 
+# 0.75.0: as fileiras de botões de escolha que não vão de borda a borda; os botões sem o ícone, cortados, encostados na borda ou
+# (os de escolha) fora dos 50 px; e quantas fileiras a tela tem, para o teste não passar sem olhar nada
+OLHAR = """(sel) => { const fora = [], ruim = [], nome = e => e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40), some = b => [...b.querySelectorAll('svg')].some(s => getComputedStyle(s).display === 'none');
+  const grades = [...document.querySelectorAll('.escolhas, .fg-ops, .modo, .temas')].filter(g => g.offsetWidth);
+  for (const g of grades) {
+    const c = g.getBoundingClientRect(), p = getComputedStyle(g.parentElement), linhas = {};
+    const sobra = g.parentElement.getBoundingClientRect().width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((t, k) => t + parseFloat(p[k]), c.width);
+    if (Math.abs(sobra) > 1.5) fora.push(nome(g) + ': sobram ' + Math.round(sobra) + ' px do lado');
+    for (const b of g.children) { const r = b.getBoundingClientRect(); if (r.width) (linhas[Math.round(r.top)] = linhas[Math.round(r.top)] || []).push(r); }
+    for (const l of Object.values(linhas)) if (Math.min(...l.map(r => r.left)) - c.left > 1.5 || c.right - Math.max(...l.map(r => r.right)) > 1.5) fora.push(nome(g) + ': uma linha com ' + l.length + ' não vai até a borda');
+  }
+  for (const b of document.querySelectorAll('button, a.btn')) {
+    if (!b.offsetWidth || !b.textContent.trim() || b.closest('.abas-wrap.cfg')) continue;
+    if (some(b)) ruim.push(nome(b) + ': sem o ícone');
+    if (b.matches(sel) && semCorte.corta(b)) ruim.push(nome(b) + ': cortado');
+    if (b.matches(sel) && semCorte.encosta(b)) ruim.push(nome(b) + ': encostado na borda');
+    if (b.matches('.escolha, .f-chip, .temas > button, .modo > button') && Math.abs(b.getBoundingClientRect().height - 50) > 0.6) ruim.push(nome(b) + ': ' + b.getBoundingClientRect().height + ' px de altura');
+  }
+  return { fora, ruim, grades: grades.length }; }"""
+
+
 @unittest.skipIf(T.sync_playwright is None, "sem o playwright")
 class SemCorte(unittest.TestCase):
     setUpClass = classmethod(T.TestTela.setUpClass.__func__)
@@ -65,6 +86,70 @@ class SemCorte(unittest.TestCase):
         # a janela: a linha do Abrir tudo logo embaixo do título fica sem o traço
         css = open(os.path.join(apoio.RAIZ, "odisseia/app/www/styles.css"), encoding="utf-8").read()
         self.assertIn(".folha-corpo > .dobrar-linha.dt-janela:first-child::before { background: transparent; }", css)
+
+    def test_0_75_os_botoes_de_escolha_em_todas_as_telas(self):
+        """0.75.0 (o dono: "botões devem ocupar a largura inteira da tela"; "Todo. Botões devem ter ícone"): em cada tela, do celular
+        estreito ao computador, cada linha de botões de escolha vai de borda a borda, com o ícone, 50 px e nenhum nome cortado."""
+        S.guardar_igdb(apoio.IGDB_ID, apoio.IGDB_SEGREDO)
+        S.mudar_ajustes({"tipos": {"livro": True}, "novidades": True, "nov_aviso": True, "precos": True, "pre_aviso": True})
+        for corpo in ({"tipo": "filme", "tmdb": 101}, {"tipo": "serie", "tmdb": 202}, {"tipo": "livro", "ol": 901}):
+            S.adicionar(dict(corpo, situacao="quero"), "person.ana")
+        jogo = S.adicionar({"tipo": "jogo", "igdb": 705, "situacao": "quero"}, "person.ana")["titulo"]["id"]
+        sel = SEL + ", .f-chip, .temas > button"
+        for largura in (320, 360, 390, 1000, 1280):
+            pg, cel = self.abrir(largura, "light" if largura == 360 else "dark"), largura < 1000
+            menu = "#nav" if cel else "#lado"
+
+            def ver(tela, grades, espera=None):
+                with self.subTest(largura=largura, tela=tela):
+                    pg.wait_for_selector(espera or "#app .card")
+                    pg.wait_for_timeout(200)  # o semcorte.js confere logo depois do desenho
+                    r = pg.evaluate(OLHAR, sel)
+                    self.assertEqual(r["fora"], [])
+                    self.assertEqual(r["ruim"], [])
+                    self.assertGreaterEqual(r["grades"], grades, "as fileiras que a tela tem")
+
+            def fechar():
+                pg.keyboard.press("Escape")
+                pg.wait_for_selector(".folha", state="detached")
+
+            def mais(tela):  # no computador, os Gráficos e o Relatório estão na barra do lado
+                if not cel and tela in ("graficos", "relatorio"):
+                    return pg.click(f"#lado [data-v={tela}]")
+                pg.click(f"{menu} [data-v=mais]")
+                return pg.click(f"#app [data-a=ir-{tela}]")
+
+            pg.click(f"{menu} [data-v=buscar]")
+            ver("Buscar", 5)
+            pg.click(f"#app [data-a=abrir][data-id={jogo}]")
+            ver("a ficha do jogo", 2, ".folha .topo-tit")
+            fechar()
+            pg.click("[data-a=sel-comecar]")
+            pg.click("#app .linha-tit .tit:not([disabled]) >> nth=0")
+            pg.click("[data-a=sel-alterar]")
+            ver("Alterar vários", 2, ".folha .escolhas")
+            fechar()
+            mais("graficos")
+            ver("Gráficos", 2)
+            pg.click("[data-a=filtro-set][data-k=g-periodo][data-v=outro]")
+            ver("Gráficos, o Outro", 2, ".fg-datas")
+            mais("relatorio")
+            ver("Relatório", 2)
+            mais("categorias")
+            pg.click("#nav .add" if cel else ".add-top")
+            ver("a categoria nova", 1, "#cat-nome")
+            fechar()
+            for aba, grades in (("integracoes", 1), ("opcoes", 2), ("aparencia", 1)):
+                mais("config")
+                pg.click(f"[data-a=aba][data-v={aba}]")
+                ver("Configurações, " + aba, grades)
+            pg.click(f"{menu} [data-v=agora]")
+            pg.click("#nav .add" if cel else ".add-top")
+            ver("Adicionar", 1, ".cartazes .cz-sit")
+            selos = pg.evaluate("[...document.querySelectorAll('.cz-sit')].map(s => [s.textContent, s.scrollWidth <= s.clientWidth + 1 && s.scrollHeight <= s.clientHeight + 1, getComputedStyle(s.querySelector('svg')).display !== 'none'])")
+            self.assertEqual([x for x in selos if not (x[1] and x[2])], [], "o selo da capa inteiro, com o ícone")
+            self.assertIn("Quero jogar", [x[0] for x in selos])
+            pg.close()
 
     def fileira(self, pg, nomes, sobra, solto=False):
         pg.evaluate("() => { const d = document.getElementById('sc-teste'); if (d) d.remove(); }")

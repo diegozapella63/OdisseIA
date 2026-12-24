@@ -19,6 +19,16 @@ class TestVersao(unittest.TestCase):
         log = open(os.path.join(RAIZ, "odisseia", "CHANGELOG.md"), encoding="utf-8").read()
         self.assertTrue(log.startswith(f"# Mudanças\n\n## {v}\n"), "o CHANGELOG começa pela versão do config.yaml")
 
+    def test_o_link_abre_a_pasta_do_app(self):
+        """0.75.0 (a revisão da primeira versão): a página que o Home Assistant abre na loja é a da pasta do app (o DOCS, o CHANGELOG
+        e o config.yaml dele), como nos outros apps; o link do repositório continua o do repositório."""
+        def url(*arq):
+            with open(os.path.join(RAIZ, *arq), encoding="utf-8") as f:
+                return re.search(r'^url: "([^"]+)"$', f.read(), re.M).group(1)
+        repo, pasta = url("odisseia", "config.yaml").split("/tree/main/")
+        self.assertEqual(repo, url("repository.yaml"))
+        self.assertTrue(os.path.isfile(os.path.join(RAIZ, pasta, "config.yaml")), pasta)
+
     def test_config_e_um_yaml_que_o_home_assistant_le(self):
         """0.1.1 (o dono: adicionou o repositório e o app não aparecia na loja): um «: » solto na descrição quebrava o YAML
         e o Home Assistant pulava o app. Cada valor sem aspas não pode ter «: » nem « #»; com o PyYAML, o arquivo todo."""

@@ -48,6 +48,21 @@ class Escolhas(unittest.TestCase):
         self.assertIn("repeat(2, minmax(0, 1fr))", regra(".escolhas"))
 
 
+class Icones(unittest.TestCase):
+    def test_nenhum_css_esconde_o_icone_de_um_botao(self):
+        """0.75.0 (o dono: "Cadê os ícones no botão adicionar? Todo. Botões devem ter ícone"; o PADROES.md: nenhum CSS esconde o
+        ícone de um botão por falta de lugar): quem decide, medindo, é só o semcorte.js. Só as abas das Configurações podem."""
+        some = []
+        for sels, corpo in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)):
+            if not re.search(r"display:\s*none", corpo):
+                continue
+            for s in re.split(r",(?![^()]*\))", sels):
+                fim = re.split(r"[\s>+~]+(?![^()]*\))", s.strip())[-1]  # o que a regra esconde: o último pedaço do seletor
+                if re.match(r"svg\b", fim) or re.search(r"\.(ic|[\w-]*-ic|ic-[\w-]+)(?![\w-])", re.sub(r":(not|has|is|where)\([^()]*\)", "", fim)):
+                    some.append(s.strip())
+        self.assertEqual(some, [".abas-wrap.cfg .abas .ic-s"])
+
+
 class Marca(unittest.TestCase):
     def test_o_alto_e_a_barra_lateral_levam_ao_agora(self):
         # 0.40.0: a classe é ir-inicio (a .marca é a marca redonda do Selecionar)

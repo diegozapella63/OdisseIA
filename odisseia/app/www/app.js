@@ -1825,7 +1825,8 @@
       if (!listas().some(([k]) => k === a.lista)) a.lista = 'alta';
       // a auditoria UX de 9/12 (o PADROES.md, «Escolhas em botões»): as listas prontas são uma escolha, botões com a borda de
       // 50 px numa grade que quebra a linha (eram pílulas pretas de 40 px cortadas na borda), a marcada na cor do app
-      res = botoesIA + `<div class="listas-prontas" role="radiogroup" aria-label="Listas prontas">${listas().map(([k, n, i]) => `<button class="${a.lista === k ? 'on' : ''}" role="radio" aria-checked="${a.lista === k}" data-a="add-lista" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`;
+      // 0.75.0: os botões de escolha dos filtros (o .fg-ops), até a borda também na última linha
+      res = botoesIA + `<div class="fg"><div class="fg-ops listas-prontas" role="radiogroup" aria-label="Listas prontas">${listas().map(([k, n, i]) => `<button class="f-chip${a.lista === k ? ' on' : ''}" role="radio" aria-checked="${a.lista === k}" data-a="add-lista" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`;
       if (!L || (!L.itens.length && L.carregando)) res += '<p class="vazio add-msg">Abrindo…</p>';
       else if (L.erro && !L.itens.length) res += `<div class="add-msg">${deNovo(L.erro, 'add-de-novo')}</div>`;
       else res += grade(L.itens, 'lista') + falhasAdd(L.falhas) + (L.erro ? `<p class="lead add-msg">${esc(L.erro)}</p>` : '') + (L.mais ? `<div class="acoes mais-pe"><button class="btn out" data-a="add-mais"${L.carregando ? ' disabled' : ''}>${ic('plus', 'ic-s')}Mostrar mais</button></div>` : '');
@@ -3886,7 +3887,7 @@
   if (window.abaNova) window.abaNova.ligar(document);
   // 0.44.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra
   // menor (o semcorte.js, o mesmo em todos os apps)
-  if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .modo > button, .btn, .escolha, .chip, .f-chip' });
+  if (window.semCorte) window.semCorte.observar(document, { botoes: '.seg > button, .modo > button, .temas > button, .btn, .escolha, .chip, .f-chip' });
   // 0.31.0: a ordem da página em volta (o CorrerIA), só dela e da mesma origem: fechar é o mesmo que tocar no X (o + daqui
   // não tem Salvar: nunca pergunta)
   if (JANELA) {

@@ -238,7 +238,7 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 /* 0.75.0: o Outro: o número logo abaixo dos botões, no mesmo campo, e embaixo dele a faixa que vale */
 .escolhas + .pag-sel, .pag-sel + .status { margin-top: 10px; margin-bottom: 0; }
 .status[hidden] { display: none; }
-.escolha { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--altura); min-width: 0; padding: 8px 10px; border-radius: 12px; border: 1.5px solid var(--line-2); color: var(--text-2); font: 500 14px/1.2 var(--font); text-align: center; }
+.escolha { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--altura); min-width: 0; padding: 6px 10px; border-radius: 12px; border: 1.5px solid var(--line-2); color: var(--text-2); font: 500 14px/1.2 var(--font); text-align: center; }
 .escolha.on { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
 .escolha .ic-s { flex: none; }
 
@@ -399,7 +399,7 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cz-nome { font: 600 16px/1.15 var(--font-d); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .cz small { color: var(--muted); font-size: 13px; line-height: 1.3; }
 @media (max-width: 340px) { .cartazes { gap: 14px 8px; } .cz-bt { width: 36px; height: 36px; } }
-@media (max-width: 380px) { .cz-sit { left: 4px; top: 4px; max-width: calc(100% - 8px); padding: 3px 6px; } .cz-sit .ic-s { display: none; } }  /* 0.74.0: «Quero jogar» inteiro */
+@media (max-width: 380px) { .cz-sit { left: 4px; top: 4px; max-width: calc(100% - 8px); padding: 3px 6px; border-radius: 11px; line-height: 1.15; white-space: normal; } }  /* 0.75.0: «Quero jogar» inteiro, em duas linhas, com o ícone */
 .cz-col { justify-self: start; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin-top: 2px; padding: 0 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 600 13px/1 var(--font); }
 .cz-col .ic-s { width: 14px; height: 14px; }
 
@@ -520,15 +520,14 @@ textarea.inp.umalinha::placeholder { white-space: nowrap; overflow: hidden; text
 
 /* ---------- Configurações › Aparência (o tema e a cor, como nos outros apps) */
 .temas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.temas button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--altura); border: 1.5px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 15px/1.1 var(--font); }
-/* o PADROES.md (o Tema): o ícone ao lado do nome; em 380 px ou menos, sem o ícone */
-@media (max-width: 380px) { .temas button .ic { display: none; } }
+/* 0.75.0 (o PADROES.md: nenhum CSS esconde o ícone de um botão por falta de lugar): o Tema com a letra e o ícone dos outros botões de
+   escolha, e o ícone cabe também em 320 px; quem ajusta o nome que não cabe, medindo, é só o semcorte.js */
+.temas button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: var(--altura); padding: 6px; border: 1.5px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 14px/1.2 var(--font); }
+.temas button .ic { width: 17px; height: 17px; }
+@media (max-width: 340px) { .temas button { gap: 4px; } }
 .temas button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .temas button.on .ic { color: inherit; }
-.listas-prontas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, calc(50% - 4px)), 1fr)); gap: 8px; margin-top: 14px; }
-.listas-prontas button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: var(--altura); padding: 6px 10px; border: 1.5px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 14px/1.2 var(--font); text-align: center; }
-.listas-prontas button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-.listas-prontas button.on .ic-s { color: inherit; }
+.fg:has(> .listas-prontas) { margin-top: 14px; }  /* 0.75.0: os botões do .fg-ops, até a borda também na última linha */
 .cores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 16px -6px 0; }
 .tsw { --sw-bg: var(--card); position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px; border-radius: 10px; background: var(--sw-bg); min-width: 0; }
 .tsw svg { width: 48px; height: 36px; overflow: visible; }
@@ -630,18 +629,11 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .rep-tools > .fg { grid-column: 1 / -1; margin-bottom: 10px; }
 .rep-tools > .btn { min-width: 0; width: 100%; }
 .rep-tools a.btn { text-decoration: none; }
-@media (max-width: 430px) { .rep-tools { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 499px) { .rep-tools { grid-template-columns: minmax(0, 1fr); } }  /* 0.75.0: com lugar, o Mostrar itens tem o ícone e a chave das outras telas */
 @media (min-width: 1000px) { .rep-tools { grid-template-columns: repeat(2, 280px); justify-content: space-between; } }
 .rep-tools .btn.rel-sw { justify-content: space-between; gap: 10px; padding: 0 12px 0 14px; text-align: left; }
 .rel-sw-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .rel-sw .sw { pointer-events: none; }
-@media (max-width: 480px) {  /* no celular, a chave menor e sem o ícone, para o nome caber numa linha */
-  .rep-tools .btn.rel-sw { padding: 0 8px 0 10px; gap: 6px; font-size: 14px; }
-  .rel-sw .sw { width: 40px; height: 24px; }
-  .rel-sw .sw::after { top: 3px; left: 3px; width: 18px; height: 18px; }
-  .rel-sw .sw.on::after { transform: translateX(16px); }
-}
-@media (min-width: 431px) and (max-width: 480px) { .rel-sw .rel-sw-l > .ic-s { display: none; } }  /* dois por linha: sem o ícone, o nome cabe */
 .rel-cab { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; border: 1px solid var(--line); border-left: 6px solid var(--accent); border-radius: var(--r-card); background: var(--card-2); padding: 16px 18px; }
 .rel-cab .app-ic { width: 52px; height: 52px; flex: none; }
 .rel-cab-t { min-width: 0; }
@@ -788,6 +780,11 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .rot-ic.cor { background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 78%, #fff); }
 :root[data-theme="light"] .rot-ic.cor { color: var(--ci); }
 .modo.agrupar-seg.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 0.75.0: em 320 px, o Agrupar por em duas colunas, como as .escolhas: com o ícone e a letra de sempre (em três, a letra descia a 11 px) */
+@media (max-width: 359px) {
+  .modo.agrupar-seg:not(.n2) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modo.agrupar-seg:not(.n2) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 /* a linha da contagem: «7 filmes» à esquerda e o Selecionar à direita, sem cartão (8 px do bloco de cima e do de baixo) */
 .lista-g > .ssum { margin: -10px 0 8px; }
 .ssum-n { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font: 400 15px/1.2 var(--font); }
@@ -803,7 +800,6 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .campo:not(:has(> .dobra-campo)):has(+ .campo > .dobra-campo) { border-bottom: 1px solid var(--line); padding-bottom: 16px; }
 .campo:has(> .dobra-campo) + .campo:not(:has(> .dobra-campo)) { border-top: 1px solid var(--line); padding-top: 16px; }
 @media (prefers-reduced-motion: reduce) { .dobra-campo .seta, .voz-anel { transition: none; } }
-@media (max-width: 380px) { .modo.agrupar-seg button .ic-s { display: none; } }
 
 /* ---------- 0.7.0: a IA. No alto de toda tela, a marca e o olá, a Conversa e o Falar (como nos outros apps) */
 .mh-row { display: flex; align-items: center; gap: 8px; min-height: 26px; align-self: stretch; } /* 8 px entre o Conversar e o Falar */
@@ -1222,7 +1218,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .tag.novo { background: var(--accent); color: var(--on-accent); }
 .tag.grande { color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
 .nov-campo .acoes { margin-top: 10px; }
-.escolha small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.escolha small { color: var(--muted); font-weight: 400; font-size: 12px; white-space: nowrap; }
+.escolha:has(> small) { padding-left: 8px; padding-right: 8px; }  /* 0.75.0: o «sem celular» numa linha só, e o botão nos 50 px dos outros */
 .escolha:has(> small) { flex-wrap: wrap; row-gap: 0; }  /* 0.75.0: o «sem celular» sem lugar ao lado do nome vai para baixo dele */
 .nov-fora { margin-top: 12px; }
 /* 0.60.0 (o dono: "quem usou deve estar no mesmo padrão de como criar outra chave"): os Deixados de fora com o resumo dos
