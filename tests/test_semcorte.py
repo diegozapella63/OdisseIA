@@ -149,6 +149,8 @@ class SemCorte(unittest.TestCase):
             selos = pg.evaluate("[...document.querySelectorAll('.cz-sit')].map(s => [s.textContent, s.scrollWidth <= s.clientWidth + 1 && s.scrollHeight <= s.clientHeight + 1, getComputedStyle(s.querySelector('svg')).display !== 'none'])")
             self.assertEqual([x for x in selos if not (x[1] and x[2])], [], "o selo da capa inteiro, com o ícone")
             self.assertIn("Quero jogar", [x[0] for x in selos])
+            # as capas ficam fora do grupo dos botões, com o vão delas (16 px)
+            self.assertEqual(pg.evaluate("() => { const g = document.querySelector('.listas-prontas'), c = document.querySelector('.cartazes'); return [g.parentElement.children.length, Math.round(c.getBoundingClientRect().top - g.getBoundingClientRect().bottom)]; }"), [1, 16])
             pg.close()
 
     def fileira(self, pg, nomes, sobra, solto=False):

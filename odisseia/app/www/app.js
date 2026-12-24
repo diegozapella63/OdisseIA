@@ -1826,7 +1826,7 @@
       // a auditoria UX de 9/12 (o PADROES.md, «Escolhas em botões»): as listas prontas são uma escolha, botões com a borda de
       // 50 px numa grade que quebra a linha (eram pílulas pretas de 40 px cortadas na borda), a marcada na cor do app
       // 0.75.0: os botões de escolha dos filtros (o .fg-ops), até a borda também na última linha
-      res = botoesIA + `<div class="fg"><div class="fg-ops listas-prontas" role="radiogroup" aria-label="Listas prontas">${listas().map(([k, n, i]) => `<button class="f-chip${a.lista === k ? ' on' : ''}" role="radio" aria-checked="${a.lista === k}" data-a="add-lista" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div>`;
+      res = botoesIA + `<div class="fg"><div class="fg-ops listas-prontas" role="radiogroup" aria-label="Listas prontas">${listas().map(([k, n, i]) => `<button class="f-chip${a.lista === k ? ' on' : ''}" role="radio" aria-checked="${a.lista === k}" data-a="add-lista" data-v="${k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div></div>`;
       if (!L || (!L.itens.length && L.carregando)) res += '<p class="vazio add-msg">Abrindo…</p>';
       else if (L.erro && !L.itens.length) res += `<div class="add-msg">${deNovo(L.erro, 'add-de-novo')}</div>`;
       else res += grade(L.itens, 'lista') + falhasAdd(L.falhas) + (L.erro ? `<p class="lead add-msg">${esc(L.erro)}</p>` : '') + (L.mais ? `<div class="acoes mais-pe"><button class="btn out" data-a="add-mais"${L.carregando ? ' disabled' : ''}>${ic('plus', 'ic-s')}Mostrar mais</button></div>` : '');
