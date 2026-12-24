@@ -11,6 +11,7 @@
 - **Categoria**: o **Nome** vem primeiro na janela e fica sempre aberto.
 - **Botões de escolha**: vão até a borda da tela, e todos têm o ícone também no celular estreito. Antes, o **Tema** e o **Agrupar por** ficavam sem ele.
 - **Buscar**: a parte do nome que você procurou continua marcada quando a lista muda.
+- **Buscar pelo teclado**: a seta para baixo vai de um título ao outro, e a seta para o lado, aos outros botões da linha.
 - **Falar**: quando o Home Assistant não responde ou não aceita o áudio, o aviso diz o que fazer.
 - **CorrerIA**: você pode pedir os números de um período, como de 1 a 15 de dezembro. Pode também mudar a cada quantos dias o app confere as novidades e os preços.
 
