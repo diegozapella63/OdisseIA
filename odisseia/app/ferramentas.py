@@ -69,7 +69,7 @@ FERRAMENTAS = [
     _f("resumo", "Resumo", "Quantos títulos há em cada situação, as séries em andamento (com o episódio e quantos faltam), "
        "os episódios que vão sair nos próximos 14 dias, os jogos em Quero jogar que saem nos próximos 30 dias e as categorias da casa."),
     _f("agora", "O que vale agora", "Em poucas linhas, o que vale agora: os episódios e os jogos que saem hoje, as séries com episódio "
-       "para ver e os episódios dos próximos 7 dias. Para os detalhes e os ids, use odisseia_resumo ou odisseia_buscar."),
+       "para ver, os jogos com novidade para ler e os episódios dos próximos 7 dias. Para os detalhes e os ids, use odisseia_resumo ou odisseia_buscar."),
     _f("buscar", "Buscar na lista", "Os títulos da lista da casa, com filtros. Sem filtro, os mais recentes. Com onde, só os que estão "
        "num serviço (Netflix, Max, Prime Video…) por assinatura ou de graça, pelo que a JustWatch sabe; com por_servico, em vez da "
        "lista, quantos títulos de cada assinatura (dos filtrados): para saber que serviço a casa usa e qual sobra.",
@@ -454,11 +454,12 @@ AGORA_MAX = 8  # 0.19.0: as linhas do agora
 AGORA_DIAS = 7
 
 
-def texto_agora(d, hoje):
+def texto_agora(d, hoje, novas=None):
     """0.19.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
     uma centralzinha de infos"): o que vale agora, em linhas curtas, para o Agora do CorrerIA: {linhas: [{texto, detalhe?,
     tom?: hoje}], total}. Primeiro o que sai hoje (o episódio de uma série da lista, o jogo em Quero jogar), depois as séries
-    com episódio para ver (o Continuar vendo do Agora daqui), depois os episódios dos próximos dias."""
+    com episódio para ver (o Continuar vendo do Agora daqui), as novidades dos jogos que ninguém leu ainda (0.75.0; novas:
+    {id: quantas}, o cartão Novidades para ler) e, por último, os episódios dos próximos dias."""
     h, ate = hoje.isoformat(), (hoje + timedelta(days=AGORA_DIAS)).isoformat()
     itens = []
     for t in d["titulos"]:
@@ -466,7 +467,7 @@ def texto_agora(d, hoje):
         if p and p.get("data") == h:
             itens.append((0, h, {"texto": t["nome"], "detalhe": f"sai hoje: {R.ep_txt(p['temp'], p['ep'])}", "tom": "hoje", "tipo": "serie"}))
         elif p and h < str(p.get("data")) <= ate:
-            itens.append((2, p["data"], {"texto": t["nome"], "detalhe": f"sai {R.data_br(p['data'])[:5]}: {R.ep_txt(p['temp'], p['ep'])}", "tipo": "serie"}))
+            itens.append((3, p["data"], {"texto": t["nome"], "detalhe": f"sai {R.data_br(p['data'])[:5]}: {R.ep_txt(p['temp'], p['ep'])}", "tipo": "serie"}))
         if t["tipo"] == "jogo" and t["situacao"] == "quero" and t.get("data") == h:
             itens.append((0, h, {"texto": t["nome"], "detalhe": "sai hoje", "tom": "hoje", "tipo": "jogo"}))
         n = R.faltam(t) if R.em_andamento(t) else None
@@ -474,12 +475,16 @@ def texto_agora(d, hoje):
             itens.append((1, t.get("visto_em") or "", {"texto": t["nome"], "detalhe": f"{n} {'episódio' if n == 1 else 'episódios'} para ver", "tipo": "serie"}))
         if R.lendo(t):  # 0.50.0: o Continuar lendo
             itens.append((1, "", {"texto": t["nome"], "detalhe": "lendo: " + R.pagina_txt(t), "tipo": "livro"}))
+        ler = (novas or {}).get(t["id"])
+        if ler:
+            itens.append((2, "", {"texto": t["nome"], "detalhe": f"{ler} {'novidade' if ler == 1 else 'novidades'} para ler", "tipo": "jogo"}))
     itens.sort(key=lambda x: (x[0], x[1]))
     return json.dumps({"linhas": [x[2] for x in itens[:AGORA_MAX]], "total": len(itens)}, ensure_ascii=False)
 
 
-def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
-    """(texto, mudou). det: os detalhes do TMDB que o server.py já procurou (só no adicionar)."""
+def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None):
+    """(texto, mudou). det: os detalhes do TMDB que o server.py já procurou (só no adicionar); novas: as novidades por ler de
+    cada jogo (só no agora)."""
     if nome not in POR_NOME:
         raise KeyError(nome)
     a = conferir(nome, args)
@@ -488,7 +493,7 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None):
         if nome == "resumo":
             return resumo(d, pessoas, date.fromisoformat(agora[:10])), False
         if nome == "agora":
-            return texto_agora(d, date.fromisoformat(agora[:10])), False
+            return texto_agora(d, date.fromisoformat(agora[:10]), novas), False
         if nome == "sugerir":
             return texto_sugestoes(d, a, pessoas, agora), False
         if nome == "buscar":

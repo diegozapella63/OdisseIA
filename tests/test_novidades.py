@@ -176,6 +176,50 @@ class TestBuscar(Base):
         self.assertEqual(self.pedir("POST", "/api/novidades", {"acao": "buscar", "id": self.ilha})[0], 400)
 
 
+class TestParaLer(Base):
+    """0.75.0 (o dono, do número vermelho do Agora: "tudo que eu preciso tomar alguma ação"; "tem que mostrar no agora também as
+    novidades pendentes de leitura lá das pesquisas por IA"): as novidades que ninguém leu ainda, {id do jogo: quantas}."""
+    def guardar(self, **jogos):
+        S.nov_gravar({"acompanhar": {}, "jogos": {i: {"at": S.agora_iso(), "novidades": [
+            dict({"tipo": "evento", "titulo": f"Novidade {k}", "fonte_url": "https://exemplo.com/n", "site": "exemplo.com"}, **({"nova": True} if nova else {}))
+            for k, nova in enumerate(novas)]} for i, novas in jogos.items()}})
+
+    def novas(self):
+        r = [self.pedir("GET", "/api/" + rota)[1]["novas"] for rota in ("estado", "rev")]
+        self.assertEqual(r[0], r[1], "o estado e a revisão dizem o mesmo")
+        return r[0]
+
+    def test_no_estado_na_revisao_e_na_ferramenta_agora(self):
+        lida = S.adicionar({"tipo": "jogo", "igdb": 703, "situacao": "quero"}, "")["titulo"]["id"]
+        self.guardar(**{self.torre: (1, 0, 1), self.ilha: (1,), lida: (0, 0)})
+        self.assertEqual(self.novas(), {}, "desligadas: nada")
+        self.assertEqual(S.usar_ferramenta({"nome": "agora", "argumentos": {}})["texto"].count("para ler"), 0)
+        self.ligar()
+        self.assertEqual(self.novas(), {self.torre: 2}, "só as novas, e só dos acompanhados (o jogado, só pedindo)")
+        self.assertEqual(self.pedir("GET", "/api/novidades")[1]["novas"], {self.torre: 2})
+        agora = lambda: json.loads(S.usar_ferramenta({"nome": "agora", "argumentos": {}})["texto"])  # noqa: E731
+        self.assertEqual(agora(), {"linhas": [{"texto": "Torre do Relógio", "detalhe": "2 novidades para ler", "tipo": "jogo"}], "total": 1})
+        # acompanhado, o jogado entra; deixado de fora, o de Quero jogar sai
+        r = self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.ilha, "sim": True})[1]
+        self.assertEqual(r["novas"], {self.torre: 2, self.ilha: 1})
+        self.assertEqual({(x["texto"], x["detalhe"]) for x in agora()["linhas"]}, {("Torre do Relógio", "2 novidades para ler"), ("Ilha dos Ventos", "1 novidade para ler")})
+        self.assertEqual(self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.torre, "sim": False})[1]["novas"], {self.ilha: 1})
+        # lida: sai de tudo, sem mexer na revisão dos dados
+        rev = S.ler()["rev"]
+        self.assertEqual(self.pedir("POST", "/api/novidades", {"acao": "visto", "id": self.ilha})[1]["novas"], {})
+        self.assertEqual((self.novas(), agora(), S.ler()["rev"]), ({}, {"linhas": [], "total": 0}, rev))
+        # sem a IA ou sem os jogos, nada
+        self.pedir("POST", "/api/novidades", {"acao": "acompanhar", "id": self.torre, "sim": True})
+        self.assertEqual(self.novas(), {self.torre: 2})
+        for corpo in ({"ia": False}, {"ia": True, "tipos": {"jogo": False}}):
+            self.pedir("POST", "/api/ajustes", corpo)
+            self.assertEqual(self.novas(), {}, corpo)
+        # um arquivo mexido à mão não derruba a revisão
+        self.pedir("POST", "/api/ajustes", {"tipos": {"jogo": True}})
+        S.nov_gravar({"acompanhar": {}, "jogos": {self.torre: {"novidades": ["texto", {"nova": True}]}, self.ilha: None}})
+        self.assertEqual(self.novas(), {self.torre: 1})
+
+
 class TestConferir(Base):
     def esperar(self):
         for _ in range(200):

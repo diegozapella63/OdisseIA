@@ -1144,6 +1144,11 @@ class TestAgora019(unittest.TestCase):
             {"texto": "Semana Que Vem", "detalhe": "sai 01/12: T1 E1", "tipo": "serie"}])
         self.assertEqual(r["total"], 5)
         self.assertFalse(F.POR_NOME["agora"]["grava"])
+        # 0.75.0: as Novidades para ler (o que o servidor conta), depois do que a casa está vendo e antes dos próximos dias
+        r = json.loads(F.chamar("agora", {}, d, [], None, None, "2026-11-27T20:00:00", {"t00000006": 1, "t00000007": 3})[0])
+        self.assertEqual([x["texto"] + ": " + x["detalhe"] for x in r["linhas"][3:]],
+                         ["Uma Só: 1 episódio para ver", "Jogo de Hoje: 1 novidade para ler", "Jogo Jogado: 3 novidades para ler", "Semana Que Vem: sai 01/12: T1 E1"])
+        self.assertEqual((r["total"], r["linhas"][4]["tipo"]), (7, "jogo"))
 
 
 class TestSugerir(unittest.TestCase):

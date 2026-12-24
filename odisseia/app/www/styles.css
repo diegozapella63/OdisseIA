@@ -23,7 +23,7 @@
   --line-2: color-mix(in srgb, var(--card) 81%, var(--text));
   --nav: color-mix(in srgb, var(--bg) 92%, transparent);
   --text: #eef2f6; --text-2: #b6bfcb; --muted: #8a94a2;
-  --terc: #F5B14C; --danger: #FF7A6B; --good: #4CD3A5;
+  --terc: #F5B14C; --danger: #FF7A6B; --on-danger: #1a0806; --good: #4CD3A5;
   --accent-text: var(--accent);
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
   --shadow: 0 -8px 40px rgba(0, 0, 0, .45);
@@ -32,7 +32,7 @@
   color-scheme: light;
   --bg: var(--ha-bg-light, #fafafa); --card: var(--ha-card-light, #ffffff);
   --text: #121820; --text-2: #3d4754; --muted: #5f6977;
-  --terc: #a85f00; --danger: #c63d2f; --good: #0f8a5f;
+  --terc: #a85f00; --danger: #c63d2f; --on-danger: #ffffff; --good: #0f8a5f;
   --accent-text: var(--accent-ink, color-mix(in srgb, var(--accent) 50%, #000));
   --shadow: 0 -8px 40px rgba(0, 0, 0, .18);
 }
@@ -676,7 +676,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
   .g-mosaico.mos-on.medindo > * { align-self: start; }
   .g-mosaico.mos-um > * { grid-column: 1 / -1; }
 }
-#nav button { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font: 500 12px/1.2 var(--font); padding: 4px 0; white-space: nowrap; min-width: 0; }
+#nav button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font: 500 12px/1.2 var(--font); padding: 4px 0; white-space: nowrap; min-width: 0; }
 #nav button.on { color: var(--text); }
 #nav button.on svg { color: var(--accent-text); }
 #nav .add { color: var(--text); align-self: stretch; justify-content: center; }
@@ -703,6 +703,11 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .side-link.add .ic { color: var(--accent-text); }
 .side-h { padding: 22px 10px 8px; font: 600 17px/1.2 var(--font-d); }
 .side-num { margin-left: auto; font: 500 15px/1 var(--font-d); color: var(--muted); }
+/* 0.75.0: o número do que pede uma ação, ao lado do Agora (o .side-badge do ResolvIA): na lateral, na ponta da linha; na barra de
+   baixo, no canto do ícone */
+.side-badge { margin-left: auto; flex: none; box-sizing: border-box; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 11px;
+  background: var(--danger); color: var(--on-danger); font: 600 13px/20px var(--font-d); text-align: center; font-variant-numeric: tabular-nums; }
+#nav .side-badge { position: absolute; top: 0; left: calc(50% + 5px); margin: 0; box-shadow: 0 0 0 2px var(--nav); }
 .side-foot { margin: auto 0 0; padding: 18px 10px 0; font-size: 13px; color: var(--muted); }
 @media (min-width: 1000px) {
   body { padding-left: var(--side-w); }

@@ -167,6 +167,11 @@ def marcar(antes, achou, agora):
     return {"jogo": achou.get("jogo") or "", "novidades": out, "novas_agora": len(novas), "grandes_agora": sum(t in GRANDES for t in novas)}
 
 
+def novas(g):
+    """0.75.0: quantas novidades do jogo ninguém leu ainda."""
+    return sum(1 for n in (g or {}).get("novidades") or [] if isinstance(n, dict) and n.get("nova"))
+
+
 def visto(g):
     """Abriu as novidades do jogo: o que era novo deixa de ser."""
     for n in (g or {}).get("novidades") or []:

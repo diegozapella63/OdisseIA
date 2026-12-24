@@ -152,6 +152,158 @@ class Novidades(unittest.TestCase):
         pg.click("[data-a=aba][data-v=opcoes]")
         self.assertEqual(self.marcadas(pg), ["Toda semana"])
 
+    def guardar(self, **jogos):
+        """As novidades de cada jogo, inventadas: 1 é a que ninguém leu ainda."""
+        S.nov_gravar({"acompanhar": {}, "jogos": {i: {"at": S.agora_iso(), "novidades": [
+            dict({"tipo": "evento", "titulo": f"Evento inventado {k + 1}", "fonte_url": "https://exemplo.com/n", "site": "exemplo.com"}, **({"nova": True} if nova else {}))
+            for k, nova in enumerate(novas)]} for i, novas in jogos.items()}})
+
+    # o cartão (cada linha com o que está embaixo do nome), o número e o nome lido da barra que aparece
+    AGORA = """() => { const b = document.querySelector(innerWidth < 1000 ? '#nav [data-v=agora]' : '#lado .side-link[data-v=agora]'), s = b.querySelector('.side-badge');
+        return { linhas: [...document.querySelectorAll('#para-ler .linha-tit')].map(l => [l.querySelector('b').textContent, l.querySelector('small').textContent]),
+                 numero: s ? s.textContent : '', dito: b.getAttribute('aria-label') }; }"""
+
+    def agora(self, pg, linhas, numero, dito):
+        esperado = {"linhas": linhas, "numero": numero, "dito": dito}
+        for _ in range(120):
+            achou = pg.evaluate(self.AGORA)
+            if achou == esperado:
+                return
+            pg.wait_for_timeout(50)
+        self.assertEqual(achou, esperado)
+
+    def test_0_75_novidades_para_ler_e_o_numero_do_agora(self):
+        """0.75.0 (o dono, do número vermelho do Agora: "tudo que eu preciso tomar alguma ação"; "tem que mostrar no agora também
+        as novidades pendentes de leitura lá das pesquisas por IA"): o cartão Novidades para ler, uma linha por jogo com
+        novidade nova; o número ao lado do Agora é quantas linhas ele tem; a ficha marca como lidas e a linha sai na hora."""
+        ilha = S.adicionar({"tipo": "jogo", "igdb": 705, "situacao": "quero"}, "person.beto")["titulo"]["id"]
+        rio = S.adicionar({"tipo": "jogo", "igdb": 709, "situacao": "quero"}, "")["titulo"]["id"]
+        S.mudar_ajustes({"novidades": True})
+        nome = {t["id"]: t["nome"] for t in S.ler()["titulos"]}
+        for largura, tema in ((390, "dark"), (1280, "light")):
+            with self.subTest(largura=largura):
+                self.guardar(**{self.torre: (1, 1, 0), ilha: (1,), rio: (0,), self.jogado: (1,)})
+                pg = self.abrir(largura, tema)
+                # só os acompanhados com novidade nova; o jogado e o já lido, não
+                self.agora(pg, [[nome[ilha], "1 nova"], [nome[self.torre], "2 novas"]], "2", "Agora: 2 itens precisam de atenção")
+                self.assertEqual(pg.inner_text("#para-ler h2").strip(), "Novidades para ler 2")
+                self.padrao(pg, "Agora com as Novidades para ler")
+                # o desenho do ResolvIA, legível nos dois temas
+                m = pg.evaluate("""() => { const s = [...document.querySelectorAll('.side-badge')].find(x => x.offsetWidth), c = getComputedStyle(s), r = s.getBoundingClientRect();
+                    const lum = t => { const v = t.match(/[\\d.]+/g).slice(0, 3).map(x => x / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+                    const a = lum(c.color), b = lum(c.backgroundColor);
+                    return [r.width, r.height, c.borderRadius, c.fontWeight, c.fontSize, s.getAttribute('aria-hidden'), (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]; }""")
+                self.assertEqual(m[:6], [22, 20, "11px", "600", "13px", "true"])
+                self.assertGreater(m[6], 4.5, "o número se lê")
+                # em qualquer tela o número continua; a ficha mostra o que é novo, e a linha e o número já caem
+                pg.click("#nav [data-v=buscar]" if largura < 1000 else "#lado [data-v=buscar]")
+                self.agora(pg, [], "2", "Agora: 2 itens precisam de atenção")
+                pg.click("#nav [data-v=agora]" if largura < 1000 else "#lado .side-link[data-v=agora]")
+                pg.click(f"#para-ler [data-a=abrir][data-id={self.torre}]")
+                pg.wait_for_selector(".folha .nov-lista li")
+                self.assertEqual(pg.locator(".folha .nov-lista .tag.novo").count(), 2, "o Novo, desta vez")
+                self.agora(pg, [[nome[ilha], "1 nova"]], "1", "Agora: 1 item precisa de atenção")
+                self.esperar(lambda: not S.NV.novas(S.nov_ler()["jogos"][self.torre]), "lidas no servidor")
+                pg.keyboard.press("Escape")
+                pg.wait_for_selector(".folha", state="detached")
+                self.agora(pg, [[nome[ilha], "1 nova"]], "1", "Agora: 1 item precisa de atenção")
+                # a última: o cartão e o número somem
+                pg.click("#para-ler .tit")
+                pg.wait_for_selector(".folha .nov-lista .tag.novo")
+                pg.keyboard.press("Escape")
+                self.agora(pg, [], "", None)
+                self.assertEqual(pg.locator("#para-ler").count(), 0)
+                pg.close()
+
+    def test_0_75_o_numero_em_outro_aparelho_e_sem_gravar(self):
+        """0.75.0: o que o Beto lê no celular dele (ou o que a conferência sozinha acha) muda o cartão e o número na tela aberta
+        da Ana, na conferida de 20 em 20 s; e a leitura que não gravou volta."""
+        S.mudar_ajustes({"novidades": True})
+        self.guardar(**{self.torre: (0,)})
+        nome = next(t["nome"] for t in S.ler()["titulos"] if t["id"] == self.torre)
+        pg = self.nav.new_page(viewport={"width": 390, "height": 800})
+        self.addCleanup(pg.close)
+        pg.set_default_timeout(8000)
+        pg.on("pageerror", lambda e: self.erros.append(str(e)))
+        pg.clock.install()
+        pg.goto(self.base + "/")
+        pg.wait_for_selector("#app .card")
+        self.agora(pg, [], "", None)
+        self.guardar(**{self.torre: (1, 1)})
+        pg.clock.fast_forward("00:21")
+        self.agora(pg, [[nome, "2 novas"]], "1", "Agora: 1 item precisa de atenção")
+        # a ficha lê as novidades de agora antes de marcar: mostra as que chegaram depois de a tela abrir. Sem gravar, volta
+        pg.route("**/api/novidades", lambda r: r.abort() if r.request.method == "POST" else r.continue_())
+        pg.click("#para-ler .tit")
+        pg.wait_for_selector(".folha .nov-lista .tag.novo")
+        self.agora(pg, [], "", None)
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        pg.clock.fast_forward("00:21")
+        self.agora(pg, [[nome, "2 novas"]], "1", "Agora: 1 item precisa de atenção")
+        pg.unroute("**/api/novidades")
+        # lida em outro aparelho
+        S.nov_mudar({"acao": "visto", "id": self.torre})
+        pg.clock.fast_forward("00:21")
+        self.agora(pg, [], "", None)
+        # mais de 99
+        d = S.ler()
+        t = next(t for t in d["titulos"] if t["id"] == self.torre)
+        d["titulos"] += [dict(t, id=f"t{k:08d}", igdb=9000 + k, nome=f"Jogo inventado {k}") for k in range(120)]
+        S.salvar(d)
+        self.guardar(**{f"t{k:08d}": (1,) for k in range(120)})
+        pg.clock.fast_forward("00:21")
+        pg.wait_for_function("() => (document.querySelector('#nav .side-badge') || {}).textContent === '99+'")
+        self.assertEqual(pg.get_attribute("#nav [data-v=agora]", "aria-label"), "Agora: 120 itens precisam de atenção")
+
+    def test_0_75_as_achadas_na_ficha_o_escondido_e_o_desligado(self):
+        """0.75.0: o Buscar novidades com a ficha aberta já mostra o que achou: não vira linha do Agora; se a pessoa fechou antes
+        da resposta, vira. O cartão escondido na Ordem dos cartões não conta, e com as Novidades desligadas ele nem existe."""
+        S.mudar_ajustes({"novidades": True})
+        nome = next(t["nome"] for t in S.ler()["titulos"] if t["id"] == self.torre)
+        pg = self.abrir()
+        ficha = f"#quero-jogar [data-a=abrir][data-id={self.torre}]"
+        pg.click(ficha)
+        pg.click(".folha [data-a=nov-buscar]:not([disabled])")
+        pg.wait_for_function("() => document.querySelectorAll('.folha .nov-lista .tag.novo').length === 3")
+        self.esperar(lambda: not S.NV.novas(S.nov_ler()["jogos"][self.torre]), "a ficha aberta: já lidas")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        self.agora(pg, [], "", None)
+        # fechou antes da resposta
+        S.nov_mudar({"acao": "apagar", "id": self.torre})
+        presas = []
+        pg.route("**/api/novidades", lambda r: presas.append(r) if r.request.method == "POST" else r.continue_())
+        pg.click(ficha)
+        pg.click(".folha [data-a=nov-buscar]:not([disabled])")
+        self.esperar(lambda: pg.wait_for_timeout(20) or presas, "o pedido à IA")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector(".folha", state="detached")
+        presas[0].continue_()
+        pg.unroute("**/api/novidades")
+        self.agora(pg, [[nome, "3 novas"]], "1", "Agora: 1 item precisa de atenção")
+        # o cartão entra na Ordem dos cartões, depois do que a casa está vendo ou jogando; escondido, o número some
+        cartoes = "[...document.querySelectorAll('.ord-linha .ord-nome')].map(b => b.textContent)"
+        pg.click("[data-a=gr-ordem-abrir]")
+        pg.wait_for_selector(".ord-lista")
+        ordem = pg.evaluate(cartoes)
+        i = ordem.index("Novidades para ler")
+        self.assertEqual(ordem[i - 1:i + 2], ["Acompanhando", "Novidades para ler", "Novos episódios"])
+        pg.click("[data-cartao=novidades] [data-a=gr-mostrar]")
+        self.agora(pg, [], "", None)
+        self.assertEqual(S.ler()["ajustes"]["agora_ocultos"], ["novidades"])
+        pg.click("[data-cartao=novidades] [data-a=gr-mostrar]")
+        self.agora(pg, [[nome, "3 novas"]], "1", "Agora: 1 item precisa de atenção")
+        pg.keyboard.press("Escape")
+        # desligadas: nem o cartão, nem o número, nem a linha na Ordem dos cartões
+        self.opcoes(pg)
+        pg.click("[data-a=aj][data-k=novidades]")
+        self.agora(pg, [], "", None)
+        pg.click("#nav [data-v=agora]")
+        pg.click("[data-a=gr-ordem-abrir]")
+        pg.wait_for_selector(".ord-lista")
+        self.assertNotIn("Novidades para ler", pg.evaluate(cartoes))
+
     def test_desligado_nada_aparece(self):
         pg = self.abrir()
         pg.click("#nav [data-v=mais]")

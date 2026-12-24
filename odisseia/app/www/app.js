@@ -156,6 +156,7 @@
     add: { q: '', tipo: '', res: null, erro: '', buscando: false, lista: 'alta', listas: {} }, aband: false, tempEsc: {}, conf: '', dados: null, trocarChave: false,
     gr: Object.assign(G_PER0(), { cal: null, tipo: '', dados: null, qs: '', rev: -1, lendo: false, erro: '' }),  // 0.49.0: os Gráficos e o Relatório; cal: o mês aberto do De ou do Até
     nov: null, novErro: '', novPedindo: false, novBusca: null, novSujo: false, novP: null, novPPedindo: false, novTimer: 0,  // 0.52.0: as Novidades dos jogos
+    novas: {}, novLidas: new Set(),  // 0.75.0: as novidades por ler de cada jogo e as da ficha que acabou de abrir
     bib: null, bibErro: '', bibPedindo: false, bibLoja: '', bibMovendo: false, pre: null, prePedindo: false, lojaTimer: 0, trocarITAD: false,  // 0.54.0
     cada: {},  // 0.75.0: o Outro aberto do Conferir a cada (nov_cada, pre_cada), com o que a pessoa escreveu
     ia: null, conv: null, ch: { texto: '', anexos: [], enviando: false, fala: '', rolar: false, rapidas: false, editando: null }, mem: null, uso: null,
@@ -549,6 +550,10 @@
       deTitulos('jogando', 'gamepad', 'Continuar jogando', jogandoJogo);  // 0.54.0: os jogos em Jogando
       deTitulos('acompanhando', 'sparkles', 'Acompanhando', acompanhandoJogo);  // 0.67.0: jogos zerados em acompanhamento de atualizações/expansões
     }
+    if (novOn()) cartao('novidades', 'sparkles', 'Novidades para ler', () => {  // 0.75.0: uma linha por jogo; a ficha dele marca como lidas
+      const x = ordem(novasLer());
+      return x.length ? card('para-ler', 'sparkles', `Novidades para ler <span class="cont">${x.length}</span>`, `<ul class="titulos">${x.map(t => linhaTit(t, { dest: true, sub: plural(S.novas[t.id], 'nova', 'novas') })).join('')}</ul>`, 'Novidades para ler') : '';
+    });
     if (l.includes('serie')) cartao('episodios', 'calendar', 'Novos episódios', () => {
       const ate = new Date(hojeISO() + 'T12:00:00'); ate.setDate(ate.getDate() + 30);
       const ateISO = ate.toISOString().slice(0, 10);
@@ -1068,24 +1073,42 @@
   const novNovas = r => ((r && r.novidades) || []).filter(x => x.nova).length;
   const novTotal = r => ((r && r.novidades) || []).length;
   const quandoNov = iso => (iso ? dia(iso.slice(0, 10)) : '');
+  /* 0.75.0 (o dono, do número do Agora: "tudo que eu preciso tomar alguma ação"; "tem que mostrar no agora também as novidades
+     pendentes de leitura lá das pesquisas por IA"): as novidades por ler dos jogos acompanhados ({id: quantas}, que o servidor
+     manda no estado, no /api/rev e nas rotas das novidades) são as linhas do cartão Novidades para ler, e quantas linhas ele
+     tem é o número ao lado do Agora (nada mais do Agora daqui pede uma ação). O cartão escondido na Ordem dos cartões não conta.
+     porNovas: devolve se mudou; as da ficha que acabou de abrir já não contam, com o servidor ainda gravando */
+  function porNovas(m) {
+    const n = Object.fromEntries(Object.entries(m || {}).filter(([id]) => !S.novLidas.has(id))), mudou = JSON.stringify(n) !== JSON.stringify(S.novas);
+    S.novas = n;
+    return mudou;
+  }
+  const porNov = r => { S.nov = r; porNovas(r.novas); };
+  const novasLer = () => (novOn() ? S.e.titulos.filter(t => S.novas[t.id]) : []);
+  const numeroAgora = () => (S.e.nao_abriu || (S.e.ajustes.agora_ocultos || []).includes('novidades') ? 0 : novasLer().length);
   const SKEL = '<p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:86%"></div></div>';
   function carregarNov(forcar) {
     // deu erro: fica o erro (sem pedir de novo a cada desenho); abrir as Pesquisas da IA de novo tenta outra vez
-    if (!novOn() || S.novPedindo || ((S.nov || S.novErro) && !forcar)) return;
-    S.novPedindo = true;
-    api.get('novidades').then(r => { S.nov = r; S.novErro = ''; }).catch(err => { S.novErro = err.message; })
+    if (!novOn() || S.novPedindo || ((S.nov || S.novErro) && !forcar)) return S.novPedindo;
+    S.novPedindo = api.get('novidades').then(r => { porNov(r); S.novErro = ''; return true; }, err => { S.novErro = err.message; return false; })
       .finally(() => { S.novPedindo = false; vigiarNov(); render(); });
+    return S.novPedindo;  // 0.75.0: quem espera por ele sabe se veio
   }
   // a conferência de todos roda no servidor: a tela pergunta como vai, de 2 em 2 segundos, até acabar
   function vigiarNov() {
     clearTimeout(S.novTimer);
     if (S.nov && S.nov.job.ativo) S.novTimer = setTimeout(() => carregarNov(true), 2000);
   }
-  // abriu um jogo com novidade nova: ela deixa de ser nova (a ficha aberta ainda mostra o Novo desta vez; a lista, ao fechar)
-  function novVisto(id) {
-    const j = novDe(id);
-    if (!j || !novNovas(j.res)) return;
-    api.post('novidades', { acao: 'visto', id }).then(() => { S.novSujo = true; }).catch(() => {});
+  // abriu um jogo com novidade nova: ela deixa de ser nova (a ficha aberta ainda mostra o Novo desta vez; a lista, ao fechar).
+  // 0.75.0: a linha do Agora e o número caem na hora; se o que este aparelho tem não é o de agora, ele lê antes de marcar, para
+  // a ficha mostrar o que é novo. Não gravou: a próxima conferida da revisão traz a linha de volta
+  async function novVisto(id) {
+    const j = novDe(id), n = S.novas[id] || 0, daqui = j ? novNovas(j.res) : 0;
+    if (!novOn() || (!n && !daqui)) return;
+    S.novLidas.add(id);
+    delete S.novas[id];
+    if ((j && daqui === n) || await carregarNov(true)) await api.post('novidades', { acao: 'visto', id }).then(() => { S.novSujo = true; }).catch(() => {});
+    S.novLidas.delete(id);
   }
   function listaNov(r) {
     const l = r.novidades || [];
@@ -2168,11 +2191,14 @@
   const comLado = () => { try { return matchMedia(LADO_MQ).matches; } catch (e) { return false; } };
   const telasDoLado = () => new Set([...navItens().map(([k]) => k).filter(k => k !== '+'), ...LADO_MAIS.map(([k]) => k)]);
   function pintarNav() {
+    // 0.75.0: o número vermelho ao lado do Agora: quantas linhas do Agora pedem uma ação (o .side-badge do ResolvIA)
+    const N = numeroAgora(), selo = N ? `<span class="side-badge" aria-hidden="true">${N > 99 ? '99+' : N}</span>` : '';
+    const dito = k => (N && k === 'agora' ? ` aria-label="Agora: ${N === 1 ? '1 item precisa' : `${N} itens precisam`} de atenção"` : '');
     $('#nav').innerHTML = `<div class="in n${navItens().length}">${navItens().map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" ${addRotulo()}><span class="pill">${ic(i)}</span></button>`
-      : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span></button>`).join('')}</div>`;
+      : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}${dito(k)}>${ic(i)}<span>${n}</span>${k === 'agora' ? selo : ''}</button>`).join('')}</div>`;
     const ts = S.e.titulos, n = k => ts.filter(t => t.situacao === k).length;
     $('#lado').innerHTML = `<button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button><nav class="side-nav">${navItens().flatMap(x => x[0] === 'mais' ? [...ladoMais(), x] : [x]).map(([k, nome, i]) => k === '+' ? ''
-      : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${(LADO_MAIS.some(l => l[0] === S.tela) ? S.tela : aba()) === k && !(k === 'buscar' && soSit()) ? ' aria-current="page"' : ''}>${ic(i)}${nome}</button>`).join('')}</nav>
+      : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${(LADO_MAIS.some(l => l[0] === S.tela) ? S.tela : aba()) === k && !(k === 'buscar' && soSit()) ? ' aria-current="page"' : ''}${dito(k)}>${ic(i)}${nome}${k === 'agora' ? selo : ''}</button>`).join('')}</nav>
       <div class="side-h">Na lista</div><nav class="side-nav">${sitsLado().map(([k, nome, i]) => `<button class="side-link" data-a="lado-sit" data-v="${k}" data-caminho="/buscar/${k}"${soSit() === k ? ' aria-current="page"' : ''}>${ic(i)}${nome}<span class="side-num">${n(k)}</span></button>`).join('')}</nav>
       <div class="side-foot">OdisseIA v${esc(S.e.versao)}</div>`;
   }
@@ -2260,6 +2286,7 @@
   // sobre: a janela abre por cima da de agora (uma coleção a partir da busca, um filme a partir da coleção) e o Voltar
   // do celular, o X e o Esc voltam para a de baixo; sem sobre, troca a de agora
   function abrirFolha(f, sobre) {
+    if (f.tipo === 'titulo') novVisto(f.id);
     S.conf = '';
     S.novaCat = null;
     const est = n => Object.assign({ t: S.tela, folha: n }, S.sel ? { sel: 1 } : {});
@@ -2500,6 +2527,7 @@
   async function conferirRev() {
     const r = await api.get('rev');
     if (r.rev !== S.e.rev || (r.hoje && r.hoje !== S.e.hoje)) await carregar();
+    else if (porNovas(r.novas)) { S.novSujo = !!S.nov; render(); }  // 0.75.0: lidas em outro aparelho, ou achadas agora
   }
   // 0.49.0: concluído sem guardar o que foi concluído: o servidor tirou da lista e devolveu como estava, para o Desfazer
   function saiuConcluido(r) {
@@ -2544,6 +2572,7 @@
     const e = await api.get('estado');
     const primeira = !S.e;
     S.e = e;
+    if (porNovas(e.novas) && S.nov) S.novSujo = true;
     aplicarCor();
     render();
     if (primeira) { carregarIA(); abrirDeInicio(); salvarNotas(); }
@@ -3203,7 +3232,7 @@
     'sair-nada': () => {},
     'sair-descartar': () => { S.sair = false; fecharFolha(); },
     'sair-salvar': () => { S.sair = false; const b = $(`#janela [data-a="${S.folha && S.folha.tipo === 'lote' ? 'lote-aplicar' : 'cat-salvar'}"]`); if (b) ACOES[b.dataset.a](b); else render(); },
-    abrir: el => { novVisto(el.dataset.id); abrirFolha({ tipo: 'titulo', id: el.dataset.id }); },
+    abrir: el => abrirFolha({ tipo: 'titulo', id: el.dataset.id }),
     'add-tipo': el => { S.add.tipo = el.dataset.v; if (S.add.q.trim().length >= 2) { S.add.res = null; buscarTMDB(); } render(); },
     'add-lista': el => { S.add.lista = el.dataset.v; guardar('odisseia-lista', S.add.lista); render(); },
     'add-mais': () => carregarLista(true),
@@ -3401,10 +3430,12 @@
     'ir-pesquisas': () => { S.nov = null; S.novErro = ''; ir('pesquisas'); },
     'nov-de-novo': () => { S.novErro = ''; carregarNov(true); render(); },
     'nov-buscar': async el => {
-      S.novBusca = el.dataset.id;
+      const id = el.dataset.id;
+      S.novBusca = id;
       render();
-      try { S.nov = await api.post('novidades', { acao: 'buscar', id: el.dataset.id }); const j = novDe(el.dataset.id); toast(j && j.res && novNovas(j.res) ? plural(novNovas(j.res), 'novidade nova', 'novidades novas') : 'Nada novo.'); } catch (err) { toast(err.message); }
+      try { porNov(await api.post('novidades', { acao: 'buscar', id })); const j = novDe(id); toast(j && j.res && novNovas(j.res) ? plural(novNovas(j.res), 'novidade nova', 'novidades novas') : 'Nada novo.'); } catch (err) { toast(err.message); }
       S.novBusca = null;
+      if (S.folha && S.folha.tipo === 'titulo' && S.folha.id === id) novVisto(id);  // 0.75.0: achadas com a ficha aberta: já lidas
       render();
     },
     'filtro-set': el => {
@@ -3442,18 +3473,18 @@
       focar('g-' + q);
     },
     'nov-apagar': async el => {
-      try { S.nov = await api.post('novidades', { acao: 'apagar', id: el.dataset.id }); toast('Novidades apagadas.'); render(); } catch (err) { toast(err.message); }
+      try { porNov(await api.post('novidades', { acao: 'apagar', id: el.dataset.id })); toast('Novidades apagadas.'); render(); } catch (err) { toast(err.message); }
     },
     'nov-acomp': async el => {
       const sim = el.dataset.v === '1';
-      try { S.nov = await api.post('novidades', { acao: 'acompanhar', id: el.dataset.id, sim }); toast(sim ? 'Acompanhando as novidades.' : 'Deixado de fora das novidades.'); render(); } catch (err) { toast(err.message); }
+      try { porNov(await api.post('novidades', { acao: 'acompanhar', id: el.dataset.id, sim })); toast(sim ? 'Acompanhando as novidades.' : 'Deixado de fora das novidades.'); render(); } catch (err) { toast(err.message); }
     },
     // 0.68.0: o Todos (data-todos) confere de novo também os de há pouco; o Os que faltam, os não conferidos há 3 dias
     'nov-conferir': async el => {
-      try { S.nov = await api.post('novidades', { acao: 'conferir', ...(el && el.dataset.todos ? { todos: true } : {}) }); vigiarNov(); render(); } catch (err) { toast(err.message); }
+      try { porNov(await api.post('novidades', { acao: 'conferir', ...(el && el.dataset.todos ? { todos: true } : {}) })); vigiarNov(); render(); } catch (err) { toast(err.message); }
     },
     'nov-limpar': async () => {
-      try { S.nov = await api.post('novidades', { acao: 'limpar' }); S.conf = ''; toast('Novidades apagadas.'); render(); } catch (err) { toast(err.message); }
+      try { porNov(await api.post('novidades', { acao: 'limpar' })); S.conf = ''; toast('Novidades apagadas.'); render(); } catch (err) { toast(err.message); }
     },
     'nov-pessoa': async el => {
       const q = el.dataset.p || 'nov', para = new Set(S.e.ajustes[q + '_para']), v = el.dataset.v;

@@ -1976,7 +1976,7 @@ def usar_ferramenta(corpo):
         fora = [t for t in d["titulos"] if t["id"] not in vis]
         d["titulos"] = [t for t in d["titulos"] if t["id"] in vis]
         antes = copias(d)
-        texto, mudou = ferramentas.chamar(nome, args, d, ps, pid, det, agora_iso())
+        texto, mudou = ferramentas.chamar(nome, args, d, ps, pid, det, agora_iso(), nov_novas(d) if nome == "agora" else None)
         mudou = mudou or voltou
         concluidos = tirar_concluidos(d, antes) if mudou else []
         if concluidos:  # 0.49.0: concluído sem guardar o que foi concluído: sai da lista; o desfazer_apagar o traz de volta
@@ -2375,6 +2375,16 @@ def nov_jogos(d, dados=None):
     return [t for t in R.visiveis(d) if NV.acompanhado(t, esc.get(t["id"]), guarda)]
 
 
+def nov_novas(d, dados=None):
+    """0.75.0: as novidades por ler, {id do jogo: quantas}, dos jogos acompanhados: o cartão Novidades para ler do Agora e o
+    número ao lado dele (vão no estado, no /api/rev e nas rotas das novidades) e a ferramenta agora. Desligadas: nada."""
+    if not R.novidades_ligadas(d):
+        return {}
+    dados = dados or nov_ler()
+    conta = ((t["id"], NV.novas(dados["jogos"].get(t["id"]))) for t in nov_jogos(d, dados))
+    return {i: n for i, n in conta if n}
+
+
 def nov_pedir(t):
     """O que a IA (com a busca na web) acha das novidades do jogo, conferido. Simulada: as novidades de exemplo."""
     hoje = nov_agora().date()
@@ -2441,7 +2451,7 @@ def nov_estado():
     jogos = [{"id": t["id"], "acompanhado": NV.acompanhado(t, dados["acompanhar"].get(t["id"]), guarda),
               "escolha": dados["acompanhar"].get(t["id"]), "res": dados["jogos"].get(t["id"])}
              for t in R.visiveis(d) if t["tipo"] == "jogo"]
-    return {"ligada": R.novidades_ligadas(d), "jogos": jogos, "job": dict(NOV_JOB), "ultima": dados.get("ultima"),
+    return {"ligada": R.novidades_ligadas(d), "jogos": jogos, "novas": nov_novas(d, dados), "job": dict(NOV_JOB), "ultima": dados.get("ultima"),
             "limite": NV.LIMITE, "cache_dias": NV.CACHE_DIAS}
 
 
@@ -3295,7 +3305,7 @@ def estado(usuario=""):
     return {"versao": VERSAO, "rev": d["rev"], "nao_abriu": isinstance(d, _NaoAbriu), "voltou": voltou_a(), "titulos": R.visiveis(d),
             "categorias": d["categorias"], "ajustes": d["ajustes"], "hoje": agora_iso()[:10],
             "pessoas": pessoas_tela(), "eu": eu(usuario), "tmdb": estado_tmdb(), "igdb": estado_igdb(), "gb": estado_gb(),
-            "correria": {"ligado": d["ajustes"]["correria"], "ultimo": CORRERIA.ultimo}, "lojas": estado_lojas(d)}
+            "correria": {"ligado": d["ajustes"]["correria"], "ultimo": CORRERIA.ultimo}, "lojas": estado_lojas(d), "novas": nov_novas(d)}
 
 
 def mudar_ajustes(corpo):
@@ -3523,8 +3533,10 @@ class Handler(BaseHTTPRequestHandler):
             if c == "/api/estado":
                 return self.enviar(200, estado(self.usuario()))
             if c == "/api/rev":
-                # a revisão: o hoje também, para a tela aberta de um dia para o outro ver que o dia virou
-                return self.enviar(200, {"rev": ler()["rev"], "hoje": agora_iso()[:10]})
+                # a revisão: o hoje também, para a tela aberta de um dia para o outro ver que o dia virou; e as novidades por
+                # ler (0.75.0), que não passam pela revisão: lidas em outro aparelho, ou achadas pela conferência sozinha
+                d = ler()
+                return self.enviar(200, {"rev": d["rev"], "hoje": agora_iso()[:10], "novas": nov_novas(d)})
             if c == "/api/busca":
                 return self.enviar(200, buscar_tela((q.get("q") or [""])[0], (q.get("tipo") or [""])[0]))
             if c == "/api/graficos":  # 0.49.0: os Gráficos e o Relatório (a mesma conta do PDF)
