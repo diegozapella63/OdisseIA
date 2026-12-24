@@ -116,6 +116,8 @@ class Lado(unittest.TestCase):
         # a conferida de 20 em 20 segundos (o que mudou em outro aparelho), na mão do teste
         pg = self.abrir(largura=1280, antes=lambda p: p.add_init_script("const si = window.setInterval; window.setInterval = (f, t, ...r) => { if (t === 20000) window.__conferir = f; return si(f, t, ...r); };"))
         self.assertEqual((pg.get_attribute("#lado-q", "placeholder"), pg.get_attribute("#lado-q", "aria-label")), ("Procurar", "Procurar categoria"))
+        pg.fill("#lado-q", "leve ficcao")
+        self.assertEqual([n for n, _ in pg.evaluate(LINHAS)], ["Só ficção leve"], "0.77.1: as palavras em qualquer ordem")
         pg.fill("#lado-q", "FICCAO")
         self.assertEqual([n for n, _ in pg.evaluate(LINHAS)], ["Ficção científica", "Só ficção leve"])
         self.assertEqual(pg.evaluate("() => [...document.querySelectorAll('#lado .side-sub')].filter(x => x.offsetWidth).map(x => x.textContent)"), ["Filmes", "Séries"], "o tipo sem nenhuma sai")

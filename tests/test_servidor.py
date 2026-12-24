@@ -1197,6 +1197,7 @@ class TestRevisaoCompleta(unittest.TestCase):
         """O odisseia.json que existe e não abre (o arquivo cortado, um erro do cartão) dava a casa vazia, e a gravação
         seguinte punha a lista vazia por cima de tudo. Agora a cópia fica ao lado e nada grava por cima; o Restaurar, o
         Importar e o Começar do zero continuam valendo."""
+        S._versao_auto["em"] = time.time()  # sem nenhuma versão anterior (com uma, o app volta a ela), também com o teste sozinho
         self.chave()
         self.add("filme", 101)
         backup = self.post("/api/dados/backup")[1]["nome"]

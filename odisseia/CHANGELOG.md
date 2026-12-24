@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.77.1
+
+- **Procurar**: acha as palavras em qualquer ordem. «viagem grande» acha **A Grande Viagem**.
+- **Botões de escolha**: a última, quando sobra sozinha numa linha, ocupa a linha toda. No celular estreito, a letra dos botões com ícone não fica mais miúda.
+
 ## 0.77.0
 
 - **Dados**: **Importar**, **Versões anteriores**, **Ver backups** e **Começar do zero** aparecem só para quem administra o Home Assistant. Exportar e criar backup continuam para todos.

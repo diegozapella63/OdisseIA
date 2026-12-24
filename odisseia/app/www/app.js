@@ -271,6 +271,9 @@
   const saiEm = iso => /^(hoje|amanhã)$/.test(dia(iso)) ? dia(iso) : 'em ' + new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR');
   const duracao = m => m ? (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}` : `${m} min`) : '';
   const semAcento = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // 0.77.1: as palavras em qualquer ordem («chave casa» acha «Chave da casa»), como nos outros apps; txt e q já sem acento nem maiúscula
+  const temTudo = (txt, q) => q.split(/\s+/).every(p => txt.includes(p));
+  const nomeTem = (t, q) => temTudo(semAcento(t.nome), q) || temTudo(semAcento(t.original), q);
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   const pessoa = id => S.e.pessoas.find(p => p.id === id);
   const inicial = id => { const p = pessoa(id); return (p ? p.nome : id.replace('person.', '')).trim().charAt(0).toUpperCase(); };
@@ -675,7 +678,7 @@
   /* ---------- Buscar */
   function filtrados() {
     const b = S.busca, alvo = semAcento(b.texto.trim()), cat = catDaBusca();
-    return ordem(S.e.titulos.filter(t => (!alvo || semAcento(t.nome).includes(alvo) || semAcento(t.original).includes(alvo))
+    return ordem(S.e.titulos.filter(t => (!alvo || nomeTem(t, alvo))
       && (!b.tipo || t.tipo === b.tipo || !ligados().includes(b.tipo)) && (!b.quem || t.quem.includes(b.quem))
       && (!b.situacao || !guarda() || t.situacao === b.situacao) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat))));
   }
@@ -754,7 +757,7 @@
     const cats = S.e.categorias[aba] || [], todos = S.e.titulos.filter(t => t.situacao === 'visto' && t.tipo === aba);
     const semCat = todos.some(t => !catDe(t)), fc = S.vcat[aba] || '', alvo = semAcento(S.vtexto.trim());
     const f = fc === 'sem' ? (semCat ? 'sem' : '') : cats.some(c => c.id === fc) ? fc : '';
-    const ts = todos.filter(t => (!f || (f === 'sem' ? !catDe(t) : t.categoria === f)) && (!alvo || semAcento(t.nome).includes(alvo) || semAcento(t.original).includes(alvo)))
+    const ts = todos.filter(t => (!f || (f === 'sem' ? !catDe(t) : t.categoria === f)) && (!alvo || nomeTem(t, alvo)))
       .sort((a, b) => String(b.visto_em || '').localeCompare(String(a.visto_em || '')) || a.nome.localeCompare(b.nome, 'pt-BR'));
     let h = topo('Concluídos') + (abas.length < 2 ? '' : barraAbas(abas.map(([k, n, i]) => `<button role="tab" aria-selected="${aba === k}" class="${aba === k ? 'on' : ''}" data-a="hist" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')));
     if (!todos.length) return h + card('nada-visto', icone, vazio, `<p class="lead">O que a casa ${aba === 'jogo' ? 'jogou' : aba === 'livro' ? 'leu' : 'viu'} aparece aqui.</p>`, 'nada-visto');
@@ -1236,7 +1239,7 @@
   function buscaPesquisas() {
     const q = semAcento(bq('pesq'));
     let algum = false;
-    document.querySelectorAll('#nov-jogos .titulos > li').forEach(l => { const v = !q || semAcento(l.textContent).includes(q); l.hidden = !v; if (v) algum = true; });
+    document.querySelectorAll('#nov-jogos .titulos > li').forEach(l => { const v = !q || temTudo(semAcento(l.textContent), q); l.hidden = !v; if (v) algum = true; });
     const fora = document.querySelector('#nov-jogos details.nov-fora');
     if (fora) fora.hidden = !!q && !fora.querySelector('.titulos > li:not([hidden])');
     ['nov-conferir', 'nov-limpar'].forEach(id => { const c = document.getElementById(id); if (c) c.hidden = !!q; });
@@ -1739,7 +1742,7 @@
     const vale = (k, els) => {
       const q = semAcento(bq(k));
       let algum = false;
-      els.forEach(x => { const v = !q || semAcento(x.textContent).includes(q); x.hidden = !v; if (v) algum = true; });
+      els.forEach(x => { const v = !q || temTudo(semAcento(x.textContent), q); x.hidden = !v; if (v) algum = true; });
       document.querySelectorAll(`[data-bq-vazio="${k}"]`).forEach(v => { v.hidden = !q || algum; });
       document.querySelectorAll(`[data-a="bq-limpar"][data-v="${k}"]`).forEach(x => { x.hidden = !bq(k); });
     };
@@ -1756,9 +1759,9 @@
     const q = semAcento(bq('cat'));
     let algum = false;
     document.querySelectorAll('#app > section.card').forEach(c => {
-      const h = c.querySelector(':scope > .rot h2'), todo = !q || semAcento(h && h.firstChild ? h.firstChild.textContent : '').includes(q);
+      const h = c.querySelector(':scope > .rot h2'), todo = !q || temTudo(semAcento(h && h.firstChild ? h.firstChild.textContent : ''), q);
       let n = 0;
-      c.querySelectorAll('.cat-linha').forEach(l => { const v = todo || semAcento(l.textContent).includes(q); l.hidden = !v; if (v) n++; });
+      c.querySelectorAll('.cat-linha').forEach(l => { const v = todo || temTudo(semAcento(l.textContent), q); l.hidden = !v; if (v) n++; });
       c.hidden = !todo && !n;
       if (!c.hidden) algum = true;
     });
@@ -2285,7 +2288,7 @@
     const alvo = semAcento(LADO_Q.trim()), gs = [...document.querySelectorAll('#lado .side-grupo')];
     gs.forEach(g => {
       const ls = [...g.querySelectorAll('.side-list')];
-      ls.forEach(b => { b.hidden = !!alvo && !semAcento(b.querySelector('.sl-name').textContent).includes(alvo); });
+      ls.forEach(b => { b.hidden = !!alvo && !temTudo(semAcento(b.querySelector('.sl-name').textContent), alvo); });
       g.hidden = ls.every(b => b.hidden);
     });
     const vazio = $('#lado .side-vazio');

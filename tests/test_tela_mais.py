@@ -232,6 +232,13 @@ class Mais(unittest.TestCase):
         self.assertEqual(pg.get_attribute('[data-k="situacao"].on', "data-v"), "quero")
         # o Buscar: o X limpa o que foi escrito
         pg.fill("#b-texto", "viagem")
+        nomes = "() => [...document.querySelectorAll('#resultado .tit')].map(t => t.textContent.replace(/\\s+/g, ' ').trim())"
+        achados = pg.evaluate(nomes)
+        self.assertTrue(achados and all("Viagem" in n for n in achados), achados)
+        pg.fill("#b-texto", "viagem GRANDE")
+        pg.wait_for_function("() => document.querySelector('#b-texto').value === 'viagem GRANDE'")
+        self.assertEqual(pg.evaluate(nomes), [n for n in achados if "Grande" in n], "0.77.1: as palavras em qualquer ordem")
+        self.assertTrue(pg.evaluate(nomes))
         pg.click("[data-a=b-limpar]")
         pg.wait_for_function("() => document.querySelector('#b-texto').value === ''")
 
@@ -908,6 +915,8 @@ class Mais(unittest.TestCase):
             .map(c => [c.id, [...c.querySelectorAll('.cat-linha')].filter(l => !l.hidden).map(l => l.querySelector('b').textContent)])"""
         pg.fill("#bq-cat", "COMEDIA")
         self.assertEqual(pg.evaluate(vis), [["cat-filme", ["Comédias"]]], "sem acento nem maiúscula; o resto sai")
+        pg.fill("#bq-cat", "tarde SESSAO")
+        self.assertEqual(pg.evaluate(vis), [["cat-filme", ["Sessão da tarde"]]], "0.77.1: as palavras em qualquer ordem")
         self.assertTrue(pg.is_visible("[data-a=bq-limpar][data-v=cat]"), "o X no fim, com algo escrito")
         self.assertEqual(pg.evaluate("getComputedStyle(document.querySelector('#cat-filme .cat-linha:not([hidden])')).borderTopStyle"),
                          "none", "a linha fina só entre as que ficam")
