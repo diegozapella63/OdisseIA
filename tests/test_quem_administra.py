@@ -36,7 +36,9 @@ class NoServidor(RF.Base):
     def test_so_quem_administra_importa_restaura_e_apaga(self):
         self.chave()
         v = self.versao(("filme", 101))
-        backup = self.post("/api/dados/backup")[1]["nome"]
+        st, d = self.como("u-beto", "backup", {})  # um só: dois no mesmo segundo têm o mesmo nome, e fica o mais novo
+        self.assertEqual(st, 200, "criar o backup é de todos")
+        backup = d["nome"]
         zip_ = base64.b64encode(self.get("/api/dados/exportar")[1]).decode()
         self.add("serie", 202)
         casa = lambda: (sorted(self.nomes()), [x["nome"] for x in S.versoes()])  # noqa: E731
@@ -48,7 +50,6 @@ class NoServidor(RF.Base):
             for rota, corpo, fim in pedidos:
                 with self.subTest(quem=quem, rota=rota, corpo=str(corpo)[:40]):
                     self.assertEqual((self.como(quem, rota, corpo), casa()), ((403, {"erro": SO + fim}), antes))
-        self.assertEqual(self.como("u-beto", "backup", {})[0], 200, "criar o backup é de todos")
         st, z = self.como("u-beto", "exportar", None, "GET")
         self.assertEqual((st, z[:2]), (200, b"PK"), "e exportar também")
         # sem ninguém identificado, só no computador de quem programa
