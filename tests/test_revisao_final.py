@@ -5,6 +5,7 @@ import http.client
 import io
 import json
 import os
+import shutil
 import threading
 import time
 import unittest
@@ -79,6 +80,64 @@ class DadosQueEstragam(Base):
             self.assertEqual((st, r["erro"]), (400, S.NAO_ABRIU))
         with open(S.DADOS_ARQ, encoding="utf-8") as f:
             self.assertEqual(f.read(), "{", "o arquivo fica como estava")
+
+    def test_sem_abrir_os_numeros_e_o_correria_dizem_o_porque(self):
+        """0.75.2: nenhuma versão boa: os Gráficos, o PDF e as ferramentas do CorrerIA dizem que os dados não abriram, e não os
+        zeros de uma casa vazia; a ligação com o CorrerIA fica como estava, e o backup restaurado volta com ela."""
+        self.chave()
+        self.add("filme", 101)
+        self.assertEqual(self.post("/api/ajustes", {"correria": True})[0], 200)
+        with open(S.CORRERIA.arq_share, "rb") as f:
+            ligacao = f.read()
+        cab = {"Authorization": "Bearer " + json.loads(ligacao)["chave"]}
+        nome = self.post("/api/dados/backup")[1]["nome"]
+        shutil.rmtree(S.VERSOES, ignore_errors=True)
+        self.quebrar("{")
+        nao = (503, {"erro": S.NAO_ABRIU})
+        self.assertEqual(self.get("/api/graficos?periodo=ano"), nao)
+        self.assertEqual(self.get("/api/relatorio.pdf?periodo=ano"), nao)
+        self.assertTrue(S.correria_ligada(), "a chave do CorrerIA continua valendo")
+        rota = "/api/integracao/ferramentas"
+        self.assertEqual(apoio.pedir(self.base, "GET", rota, cab=cab)[:2], nao)
+        self.assertEqual(apoio.pedir(self.base, "POST", rota, {"nome": "resumo", "argumentos": {}}, cab=cab)[:2], (400, {"erro": S.NAO_ABRIU}))
+        S.publicar_correria()  # o app reiniciou: o arquivo da ligação não sai nem muda
+        with open(S.CORRERIA.arq_share, "rb") as f:
+            self.assertEqual(f.read(), ligacao)
+        self.assertEqual(self.post("/api/dados/restaurar", {"origem": "backup", "nome": nome})[0], 200)
+        self.assertEqual((self.nomes(), S.ler()["ajustes"]["correria"]), (["A Grande Viagem"], True))
+        self.assertEqual(self.get("/api/graficos?periodo=ano")[0], 200)
+        # o Começar do zero também sai dali com a ligação
+        shutil.rmtree(S.VERSOES, ignore_errors=True)
+        self.quebrar("{")
+        self.assertEqual(self.post("/api/dados/zerar", {"confirmar": True})[0], 200)
+        self.assertEqual((self.nomes(), S.ler()["ajustes"]["correria"]), ([], True))
+
+    def test_a_mesma_mudanca_vale_uma_vez_so(self):
+        """0.75.2 (o PADROES.md): a resposta se perdeu no caminho e a pessoa tocou de novo, ou duas pessoas tocaram no mesmo
+        botão, cada uma no seu celular: nada entra, conta nem sai duas vezes."""
+        self.chave()
+        for _ in range(2):
+            self.assertEqual(self.post("/api/titulo", {"acao": "adicionar", "tipo": "filme", "tmdb": 101, "situacao": "quero"})[0], 200)
+        self.assertEqual(self.nomes(), ["A Grande Viagem"])
+        d = S.ler()
+        d["titulos"].append({"id": "t0000e002", "tipo": "serie", "nome": "Casa no Morro", "situacao": "quero", "temp": 1, "ep": 1, "quem": [],
+                             "temporadas": [{"n": 1, "episodios": 6}], "ultimo": {"data": "2026-01-02", "temp": 1, "ep": 4, "nome": ""}})
+        S.salvar(d)
+        vezes = [self.post("/api/titulo", {"acao": "proximo", "id": "t0000e002", "ep": [1, 2]})[1]["titulo"] for _ in range(2)]
+        self.assertEqual([(t["temp"], t["ep"]) for t in vezes], [(1, 2)] * 2, "um episódio só")
+        self.assertEqual(self.post("/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "Favoritos"})[0], 200)
+        self.assertEqual(self.post("/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "favoritos"}), (400, {"erro": "Essa categoria já existe."}))
+        self.assertEqual(len(S.ler()["categorias"]["filme"]), 1)
+        for _ in range(2):
+            self.assertEqual(self.post("/api/memoria-ia", {"acao": "nova", "texto": "A Ana gosta de comédia"})[0], 200)
+        frases = [x for x in self.get("/api/memoria-ia")[1]["lista"] if x["texto"] == "A Ana gosta de comédia"]
+        self.assertEqual(len(frases), 1)
+        self.post("/api/memoria-ia", {"acao": "apagar", "id": frases[0]["id"]})
+        saiu = self.post("/api/titulo", {"acao": "apagar_varios", "ids": ["t0000e002"]})[1]["apagados"]
+        self.assertEqual(self.post("/api/titulo", {"acao": "apagar_varios", "ids": ["t0000e002"]})[1].get("apagados", []), [])
+        for _ in range(2):  # o Desfazer
+            self.post("/api/titulo", {"acao": "restaurar", "titulos": saiu})
+        self.assertEqual(sorted(self.nomes()), ["A Grande Viagem", "Casa no Morro"])
 
     def test_o_cartao_que_nao_leu_nao_volta_nada(self):
         self.chave()

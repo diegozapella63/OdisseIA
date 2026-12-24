@@ -235,6 +235,11 @@ def _voltar(e):
     return _NaoAbriu(R.limpar_dados({}))
 
 
+def nao_abriram():
+    """0.75.2: o arquivo existe e não abre, e nenhuma versão boa: quem pede os números recebe o porquê, e não uma casa vazia."""
+    return isinstance(ler(), _NaoAbriu)
+
+
 def voltou_a():
     """Quando era a versão a que o app voltou sozinho, para o aviso do Agora; vazio sem aviso."""
     try:
@@ -1605,7 +1610,7 @@ def trocar_tudo(novos, capas, motivo):
             guardar_versao(motivo)
         esquecer_volta()
         novos["rev"] = atual["rev"]
-        novos["ajustes"]["correria"] = atual["ajustes"]["correria"]  # a ligação com o CorrerIA é desta casa
+        novos["ajustes"]["correria"] = correria_ligada()  # a ligação com o CorrerIA é desta casa
         usados = set()
         for t in novos["titulos"]:
             if t.get("capa") in capas:
@@ -1654,6 +1659,7 @@ def zerar():
         if not isinstance(d, _NaoAbriu):
             guardar_versao("antes de comecar do zero")
         esquecer_volta()
+        d["ajustes"]["correria"] = correria_ligada()
         d = dict(d)  # o dict: um odisseia.json que não abre também sai (a cópia dele ficou ao lado), ou nada gravaria mais
         capas_para_o_lixo(d["titulos"], {"titulos": []})  # 0.74.0: ficam um dia: restaurar a versão traz as capas junto
         d["titulos"] = []
@@ -1735,11 +1741,15 @@ def recursos(d):
 
 
 def correria_ligada():
-    return ler()["ajustes"]["correria"]
+    """0.75.2: com os dados que não abriram, a ligação fica como estava (o arquivo dela no share diz): antes, ela se desligava
+    sozinha, e o backup restaurado voltava sem o CorrerIA."""
+    d = ler()
+    return os.path.exists(CORRERIA.arq_share) if isinstance(d, _NaoAbriu) else d["ajustes"]["correria"]
 
 
 def publicar_correria():
-    CORRERIA.publicar(correria_ligada())
+    if not nao_abriram():  # o arquivo da ligação fica como estava, com o que esta casa usa
+        CORRERIA.publicar(correria_ligada())
 
 
 TELA = {"v": None}  # o endereço da tela no navegador (None: ainda não lido do /data)
@@ -1892,6 +1902,8 @@ def usar_ferramenta(corpo):
     nome = str(corpo.get("nome") or "")
     if nome not in ferramentas.POR_NOME:
         raise KeyError(nome)
+    if nao_abriram():  # 0.75.2: o CorrerIA e a Conversa recebem o porquê, e não «nenhum título na lista»
+        raise ferramentas.ErroFerramenta(NAO_ABRIU)
     if not ferramentas.ligada(nome, ler()):  # 0.51.0: a ferramenta de um tipo desligado (fora da lista) não pede nada lá fora
         raise ferramentas.ErroFerramenta(ferramentas.desligada(nome))
     if nome in ferramentas.SO_DO_SERVIDOR:
@@ -3539,6 +3551,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, {"rev": d["rev"], "hoje": agora_iso()[:10], "novas": nov_novas(d)})
             if c == "/api/busca":
                 return self.enviar(200, buscar_tela((q.get("q") or [""])[0], (q.get("tipo") or [""])[0]))
+            if c in ("/api/graficos", "/api/relatorio.pdf") and nao_abriram():  # 0.75.2: antes, os zeros de uma casa vazia
+                return self.enviar(503, {"erro": NAO_ABRIU})
             if c == "/api/graficos":  # 0.49.0: os Gráficos e o Relatório (a mesma conta do PDF)
                 return self.enviar(200, graficos(q))
             if c == "/api/relatorio.pdf":  # 0.49.0: o Baixar PDF do Relatório
@@ -3573,6 +3587,8 @@ class Handler(BaseHTTPRequestHandler):
             if c == "/api/dados/exportar":
                 return self.enviar(200, montar_zip(), "application/zip", {"Content-Disposition": f'attachment; filename="{nome_zip()}"'})
             if c == "/api/integracao/ferramentas":
+                if nao_abriram():
+                    return self.enviar(503, {"erro": NAO_ABRIU})
                 return self.enviar(200, {"versao": VERSAO, "instrucoes": ferramentas.instrucoes(ler()), "ferramentas": ferramentas.lista(ler())})
             if c == "/api/ia":  # 0.7.0
                 return self.enviar(200, ia_info((q.get("novo") or [""])[0] == "1"))

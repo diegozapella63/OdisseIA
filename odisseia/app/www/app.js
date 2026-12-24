@@ -161,17 +161,23 @@
     cada: {},  // 0.75.0: o Outro aberto do Conferir a cada (nov_cada, pre_cada), com o que a pessoa escreveu
     ia: null, conv: null, ch: { texto: '', anexos: [], enviando: false, fala: '', rolar: false, rapidas: false, editando: null }, mem: null, uso: null,
   };
-  // 0.74.0: sem rede, o navegador responde em inglês («Failed to fetch»); a frase da família, num lugar só
-  const SEM_REDE = 'Sem conexão com o Home Assistant. Tente de novo.';
-  const pedir = (rota, op) => fetch('api/' + rota, op).catch(() => { throw new Error(SEM_REDE); }).then(ok);
+  // 0.74.0: sem rede, o navegador responde em inglês («Failed to fetch»); a frase da família, num lugar só. 0.75.2: o app
+  // reiniciando e a sessão que acabou chegam numa página do Home Assistant, e não em JSON: cada um diz o que houve (antes,
+  // «Erro 502», ou a tela quebrava com a página no lugar dos dados)
+  const FORA_DO_AR = { rede: 'Sem conexão com o Home Assistant. Tente de novo.', app: 'O OdisseIA não respondeu. Espere um pouco e tente de novo.',
+    sessao: 'A sessão do Home Assistant expirou. Recarregue a página.' };
+  const foraDoAr = k => Object.assign(new Error(FORA_DO_AR[k]), { semRede: true });
+  const daRede = txt => Object.values(FORA_DO_AR).includes(txt);
+  const pedir = (rota, op) => fetch('api/' + rota, op).catch(() => { throw foraDoAr('rede'); }).then(ok);
   const api = {
     get: rota => pedir(rota, { cache: 'no-store' }),
     post: (rota, corpo) => pedir(rota, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) }),
   };
   async function ok(r) {
     let j = null;
-    try { j = await r.json(); } catch (e) { /* sem corpo */ }
-    if (!r.ok) throw new Error((j && j.erro) || `Erro ${r.status}`);
+    try { j = await r.json(); } catch (e) { /* uma página, e não os dados */ }
+    if (!j) throw foraDoAr(r.status === 401 || r.status === 403 ? 'sessao' : 'app');
+    if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
     return j;
   }
   // acao: {rotulo, fazer} (o Desfazer, como nos outros apps)
@@ -528,7 +534,16 @@
   addEventListener('resize', () => marcarAbas());
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => marcarAbas(true));
   // 0.74.0: o que não veio (sem conexão, o servidor reiniciando): a frase e o Tentar de novo no mesmo lugar
-  const deNovo = (txt, a) => `<p class="lead">${esc(String(txt).replace(/ Tente de novo\.$/, ''))}</p><div class="acoes"><button class="btn out" data-a="${a}">${ic('refresh', 'ic-s')}Tentar de novo</button></div>`;
+  // (com o botão embaixo, a frase não repete o «tente de novo»)
+  const curta = txt => String(txt).replace(/ (Espere um pouco e tente|Tente) de novo\.$/, '');
+  const deNovo = (txt, a, v) => `<p class="lead">${esc(curta(txt))}</p><div class="acoes"><button class="btn out" data-a="${a}"${v ? ` data-v="${v}"` : ''}>${ic('refresh', 'ic-s')}Tentar de novo</button></div>`;
+  /* 0.75.2 (o PADROES.md: «Vazio, espera e erro»): o que um cartão pede sozinho e não chegou fica em FALTA, com a frase: o
+     lugar dele a mostra, com o Tentar de novo. Antes, a Memória da IA e o Uso da IA apareciam vazios, e o Quem recebe dizia
+     que a conta não era de ninguém da casa. Não pede de novo a cada desenho; sem conexão, vem sozinho na volta (o religar) */
+  const FALTA = new Map();  // o nome do pedido → { txt, semRede, pedir }
+  const faltou = (nome, err, pedir) => FALTA.set(nome, { txt: err.message, semRede: !!err.semRede, pedir });
+  const faltaHtml = nome => deNovo(FALTA.get(nome).txt, 'falta-de-novo', nome);
+  function pedirDeNovo(nome) { const x = FALTA.get(nome); FALTA.delete(nome); if (x) x.pedir(); }
   // 0.22.0 (o PADROES.md: o alto das telas): o ícone do app ao lado do nome (o mesmo desenho do ícone do add-on), na cor do app
   const ICONE_APP = '<svg class="app-ic" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="48" height="48" rx="13" transform="rotate(-8 32 32)" fill="var(--accent)"/><path d="M26 21.5v21a2 2 0 0 0 3 1.7l17-10.5a2 2 0 0 0 0-3.4L29 19.8a2 2 0 0 0-3 1.7z" fill="#1a1206"/></svg>';
   const lista = (ts, opts) => `<ul class="titulos">${ts.map(t => linhaTit(t, opts)).join('')}</ul>`;
@@ -997,16 +1012,20 @@
     if (g) arrastarLinha(ev, g);
   });
   function telaGraficos() {
+    const alto = topo('Gráficos', comLado() || !guarda() ? '' : 'Mais');  // 0.51.1: na barra, sem o Voltar
+    if (S.e.nao_abriu) return alto + cardNaoAbriu();  // 0.75.2: os zeros de uma casa vazia não são verdade
     carregarGr();
-    const d = S.gr.dados, h = topo('Gráficos', comLado() || !guarda() ? '' : 'Mais') + grFiltros(false);  // 0.51.1: na barra, sem o Voltar
+    const d = S.gr.dados, h = alto + grFiltros(false);
     return h + (d ? lendo(grAba(d)) : grEsperando());
   }
   // o Relatório (0.62.2; antes «Relatório da jornada»; o modelo é o #/relatorio do InventarIA): o cabeçalho dos relatórios dos apps, os números, os
   // gráficos, os títulos de cada tipo (o Mostrar itens) e a marca da CorrerIA Code; o PDF sai igual
   const telaRelatorio = () => semFechar(telaRelatorioCorpo);
   function telaRelatorioCorpo() {
+    const alto = topo('Relatório', comLado() ? '' : 'Mais');
+    if (S.e.nao_abriu) return alto + cardNaoAbriu();
     carregarGr();
-    const d = S.gr.dados, h = topo('Relatório', comLado() ? '' : 'Mais') + grFiltros(true);
+    const d = S.gr.dados, h = alto + grFiltros(true);
     if (!d) return h + grEsperando();
     // os títulos vêm só com o Mostrar itens ligado (desligado, os de antes ficam apagados até a resposta)
     const itens = (d.itens || []).map(s => card('r-' + s.tipo, s.icone, `${esc(s.nome)} <span class="cont">${s.titulos.length}</span>`, `<ul class="rel-list">${s.titulos.map(t => `<li><span class="rel-m"><b>${esc(t.nome)}${t.ano ? ` <span class="ano">${esc(t.ano)}</span>` : ''}</b>${t.categoria ? `<small><span class="cat-dot" style="${estiloCor(t.cor)}"></span>${esc(t.categoria)}</small>` : ''}</span><span class="rel-r${t.visto ? ' visto' : ''}">${esc(t.situacao)}${t.ep ? ` · ${esc(t.ep)}` : ''}<small>${esc(t.data)}</small></span></li>`).join('')}</ul>`, 'r-' + s.tipo)).join('');
@@ -1244,16 +1263,18 @@
   // 0.54.0: o mesmo Quem recebe no Menor preço (pre) e no Grátis na Epic (gra); o Avisar de é só das Novidades
   // 0.60.1 (o PADROES.md, «O texto de cima diz para que serve»: num campo de escolhas, a frase em cima e nada embaixo):
   // o que são as grandes, em cima dos botões
+  function carregarPessoas() {
+    S.novPPedindo = true;
+    api.get('novidades/pessoas').then(r => { S.novP = r.pessoas; }).catch(err => faltou('pessoas', err, carregarPessoas)).finally(() => { S.novPPedindo = false; render(); });
+  }
   function quemRecebe(q = 'nov') {
     const a = S.e.ajustes, P = S.novP;
-    if (!P) {
-      if (!S.novPPedindo) { S.novPPedindo = true; api.get('novidades/pessoas').then(r => { S.novP = r.pessoas; }).catch(() => { S.novP = []; }).finally(() => { S.novPPedindo = false; render(); }); }
-    }
+    if (!P && !S.novPPedindo && !FALTA.has('pessoas')) carregarPessoas();
     const para = new Set(a[q + '_para']), eu = (P || []).find(p => p.eu);
     const sem = (P || []).filter(p => para.has(p.id) && !p.celular).map(p => p.nome);
     const por = !P ? '' : !eu ? 'Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).' : eu.celular ? '' : 'Nenhum celular ligado a você no Home Assistant.';
     return `${q !== 'nov' ? '' : `<div class="campo">${lbl('send', 'Avisar de')}<p class="nota campo-cima">As grandes são temporada nova, expansão e fim dos servidores.</p><div class="escolhas">${[[true, 'Grandes', 'star'], [false, 'Todas', 'list']].map(([v, n, i]) => `<button class="escolha${a.nov_grandes === v ? ' on' : ''}" data-a="nov-grandes" data-v="${v ? 1 : 0}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div>`}
-      <div class="campo">${lbl('users', 'Quem recebe')}${!P ? '<p class="vazio">Procurando as pessoas da casa…</p>' : !P.length ? '<p class="vazio">Nenhuma pessoa da casa no Home Assistant.</p>'
+      <div class="campo">${lbl('users', 'Quem recebe')}${!P ? FALTA.has('pessoas') ? faltaHtml('pessoas') : '<p class="vazio">Procurando as pessoas da casa…</p>' : !P.length ? '<p class="vazio">Nenhuma pessoa da casa no Home Assistant.</p>'
         : `<div class="escolhas" role="group" aria-label="Quem recebe">${P.map(p => pickPessoa('nov-pessoa', p, para.has(p.id), ` data-p="${q}" aria-pressed="${para.has(p.id)}"`, p.celular ? '' : ' <small>sem celular</small>')).join('')}</div>`}
         ${sem.length ? `<p class="nota">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>` : !para.size && P && P.length ? '<p class="nota">Ninguém escolhido: o app confere, mas ninguém recebe o aviso.</p>' : ''}</div>
       <div class="acoes larga"><button class="btn out" data-a="nov-testar" data-p="${q}"${por || !P ? ' disabled' : ''}>${ic('send', 'ic-s')}Testar no meu celular</button></div>${por ? `<p class="nota">${esc(por)}</p>` : ''}`;
@@ -1326,7 +1347,7 @@
     if (a.precos) {
       carregarPre();
       const P = S.pre, opt = (v, n, atual) => `<option value="${esc(v)}"${String(v) === String(atual) ? ' selected' : ''}>${esc(n)}</option>`;
-      const st = !P ? '' : P.ativo ? '<p class="status manual" role="status">Conferindo os preços…</p>' : P.erro ? `<p class="status erro" role="status">${esc(P.erro)}</p>`
+      const st = !P ? FALTA.has('precos') ? faltaHtml('precos') : '' : P.ativo ? '<p class="status manual" role="status">Conferindo os preços…</p>' : P.erro ? `<p class="status erro" role="status">${esc(P.erro)}</p>`
         : P.ultima.at ? `<p class="status" role="status">${esc(`Última conferência ${quandoNov(P.ultima.at)}: ${plural(P.ultima.jogos, 'jogo', 'jogos')}, ${P.ultima.promo ? plural(P.ultima.promo, 'em promoção', 'em promoção') : 'nenhum em promoção'}.`)}</p>` : '';
       h += `<div class="sub-box"><p class="lead">Com a chave grátis do ${site('https://isthereanydeal.com/apps/my/', 'IsThereAnyDeal')}, os preços vêm das lojas do Brasil, em reais. Sem a chave, vêm em dólar.</p>
         ${mostrar ? `<div class="campo">${lbl('key', 'Chave do IsThereAnyDeal', 'f-itad')}<input class="inp" id="f-itad" type="password" autocomplete="new-password" spellcheck="false" placeholder="Cole aqui (se quiser)"></div>
@@ -1350,9 +1371,10 @@
   const cardLojas = () => card('lojas', 'library', 'Lojas de jogos', `<p class="lead">Ligue as lojas que a casa usa. Os jogos aparecem em Mais › Biblioteca de jogos.</p>${lojasL().map(blocoLoja).join('')}`);
   const cardsLojas = () => (S.e.ajustes.tipos.jogo ? cardLojas() + cardPrecos() + cardGratis() : '');
   function carregarPre(forcar) {
-    if (!(preOn() || graOn()) || S.prePedindo || (S.pre && !forcar)) return;
+    if (!(preOn() || graOn()) || S.prePedindo || ((S.pre || FALTA.has('precos')) && !forcar)) return;
     S.prePedindo = true;
-    api.get('precos').then(r => { S.pre = r; }).catch(() => { S.pre = S.pre || { jogos: {}, alvos: [], ultima: {}, gratis: { itens: [] }, erro: '' }; }).finally(() => { S.prePedindo = false; render(); vigiarLojas(); });
+    FALTA.delete('precos');
+    api.get('precos').then(r => { S.pre = r; }).catch(err => faltou('precos', err, () => carregarPre(true))).finally(() => { S.prePedindo = false; render(); vigiarLojas(); });
   }
   function carregarBib(forcar) {
     if (!bibOn() || S.bibPedindo || ((S.bib || S.bibErro) && !forcar)) return;  // 0.74.0: sem conexão, pedia de novo sem parar
@@ -1944,7 +1966,7 @@
     const n = NOTAS[t.id], txt = n ? n.txt : t.notas, conta = cabemNotas(txt.length);
     return `<div class="campo">${lbl('nota', 'Notas', 'f-notas')}<textarea class="inp" id="f-notas" rows="3" maxlength="${MAX_NOTAS}" placeholder="${ehTV(t.tipo) ? 'O que a casa achou, quem indicou…' : 'Onde parou, o que achou…'}">${esc(txt)}</textarea>
       <p class="ajuda" id="f-notas-conta" aria-live="polite"${conta ? '' : ' hidden'}>${conta}</p>
-      ${n && n.erro ? `<div class="nota-falta" role="status"><p>A nota não foi salva. ${esc(n.erro.replace(/ Tente de novo\.$/, ''))}</p><button class="btn out" data-a="nota-salvar" data-id="${t.id}">${ic('refresh', 'ic-s')}Tentar de novo</button></div>` : ''}</div>`;
+      ${n && n.erro ? `<div class="nota-falta" role="status"><p>A nota não foi salva. ${esc(curta(n.erro))}</p><button class="btn out" data-a="nota-salvar" data-id="${t.id}">${ic('refresh', 'ic-s')}Tentar de novo</button></div>` : ''}</div>`;
   }
   // 0.74.0: um toque duplo no «Vi o episódio» marcava dois: o botão espera a resposta e mais 0,8 s (o aria-disabled, que não
   // tira o foco do teclado)
@@ -2280,6 +2302,7 @@
     S.vtexto = '';
     if (tela === 'graficos' || tela === 'relatorio') Object.assign(S.gr, { erro: '', cal: null });  // 0.74.0: abrir de novo tenta de novo
     if (tela === 'config') { S.uso = null; S.usoPedido = false; S.memPedida = false; }  // o Uso e a Memória de agora
+    FALTA.delete('pessoas'); FALTA.delete('precos');  // 0.75.2: abrir outra tela tenta de novo (os outros, ao desenhar o cartão)
     if (!sem) history.pushState({ t: tela }, '');
     render();
     window.scrollTo(0, 0);
@@ -2581,11 +2604,16 @@
   // 0.74.0: a conexão voltou: as notas que esperavam vão, e o que não tinha vindo vem sozinho
   function religar() {
     salvarNotas();
-    const gr = S.gr.erro === SEM_REDE && telaGr(), nov = S.novErro === SEM_REDE, bib = S.bibErro === SEM_REDE;
+    const gr = daRede(S.gr.erro) && telaGr(), nov = daRede(S.novErro), bib = daRede(S.bibErro);
+    // 0.75.2: também os cartões das Configurações e as janelas dos backups e da coleção
+    const falta = [...FALTA].filter(([, x]) => x.semRede), dados = S.dados && daRede(S.dados.erro), col = S.col && daRede(S.col.erro);
     if (gr) carregarGr(true);
     if (nov) { S.novErro = ''; carregarNov(true); }
     if (bib) { S.bibErro = ''; carregarBib(true); }
-    if (gr || nov || bib) render();
+    falta.forEach(([nome]) => pedirDeNovo(nome));
+    if (dados) S.dados = null;
+    if (col) S.col = null;
+    if (gr || nov || bib || falta.length || dados || col) render();
   }
   // 0.31.0: a janela do CorrerIA abre só com um tipo que dá para criar agora (ligado e com de onde vir, os novos do
   // correria.json); outro tipo: fechou, com o erro
@@ -2673,7 +2701,13 @@
   const falaOn = () => iaOn() && !!(S.ia.fala && S.ia.fala.pronta);
   const noCelular = () => { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; } };
   function carregarIA(novo) {
-    return api.get('ia' + (novo ? '?novo=1' : '')).then(r => { S.ia = r; render(); }).catch(() => { S.ia = { ligada: S.e && S.e.ajustes.ia, pronta: false, motivo: 'Não consegui ver a IA do Home Assistant. Toque em Verificar de novo.', entidades: [], fala: {} }; render(); });
+    FALTA.delete('ia');
+    return api.get('ia' + (novo ? '?novo=1' : '')).then(r => { S.ia = r; render(); }).catch(err => {
+      if (err.semRede) faltou('ia', err, carregarIA);  // 0.75.2: a conexão volta, e a IA também (antes, só recarregando a página)
+      S.ia = { ligada: S.e && S.e.ajustes.ia, pronta: false, motivo: err.semRede ? err.message : 'Não consegui ver a IA do Home Assistant. Toque em Verificar de novo.', entidades: [],
+        fala: err.semRede ? { motivo: err.message, fora: true } : {} };  // fora: não se sabe; os passos de instalar não ajudam
+      render();
+    });
   }
   // a Conversa: o texto da IA com *negrito* e as listas com "- "
   function md(t) {
@@ -2750,7 +2784,7 @@
           <button class="btn out" data-a="conv-sim" data-v="0">${ic('x', 'ic-s')}Não</button><button class="btn pri" data-a="conv-sim" data-v="1">${ic('check', 'ic-s')}Sim</button></div>`
         : m.decidido ? `<p class="msg-dec">${m.decidido === 'sim' ? 'Você confirmou.' : 'Você disse não.'}</p>` : ''}</div>`;
     };
-    const corpo = !msgs.length && !ch.enviando
+    const corpo = !S.conv && FALTA.has('conversa') ? faltaHtml('conversa') : !msgs.length && !ch.enviando
       ? `<div class="conv-vazia"><p class="lead">Pergunte sobre a lista da casa, peça para pôr ou marcar um título, ou mande a foto de um pôster.</p>
           ${blocoPerguntas()}</div>`
       : `<div class="conv-topo"><button class="btn fino" data-a="conv-nova"${ch.enviando ? ' disabled' : ''}>${ic('refresh', 'ic-s')}Nova conversa</button></div>
@@ -2779,13 +2813,19 @@
     Object.assign(S.ch, { rapidas: false, editando: null });  // a Conversa abre sempre no chat (o padrão da família)
     if (!(S.folha && S.folha.tipo === 'conversa')) abrirFolha({ tipo: 'conversa' });
     S.ch.rolar = true;
-    if (!S.conv) api.get('conversa').then(r => { S.conv = r; S.ch.rolar = true; render(); }).catch(err => toast(err.message));
+    if (!S.conv) carregarConversa();
     render();
     if (falar) setTimeout(falarConversa, 120);
+  }
+  // 0.75.2: as mensagens de antes que não vieram: a frase na janela (era um aviso que sumia, e a Conversa parecia nova)
+  function carregarConversa() {
+    FALTA.delete('conversa');
+    api.get('conversa').then(r => { S.conv = r; S.ch.rolar = true; }).catch(err => faltou('conversa', err, carregarConversa)).finally(render);
   }
   async function enviarConversa(texto) {
     const ch = S.ch, t = String(texto != null ? texto : ch.texto).trim(), anexos = ch.anexos.slice();
     if (ch.enviando || (!t && !anexos.length)) return;
+    const semAntes = !S.conv;  // 0.75.2: as de antes não vieram: se esta também não for, a frase continua ali
     S.conv = S.conv || { mensagens: [], pendente: null };
     S.conv.mensagens = S.conv.mensagens.map(m => Object.assign({}, m, { sim: false }));
     S.conv.mensagens.push(Object.assign({ papel: 'eu', texto: t }, anexos.length ? { foto: true, fotos: anexos.length, mini: anexos[0].mini, minis: anexos.map(a => a.mini) } : {}));
@@ -2796,6 +2836,7 @@
       S.conv = await api.post('conversa', Object.assign({ texto: t }, anexos.length ? { anexos: anexos.map(a => ({ tipo: a.tipo, b64: a.b64, mini: a.mini })) } : {}));
     } catch (err) {
       S.conv.mensagens.pop();
+      if (semAntes) S.conv = null;
       ch.texto = t; ch.anexos = anexos;
       toast(err.message);
     }
@@ -3042,15 +3083,20 @@
         <p class="nota">${nota}</p></div>
       <div class="acoes"><button class="btn out" data-a="ia-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button></div>`);
   }
+  function carregarMem() {
+    S.memPedida = true;
+    FALTA.delete('memoria');
+    api.get('memoria-ia').then(r => { S.mem = r; }).catch(err => faltou('memoria', err, carregarMem)).finally(render);
+  }
   function cardMemoria() {
-    if (!S.mem && !S.memPedida) { S.memPedida = true; api.get('memoria-ia').then(r => { S.mem = r; render(); }).catch(() => { S.mem = { lista: [] }; render(); }); }
+    if (!S.mem && !S.memPedida) carregarMem();
     const lista = (S.mem && S.mem.lista) || [];
     const quando = x => { const t = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(x.em || ''); return [t ? `${t[3]}/${t[2]}/${t[1]} ${t[4]}:${t[5]}` : '', x.app, x.quem].filter(Boolean).join(' · '); };
     return card('memoria-ia', 'sparkles', 'Memória da IA', `<p class="lead">O que você escreve aqui a IA lembra em toda conversa, em todos os apps.</p>
       <div class="campo">${lbl('texto', 'O que lembrar', 'mem-texto')}<textarea id="mem-texto" class="inp umalinha" rows="1" maxlength="240" placeholder="A Ana não gosta de filme de terror"></textarea></div>
       <div class="acoes"><button class="btn nova" data-a="mem-add">${ic('plus', 'ic-s')}Adicionar na memória</button></div>
       ${lista.length > 1 ? campoBusca('mem', 'Procurar na memória') : ''}
-      ${!S.mem ? '<p class="lead mem-vazio">Carregando…</p>' : lista.length ? `<ul class="mem-lista">${lista.map(x => `<li><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
+      ${!S.mem ? FALTA.has('memoria') ? faltaHtml('memoria') : '<p class="lead mem-vazio">Carregando…</p>' : lista.length ? `<ul class="mem-lista">${lista.map(x => `<li><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
         <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic('trash')}</button></li>`).join('')}</ul>` : ''}`);
   }
   function cardFalar() {
@@ -3065,7 +3111,7 @@
       ${ops.length ? `<div class="campo">${lbl('mic', 'Fala para texto', 'fala-motor')}<select id="fala-motor" class="inp select" data-aj-sel="fala" aria-label="Fala para texto">
         <option value="">Automático${auto}</option>${ops.map(o => `<option value="${esc(o.id)}"${o.id === escolha ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : ''}
       <div class="acoes"><button class="btn out" data-a="ia-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button></div>
-      ${f && !f.pronta ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
+      ${f && !f.pronta && !f.fora ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
         <li>Com o ${site('https://www.nabucasa.com/', 'Home Assistant Cloud')}, a fala para texto já vem pronta.</li>
         <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
         <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li></ol></div>` : ''}`);
@@ -3124,11 +3170,16 @@
   function dobraOnde(notas) {
     return notas ? `<details class="uso-ult uso-onde"${S.usoOndeAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('info', 'ic-s')}Onde ver o consumo e o saldo</summary>${notas}</details>` : '';
   }
+  function carregarUso() {
+    S.usoPedido = true;
+    FALTA.delete('uso');
+    api.get('uso').then(r => { S.uso = r; }).catch(err => faltou('uso', err, carregarUso)).finally(render);
+  }
   function cardUso() {
-    if (!S.uso && !S.usoPedido) { S.usoPedido = true; api.get('uso').then(r => { S.uso = r; render(); }).catch(() => { S.uso = {}; render(); }); }
+    if (!S.uso && !S.usoPedido) carregarUso();
     const u = S.uso;
     let corpo;
-    if (!u) corpo = '<p class="status manual">Carregando…</p>';
+    if (!u) corpo = FALTA.has('uso') ? faltaHtml('uso') : '<p class="status manual">Carregando…</p>';
     else if (!u.hoje || !(u.dias || []).length || !u.dias.some(x => x.chamadas) && !(u.ultimas || []).length) corpo = '<p class="status manual">Sem dados de uso ainda.</p>';
     else {
       const sub = t => t.cota ? `<span class="s alerta">${t.cota} ${t.cota > 1 ? 'recusados' : 'recusado'} pelo limite</span>` : t.erros ? `<span class="s alerta">${t.erros} com erro</span>` : `<span class="s">≈ ${milTokens(t.tokens)} tokens</span>`;
@@ -3423,6 +3474,7 @@
     },
     'gr-ordem-voltar': () => salvarGr({ [ORDEM[S.folha.onde].ordem]: [] }),
     'gr-de-novo': () => { carregarGr(true); render(); },
+    'falta-de-novo': el => { pedirDeNovo(el.dataset.v); render(); },
     largar: async el => {  // 0.53.0: o Largar do O que está parado (o Apagar da ficha, depois do Sim)
       const depois = () => { carregarGr(true); render(); };
       try { await tirarDaLista(el.dataset.id, 'Largado: saiu da lista.', depois); depois(); } catch (err) { toast(err.message); }
@@ -3861,8 +3913,15 @@
 
   history.replaceState({ t: 'agora' }, '');
   // 0.74.0: sem conexão na abertura, a frase e o Tentar de novo (era uma tela vazia, com o erro em inglês)
+  // 0.75.2: sem conexão ou com o app reiniciando, tenta de novo sozinho a cada 5 segundos
   function abrir() {
-    return carregar().catch(err => { if (!S.e) $('#app').innerHTML = `<div class="boot">${deNovo('Não consegui abrir o OdisseIA. ' + err.message, 'abrir-de-novo')}</div>`; });
+    clearTimeout(abrir.t);
+    return carregar().catch(err => {
+      if (S.e) return;
+      const h = `<div class="boot">${deNovo(err.semRede ? err.message : 'Não consegui abrir o OdisseIA. ' + err.message, 'abrir-de-novo')}</div>`;
+      if (abrir.h !== h || !$('#app [data-a="abrir-de-novo"]')) $('#app').innerHTML = abrir.h = h;
+      if (err.semRede) abrir.t = setTimeout(abrir, 5000);
+    });
   }
   abrir();
   // 0.23.0: o Tab preso na janela de cima e as setas nas escolhas, no computador (o teclas.js, o mesmo em todos os apps)

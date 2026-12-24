@@ -78,8 +78,17 @@ class SemCorte(unittest.TestCase):
         pg.evaluate(FILEIRA)
         pg.wait_for_function("() => [...document.querySelectorAll('#sc-teste > button')].every(b => b.classList.contains('sc-quebra'))")
         self.assertEqual(pg.evaluate(CORTADOS, "#sc-teste > button"), [], "a fileira estreita: nenhum botão corta")
-        self.assertTrue(pg.evaluate("() => [...document.querySelectorAll('#sc-teste > button.sc-sem-ic')].every(b => parseFloat(b.style.fontSize) <= 12.01)"),
-                        "o ícone sai só depois da letra em 80%")
+        # 0.75.2: o ícone sai só quando nem com a letra em 80% cabe; sem ele, a letra volta à maior que cabe (ficava em 80%, com
+        # lugar sobrando): com o ícone de volta na mesma letra, um nome corta; e 5% a mais também cortaria
+        sem, com, mais, letra, normal = pg.evaluate("""() => { const bs = [...document.querySelectorAll('#sc-teste > button')], corta = () => bs.some(b => b.scrollWidth > b.clientWidth + 1);
+          if (!bs.some(b => b.classList.contains('sc-sem-ic'))) return [false, true, true, 0, 0];
+          const antes = bs.map(b => b.style.fontSize), um = parseFloat(antes[0]), sem = corta();
+          bs.forEach(b => b.classList.remove('sc-sem-ic')); const com = corta(); bs.forEach(b => b.classList.add('sc-sem-ic'));
+          bs.forEach(b => b.style.setProperty('font-size', um + 0.75 + 'px', 'important')); const mais = corta();
+          bs.forEach(b => b.style.removeProperty('font-size')); const normal = parseFloat(getComputedStyle(bs[0]).fontSize);
+          bs.forEach((b, i) => b.style.setProperty('font-size', antes[i], 'important')); return [sem, com, mais, um, normal]; }""")
+        self.assertEqual((sem, com), (False, True), "sem o ícone cabe, com ele não")
+        self.assertTrue(mais or letra == normal, f"a maior letra que cabe ({letra} de {normal})")
         pg.evaluate("() => { document.getElementById('sc-teste').style.width = '600px'; window.semCorte.conferir(document); }")
         self.assertEqual(pg.evaluate("() => document.querySelectorAll('#sc-teste .sc-sem-ic').length"), 0, "com lugar, o ícone volta")
         pg.evaluate("() => document.getElementById('sc-teste').remove()")

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 0.75.2
+
+- **App reiniciando ou sessão acabada**: a tela diz o que houve e o que fazer, em vez de «Erro 502». O app abre sozinho quando o Home Assistant volta.
+- **Memória da IA**, **Uso da IA**, **Menor preço**, **Quem recebe** e **Conversa**: o que não carregou diz por quê, com o **Tentar de novo**, e vem sozinho quando a conexão volta. Antes, apareciam vazios, ou diziam que a sua conta não era de ninguém da casa.
+- **Dados que não abrem**: os **Gráficos** e o **Relatório** dizem que os dados não abriram, em vez de mostrar zeros. A ligação com o **CorrerIA** também fica como estava depois de restaurar um backup.
+- **Botões de escolha**: sem lugar para o ícone, a letra fica do maior tamanho que couber.
+- **Memória da IA**: se a pasta share não deixar ler ou gravar, o motivo fica no Registro do app.
+
 ## 0.75.1
 
 - **Uso da IA**: o número de hoje aparece uma vez só. Toque em outro dia do gráfico para ver o dele.

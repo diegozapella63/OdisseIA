@@ -763,7 +763,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .cz > .cat-tag { margin: 4px 0 0; justify-self: start; border-radius: 10px; white-space: normal; }  /* 0.74.0: o nome inteiro */
 /* 0.11.0: o Agrupar por no padrão da família (o dos Consumíveis do InventarIA): o título que fecha o bloco, as escolhas numa
    barra só, do mesmo tamanho, e cada grupo com o ícone num quadrinho, o nome, quantos e a seta */
-.agrupar { display: grid; gap: 4px; margin: 0; }
+.agrupar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; }  /* 0.75.2: um escolhido comprido termina em «…» na linha */
 .agrupar:not(.fechado) { margin-bottom: 8px; }
 .agrupar.fechado { gap: 0; }
 .agrupar-l { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 2px; color: var(--text); font: 500 15px/1.2 var(--font); text-align: left; -webkit-tap-highlight-color: transparent; }
@@ -901,6 +901,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .aviso-det .av-lista li { padding: 7px 0; font-size: 13.5px; color: var(--text); border-top: 1px solid color-mix(in srgb, var(--terc) 14%, transparent); }
 .aviso-det .av-lista li:first-child { border-top: 0; padding-top: 9px; }
 .passos { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; color: var(--text-2); }
+#memoria-ia .acoes + .lead { margin-top: 18px; }  /* 0.75.2: o Carregando… e a frase do que não veio, sem encostar no botão */
 .mem-lista { list-style: none; margin: 14px 0 0; padding: 0; }
 .mem-lista li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .mem-lista li:first-child { border-top: 0; }

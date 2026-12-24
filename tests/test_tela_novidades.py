@@ -620,13 +620,19 @@ class Novidades(unittest.TestCase):
         self.assertIn("Sem as novidades agora.", pg.inner_text(".folha .nov-campo"))
         self.assertEqual(len(pedidos), 1)
         pg.close()
-        # o Quem recebe: sem as pessoas (a leitura falhou) e sem o celular de quem está na tela
+        # o Quem recebe: a leitura que falhou diz por quê (0.75.2: antes, «Nenhuma pessoa da casa»), a casa sem pessoas e a pessoa
+        # da tela sem o celular
         d = S.ler()
         d["ajustes"].update(nov_aviso=True)
         S.salvar(d)
         pg = self.abrir()
         pg.route("**/api/novidades/pessoas", lambda r: r.fulfill(status=500, content_type="application/json", body='{"erro": "Fora do ar."}'))
         self.opcoes(pg)
+        pg.wait_for_selector("#novidades:has-text('Fora do ar.') [data-a=falta-de-novo][data-v=pessoas]")
+        self.assertNotIn("Sua conta não está ligada", pg.inner_text("#novidades"))
+        self.assertTrue(pg.is_disabled("[data-a=nov-testar]"))
+        pg.route("**/api/novidades/pessoas", lambda r: r.fulfill(status=200, content_type="application/json", body='{"pessoas": []}'))
+        pg.click("#novidades [data-a=falta-de-novo]")
         pg.wait_for_function("() => document.querySelector('#novidades').textContent.includes('Nenhuma pessoa da casa')")
         self.assertIn("Sua conta não está ligada a uma pessoa no Home Assistant", pg.inner_text("#novidades"))
         self.assertTrue(pg.is_disabled("[data-a=nov-testar]"))

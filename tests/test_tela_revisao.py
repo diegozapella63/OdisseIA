@@ -133,10 +133,15 @@ class Revisao(unittest.TestCase):
             pg.click("#voltou [data-a=entendi]")
         pg.wait_for_selector("#voltou", state="detached")
         pg = self.abrir(antes=lambda p: p.route("**/api/estado", estado(nao_abriu=True, titulos=[])))
-        for v in ("agora", "buscar", "vistos"):
-            pg.click(f"#nav [data-v={v}]")
+        for v in ("agora", "buscar", "vistos", "graficos", "relatorio"):  # 0.75.2: os dois últimos mostravam os zeros de uma casa vazia
+            if v in ("graficos", "relatorio"):
+                pg.click("#nav [data-v=mais]")
+                pg.click(f"[data-a=ir-{v}]")
+            else:
+                pg.click(f"#nav [data-v={v}]")
             self.assertIn("Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.", pg.inner_text("#nao-abriu"), v)
             self.assertEqual(pg.locator("#app .card").count(), 1, f"{v}: só o cartão que explica")
+            self.assertEqual(pg.locator("#app .rep-pdf, #app .g-num").count(), 0, f"{v}: nem os zeros nem o PDF")
         pg.click("#nao-abriu [data-a=ver-zips]")
         pg.wait_for_selector(".folha:has-text('Backups')")
 
@@ -323,6 +328,104 @@ class Revisao(unittest.TestCase):
         pg.evaluate("() => dispatchEvent(new Event('online'))")
         pg.wait_for_selector("#g-resumo .g-num")
         self.assertEqual(pg.locator("#app [data-a=gr-de-novo]").count(), 0)
+
+    # 0.75.2: por que o pedido não voltou: (como o Home Assistant responde, a frase inteira, a do lado do Tentar de novo)
+    FORA = {"rede": (lambda r: r.abort(), "Sem conexão com o Home Assistant. Tente de novo.", "Sem conexão com o Home Assistant."),
+            "app": (lambda r: r.fulfill(status=502, content_type="text/plain", body="502: Bad Gateway"),
+                    "O OdisseIA não respondeu. Espere um pouco e tente de novo.", "O OdisseIA não respondeu."),
+            "pagina": (lambda r: r.fulfill(status=200, content_type="text/html", body="<!doctype html><title>Home Assistant</title>"),
+                       "O OdisseIA não respondeu. Espere um pouco e tente de novo.", "O OdisseIA não respondeu."),
+            "sessao": (lambda r: r.fulfill(status=401, content_type="text/plain", body="401: Unauthorized"),
+                       "A sessão do Home Assistant expirou. Recarregue a página.", "A sessão do Home Assistant expirou. Recarregue a página.")}
+
+    def test_cada_cartao_diz_por_que_nao_veio(self):
+        """A Memória da IA, o Uso da IA, os Preços e o Quem recebe, sem a resposta: a frase certa, com o Tentar de novo (antes,
+        vazios, ou «sua conta não está ligada a uma pessoa»); a conexão volta, e cada um se completa sozinho."""
+        self.casa(JOGO)
+        S.mudar_ajustes({"ia": True, "novidades": True, "nov_cada": 1, "nov_aviso": True, "precos": True, "pre_cada": 1, "pre_aviso": True})
+        rotas = ("memoria-ia", "uso", "precos", "novidades/pessoas", "ia")
+        for modo, (responde, _, frase) in self.FORA.items():
+            with self.subTest(modo=modo):
+                pg = self.abrir(largura=390 if modo != "app" else 1280, antes=lambda p: [p.route(f"**/api/{r}", responde) for r in rotas])
+                if modo == "app":  # no computador, pela barra lateral
+                    pg.click("#lado [data-v=mais]")
+                    pg.click("[data-a=ir-config]")
+                    pg.wait_for_selector("#app .abas")
+                else:
+                    self.config(pg)
+                pg.click("[data-a=aba][data-v=integracoes]")
+                for cartao in ("#memoria-ia", "#uso-ia", "#precos"):
+                    pg.wait_for_selector(cartao + " [data-a=falta-de-novo]")
+                    self.assertIn(frase, pg.inner_text(cartao), cartao)
+                self.assertNotIn("Sem dados de uso", pg.inner_text("#uso-ia"))
+                self.assertNotIn("Carregando…", pg.inner_text("#app"))
+                self.assertNotIn("Sua conta não está ligada", pg.inner_text("#app"))
+                self.assertGreaterEqual(pg.locator("[data-a=falta-de-novo][data-v=pessoas]").count(), 1, "o Quem recebe")
+                self.assertIn(frase, pg.inner_text("#ia"))
+                self.assertIn(frase, pg.inner_text("#falar"))
+                self.assertEqual(pg.locator("#falar .passos-box").count(), 0, "não se sabe se falta a fala para texto: nada de passos para instalar")
+                self.assertGreaterEqual(pg.evaluate("""() => { const c = document.querySelector('#memoria-ia'), r = e => e.getBoundingClientRect();
+                  return r(c.querySelector('[data-a=falta-de-novo]').closest('.acoes').previousElementSibling).top - r(c.querySelector('[data-a=mem-add]')).bottom; }"""), 16, "a frase não encosta no botão")
+                self.assertLessEqual(pg.evaluate("() => document.documentElement.scrollWidth - innerWidth"), 0)
+                # não pede de novo a cada desenho
+                pedidos = []
+                pg.on("request", lambda r: pedidos.append(r.url))
+                for _ in range(3):
+                    pg.click("#precos > .rot[data-dobra]")
+                pg.wait_for_timeout(200)
+                self.assertEqual([u for u in pedidos if u.rsplit("/api/", 1)[-1] in rotas], [])
+                for r in rotas:
+                    pg.unroute(f"**/api/{r}")
+                pg.evaluate("() => dispatchEvent(new Event('online'))")
+                pg.wait_for_function("f => !document.querySelector('#app [data-a=falta-de-novo]') && !document.querySelector('#app').innerText.includes(f)", arg=frase)
+
+    def test_a_conversa_de_antes_que_nao_veio(self):
+        """A Conversa sem as mensagens de antes diz por quê, com o Tentar de novo (parecia uma conversa nova); a que também não
+        foi volta para a caixa, e a frase continua ali."""
+        self.casa(FILME)
+        S.mudar_ajustes({"ia": True})
+        _, _, frase = self.FORA["app"]
+        pg = self.abrir(antes=lambda p: p.route("**/api/conversa", self.FORA["app"][0]))
+        pg.click("#app .chat-top")
+        pg.wait_for_selector(".folha [data-a=falta-de-novo]")
+        self.assertIn(frase, pg.inner_text(".folha"))
+        self.assertNotIn("Pergunte sobre a lista da casa", pg.inner_text(".folha"))
+        pg.fill("#conv-texto", "o que vimos este mês?")
+        pg.click(".folha [data-a=conv-enviar]")
+        self.viu(pg, self.FORA["app"][1])
+        self.assertEqual(pg.input_value("#conv-texto"), "o que vimos este mês?")
+        self.assertIn(frase, pg.inner_text(".folha"))
+        pg.unroute("**/api/conversa")
+        pg.click(".folha [data-a=falta-de-novo]")
+        pg.wait_for_selector(".folha .conv-vazia")
+
+    def test_abrir_com_o_app_reiniciando(self):
+        """O Home Assistant responde uma página no lugar do OdisseIA: a frase, e o app abre sozinho quando ele volta."""
+        self.casa(FILME)
+        for modo, (responde, frase, curta) in self.FORA.items():
+            with self.subTest(modo=modo):
+                pg = self.nav.new_page(viewport={"width": 390, "height": 800})
+                self.addCleanup(pg.close)
+                pg.on("pageerror", lambda e: self.erros.append(str(e)))
+                pg.route("**/api/estado", responde)
+                pg.goto(self.base + "/")
+                pg.wait_for_selector(".boot [data-a=abrir-de-novo]")
+                self.assertEqual(pg.inner_text(".boot p"), curta)
+                pg.unroute("**/api/estado")
+                pg.wait_for_selector("#app .card", timeout=9000)
+        self.assertEqual(self.erros, [])
+
+    def test_as_janelas_voltam_com_a_conexao(self):
+        """Os Backups e a coleção que não vieram sem conexão vêm sozinhos na volta, com a janela aberta."""
+        self.casa(FILME)
+        pg = self.abrir(antes=lambda p: p.route("**/api/dados", self.FORA["app"][0]))
+        self.config(pg, "dados")
+        pg.click("[data-a=ver-zips][data-v=backups]")
+        pg.wait_for_selector(".folha [data-a=dados-de-novo]")
+        self.assertIn("O OdisseIA não respondeu.", pg.inner_text(".folha"))
+        pg.unroute("**/api/dados")
+        pg.evaluate("() => dispatchEvent(new Event('online'))")
+        pg.wait_for_selector(".folha:has-text('Nenhum backup. Toque em Criar backup.')")
 
     def test_o_tentar_de_novo_das_pesquisas(self):
         """As Pesquisas da IA sem conexão: a frase, o Tentar de novo, e a tela que vem depois dele (a Biblioteca de jogos, no

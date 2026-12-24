@@ -209,7 +209,7 @@ class Mais(unittest.TestCase):
         pg.click("[data-a=mem-add]")
         self.viu(pg, "A memória caiu.")
         pg.click("#app .chat-top")
-        self.viu(pg, "A conversa caiu.")
+        pg.wait_for_selector(".folha:has-text('A conversa caiu.') [data-a=falta-de-novo]")
 
 
     def test_agora_jogos_que_vao_sair_e_ver_todos(self):
@@ -711,8 +711,8 @@ class Mais(unittest.TestCase):
 
 
     def test_leituras_que_falham(self):
-        """Cada leitura que falha não trava a tela: a IA (a linha de que não deu para ver), a Memória da IA (vazia), o Uso
-        da IA (sem dados), os Dados (o aviso), a lista pronta do Adicionar (o erro em vermelho), a coleção (o erro na
+        """Cada leitura que falha não trava a tela: a IA (a linha de que não deu para ver), a Memória da IA e o Uso da IA (0.75.2:
+        o porquê, com o Tentar de novo; antes, vazios), os Dados (o aviso), a lista pronta do Adicionar (o erro em vermelho), a coleção (o erro na
         janela) e a IA de cada uso que não grava (o aviso)."""
         def falha(rota):
             return lambda r: r.fulfill(status=500, json={"erro": f"Sem {rota} agora."}) if r.request.method == "GET" else r.continue_()
@@ -726,7 +726,10 @@ class Mais(unittest.TestCase):
         self.config(pg)
         pg.wait_for_selector("#app .card")
         self.assertIn("Não consegui ver a IA do Home Assistant.", pg.inner_text("#app"))
-        self.assertEqual(pg.locator("[data-a=mem-del]").count(), 0, "a Memória da IA vazia")
+        for cartao, frase in (("#memoria-ia", "Sem memoria-ia agora."), ("#uso-ia", "Sem uso agora.")):
+            self.assertIn(frase, pg.inner_text(cartao))
+            with pg.expect_request("**/api/" + ("uso" if cartao == "#uso-ia" else "memoria-ia")):
+                pg.click(cartao + " [data-a=falta-de-novo]")
         pg.click("[data-a=aba][data-v=dados]")
         pg.click("[data-a=ver-zips][data-v=backups]")
         pg.wait_for_selector(".folha [data-a=dados-de-novo]")  # 0.74.0: na janela, com o Tentar de novo (era só um aviso que sumia)
@@ -1125,12 +1128,12 @@ class Mais(unittest.TestCase):
         self.assertEqual(S.ler()["titulos"], [], "o Apagar ficou")
 
     def test_mensagens_da_conversa(self):
-        """A Conversa que não abriu avisa e ainda envia (o Enter na caixa vazia, nada). As mensagens de cada jeito: a foto
+        """A Conversa que não abriu diz por quê (0.75.2: na janela, com o Tentar de novo) e ainda envia (o Enter na caixa vazia, nada). As mensagens de cada jeito: a foto
         com a miniatura ou só «Foto», o erro, o Não e o Sim já decididos e o Sim que espera; enviar com a foto."""
         pg = self.abrir(1280, antes=lambda p: p.route("**/api/conversa", lambda r: r.fulfill(status=500, json={"erro": "A conversa não abriu."})
                                                       if r.request.method == "GET" else r.continue_()))
         pg.click("#app .chat-top")
-        self.viu(pg, "A conversa não abriu.")
+        pg.wait_for_selector(".folha:has-text('A conversa não abriu.') [data-a=falta-de-novo]")
         pg.focus("#conv-texto")
         pg.keyboard.press("Enter")  # vazia: nada vai
         pg.fill("#conv-texto", "o que ver hoje?")
@@ -1770,8 +1773,8 @@ class Mais(unittest.TestCase):
     def test_sem_as_contas_e_sem_armazenamento(self):
         """Sem a chave do TMDB: o Comece aqui pede a chave; no Adicionar de jogos, sem a conta do IGDB, «Falta a conta do
         IGDB.»; a busca que não acha nada diz onde procurou; trocar o tipo com algo escrito procura de novo. Sem o
-        armazenamento do aparelho, a tela abre do mesmo jeito; a resposta de erro sem corpo diz o código; a foto que não é
-        imagem e a que não abre avisam."""
+        armazenamento do aparelho, a tela abre do mesmo jeito; uma página no lugar da resposta é o app que não respondeu; a
+        foto que não é imagem e a que não abre avisam."""
         def antes(p):
             p.add_init_script("""Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new Error('sem armazenamento'); } });""")
             p.route("**/api/titulo", lambda r: r.fulfill(status=502, body="<html>fora</html>") if r.request.method == "POST" else r.continue_())
@@ -1802,7 +1805,7 @@ class Mais(unittest.TestCase):
         self.assertEqual(pg.input_value("#add-q"), "", "o Limpar esvazia a busca")
         pg.fill("#add-q", "estrelas")
         pg.wait_for_selector(".cz [data-a=cz-quero]")
-        self.tocar_e_ver(pg, ".cz [data-a=cz-quero] >> nth=0", "Erro 502")
+        self.tocar_e_ver(pg, ".cz [data-a=cz-quero] >> nth=0", "O OdisseIA não respondeu. Espere um pouco e tente de novo.")
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
         pg.click("#app .chat-top")
