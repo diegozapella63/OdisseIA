@@ -1,4 +1,4 @@
-"""OdisseIA 0.76.0 (o dossiê, OD-A01; o dono: "sim para todos"): o ingresso de cinema que abre o Agora, no navegador de
+"""OdisseIA 0.76.0 (o dossiê, OD-A01, aprovado pelo dono em 24/12): o ingresso de cinema que abre o Agora, no navegador de
 verdade. O número é o que sai hoje, os episódios e os jogos, o mesmo do sensor.odisseia_sai_hoje; sem nada hoje, o próximo, com
 o dia; sem nada com data, os títulos da lista; sem nenhum título, só o convite. Embaixo, quantos estão na lista e em andamento,
 as contas do Relatório. No celular, logo embaixo do título; no computador, ao lado do primeiro cartão. A casa é inventada (Ana

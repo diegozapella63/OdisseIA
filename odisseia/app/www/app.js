@@ -593,7 +593,7 @@
     }
     return c;
   }
-  /* 0.76.0 (o dossiê, OD-A01; o dono: "sim para todos"): o desenho de abertura do Agora, como o caderno do ResolvIA e a
+  /* 0.76.0 (o dossiê, OD-A01, aprovado pelo dono em 24/12): o desenho de abertura do Agora, como o caderno do ResolvIA e a
      etiqueta do InventarIA: um ingresso de cinema na cor do app. O número grande é o que sai hoje, os episódios e os jogos (a
      mesma conta do sensor sai_hoje); sem nada hoje, o próximo, com o dia; sem nada com data, os títulos da lista. Embaixo,
      quantos estão na lista e em andamento (as contas dos Gráficos). Sem nenhum título, só o convite */
@@ -2248,7 +2248,7 @@
     render();
     window.scrollTo(0, 0);  // 0.76.0: a lista nova pelo começo
   }
-  /* 0.76.0 (o dossiê, OD-K06; o dono: "sim para todos"): no computador, as Categorias embaixo do Quero ver e do Visto, como as
+  /* 0.76.0 (o dossiê, OD-K06, aprovado pelo dono em 24/12): no computador, as Categorias embaixo do Quero ver e do Visto, como as
      Listas no ResolvIA e os Cômodos no InventarIA: a cor, o nome inteiro e quantos títulos, com o Procurar em cima. O toque
      (e o link /categoria/<id>) abre o Buscar só com ela, e a linha acesa é a dela. Sem as categorias únicas, por tipo */
   const catsLado = () => (unicas() ? ligados().slice(0, 1) : ligados()).map(k => [k, S.e.categorias[k] || []]).filter(([, cs]) => cs.length);

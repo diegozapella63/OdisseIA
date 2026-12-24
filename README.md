@@ -5,7 +5,7 @@
 Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livros da casa, da família de apps da CorrerIA Code.
 
 <p align="center">
-  <img src="docs/agora.png" width="24%" alt="Agora: continuar vendo, os episódios novos e os jogos que vão sair">
+  <img src="docs/agora.png" width="24%" alt="Agora: o ingresso com o próximo que vai sair, continuar vendo e os jogos que vão sair">
   <img src="docs/adicionar.png" width="24%" alt="Adicionar: as listas prontas em capas, com Quero ver e Já vi">
   <img src="docs/titulo.png" width="24%" alt="Um título: a situação, onde parou, a categoria e quem vê">
   <img src="docs/concluidos.png" width="24%" alt="Concluídos: as séries vistas, em capas ou em lista">
@@ -13,11 +13,11 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 
 ## O que tem
 
-- **Agora**: o que a casa está vendo, o episódio em que cada um parou, os episódios e os jogos que vão sair e o que quer ver, jogar ou ler. A **Ordem dos cartões** muda a ordem e esconde os que a casa não usa.
+- **Agora**: um ingresso de cinema com o que sai hoje, ou o próximo que vai sair; o que a casa está vendo, o episódio em que cada um parou, os episódios e os jogos que vão sair e o que quer ver, jogar ou ler. A **Ordem dos cartões** muda a ordem e esconde os que a casa não usa.
 - **Adicionar** pelo nome ou pelas listas prontas (em alta, mais populares, mais bem avaliados, estreias e coleções), com a capa: filmes e séries em português (TMDB), jogos (IGDB); uma série ou uma coleção inteira de uma vez. O **Falar** do alto adiciona pela voz.
 - **Livros** (opcional): pelo nome ou pelo autor no Google Books, pelo código de barras (a câmera ou uma foto) na BrasilAPI, com a capa, a sinopse e o autor; Quero ler, Lendo (com a página e o anel) e Lido.
 - **Situação, episódio, categoria (com cor), quem vê, onde assistir no Brasil** (dados da JustWatch) e **onde jogar**.
-- **Categorias** com cor, uma lista para cada tipo ou uma só para tudo (**Categorias únicas**).
+- **Categorias** com cor, uma lista para cada tipo ou uma só para tudo (**Categorias únicas**); no computador, também na barra lateral.
 - **Gráficos** e **Relatório da jornada** (com o PDF): o resumo, quantos entraram e quantos foram concluídos por mês, o que está parado, há quanto tempo a lista espera e os jogos sem plataforma, cada um dizendo se está bom ou ruim; os tipos e quem vê; no Relatório, também os gêneros, as plataformas e as categorias.
 - **Buscar** e **Concluídos**, em capas ou em lista, agrupados por categoria ou gênero, com o Selecionar para mudar ou apagar vários de uma vez.
 - **O que controlar**: ligue só o que a casa usa (séries, filmes, jogos, livros). O resto some da tela, sem apagar nada.

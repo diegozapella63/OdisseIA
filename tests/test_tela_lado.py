@@ -1,4 +1,4 @@
-"""OdisseIA 0.76.0 (o dossiê, OD-K06; o dono: "sim para todos"): no computador, as Categorias na barra do lado, embaixo do
+"""OdisseIA 0.76.0 (o dossiê, OD-K06, aprovado pelo dono em 24/12): no computador, as Categorias na barra do lado, embaixo do
 Quero ver e do Visto, no navegador de verdade: a cor, o nome inteiro, quantos títulos e o Procurar em cima, como as Listas no
 ResolvIA e os Cômodos no InventarIA. O toque abre o Buscar já naquela categoria, com tantos títulos quantos a linha diz, e a
 linha fica marcada. No celular, nada muda. A casa é inventada (Ana e Beto)."""

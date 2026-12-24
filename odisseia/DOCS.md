@@ -25,6 +25,8 @@ Os dois ficam só no app (em `/data/segredos.json`), como a chave do TMDB. Os no
 
 ## Agora
 
+O **ingresso** que abre a tela mostra quantos episódios e jogos saem hoje: os episódios das séries da lista e os jogos em Quero jogar. Sem nada hoje, o ingresso mostra o próximo que vai sair, com o dia. Sem nada com data, mostra quantos títulos há na lista. Embaixo, quantos estão na lista e quantos em andamento (as séries em **Continuar vendo**, os livros em **Lendo** e os jogos em **Jogando**), as mesmas contas do **Relatório**.
+
 Os cartões fecham num toque no título; **Fechar tudo** e **Abrir tudo**, à direita, logo antes deles, fecham ou abrem todos de uma vez. No fim, a **Ordem dos cartões** muda a ordem e esconde os que a casa não usa.
 
 O número em vermelho ao lado do **Agora**, na barra de baixo e na do lado, é quantos jogos há em **Novidades para ler**. Sem nenhum, ou com esse cartão escondido na Ordem dos cartões, ele não aparece.
@@ -58,6 +60,8 @@ O que já está na lista mostra a situação no canto da capa.
 ## Categorias
 
 Em **Mais › Categorias** ficam as categorias da casa, uma lista para cada tipo (até 40 em cada), cada uma com uma cor. O **Adicionar** do alto (no celular, o **+** da barra), nessa tela, cria uma: o nome, o tipo (Filmes, Séries, Jogos, Livros) e a cor (começa numa cor que nenhuma usa); uma lista vazia tem a **Nova categoria** no fim; tocar numa categoria muda o nome e a cor, ou apaga pela lixeira do pé (os títulos ficam sem categoria). O **Procurar** no alto mostra só as categorias com o que você escreveu (sem ligar para acento nem maiúscula; o nome do tipo, como Filmes, mostra a lista toda dele); o X limpa. Ao lado, **Fechar tudo** e **Abrir tudo** fecham ou abrem as listas de todos os tipos. No título, a categoria aparece na cor dela; **Nova** cria uma ali mesmo. O Buscar e o Concluídos filtram pela categoria. Na janela da nova, o **Adicionar e abrir outro** grava e deixa a janela aberta para a próxima.
+
+No computador, as categorias ficam também na barra lateral, embaixo de **Na lista**, cada uma com a cor e quantos títulos tem. Um toque na categoria abre o **Buscar** só com os títulos dela. O **Procurar** em cima da lista acha a categoria pelo nome, sem ligar para acento nem maiúscula. Criar, mudar e apagar continua em **Mais › Categorias**.
 
 ### Categorias únicas
 
@@ -260,4 +264,4 @@ Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Ond
 
 **Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações (e das Categorias, das Pesquisas da IA e da Biblioteca de jogos), à direita, um toque fecha todos os cartões abertos, de todas as abas (**Fechar tudo**), ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas janelas com dois campos que fecham ou mais, o mesmo fica logo abaixo do título, à direita.
 
-**Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.
+**Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela, ou aquela categoria, numa aba nova do navegador, dentro do Home Assistant.

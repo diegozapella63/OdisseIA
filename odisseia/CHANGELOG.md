@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.76.0
+
+- **Agora**: um ingresso de cinema abre a tela, com o número de episódios e jogos que saem hoje. Sem nada hoje, o ingresso mostra o próximo que vai sair e o dia. Embaixo, quantos títulos estão na lista e em andamento.
+- **Categorias na barra do lado**: no computador, cada categoria com a cor e quantos títulos tem. Um toque na categoria abre o **Buscar** só com os títulos dela. O **Procurar** em cima da lista acha a categoria pelo nome.
+- **Buscar**: trocar de categoria ou de situação na barra do lado mostra a lista nova pelo começo.
+- **Categoria de nome comprido**: a etiqueta na linha do título mostra o nome inteiro. Antes, na tela estreita, uma parte ficava embaixo do botão do episódio.
+
 ## 0.75.2
 
 - **App reiniciando ou sessão acabada**: a tela diz o que houve e o que fazer, em vez de «Erro 502». O app abre sozinho quando o Home Assistant volta.
