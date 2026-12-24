@@ -1465,7 +1465,8 @@
     // 0.21.0: pelo + da tela Categorias, com mais de um tipo (sem as categorias únicas), o tipo da categoria nova
     const tipo = f.escolher ? `<div class="campo">${lbl('tag', 'Tipo')}<div class="escolhas">${ligados()
       .map(k => `<button class="escolha${F.k === k ? ' on' : ''}" data-a="cat-tipo" data-v="${k}">${ic(F.k === k ? 'check' : ICONE_TIPO[k], 'ic-s')}${NOMES[k]}</button>`).join('')}</div></div>` : '';
-    const corpo = tipo + `<div class="campo">${lbl('nota', 'Nome', 'cat-nome')}<textarea class="inp umalinha" rows="1" id="cat-nome" maxlength="40" aria-required="true" placeholder="${unicas() ? 'Ex.: Favoritos' : EXEMPLO_CAT[F.k || f.k]}" enterkeyhint="done">${esc(F.nome)}</textarea></div>
+    // 0.75.0: o Nome é o primeiro campo e não fecha (o NOME_CAMPO, no pintarJanela)
+    const corpo = `<div class="campo">${lbl('nota', 'Nome', 'cat-nome')}<textarea class="inp umalinha" rows="1" id="cat-nome" maxlength="40" aria-required="true" placeholder="${unicas() ? 'Ex.: Favoritos' : EXEMPLO_CAT[F.k || f.k]}" enterkeyhint="done">${esc(F.nome)}</textarea></div>${tipo}
       <div class="campo">${lbl('palette', 'Cor')}<div class="cores" role="radiogroup" aria-label="Cor da categoria">${PALETA.map(x => `<button class="tsw${x.id === F.cor ? ' on' : ''}" role="radio" aria-checked="${x.id === F.cor}" style="--a:${x.fill}" data-a="cat-cor" data-v="${x.id}">
         <svg viewBox="-5 -5 40 30" aria-hidden="true"><path class="sw-ring" d="${TAG}"/><path class="sw-gap" d="${TAG}"/><path class="sw-fill" d="${TAG + FURO}"/><path class="sw-check" d="m14.6 10.3 3.2 3.2 6.5-6.9"/></svg><span>${x.nome}</span></button>`).join('')}</div></div>`;
     const pe = c && S.conf === 'cat:' + c.id ? `<p class="conf">Apagar «${esc(c.nome)}»?${n ? ` ${n === 1 ? 'O título dela fica' : `Os ${n} títulos dela ficam`} sem categoria.` : ''}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="cat-apagar" data-id="${c.id}">${ic('trash', 'ic-s')}Apagar</button>`
@@ -2047,6 +2048,7 @@
   /** 0.45.0: as janelas com campos (o Adicionar, a ficha do título, a categoria, o Alterar); a Conversa, os Backups, as
    *  Versões e a coleção ficam com os 600 px. */
   const FOLHAS_LARGAS = ['adicionar', 'titulo', 'cat-titulo', 'categoria', 'lote'];
+  const NOME_CAMPO = '#cat-nome';
 
   function pintarJanela() {
     const el = $('#janela');
@@ -2080,10 +2082,12 @@
     const corpo = el.querySelector('.folha-corpo');
     // 0.5.0 (o dono: "falta de opções de retrair, igual os outros apps"): cada campo da janela fecha e abre pelo título, com a
     // seta no canto; o aparelho lembra (pelo título)
+    // 0.75.0 (o dono: "os nomes principais de algo nunca podem ser retraidos, pois eles são o minimo básico, revisar em todos
+    // os APPS"): o nome do que se cria ou edita fica sempre aberto, também no aparelho que o tinha fechado
     const F = new Set(lerJSON('odisseia-campos', []));
     corpo.querySelectorAll(':scope > .campo, :scope > .campos-par > .campo').forEach(c => {
       const r = c.querySelector(':scope > .lbl, :scope > label');
-      if (!r || !c.children[1]) return;
+      if (!r || !c.children[1] || c.querySelector(NOME_CAMPO)) return;
       const k = r.textContent.trim().replace(/^\d+ /, '');
       r.classList.add('dobra-campo');
       r.dataset.campo = k;

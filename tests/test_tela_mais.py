@@ -841,6 +841,44 @@ class Mais(unittest.TestCase):
         apoio.tamanho(pg, 1280, 800)
         pg.wait_for_function(f"() => {dl} !== 'none'")
 
+    def test_0_75_o_nome_em_primeiro_e_sempre_aberto(self):
+        """0.75.0 (o dono: "os nomes principais de algo nunca podem ser retraidos, pois eles são o minimo básico, revisar em todos
+        os APPS"; "deixar o nome por primeiro"): na janela da categoria, o Nome é o primeiro campo, sem a seta; não fecha pelo
+        título nem pelo Fechar tudo, nem no aparelho que o tinha fechado; o Tab segue a ordem da tela."""
+        d = S.ler()
+        S.R.mudar_categorias(d, {"acao": "nova", "tipo": "filme", "nome": "Comédias"})
+        S.salvar(d)
+        pg = self.abrir()
+        pg.evaluate("localStorage.setItem('odisseia-campos', JSON.stringify(['Nome', 'Cor']))")
+        pg.reload()
+        pg.click("#nav [data-v=mais]")
+        pg.click(".linha[data-tela=categorias]")
+        campos = """() => [...document.querySelectorAll('.folha-corpo .campo')].map(c => { const r = c.querySelector(':scope > .lbl, :scope > label');
+            return [r.dataset.campo || r.textContent.trim(), !!r.querySelector('.seta'), c.classList.contains('fechado')]; })"""
+        nome = ["Nome", False, False]
+        # a que já existe: o Nome e a Cor (fechada no aparelho; o Nome, não)
+        pg.click("#cat-filme .cat-linha:has-text('Comédias')")
+        pg.wait_for_selector(".folha #cat-nome")
+        self.assertEqual(pg.evaluate(campos), [nome, ["Cor", True, True]])
+        self.assertTrue(pg.is_visible("#cat-nome"))
+        risco = "() => { const e = getComputedStyle(document.querySelector('.folha-corpo > .campo')); return [e.borderBottomWidth, e.borderBottomStyle, e.paddingBottom]; }"
+        self.assertEqual(pg.evaluate(risco), ["1px", "solid", "16px"], "a linha fina entre o Nome e os que fecham")
+        pg.keyboard.press("Escape")
+        # a nova, pelo +: o Nome vem antes do Tipo
+        pg.click("#nav .add")
+        pg.wait_for_selector(".folha #cat-nome")
+        self.assertEqual(pg.evaluate(campos), [nome, ["Tipo", True, False], ["Cor", True, True]])
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.folha-corpo :is(textarea, .escolha)')][0].id"), "cat-nome", "o Tab começa no Nome")
+        pg.click(".folha label[for=cat-nome]")
+        pg.click(".folha-cab > .dobrar-tudo.dt-cab")  # um fechado e um aberto: o Fechar tudo
+        pg.wait_for_function("() => !document.querySelector('.folha .dobra-campo[aria-expanded=\"true\"]')")
+        self.assertEqual(pg.evaluate(campos), [nome, ["Tipo", True, True], ["Cor", True, True]])
+        self.assertTrue(pg.is_visible("#cat-nome"), "o Nome continua aberto")
+        pg.fill("#cat-nome", "Suspense")
+        pg.click(".folha [data-a=cat-salvar]")
+        pg.wait_for_selector(".folha", state="detached")
+        self.assertIn("Suspense", [c["nome"] for cs in S.ler()["categorias"].values() for c in cs])
+
     def test_categorias_procurar_e_abrir_tudo(self):
         """0.37.0 (o dono: "dentro da tela de config, opção de procurar e de abrir tudo e fechar tudo, dentro da tela
         categorias tbm"): em Mais › Categorias, o Procurar no alto (sem acento nem maiúscula; o tipo que casa fica inteiro;
