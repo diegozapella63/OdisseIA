@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.77.2
+
+- **Conversa**: se a conexão cai enquanto a IA pensa, como ao bloquear o celular, a resposta aparece quando ela volta, também depois do **Sim**. Antes, a mensagem voltava para o campo, e mandar de novo a punha em dobro.
+- **Gráficos**: o nome comprido de uma pessoa, de uma categoria ou de um título aparece inteiro, em duas linhas.
+
 ## 0.77.1
 
 - **Procurar**: acha as palavras em qualquer ordem. «viagem grande» acha **A Grande Viagem**.

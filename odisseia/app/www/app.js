@@ -2941,6 +2941,26 @@
     FALTA.delete('conversa');
     api.get('conversa').then(r => { S.conv = r; S.ch.rolar = true; }).catch(err => faltou('conversa', err, carregarConversa)).finally(render);
   }
+  /* 0.77.2 (a revisão final): a resposta que se perde no caminho (o celular bloqueou com a IA pensando, a rede trocou, o endereço de
+     fora da casa cortou a espera): o servidor já fez o que foi pedido e guardou. A tela manda de novo, com o mesmo número, e ele faz
+     uma vez só (o uma_vez.py). Se nem assim vier, o texto volta para a caixa, e o Enviar leva o mesmo número */
+  const CONV_ESPERAS = [600, 1800, 4000];
+  let convPerdida = null;  // {oQue, pedido}: o que ficou sem resposta
+  async function convMandar(rota, corpo, oQue) {
+    oQue = JSON.stringify([rota, oQue]);
+    const pedido = convPerdida && convPerdida.oQue === oQue ? convPerdida.pedido : Date.now().toString(36) + Math.random().toString(36).slice(2);
+    for (let i = 0; ; i++) {
+      try {
+        const r = await api.post(rota, Object.assign({}, corpo, { pedido }));
+        convPerdida = null;
+        return r;
+      } catch (err) {
+        convPerdida = err.semRede ? { oQue, pedido } : null;
+        if (!err.semRede || err.message === FORA_DO_AR.sessao || i >= CONV_ESPERAS.length) throw err;
+        await new Promise(foi => setTimeout(foi, CONV_ESPERAS[i]));
+      }
+    }
+  }
   async function enviarConversa(texto) {
     const ch = S.ch, t = String(texto != null ? texto : ch.texto).trim(), anexos = ch.anexos.slice();
     if (ch.enviando || (!t && !anexos.length)) return;
@@ -2952,7 +2972,8 @@
     ch.texto = ''; ch.anexos = []; ch.enviando = true; ch.rolar = true;
     render();
     try {
-      S.conv = await api.post('conversa', Object.assign({ texto: t }, anexos.length ? { anexos: anexos.map(a => ({ tipo: a.tipo, b64: a.b64, mini: a.mini })) } : {}));
+      S.conv = await convMandar('conversa', Object.assign({ texto: t }, anexos.length ? { anexos: anexos.map(a => ({ tipo: a.tipo, b64: a.b64, mini: a.mini })) } : {}),
+        [t, anexos.map(a => [a.nome, a.b64.length])]);
     } catch (err) {
       S.conv.mensagens.pop();
       if (semAntes) S.conv = null;
@@ -3375,7 +3396,7 @@
     'conv-tirar-foto': el => { S.ch.anexos.splice(+el.dataset.v || 0, 1); render(); },
     'conv-nova': async () => { try { S.conv = await api.post('conversa/nova', {}); S.ch.texto = ''; S.ch.anexos = []; render(); } catch (err) { toast(err.message); } },
     'conv-sim': async el => {
-      try { S.conv = await api.post('conversa/sim', { sim: el.dataset.v === '1' }); S.ch.rolar = true; render(); } catch (err) { toast(err.message); return; }
+      try { S.conv = await convMandar('conversa/sim', { sim: el.dataset.v === '1' }, [el.dataset.v, S.conv && S.conv.mensagens.length]); S.ch.rolar = true; render(); } catch (err) { toast(err.message); return; }
       if (el.dataset.v === '1') { try { await conferirRev(); } catch (e) { /* depois */ } }
     },
     'ia-verificar': () => { S.ia = null; render(); carregarIA(true); },

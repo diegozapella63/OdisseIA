@@ -52,6 +52,7 @@ import seguranca  # noqa: E402
 import uso as USO_M  # noqa: E402
 import regras as R  # noqa: E402
 import tmdb as T  # noqa: E402
+import uma_vez  # noqa: E402
 
 
 def ler_versao():
@@ -3152,6 +3153,19 @@ def _foto_da_conversa(an):
     return (b, an["tipo"]), (m if isinstance(m, str) and m.startswith("data:image/") and len(m) <= 16000 else None)
 
 
+# 0.77.2 (a revisão final): com a resposta perdida no caminho (o celular bloqueou com a IA pensando, a rede trocou), a tela manda de
+# novo com o mesmo número: a mensagem não entra em dobro na conversa nem vai duas vezes à IA, e o Sim não diz que não há o que fazer
+CONVERSA_UMA_VEZ = uma_vez.UmaVez()
+
+
+def conversar_uma_vez(corpo, usuario):
+    return CONVERSA_UMA_VEZ.fazer("conversa", corpo.get("pedido"), lambda: conversar(corpo, usuario), ler_conversa)
+
+
+def confirmar_uma_vez(corpo, usuario):
+    return CONVERSA_UMA_VEZ.fazer("sim", corpo.get("pedido"), lambda: confirmar(corpo.get("sim") is True, usuario), ler_conversa)
+
+
 def conversar(corpo, usuario):
     """Uma mensagem da Conversa (o texto e, se houver, as fotos) e a resposta da IA; uma mudança espera o Sim.
     0.41.0: as fotos em anexos (até 6); o anexo de uma foto só continua valendo."""
@@ -3690,7 +3704,7 @@ class Handler(BaseHTTPRequestHandler):
                 except FALA_M.ErroFala as e:
                     return self.enviar(400, {"erro": str(e)})
             if c == "/api/conversa":
-                return self.enviar(200, conversar(self.corpo_json(MAX_FOTO * 3), self.usuario()))
+                return self.enviar(200, conversar_uma_vez(self.corpo_json(MAX_FOTO * 3), self.usuario()))
             if c == "/api/ia/ler":  # 0.72.0: o Colar mensagem e o Ler com IA do Adicionar
                 return self.enviar(200, ler_titulos(self.corpo_json(MAX_FOTO * 3)))
             if c == "/api/dados/importar":
@@ -3725,7 +3739,7 @@ class Handler(BaseHTTPRequestHandler):
             if c == "/api/googlebooks":
                 return self.enviar(200, {"gb": salvar_gb(corpo)})
             if c == "/api/conversa/sim":
-                return self.enviar(200, confirmar(corpo.get("sim") is True, self.usuario()))
+                return self.enviar(200, confirmar_uma_vez(corpo, self.usuario()))
             if c == "/api/conversa/nova":
                 return self.enviar(200, nova_conversa())
             if c == "/api/memoria-ia":

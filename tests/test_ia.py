@@ -58,6 +58,17 @@ class TestConversa(Base):
         self.assertIsNone(S.CORRERIA.ultimo, "a Conversa daqui não conta como uso do CorrerIA")
         self.assertEqual(self.pedir("POST", "/api/conversa/sim", {"sim": True})[0], 400, "nada esperando o Sim")
 
+    def test_a_resposta_que_se_perdeu_nao_dobra_nada(self):
+        """0.77.2: o celular bloqueou com a IA pensando, e a resposta não chegou: a tela manda de novo, com o mesmo número."""
+        r = self.falar("quero ver Farol Distante", pedido="n1")
+        self.assertEqual(self.falar("quero ver Farol Distante", pedido="n1"), r)
+        self.assertEqual(len(r["mensagens"]), 2)
+        st, feito = self.pedir("POST", "/api/conversa/sim", {"sim": True, "pedido": "n2"})
+        self.assertEqual(st, 200, feito)
+        self.assertEqual(self.pedir("POST", "/api/conversa/sim", {"sim": True, "pedido": "n2"}), (200, feito), "o Sim que chegou vale: não diz que não há o que fazer")
+        self.assertEqual([t["nome"] for t in S.ler()["titulos"]], ["Farol Distante"])
+        self.assertEqual(len(self.falar("Oi", pedido="n3")["mensagens"]), 5, "outro número é outra mensagem")
+
     def test_o_nao_e_outra_mensagem_descartam(self):
         self.falar("quero ver Farol Distante")
         r = self.pedir("POST", "/api/conversa/sim", {"sim": False})[1]

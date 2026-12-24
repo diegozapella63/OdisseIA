@@ -589,7 +589,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .rel-bars { display: grid; gap: 12px; margin-top: 4px; }
 .rel-bar { display: grid; gap: 6px; min-width: 0; }
 .rel-bar-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 15px; }
-.rel-bar-top b { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-bar-top b { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }  /* 0.77.2: o nome inteiro; o comprido passa para a linha de baixo (também na Classificação e no parado) */
 .rel-bar-top b .ic-s { flex: none; color: var(--muted); }
 .rel-bar-top span { flex: none; font-size: 13.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .rel-track { height: 8px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
@@ -605,14 +605,14 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .rank-row.frente .pav { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--c); }
 .rank-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
 .rank-main > b { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; font-weight: 600; }
-.rank-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-nome { min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
 .rank-lead { flex: none; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--c) 24%, transparent); color: var(--text); font: 600 12px/1.4 var(--font); }
 .rank-bar { height: 8px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
 .rank-bar i { display: block; height: 100%; border-radius: 999px; background: var(--c); }
 .rank-pts { flex: none; min-width: 44px; text-align: right; font: 700 22px/1 var(--font-d); font-variant-numeric: tabular-nums; }
 .rank-pts small { display: block; margin-top: 3px; font: 500 12px/1.2 var(--font); color: var(--muted); }
 .rank-um { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
-.rank-um > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.rank-um > b { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: break-word; font-size: 16px; }
 .g-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: end; margin-top: 4px; }
 .g-col { display: grid; justify-items: center; gap: 4px; min-width: 0; }
 .g-col-n { min-height: 16px; font: 700 13px/1.2 var(--font-d); font-variant-numeric: tabular-nums; }
@@ -1311,7 +1311,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .g-parado:first-child { padding-top: 0; border-top: 0; }
 .g-parado-t { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .g-parado-t > span { display: grid; min-width: 0; }
-.g-parado-t b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-parado-t b { font-weight: 600; line-height: 1.25; overflow-wrap: break-word; }
 .g-parado-t small { font-size: 13px; color: var(--muted); }
 .g-parado-t .ic-s { flex: none; color: var(--muted); }
 .g-parado .conf-box { margin: 0; }

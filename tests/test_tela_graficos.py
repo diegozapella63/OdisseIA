@@ -34,6 +34,27 @@ class Graficos(unittest.TestCase):
         S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "visto"}, "person.beto")
         S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "person.ana")
 
+    def test_o_nome_inteiro_nas_listas_dos_graficos(self):
+        """0.77.2 (o dono: "os nomes principais de algo nunca podem ser retraidos… revisar em todos os APPS"): a pessoa, a categoria e
+        o título de nome comprido passam para a linha de baixo, a 390 e a 320 px, também com a letra um pouco mais larga."""
+        self.casa()
+        pg = self.abrir()
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-graficos]")
+        pg.wait_for_selector("#g-quem_filme .rank-nome")
+        nome = "Maria Aparecida dos Santos Oliveira"
+        for larga in (False, True):
+            if larga:
+                pg.add_style_tag(content="* { letter-spacing: .3px !important }")
+            for w in (390, 320):
+                pg.set_viewport_size({"width": w, "height": 800})
+                fora = pg.evaluate("""nome => { const s = '.rank-nome, .rank-um > b, .rel-bar-top b, .g-parado-t b';
+                  document.querySelectorAll('.rank-nome, .rank-um > b').forEach(e => { e.textContent = nome; });
+                  return [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).flatMap(e => { const r = e.getBoundingClientRect(), c = e.closest('.card').getBoundingClientRect();
+                    return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2 || r.right > c.right - 8 ? [e.className + ': ' + e.textContent] : []; }); }""", nome)
+                self.assertEqual(fora, [], f"{w} px, letra larga: {larga}")
+                self.assertFalse(pg.evaluate("document.documentElement.scrollWidth > innerWidth"), f"{w}: nada sai da tela")
+
     def test_graficos_no_celular(self):
         pg = self.abrir()
         pg.click("#nav [data-v=mais]")

@@ -415,6 +415,37 @@ class Revisao(unittest.TestCase):
         pg.click(".folha [data-a=falta-de-novo]")
         pg.wait_for_selector(".folha .conv-vazia")
 
+    def test_a_resposta_da_conversa_que_se_perde_no_caminho(self):
+        """0.77.2: o celular bloqueou com a IA pensando: a mensagem voltava para a caixa como se não tivesse ido, e mandar de novo a
+        punha em dobro. A tela manda de novo sozinha, com o mesmo número, e o servidor responde uma vez só; o Sim também."""
+        self.casa()
+        S.mudar_ajustes({"ia": True})
+        self.addCleanup(lambda: S.nova_conversa())
+        foram, perde = [], [1]
+
+        def caminho(r):
+            if r.request.method != "POST":
+                return r.continue_()
+            foram.append(r.request.post_data_json["pedido"])
+            if perde[0] > 0:  # o servidor fez, e a resposta não chegou
+                perde[0] -= 1
+                r.fetch()
+                return r.abort()
+            r.continue_()
+        pg = self.abrir(antes=lambda p: (p.route("**/api/conversa", caminho), p.route("**/api/conversa/sim", caminho)))
+        pg.click("#app .chat-top")
+        pg.fill("#conv-texto", "quero ver Farol Distante")
+        pg.click(".folha [data-a=conv-enviar]")
+        pg.wait_for_selector(".folha [data-a=conv-sim][data-v='1']")
+        self.assertEqual((len(foram), len(set(foram))), (2, 1), "o mesmo número nas duas")
+        self.assertEqual((pg.input_value("#conv-texto"), len(S.ler_conversa()["mensagens"])), ("", 2))
+        foram.clear()
+        perde[0] = 1
+        pg.click(".folha [data-a=conv-sim][data-v='1']")
+        pg.wait_for_selector(".folha >> text=Adicionado: Farol Distante")
+        self.assertEqual((len(foram), len(set(foram)), [t["nome"] for t in S.ler()["titulos"]]), (2, 1, ["Farol Distante"]))
+        self.assertNotIn("Nada esperando", pg.inner_text("body"))
+
     def test_abrir_com_o_app_reiniciando(self):
         """O Home Assistant responde uma página no lugar do OdisseIA: a frase, e o app abre sozinho quando ele volta."""
         self.casa(FILME)
