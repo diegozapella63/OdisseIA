@@ -290,8 +290,10 @@ class Mais(unittest.TestCase):
         t = pg.inner_text("#uso-ia")
         for x in ("1 recusado pelo limite", "2 com erro", "13 mil", "Quantas vezes o app usou a IA, dia a dia.",
                   "Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing.",
-                  "OpenAI: veja o consumo e o custo em platform.openai.com/usage.", "Hoje: 0 pedidos."):
+                  "OpenAI: veja o consumo e o custo em platform.openai.com/usage."):
             self.assertIn(x, t)
+        # 0.75.1: o número de hoje está no quadro; a frase do dia só aparece com outro dia escolhido
+        self.assertNotIn("Hoje: ", t)
         self.assertNotIn("o site é em inglês", t)
         # 0.68.1 (o dono: «A lista é deste mês. Estimado com os preços de novembro de 2026. pode tirar fora esse comentário»):
         # sem a nota embaixo do custo, mesmo com o mês dos preços
@@ -326,7 +328,7 @@ class Mais(unittest.TestCase):
         # a ordem das partes, como no CorrerIA
         PARTES = """() => [...document.querySelectorAll('#uso-ia :is(.lead, .uso-tiles, .uso-chart, .uso-dias, .uso-cap, .uso-sec, .uso-tipos, .uso-custo, .uso-nota, .uso-ult)')]
           .map(e => e.classList[0] === 'uso-sec' || e.classList.contains('uso-nota') ? e.textContent.trim().slice(0, 12) : e.className)"""
-        self.assertEqual(pg.evaluate(PARTES), ["lead", "uso-tiles", "uso-chart", "uso-dias", "uso-cap", "Custo pelo C",
+        self.assertEqual(pg.evaluate(PARTES), ["lead", "uso-tiles", "uso-chart", "uso-dias", "Custo pelo C",
                                                "uso-tiles", "uso-custo", "uso-ult uso-onde", "Gemini: veja", "OpenAI: veja", "uso-ult"])
         self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-tiles .din", "ts => ts.map(t => t.innerText.replace(/\\s+/g, ' '))"),
                          ["Hoje US$ 0 menos de 1 centavo", "7 dias US$ 0,09", "Este mês US$ 0,25"])
@@ -335,13 +337,14 @@ class Mais(unittest.TestCase):
                          "0.68.1 (o dono: «tem que aparecer App: XXX»): cada linha do custo começa pelo nome do app")
         VAOS = """() => { const r = s => document.querySelector(s).getBoundingClientRect(), cs = s => getComputedStyle(document.querySelector(s));
           return [cs('#uso-ia .uso-sec').marginTop, cs('#uso-ia .uso-sec').marginBottom, cs('#uso-ia .uso-sec').fontWeight,
-                  !!document.querySelector('#uso-ia .uso-sec svg'), Math.round(document.querySelector('#uso-ia .uso-sec').getBoundingClientRect().top - r('#uso-ia .uso-cap').bottom),
+                  !!document.querySelector('#uso-ia .uso-sec svg'), Math.round(document.querySelector('#uso-ia .uso-sec').getBoundingClientRect().top - r('#uso-ia .uso-dias').bottom),
                   cs('#uso-ia .uso-tiles .din .v').fontSize, cs('#uso-ia .uso-tiles .din .v').whiteSpace, cs('#uso-ia .uso-onde').marginTop, cs('#uso-ia .uso-ult:not(.uso-onde)').marginTop,
                   Math.round(r('#uso-ia .uso-ult:not(.uso-onde)').top - r('#uso-ia .uso-nota:last-of-type').bottom) >= 4]; }"""
         self.assertEqual(pg.evaluate(VAOS), ["16px", "8px", "600", True, 16, "20px", "nowrap", "10px", "0px", True])
         self.assertEqual(pg.eval_on_selector("#uso-ia .uso-custo li", "l => [getComputedStyle(l).display, getComputedStyle(l).paddingTop, getComputedStyle(l).borderTopStyle, getComputedStyle(l.querySelector('.v')).whiteSpace]"),
                          ["grid", "8px", "solid", "nowrap"])
-        # um toque na barra mostra o dia embaixo
+        # um toque na barra mostra o dia embaixo; 0.75.1: a de hoje, não (os números de hoje já estão no quadro)
+        self.assertEqual(pg.locator("#uso-ia .uso-cap").count(), 0)
         pg.click("#uso-ia .uso-bar >> nth=5")
         pg.wait_for_function("() => document.querySelector('#uso-ia .uso-cap').textContent.includes('3 pedidos')")
         self.assertEqual(pg.eval_on_selector_all("#uso-ia .uso-bar", "bs => bs.map(b => b.getAttribute('aria-pressed'))"), ["false"] * 5 + ["true", "false"])

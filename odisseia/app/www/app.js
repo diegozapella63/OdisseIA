@@ -3158,7 +3158,7 @@
       corpo = `<div class="uso-cols"><div class="uso-hist"><div class="uso-tiles">${tile('Hoje', u.hoje)}${tile('7 dias', u.semana)}${tile('Este mês', u.mes)}</div>
         <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${barras}</div>
         <div class="uso-dias" aria-hidden="true">${u.dias.map(x => `<span>${nomeDia(x.dia)}</span>`).join('')}</div>
-        <p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${plural(sel.chamadas || 0, 'pedido', 'pedidos')}</b>${resto(sel)}.</p>
+        ${/* 0.75.1: só do outro dia escolhido: os números de hoje já estão no quadro */ sel.dia === hoje ? '' : `<p class="uso-cap" aria-live="polite">${diaLongo(sel.dia)}: <b>${plural(sel.chamadas || 0, 'pedido', 'pedidos')}</b>${resto(sel)}.</p>`}
         ${custoUso(u)}
         ${provedoresIA(u)}</div>
         <div class="uso-cons"><details class="uso-ult"${ultAberto ? ' open' : ''}><summary>${ic('chev', 'ic-s')}${ic('clock', 'ic-s')}Últimos pedidos${(u.ultimas || []).length ? ` (${u.ultimas.length})` : ''}</summary><ul>${ult || '<li>Nenhum pedido.</li>'}</ul></details></div></div>`;
@@ -3828,15 +3828,6 @@
     if (id === 'nov-hora' || id === 'pre-hora') {  // 0.52.0: o Horário das Novidades dos jogos; 0.54.0: o dos preços
       api.post('ajustes', { [id.replace('-', '_')]: ev.target.value }).then(r => { S.e.ajustes = r.ajustes; render(); }).catch(err => toast(err.message));
       return;
-    }
-    const filtro = { 'f-tipo': 'tipo', 'f-sit': 'situacao', 'f-cat': 'categoria', 'f-quem': 'quem' }[id];
-    if (id === 'f-cat' && ev.target.value === '__criar') { ev.target.value = S.busca.categoria; ir('categorias'); return; }
-    if (id === 'v-cat') { if (ev.target.value === '__criar') { ev.target.value = ''; ir('categorias'); } else vCat(ev.target.value); return; }
-    if (filtro) {
-      S.busca[filtro] = ev.target.value;
-      if (filtro === 'tipo' && !unicas()) S.busca.categoria = ''; // as categorias são de cada tipo
-      salvarBusca();
-      render();
     }
     const k = ev.target.dataset && ev.target.dataset.ajSel;  // 0.7.0: a IA de cada uso
     if (k) {

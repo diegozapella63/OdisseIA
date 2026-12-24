@@ -725,9 +725,8 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .titulos.curtas .mais1 { min-height: 50px; }
 .ssum { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -2px 0 6px; }
 .ssum.sel .sel-n { flex: 1; min-width: 0; font-weight: 600; }
-@media (max-width: 380px) { .modo button > span { display: none; } .modo button { padding: 0 10px; } }
 .ssum.sel .fechar { width: 36px; height: 36px; margin-left: -8px; }
-.modo { display: inline-flex; gap: 6px; }
+.modo { display: inline-flex; gap: 8px; }
 .modo button { display: inline-flex; align-items: center; gap: 6px; min-height: 50px; padding: 0 11px; border: 1.5px solid var(--line-2); border-radius: 12px; color: var(--text-2); font: 500 14px/1 var(--font); }
 .modo button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.fino { min-height: 36px; padding: 6px 10px; border-color: transparent; background: transparent; color: var(--accent-text); font-size: 14px; font-weight: 600; }
@@ -746,7 +745,6 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 @media (max-width: 375px) { .ssum > .dobrar-tudo .dt-l { display: none; } }
 .ssum:has(> .dobrar-tudo:not([hidden])) { gap: 8px; }
 .ssum:has(> .dobrar-tudo:not([hidden])) > .btn.fino { padding-left: 2px; padding-right: 2px; }
-@media (max-width: 480px) { .ssum:has(> .dobrar-tudo:not([hidden])) .modo button > span { display: none; } .ssum:has(> .dobrar-tudo:not([hidden])) .modo button { padding: 0 10px; } }
 .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .escolha.cor.on { background: color-mix(in srgb, var(--c) 18%, transparent); border-color: var(--c); color: var(--text); }
 .cat-tile { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
@@ -775,7 +773,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .modo.agrupar-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .modo.agrupar-seg[hidden] { display: none; }
 .modo.agrupar-seg button { justify-content: center; min-width: 0; min-height: 50px; padding: 0 6px; }
-.modo.agrupar-seg button > span { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modo.agrupar-seg button > span { display: inline; min-width: 0; white-space: nowrap; }
 /* 0.50.0: cada grupo do Agrupar por é um cartão da tela; o de uma categoria, o ícone na cor dela */
 .rot-ic.cor { background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 78%, #fff); }
 :root[data-theme="light"] .rot-ic.cor { color: var(--ci); }

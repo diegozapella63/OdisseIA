@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.75.1
+
+- **Uso da IA**: o número de hoje aparece uma vez só. Toque em outro dia do gráfico para ver o dele.
+- **Agrupar por** e **Ver como**: o vão entre os botões é o mesmo dos outros, e o nome da opção nunca vira reticências.
+
 ## 0.75.0
 
 - **Outro em toda escolha de tempo**: as opções prontas continuam, e o **Outro**, no fim delas, abre o campo para você escrever.
