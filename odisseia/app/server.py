@@ -32,6 +32,7 @@ from urllib.parse import parse_qs, urlparse
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
+import administra  # noqa: E402
 import avisos  # noqa: E402
 import ws_ha  # noqa: E402
 import biblioteca as BIB  # noqa: E402
@@ -3437,6 +3438,16 @@ def salvar_igdb(corpo):
 _gzip = lru_cache(maxsize=64)(lambda corpo: gzip.compress(corpo, compresslevel=6))
 
 
+SO_ADMIN = {"/api/dados/importar": "importar", "/api/dados/restaurar": "restaurar", "/api/dados/zerar": "zerar"}
+
+
+def recusa_dados(caminho, user_id):
+    """0.77.0 (o combinado dos 8 apps; o dono: "sim para todos"): importar, restaurar e apagar tudo, só quem administra o Home
+    Assistant. None quando a rota é de todos ou a pessoa pode; senão, (status, frase)."""
+    acao = SO_ADMIN.get(caminho)
+    return administra.recusa(lambda comando: ws_ha.perguntar(HA_WS, TOKEN, comando), user_id, acao, DEV) if acao else None
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "OdisseIA/" + VERSAO
     timeout = 15
@@ -3506,11 +3517,15 @@ class Handler(BaseHTTPRequestHandler):
         if n > teto:
             self.close_connection = True
 
-    def corpo(self, limite=MAX_CORPO):
+    def tamanho(self):
+        """O tamanho do corpo do pedido; -1 quando o Content-Length não é um número."""
         try:
-            n = int(self.headers.get("Content-Length") or 0)
+            return int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            n = -1
+            return -1
+
+    def corpo(self, limite=MAX_CORPO):
+        n = self.tamanho()
         if n < 0:
             raise ValueError("Pedido inválido.")
         if n > limite:
@@ -3655,6 +3670,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self.permitido():
             return
         c = self.caminho()
+        nao = recusa_dados(c, str(self.headers.get("X-Remote-User-Id") or ""))
+        if nao:  # antes de olhar o que veio: o arquivo é lido e jogado fora, para quem ainda manda receber a resposta
+            self._descartar(self.tamanho(), MAX_IMPORTAR * 4)
+            return self.enviar(nao[0], {"erro": nao[1]})
         try:
             if c == "/api/integracao/ferramentas":
                 corpo = self.corpo_json(MAX_CORPO)

@@ -204,6 +204,15 @@
     } catch (e) { /* fora do Home Assistant */ }
     return window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   }
+  /* 0.77.0 (o combinado dos 8 apps; o dono: "sim para todos"): importar, restaurar e começar do zero são de quem administra o
+     Home Assistant. Para os outros, esses cartões e botões não aparecem; sem saber quem é, aparecem, e o servidor decide */
+  function administra() {
+    try {
+      const w = JANELA ? window.top : window.parent;
+      const ha = w && w !== window && w.document.querySelector('home-assistant');
+      return !(ha && ha.hass && ha.hass.user && ha.hass.user.is_admin === false);
+    } catch (e) { return true; }  // fora do Home Assistant
+  }
   function aplicarTema() {
     const t = S.tema === 'claro' ? 'light' : S.tema === 'escuro' ? 'dark' : temaHA();
     if (document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t;
@@ -625,11 +634,12 @@
       ${partes.length ? `<p class="ing-l">${partes.map(([q, x]) => `<span><b>${q}</b> ${x}</span>`).join('')}</p>` : ''}</div><div class="ing-canhoto"><span class="ing-play">${ic('play')}</span></div></div>`;
   }
   // 0.74.0: o arquivo dos dados não abriu: a casa sabe, em vez de ver uma lista vazia
-  const cardNaoAbriu = () => card('nao-abriu', 'alert', 'Os dados não abriram', `<p class="lead">Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.</p>
-      <div class="acoes"><button class="btn out" data-a="ver-zips" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button></div>`);
+  const naoAbriu = () => `Não consegui abrir os dados guardados. Nada foi apagado. ${administra() ? 'Restaure um backup ou importe um arquivo.' : 'Quem administra o Home Assistant pode restaurar uma versão.'}`;
+  const cardNaoAbriu = () => card('nao-abriu', 'alert', 'Os dados não abriram', `<p class="lead">${naoAbriu()}</p>
+      ${administra() ? `<div class="acoes"><button class="btn out" data-a="ver-zips" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button></div>` : ''}`);
   // e quando o app voltou sozinho à última versão boa, até alguém tocar em Entendi
   const cardVoltou = () => S.e.voltou ? card('voltou', 'alert', 'Os dados não abriram', `<p class="lead">O arquivo dos dados estragou. Voltei à versão de ${esc(dataHora(S.e.voltou))}. O que mudou depois dela se perdeu.</p>
-      <div class="acoes dois"><button class="btn out" data-a="entendi">${ic('check', 'ic-s')}Entendi</button><button class="btn out" data-a="ver-zips" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div>`) : '';
+      <div class="acoes${administra() ? ' dois' : ''}"><button class="btn out" data-a="entendi">${ic('check', 'ic-s')}Entendi</button>${administra() ? `<button class="btn out" data-a="ver-zips" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button>` : ''}</div>`) : '';
   function telaAgora() {
     const e = S.e, ts = e.titulos;
     let h = topo('Agora');
@@ -1671,21 +1681,21 @@
   // 0.74.0: com os dados sem abrir, o Exportar e o Criar backup guardariam uma casa vazia: ficam apagados, com o motivo em cima
   function abaDados() {
     pedirDados();
-    const ruim = S.e.nao_abriu, zip = ic('baixar', 'ic-s') + 'Baixar ZIP';
+    const ruim = S.e.nao_abriu, zip = ic('baixar', 'ic-s') + 'Baixar ZIP', dono = administra();
     const linha = (icone, nome, txt, botao) => `<div class="exp-linha"><div><b>${ic(icone, 'ic-s')}${nome}</b><span>${txt}</span></div>${botao}</div>`;
-    return (ruim ? card('nao-abriu', 'alert', 'Os dados não abriram', '<p class="lead">Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.</p><p class="lead">Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma lista vazia.</p>') : '')
+    return (ruim ? card('nao-abriu', 'alert', 'Os dados não abriram', `<p class="lead">${naoAbriu()}</p><p class="lead">Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma lista vazia.</p>`) : '')
       + card('exportar', 'baixar', 'Exportar', `<p class="lead">Um arquivo para guardar ou levar para outra casa.</p>
         ${linha('package', 'Tudo (ZIP)', 'A lista, as categorias e as capas. As chaves e as contas das lojas não vão junto.', ruim ? `<button type="button" class="btn out" disabled>${zip}</button>` : `<a class="btn out" href="api/dados/exportar" download>${zip}</a>`)}`)
       + card('backup', 'archive', 'Backup na pasta share', `<p class="lead">Cópia completa em <code>share/odisseia/backups</code>. Os backups do Home Assistant também incluem o OdisseIA.</p>
-        <div class="acoes dois"><button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button><button class="btn out" data-a="ver-zips" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button></div>`)
-      + card('importar', 'subir', 'Importar', `<p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
+        <div class="acoes${dono ? ' dois' : ''}"><button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button>${dono ? `<button class="btn out" data-a="ver-zips" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button>` : ''}</div>`)
+      + (dono ? card('importar', 'subir', 'Importar', `<p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
         ${S.importar ? confirma(`Trocar tudo pelo arquivo ${S.importar.nome}?`, 'importar', 'subir', 'Importar') : `<div class="acoes"><button class="btn out" data-a="escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}`)
       + card('versoes', 'archive-restore', 'Versões anteriores', `<p class="lead">O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.</p>
-        <div class="acoes"><button class="btn out" data-a="ver-zips" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div>`)
+        <div class="acoes"><button class="btn out" data-a="ver-zips" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button></div>`) : '')
       + card('onde', 'database', 'Onde ficam os dados', `<p class="lead">Na pasta <code>/data</code> do app, que entra no backup do Home Assistant.</p>
         <p class="lead">A Memória da IA é de todos os apps e fica na pasta share (<code>share/familia</code>).</p>`)
-      + card('zerar', 'trash', 'Começar do zero', `<p class="lead">Apaga os títulos, as capas e a Conversa. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.</p>
-        ${S.conf === 'zerar' ? confirma('Apagar tudo agora?', 'zerar', 'trash', 'Apagar tudo', '', 'perigo') : `<div class="acoes"><button class="btn perigo" data-a="conf" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}`);
+      + (dono ? card('zerar', 'trash', 'Começar do zero', `<p class="lead">Apaga os títulos, as capas e a Conversa. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.</p>
+        ${S.conf === 'zerar' ? confirma('Apagar tudo agora?', 'zerar', 'trash', 'Apagar tudo', '', 'perigo') : `<div class="acoes"><button class="btn perigo" data-a="conf" data-v="zerar">${ic('trash', 'ic-s')}Apagar tudo</button></div>`}`) : '');
   }
   const TEMAS = [['auto', 'Sistema', 'phone'], ['claro', 'Claro', 'sun'], ['escuro', 'Escuro', 'moon']];
   const TAG = 'M8 0h20a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8L0 13V7z', FURO = 'M9.7 10a2.7 2.7 0 1 0-5.4 0a2.7 2.7 0 1 0 5.4 0z';

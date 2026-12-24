@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.77.0
+
+- **Dados**: **Importar**, **Versões anteriores**, **Ver backups** e **Começar do zero** aparecem só para quem administra o Home Assistant. Exportar e criar backup continuam para todos.
+- **Falar**: quando o Home Assistant não responde, o cartão diz isso, em vez de pedir para instalar a fala para texto de novo.
+
 ## 0.76.0
 
 - **Agora**: um ingresso de cinema abre a tela, com o número de episódios e jogos que saem hoje. Sem nada hoje, o ingresso mostra o próximo que vai sair e o dia. Embaixo, quantos títulos estão na lista e em andamento.
