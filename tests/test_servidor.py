@@ -89,11 +89,12 @@ class TestServidor(unittest.TestCase):
 
     def test_capas_da_busca(self):
         self.chave()
+        antes = len(apoio.TMDB.pedidos)  # os testes da tela, antes deste na mesma rodada, já pediram a mesma capa
         st, img = self.get("/api/img/w185/estrelas.jpg")
         st2, img2 = self.get("/api/img/w185/estrelas.jpg")
         self.assertEqual((st, st2), (200, 200))
         self.assertTrue(img.startswith(b"\xff\xd8\xff"))
-        self.assertEqual(len([p for p in apoio.TMDB.pedidos if p[0] == "/t/p/w185/estrelas.jpg"]), 1, "a segunda vem da memória")
+        self.assertEqual(len([p for p in apoio.TMDB.pedidos[antes:] if p[0] == "/t/p/w185/estrelas.jpg"]), 1, "a segunda vem da memória")
         self.assertEqual(self.get("/api/img/w185/nada.jpg")[0], 404)
         self.assertEqual(self.get("/api/img/w500/estrelas.jpg")[0], 404, "só os tamanhos pequenos")
         self.assertEqual(self.get("/api/img/w92/../x.jpg")[0], 404)
