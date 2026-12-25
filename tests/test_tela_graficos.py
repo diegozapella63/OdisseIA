@@ -305,12 +305,12 @@ class Graficos(unittest.TestCase):
             pg.close()
 
     def test_os_graficos_tambem_no_relatorio(self):
-        """0.58.0: todo cartão dos Gráficos está no Relatório; o gráfico ainda sem dados diz «Ainda juntando dados»."""
+        """0.58.0: todo cartão dos Gráficos está no Relatório; o gráfico ainda sem dados diz quando aparece."""
         self.casa()
         pg = self.abrir(1280, "dark")
         pg.click("#lado [data-v=graficos]")
         pg.wait_for_selector("#g-episodios")
-        self.assertEqual(pg.inner_text("#g-episodios .g-ainda"), "Ainda juntando dados: o gráfico aparece quando um episódio for marcado como visto.")
+        self.assertEqual(pg.inner_text("#g-episodios .g-ainda"), "O gráfico aparece quando um episódio for marcado como visto.")
         self.assertEqual(pg.locator("#g-episodios .g-cols").count(), 0, "sem as colunas vazias")
         graficos = pg.evaluate("[...document.querySelectorAll('#app .card[id^=g-]')].map(c => c.id)")
         # 0.62.0: um cartão fechado nos Gráficos
@@ -331,7 +331,7 @@ class Graficos(unittest.TestCase):
         self.assertEqual(sem, {"seta": 0, "fechados": 0, "tudo": 0}, "o Relatório não fecha")
         pg.click("#g-episodios > .rot")
         self.assertNotIn("fechada", pg.get_attribute("#g-episodios", "class"), "o toque no título não fecha")
-        self.assertIn("Ainda juntando dados", pg.inner_text("#g-episodios"))
+        self.assertIn("O gráfico aparece quando", pg.inner_text("#g-episodios"))
         # um episódio marcado: as colunas e a frase
         S._gravar(S.PROG_ARQ, json.dumps({"dias": {"2026-10-03": {"ep": {"t1": 3}}, "2026-11-02": {"ep": {"t1": 1}}}}))
         pg.reload()

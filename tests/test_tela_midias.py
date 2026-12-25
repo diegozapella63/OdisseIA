@@ -99,8 +99,9 @@ class Midias(unittest.TestCase):
         pg.click("#resultado .cz-capa")
         pg.wait_for_selector(".folha [data-a=quem]")
         self.assertEqual(pg.locator(".folha [data-a=cat-nova-t]").count(), 0)
-        q = "(s) => { const r = document.querySelector('.folha ' + s).closest('.campo').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; }"
-        cat, quem = pg.evaluate(q, "[data-a=cat]"), pg.evaluate(q, "[data-a=quem]")
+        # os dois medidos juntos: a janela ainda sobe enquanto abre
+        cat, quem = pg.evaluate("""() => ['[data-a=cat]', '[data-a=quem]'].map((s) => { const r = document.querySelector('.folha ' + s).closest('.campo').getBoundingClientRect();
+          return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; })""")
         self.assertEqual(cat[:2], quem[:2], "os dois na largura toda")
         self.assertGreaterEqual(quem[2], cat[3], "o Quem embaixo da Categoria")
 

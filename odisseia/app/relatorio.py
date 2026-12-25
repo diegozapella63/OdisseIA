@@ -194,18 +194,18 @@ def episodios_por_mes(prog, corta=None):
     return out
 
 
-AINDA_FILA = "Ainda juntando dados: o gráfico aparece quando um título entrar na lista ou for concluído."
+AINDA_FILA = "O gráfico aparece quando um título entrar na lista ou for concluído."
 NADA_NO_PERIODO = "Nada nesse período."  # 0.75.0: num período que já acabou, não há o que esperar
 
 
 def ainda(k, icone, titulo, texto):
-    """0.58.0: o gráfico ainda sem dados, com o «Ainda juntando dados» da família no lugar do desenho."""
+    """0.58.0: o gráfico ainda sem dados, com a frase de quando aparece no lugar do desenho."""
     return {"k": k, "icone": icone, "titulo": titulo, "vazio": texto, "linhas": [], "total": 0, "sinal": "neutro"}
 
 
 def mes_a_mes(k, icone, titulo, por_mes, meses, unidade, ainda_txt, abertos):
     """0.58.0: as colunas de um mês a mês (os episódios, as páginas) com o sinal de subir ou cair: o último mês fechado
-    contra o de antes (subiu: bom; caiu: ruim). Sem nada no período, o «Ainda juntando dados». abertos (0.75.0): os meses que
+    contra o de antes (subiu: bom; caiu: ruim). Sem nada no período, a frase de quando aparece. abertos (0.75.0): os meses que
     ainda não fecharam (o de agora) ou que as datas do Outro cortam: ficam fora da comparação."""
     cols = [{"mes": m, "rotulo": MESES[int(m[5:7]) - 1], "ano": m[:4], "n": por_mes.get(m, 0)} for m in meses]
     if not any(c["n"] for c in cols):
@@ -246,7 +246,7 @@ def fila(base, meses, corta=None, vazio=AINDA_FILA):
         if v[:7] in sai and _cabe(v, corta):
             sai[v[:7]] += 1
     e, s = sum(ent.values()), sum(sai.values())
-    if not e and not s:  # 0.58.0: sem nada no período, o «Ainda juntando dados» (antes, o gráfico sumia)
+    if not e and not s:  # 0.58.0: sem nada no período, a frase de quando aparece (antes, o gráfico sumia)
         return ainda("fila", "calendar-days", FILA, vazio)
     dif = e - s
     frase = f"{plural(e, 'entrou', 'entraram')} e {plural(s, 'foi concluído', 'foram concluídos')}: " + (
@@ -365,7 +365,7 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
             graficos.append(g)
     if "serie" in lig and tipo in ("", "serie"):  # 0.58.0: os episódios vistos em cada mês (pelo log do andamento)
         graficos.append(mes_a_mes("episodios", "tv", "Episódios por mês", episodios_por_mes(prog, corta), meses, ("episódio", "episódios"),
-                                  NADA_NO_PERIODO if acabou else "Ainda juntando dados: o gráfico aparece quando um episódio for marcado como visto.", abertos))
+                                  NADA_NO_PERIODO if acabou else "O gráfico aparece quando um episódio for marcado como visto.", abertos))
     if not tipo and len(lig) > 1:
         grafico("tipos", "layers", "Por tipo", [{"nome": NOMES[k], "n": n, "icone": TIPO_IC[k], "tipo": k}
                                                for k in lig for n in [sum(1 for t in ts if t["tipo"] == k)] if n])

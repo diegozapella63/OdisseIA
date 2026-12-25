@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.87.3
+
+- **Gráficos** e **Relatório**: o gráfico sem dados diz só quando aparece.
+
 ## 0.87.2
 
 - **Letras**: no tema claro, o verde, o amarelo e o vermelho dos avisos ficaram mais fáceis de ler, como no limite de cada

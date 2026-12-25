@@ -43,7 +43,7 @@ class TestSinais(unittest.TestCase):
                          "entraram o Rio Lua e os dois em Quero; concluídos o Rio Lua, o Cidade Sol e os três de 2025")
         d["ajustes"]["historico"] = False
         self.assertNotIn("fila", g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE)), "sem guardar o que foi concluído, sem a fila")
-        f = REL.fila([], ["2026-11"])  # 0.58.0: sem nada no período, o «Ainda juntando dados» (não some)
+        f = REL.fila([], ["2026-11"])  # 0.58.0: sem nada no período, a frase de quando aparece (não some)
         self.assertEqual((f["k"], f["vazio"], f["sinal"]), ("fila", REL.AINDA_FILA, "neutro"))
 
     def test_parado(self):
@@ -287,7 +287,7 @@ class TestPaginas(unittest.TestCase):
 
 class TestMesAMes(unittest.TestCase):
     """0.58.0 (a rodada de melhorias dos gráficos): o Episódios por mês e as Páginas lidas por mês com o sinal do último mês
-    fechado contra o de antes, o «Ainda juntando dados» no lugar do gráfico vazio e os Gráficos dentro do Relatório."""
+    fechado contra o de antes, a frase de quando aparece no lugar do gráfico vazio e os Gráficos dentro do Relatório."""
 
     def test_episodios_por_mes(self):
         d = casa()
@@ -305,9 +305,9 @@ class TestMesAMes(unittest.TestCase):
         # este mês só: sem o mês de antes para comparar, sem a frase
         g = g_de(REL.dados(d, "mes", "", PESSOAS, HOJE, prog=prog))["episodios"]
         self.assertEqual(([c["mes"] for c in g["colunas"]], g.get("frase"), g["sinal"]), (["2026-11"], None, "neutro"))
-        # nada marcado: o «Ainda juntando dados»; num filme ou sem as séries, nem aparece
+        # nada marcado: a frase de quando aparece; num filme ou sem as séries, nem aparece
         g = g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE))["episodios"]
-        self.assertEqual(g["vazio"], "Ainda juntando dados: o gráfico aparece quando um episódio for marcado como visto.")
+        self.assertEqual(g["vazio"], "O gráfico aparece quando um episódio for marcado como visto.")
         self.assertNotIn("episodios", g_de(REL.dados(d, "tudo", "filme", PESSOAS, HOJE, prog=prog)))
         d["ajustes"]["tipos"]["serie"] = False
         self.assertNotIn("episodios", g_de(REL.dados(d, "tudo", "", PESSOAS, HOJE, prog=prog)))
@@ -344,7 +344,7 @@ class TestMesAMes(unittest.TestCase):
         self.assertIn("vazio", g["episodios"])
         t = texto_pdf(REL.gerar_pdf(r))
         self.assertIn("Epis\xf3dios por m\xeas", t)
-        self.assertIn("Ainda juntando dados", t)
+        self.assertIn("O gráfico aparece quando", t)
         self.assertNotIn("Episódios por mês", REL.texto(r), "o vazio não vai para a IA")
         i = REL.indicadores(d, PESSOAS, HOJE, None, True)
         self.assertNotIn("episodios", [x["id"] for x in i["graficos"]])
