@@ -691,7 +691,7 @@ def pessoas():
         return _pessoas["v"] or []
     try:
         v = sorted(({"id": s["entity_id"], "nome": (s.get("attributes") or {}).get("friendly_name") or s["entity_id"][7:],
-                     "usuario": str((s.get("attributes") or {}).get("user_id") or "")}
+                     "usuario": str((s.get("attributes") or {}).get("user_id") or ""), "em_casa": s.get("state") == "home"}
                     for s in ha_get("/states", PESSOAS_ESPERA) if str(s.get("entity_id", "")).startswith("person.")), key=lambda p: R.sem_acento(p["nome"]))
     except (urllib.error.URLError, OSError, ValueError, TypeError, KeyError) as e:
         log("Pessoas do Home Assistant:", e)
@@ -710,7 +710,8 @@ def pessoas_tela():
     cores para as pessoas e pets e os botões se entenderem nessas cores em todos os apps"): a `cor` é a da CronologIA,
     achada pelo nome (pessoas_cor.py, o mesmo nos outros apps); sem achar, sem `cor` (a tela usa a da ordem da casa)."""
     cores = pessoas_cor.ler(CRONOLOGIA_ARQ)
-    return [dict({"id": p["id"], "nome": p["nome"]}, **({"cor": c} if (c := pessoas_cor.cor_de(p["nome"], cores)) else {})) for p in pessoas()]
+    return [dict({"id": p["id"], "nome": p["nome"]}, **({"cor": c} if (c := pessoas_cor.cor_de(p["nome"], cores)) else {}),
+                 **({"em_casa": True} if p.get("em_casa") else {})) for p in pessoas()]  # 0.85.0: quem está em casa (O que ver hoje)
 
 
 # ---------------------------------------------------------------- as capas
@@ -1316,8 +1317,8 @@ def desfazer_andamento(t, volta):
 
 
 def precisa_atualizar(t, agora):
-    """No laço: as séries que a casa vê ou quer ver e os jogos que ainda vão sair, de dia em dia (o próximo episódio, a
-    data); o resto, de semana em semana."""
+    """No laço: as séries que a casa vê ou quer ver e os filmes e os jogos que ainda vão sair, de dia em dia (o próximo
+    episódio, a data); o resto, de semana em semana."""
     if not R.ref(t):
         return False
     if sem_capa_no_disco(t):
@@ -1326,7 +1327,8 @@ def precisa_atualizar(t, agora):
         idade = agora - datetime.fromisoformat(t.get(EM_DE.get(t["tipo"], "tmdb_em")) or "2000-01-01T00:00:00")
     except ValueError:
         return True
-    if t["tipo"] == "serie" and t["situacao"] == "quero" or t["tipo"] == "jogo" and t["situacao"] == "quero" and (t.get("data") or "9") > agora.date().isoformat():
+    # 0.85.0: o filme que a casa quer e que ainda vai estrear (ou sem a data) também
+    if t["tipo"] == "serie" and t["situacao"] == "quero" or t["tipo"] in ("jogo", "filme") and t["situacao"] == "quero" and (t.get("data") or "9") > agora.date().isoformat():
         return idade > timedelta(hours=20)
     return idade > timedelta(days=30 if t["tipo"] == "livro" else 7)  # um livro quase não muda: de mês em mês
 
@@ -1368,11 +1370,18 @@ CONFERIR_SENSORES = 300  # 5 minutos
 _sensores_trava = threading.Lock()
 
 
+def ep_de(t, hoje):
+    """O episódio que sai, «T1 E5» (0.85.0), ou "" num filme e num jogo."""
+    p = R.episodio_de(t, hoje) if t["tipo"] == "serie" else None
+    return R.ep_txt(p["temp"], p["ep"]) if p else ""
+
+
 def estados_sensores(d, hoje=None):
     """O estado de cada sensor, pelos tipos ligados (um tipo desligado não entra nas contas)."""
     hoje = (hoje or datetime.now().date()).isoformat()
     lig = R.tipos_ligados(d)
-    ts = R.visiveis(d)  # 0.49.0: sem guardar o que foi concluído, o que foi concluído fica de fora
+    # 0.49.0: sem guardar o que foi concluído, o que foi concluído fica de fora; 0.85.0: o episódio de hoje, mesmo já saído
+    ts = [dict(t, proximo=R.episodio_de(t, hoje)) if t["tipo"] == "serie" else t for t in R.visiveis(d)]
     quero = [t for t in ts if t["situacao"] == "quero"]
     vendo = [t for t in ts if R.em_andamento(t)]
     # 0.44.14 (a revisão completa de 9/12): as séries em Visto também, como os Novos episódios do Agora e a ferramenta agora
@@ -1404,9 +1413,8 @@ def estados_sensores(d, hoje=None):
             **por_tipo(mes), "titulos": [t["nome"] for t in mes[:20]]}},
     }
     # 0.63.0 (a revisão _revisao/sensores.md, SE-OD1): os episódios (das mesmas séries do próximo episódio) e os jogos de
-    # Quero jogar que saem hoje, todos (o proximo_episodio só vê o primeiro)
-    sai = [{"titulo": t["nome"], "episodio": R.ep_txt(t["proximo"]["temp"], t["proximo"]["ep"]), "tipo": "serie"} for t in eps if t["proximo"]["data"] == hoje] + \
-          [{"titulo": t["nome"], "episodio": None, "tipo": "jogo"} for t in jogos if t["data"] == hoje]
+    # Quero jogar que saem hoje, todos (o proximo_episodio só vê o primeiro); 0.85.0: e os filmes que estreiam hoje
+    sai = [{"titulo": t["nome"], "episodio": ep_de(t, hoje) or None, "tipo": t["tipo"]} for _, t in R.saem(d, hoje)]
     sens[SENSOR_SAI_HOJE] = {"state": len(sai), "attributes": {
         "friendly_name": "OdisseIA: sai hoje", "icon": "mdi:calendar-star" if sai else "mdi:calendar-blank", "unit_of_measurement": "itens",
         "state_class": "measurement", "itens": sai[:SENSOR_ITENS]}}
@@ -1436,7 +1444,7 @@ def sensores_fora(d):
     lig = R.tipos_ligados(d)
     return ([] if "serie" in lig else ["sensor.odisseia_em_andamento", "sensor.odisseia_proximo_episodio"]) + \
         ([] if "jogo" in lig else ["sensor.odisseia_proximo_jogo"]) + ([] if R.guarda_concluidos(d) else [SENSOR_CONCLUIDOS]) + \
-        ([] if "serie" in lig or "jogo" in lig else [SENSOR_SAI_HOJE]) + ([] if R.precos_ligados(d) else [SENSOR_PROMOCAO])  # 0.63.0
+        ([] if {"serie", "jogo", "filme"} & set(lig) else [SENSOR_SAI_HOJE]) + ([] if R.precos_ligados(d) else [SENSOR_PROMOCAO])  # 0.63.0
 
 
 def publicar_sensores(forcar=False):
@@ -1893,7 +1901,7 @@ def ferramenta_do_servidor(nome, args):
                            "guardar_concluidos": R.guarda_concluidos(d), "novidades_dos_jogos": aj.get("novidades") is True,
                            "novidades_a_cada": aj["nov_cada"], "menor_preco_a_cada": aj["pre_cada"],  # 0.75.0: em dias (0: só quando pedir)
                            "lojas": {x["id"]: {"ligada": x["ligada"], "conectada": x["conectada"]} for x in estado_lojas(d)["lojas"]},
-                           "menor_preco": aj.get("precos") is True, "gratis_na_epic": aj.get("gratis") is True,
+                           "menor_preco": aj.get("precos") is True, "gratis_na_epic": aj.get("gratis") is True, "avisar_o_que_sai": aj["sai_aviso"],
                            "cor": aj["cor"], "cor_do_dia": aj.get("cor_dia") is not False,
                            "tmdb": estado_tmdb()["chave"], "igdb": estado_igdb()["chave"]}, ensure_ascii=False)
     if nome == "mudar_opcoes":
@@ -1904,7 +1912,8 @@ def ferramenta_do_servidor(nome, args):
             mud += [f"{R.PLURAIS[t].lower()} {'ligados' if v else 'desligados'}" for t, v in tipos.items()]
         for k, c, rot in (("categorias_unicas", "cat_unicas", "categorias únicas"), ("marcar_quem_ve", "quem", "marcar quem vê"), ("sensores", "sensores", "sensores"),
                           ("guardar_concluidos", "historico", "guardar o que foi concluído"), ("novidades_dos_jogos", "novidades", "novidades dos jogos"),
-                          ("menor_preco", "precos", "menor preço"), ("gratis_na_epic", "gratis", "grátis na Epic")):
+                          ("menor_preco", "precos", "menor preço"), ("gratis_na_epic", "gratis", "grátis na Epic"),
+                          ("avisar_o_que_sai", "sai_aviso", "aviso do que sai")):
             if k in a:
                 corpo[c] = a[k]
                 mud.append(f"{rot} {'ligado' if a[k] else 'desligado'}")
@@ -2643,11 +2652,7 @@ def nov_pessoas(usuario):
 def nov_testar(usuario):
     """Testar no meu celular: o aviso de exemplo para quem está na tela."""
     nov_precisa(ler())
-    eu_ = next((p for p in AVISOS.pessoas() if usuario and p["user_id"] == usuario), None)
-    if not eu_:
-        raise ValueError("Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
-    if not eu_["celulares"]:
-        raise ValueError("Nenhum celular ligado a você no Home Assistant (Configurações › Pessoas).")
+    eu_ = eu_com_celular(usuario)
     n = nov_avisar([("Jogo de exemplo", [{"tipo": "temporada", "titulo": "Temporada nova (teste)"}])], [eu_["id"]], teste=True)
     if not n:
         raise ValueError("O Home Assistant não aceitou o aviso.")
@@ -2673,10 +2678,11 @@ def nov_volta(agora=None):
 def laco_novidades():
     while True:
         time.sleep(NOV_TICK)
-        try:
-            nov_volta()
-        except Exception as e:  # noqa: BLE001 (o laço nunca para)
-            log("Novidades:", e)
+        for nome, volta in (("Novidades:", nov_volta), ("Aviso do que sai:", sai_volta)):  # 0.85.0: e o aviso do que sai hoje
+            try:
+                volta()
+            except Exception as e:  # noqa: BLE001 (o laço nunca para)
+                log(nome, e)
 
 
 def nov_texto(a):
@@ -3106,10 +3112,73 @@ def avisar_para(chave_para, chave_aviso, texto, tag, caminho, canal, para=None, 
 
 
 def avisos_precisa(d):
-    """Quem recebe: com as Novidades dos jogos, o Menor preço ou o Grátis na Epic ligados."""
-    if R.precos_ligados(d) or R.gratis_ligado(d):
+    """Quem recebe: com as Novidades dos jogos, o Menor preço, o Grátis na Epic ou o aviso do que sai ligados."""
+    if R.precos_ligados(d) or R.gratis_ligado(d) or d["ajustes"]["sai_aviso"]:
         return
     nov_precisa(d)
+
+
+# ---------------------------------------------------------------- 0.85.0 (a ideia OD-R43): o aviso no dia em que sai algo da lista
+SAI_ARQ = os.path.join(DATA_DIR, "sai.json")  # o dia do último aviso: um por dia, também depois de reiniciar
+SAI_LINHA = {"filme": "estreia do filme", "jogo": "lançamento do jogo"}
+
+
+def sai_texto(itens):
+    """O aviso, com uma linha por título: [(nome, tipo, o episódio)]."""
+    linhas = [f"{nome}: {ep or SAI_LINHA[tipo]}" for nome, tipo, ep in itens]
+    mais = [f"e mais {len(linhas) - 6}"] if len(linhas) > 7 else []
+    return {"title": "🎬 Sai hoje" if len(linhas) == 1 else f"🎬 Saem hoje {len(linhas)} títulos", "message": "\n".join(linhas[:6] + mais if mais else linhas)}
+
+
+def sai_volta(agora=None):
+    """Uma passada: ligado, a partir do Horário, com algo que sai hoje, um aviso por pessoa de Quem recebe, com o que está marcado
+    para ela e o que é de todos. Se nenhum celular recebeu (o Home Assistant reiniciando), a próxima passada tenta de novo."""
+    d, agora = ler(), agora or nov_agora()
+    a, hoje = d["ajustes"], agora.date().isoformat()
+    if not a["sai_aviso"] or not a["sai_para"] or agora.strftime("%H:%M") < a["sai_hora"] or sai_dia() == hoje:
+        return 0
+    itens = [t for _, t in R.saem(d, hoje)]
+    if not itens:
+        return 0
+    try:
+        ps = {p["id"]: p for p in AVISOS.pessoas()}
+    except (*ERROS, IA.ErroIA, ValueError, TypeError) as e:
+        log("Avisos: sem as pessoas do Home Assistant:", e)
+        return 0
+    n = 0
+    for pid in a["sai_para"]:
+        meus = [(t["nome"], t["tipo"], ep_de(t, hoje)) for t in itens if not a["quem"] or not t["quem"] or pid in t["quem"]]
+        cels = (ps.get(pid) or {}).get("celulares") or []
+        if meus and cels:
+            n += AVISOS.enviar(cels, sai_texto(meus), "odisseia-sai", "/", "O que sai hoje")
+    if n:
+        _gravar_json(SAI_ARQ, {"dia": hoje})
+    return n
+
+
+def sai_dia():
+    try:
+        with open(SAI_ARQ, encoding="utf-8") as f:
+            return str(json.load(f).get("dia") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def eu_com_celular(usuario):
+    """Testar no meu celular: a pessoa que está na tela, com o celular dela; sem um dos dois, o erro diz o que fazer."""
+    eu_ = next((p for p in AVISOS.pessoas() if usuario and p["user_id"] == usuario), None)
+    if not eu_:
+        raise ValueError("Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
+    if not eu_["celulares"]:
+        raise ValueError("Nenhum celular ligado a você no Home Assistant (Configurações › Pessoas).")
+    return eu_
+
+
+def sai_testar(usuario):
+    n = AVISOS.enviar(eu_com_celular(usuario)["celulares"], sai_texto([("Série de exemplo", "serie", "T1 E2"), ("Filme de exemplo", "filme", "")]), "odisseia-teste", "/", "O que sai hoje")
+    if not n:
+        raise ValueError("O Home Assistant não aceitou o aviso.")
+    return {"celulares": n}
 
 
 def precos_testar(qual, usuario):
@@ -3117,11 +3186,7 @@ def precos_testar(qual, usuario):
     d = ler()
     if not (R.precos_ligados(d) if qual == "pre" else R.gratis_ligado(d)):
         raise ValueError("Ligue primeiro em Configurações › Integrações.")
-    eu_ = next((p for p in AVISOS.pessoas() if usuario and p["user_id"] == usuario), None)
-    if not eu_:
-        raise ValueError("Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
-    if not eu_["celulares"]:
-        raise ValueError("Nenhum celular ligado a você no Home Assistant (Configurações › Pessoas).")
+    eu_ = eu_com_celular(usuario)
     texto = (PR.aviso_promocao([("Jogo de exemplo", {"atual": {"valor": 9.9, "moeda": "BRL", "loja": "Loja de exemplo", "corte": 80}, "menor": {"valor": 9.9, "moeda": "BRL"}})])
              if qual == "pre" else PR.aviso_gratis([{"nome": "Jogo de exemplo", "ate": agora_iso()[:16]}]))
     n = avisar_para(qual + "_para", qual + "_aviso", texto, "odisseia-teste", "/", "Promoções dos jogos" if qual == "pre" else "Grátis na Epic", [eu_["id"]], teste=True)
@@ -3420,7 +3485,7 @@ def mudar_ajustes(corpo):
             if not isinstance(corpo["cor"], str) or not re.match(r"^[a-z]{2,12}$", corpo["cor"]):
                 raise ValueError("Cor desconhecida.")
             a["cor"], a["cor_dia"] = corpo["cor"], False
-        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico", "novidades", "nov_aviso", "nov_grandes",
+        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico", "novidades", "nov_aviso", "nov_grandes", "sai_aviso",
                   *("loja_" + x for x in R.LOJAS), "precos", "pre_aviso", "gratis", "gra_aviso"):  # 0.54.0: as lojas, os preços e o Grátis na Epic
             if k in corpo:
                 if not isinstance(corpo[k], bool):
@@ -3432,20 +3497,17 @@ def mudar_ajustes(corpo):
                 if not R.cada_vale(corpo[k]):
                     raise ValueError(f"{k}: de 1 a {R.CADA_MAX} dias (0: só quando pedir).")
                 a[k] = corpo[k]
-        if "nov_hora" in corpo:
-            if not isinstance(corpo["nov_hora"], str) or not R.NOV_HORA_RE.match(corpo["nov_hora"]):
-                raise ValueError("nov_hora: de meia em meia hora, como 10:00 ou 10:30.")
-            a["nov_hora"] = corpo["nov_hora"]
-        for k in ("nov_para", "pre_para", "gra_para"):  # 0.54.0: Quem recebe do Menor preço e do Grátis na Epic
+        for k in ("nov_hora", "pre_hora", "sai_hora"):
+            if k in corpo:
+                if not isinstance(corpo[k], str) or not R.NOV_HORA_RE.match(corpo[k]):
+                    raise ValueError(f"{k}: de meia em meia hora, como 10:00 ou 10:30.")
+                a[k] = corpo[k]
+        for k in ("nov_para", "pre_para", "gra_para", "sai_para"):  # 0.54.0: Quem recebe do Menor preço e do Grátis na Epic; 0.85.0: e do que sai
             if k in corpo:
                 p = corpo[k]
                 if not isinstance(p, list) or R.pessoas_validas(p) != list(dict.fromkeys(p)):
                     raise ValueError(f"{k}: as pessoas do Home Assistant (person.…).")
                 a[k] = R.pessoas_validas(p)
-        if "pre_hora" in corpo:
-            if not isinstance(corpo["pre_hora"], str) or not R.NOV_HORA_RE.match(corpo["pre_hora"]):
-                raise ValueError("pre_hora: de meia em meia hora, como 10:00 ou 10:30.")
-            a["pre_hora"] = corpo["pre_hora"]
         for k in ("ia_conversa", "ia_fotos", "ia_pesquisa"):  # 0.7.0: a IA de cada uso
             if k in corpo:
                 # 0.59.0: o Claude e o Gemini do CorrerIA para conversar e para ler fotos; 0.64.0: também para pesquisar
@@ -3867,6 +3929,10 @@ class Handler(BaseHTTPRequestHandler):
                 if acao == "testar":
                     return self.enviar(200, precos_testar("gra" if corpo.get("qual") == "gra" else "pre", self.usuario()))
                 raise ValueError("acao: conferir ou testar.")
+            if c == "/api/avisos":  # 0.85.0: o Testar no meu celular do aviso do que sai
+                if corpo.get("acao") == "testar":
+                    return self.enviar(200, sai_testar(self.usuario()))
+                raise ValueError("acao: testar.")
             if c == "/api/dados/backup":
                 return self.enviar(200, {"nome": fazer_backup(), "backups": backups()})
             if c == "/api/dados/restaurar":

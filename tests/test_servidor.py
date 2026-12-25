@@ -241,11 +241,11 @@ class TestServidor(unittest.TestCase):
             self.assertEqual(self.get("/api/estado")[0], 403)
 
     def test_pessoas_do_home_assistant(self):
-        estados = [{"entity_id": "person.ana", "attributes": {"friendly_name": "Ana Lima", "user_id": "u1"}}, {"entity_id": "light.sala"},
+        estados = [{"entity_id": "person.ana", "state": "home", "attributes": {"friendly_name": "Ana Lima", "user_id": "u1"}}, {"entity_id": "light.sala"},
                    {"entity_id": "person.beto", "attributes": {}}]
         with mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S, "ha_get", return_value=estados):
             S._pessoas.update(v=None, t=0)
-            self.assertEqual(S.pessoas(), [{"id": "person.ana", "nome": "Ana Lima", "usuario": "u1"}, {"id": "person.beto", "nome": "beto", "usuario": ""}])
+            self.assertEqual(S.pessoas(), [{"id": "person.ana", "nome": "Ana Lima", "usuario": "u1", "em_casa": True}, {"id": "person.beto", "nome": "beto", "usuario": "", "em_casa": False}])
             self.assertEqual(S.eu("u1"), "person.ana")
         with mock.patch.object(S, "TOKEN", "x"), mock.patch.object(S, "ha_get", side_effect=OSError("fora")):
             S._pessoas.update(v=None, t=0)
@@ -258,8 +258,8 @@ class TestServidor(unittest.TestCase):
         base = {"tmdb": 1, "tipo": "serie", "situacao": "quero", "tmdb_em": "2026-11-23T20:00:00"}
         self.assertFalse(S.precisa_atualizar(base, agora))
         self.assertTrue(S.precisa_atualizar(dict(base, tmdb_em="2026-11-23T09:00:00"), agora))
-        self.assertFalse(S.precisa_atualizar(dict(base, tipo="filme", tmdb_em="2026-11-20T09:00:00"), agora))
-        self.assertTrue(S.precisa_atualizar(dict(base, tipo="filme", tmdb_em="2026-11-10T09:00:00"), agora))
+        self.assertFalse(S.precisa_atualizar(dict(base, tipo="filme", data="2020-01-01", tmdb_em="2026-11-20T09:00:00"), agora))
+        self.assertTrue(S.precisa_atualizar(dict(base, tipo="filme", data="2020-01-01", tmdb_em="2026-11-10T09:00:00"), agora))
         self.assertFalse(S.precisa_atualizar(dict(base, situacao="visto", tmdb_em="2026-11-20T09:00:00"), agora), "a série vista: de semana em semana")
         self.assertTrue(S.precisa_atualizar(dict(base, tmdb_em="ontem"), agora))
         self.assertFalse(S.precisa_atualizar(dict(base, tmdb=None), agora))

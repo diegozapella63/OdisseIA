@@ -27,7 +27,7 @@ Os dois ficam só no app (em `/data/segredos.json`), como a chave do TMDB. Os no
 
 ## Agora
 
-O **ingresso** que abre a tela mostra quantos episódios e jogos saem hoje: os episódios das séries da lista e os jogos em Quero jogar. Sem nada hoje, o ingresso mostra o próximo que vai sair, com o dia. Sem nada com data, mostra quantos títulos há na lista. Embaixo, quantos estão na lista e quantos em andamento (as séries em **Continuar vendo**, os livros em **Lendo** e os jogos em **Jogando**), as mesmas contas do **Relatório**.
+O **ingresso** que abre a tela mostra quantos episódios, filmes e jogos saem hoje: os episódios das séries da lista, os filmes em Quero ver que estreiam e os jogos em Quero jogar. Sem nada hoje, o ingresso mostra o próximo que vai sair, com o dia. Sem nada com data, mostra quantos títulos há na lista. Embaixo, quantos estão na lista e quantos em andamento (as séries em **Continuar vendo**, os livros em **Lendo** e os jogos em **Jogando**), as mesmas contas do **Relatório**.
 
 Os cartões fecham num toque no título; **Fechar tudo** e **Abrir tudo**, à direita, logo antes deles, fecham ou abrem todos de uma vez. No fim, a **Ordem dos cartões** muda a ordem e esconde os que a casa não usa.
 
@@ -39,10 +39,16 @@ O número em vermelho ao lado do **Agora**, na barra de baixo e na do lado, é q
 - **Acompanhando**: os jogos já terminados que a casa segue de olho nas atualizações e nas expansões.
 - **Novidades para ler** (com as Novidades dos jogos ligadas): os jogos acompanhados com novidade que ninguém da casa leu ainda, cada um com quantas são («2 novas»). Tocar abre a ficha direto na seção **Novidades**. A novidade conta como lida quando aparece na tela; aí a linha sai, também nos outros aparelhos.
 - **Novos episódios**: as séries da lista com episódio saindo nos próximos 30 dias.
-- **Jogos que vão sair**: os jogos em Quero jogar que ainda não saíram, com a data.
+- **Vão sair**: os filmes em Quero ver e os jogos em Quero jogar que ainda não saíram, com a data. A do filme é a da estreia no Brasil: nos cinemas ou, sem cinema, no streaming. Sem a data daqui, vale a principal do TMDB.
 - **Grátis na Epic** (com o Grátis na Epic ligado): os jogos grátis de agora na Epic Games Store, com a data de fim («até 28/11»); tocar abre a página da loja.
 - **Em promoção** (com o Menor preço ligado): os jogos que vocês querem que estão perto do menor preço de todos.
 - **Quero ver**, **Quero jogar** e **Quero ler**: o que a casa quer ver, jogar e ler (os mais recentes; **Ver todos** abre a aba **Mídias**). No fim da linha, um toque começa: **Jogando** num jogo, **Lendo** num livro, o próximo episódio numa série e **Visto** num filme, com o **Desfazer**. No computador, os títulos ficam em duas colunas.
+
+**O que ver hoje**, no fim do cartão **Quero ver**, sorteia um filme ou uma série que ninguém começou e que já estreou. O que está numa assinatura ou de graça tem o triplo da chance. Na janela:
+
+- **Quem** (com o **Marcar quem vê** ligado): começa com quem está em casa, pelo Home Assistant. Entram os títulos marcados para todos os escolhidos e os que não têm ninguém marcado.
+- **Tempo**: **Qualquer**, **Até 1h30**, **Até 2h** ou **Outro**, de 10 a 600 minutos. Vale o filme inteiro ou um episódio da série. O filme sem a duração não entra quando há um tempo; o episódio sem ela conta como 1 hora.
+- **Sortear outro** passa por todos antes de repetir. **Ver a ficha** abre o título; o Voltar traz o sorteio de volta.
 
 ## Adicionar (o + no meio da barra)
 
@@ -137,6 +143,14 @@ No **Mais** (no computador, na barra lateral):
 
 O **O que está parado** e o CorrerIA sabem quando cada série e cada livro andaram pelo `/data/andamento.json` (0.53.0): os episódios marcados e as páginas lidas de cada dia, dos últimos 400 dias, gravado de uma vez e só para o app. O que andou antes dele conta pela última mudança do título. Voltar um episódio, o **Já vi** de uma série pela metade e o **Lido** não contam.
 
+## O que sai: o aviso no celular
+
+Em **Configurações › Opções › O que sai**, o **Avisar no celular** (desligado de início) manda um aviso no dia em que sai um episódio, um filme ou um jogo da lista, com uma linha para cada um. É um aviso por dia, a partir do **Horário** escolhido; no dia em que nada sai, nenhum.
+
+- **Quem recebe**: as pessoas da casa, nos celulares do app Home Assistant ligados a elas em Configurações › Pessoas. Com o **Marcar quem vê** ligado, cada pessoa recebe o que está marcado para ela e o que não tem ninguém marcado.
+- **Testar no meu celular** manda um aviso de exemplo para quem está na tela.
+- Se o Home Assistant não aceitar o aviso, o OdisseIA tenta de novo a cada meia hora, no mesmo dia.
+
 ## Novidades dos jogos
 
 Em **Configurações › Opções › Novidades dos jogos** (desligada de início; aparece com o **Usar IA** e os **Jogos** ligados). Ligada, a IA procura na internet as novidades dos jogos que a casa acompanha: atualizações, temporadas, expansões, eventos, o fim dos servidores e anúncios, cada uma com um resumo curto, a data que a fonte diz (sem data, fica sem) e o link da fonte. Só as dos últimos 6 meses e as já anunciadas para a frente, até 4 por jogo. A busca vai pela IA **Para pesquisar na internet** (Integrações › IA) e conta no **Uso da IA**.
@@ -192,7 +206,7 @@ Em **Mais › Configurações › Integrações**:
 - **Memória da IA**: uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.
 - **Falar**: quem transforma a fala em texto. Em **Fala para texto**, **Automático** (o do Home Assistant Cloud, senão o primeiro que entende o microfone) ou um dos motores do Home Assistant; se o escolhido sumir, o app usa o automático e avisa. Com o **CorrerIA** ligado e a chave do Gemini lá, a **Fala para texto** tem também o **Gemini pelo CorrerIA**. O áudio vai para o Google; no nível grátis, o Google usa o áudio para melhorar os produtos dele. Sem nenhum, o **Como configurar**: com o Home Assistant Cloud, a fala para texto já vem pronta; sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer.
 - **Uso da IA**: quantas vezes o app usou a IA, dia a dia, nesta ordem (a do CorrerIA). Primeiro, os números: os pedidos de **Hoje**, dos **7 dias** e **Este mês**. Embaixo, as barras dos 7 dias: um toque numa barra mostra o dia na linha de baixo («Hoje: 3 pedidos.»). O **Custo pelo CorrerIA** só aparece quando há custo: os quadros de hoje, dos 7 dias e do mês e a lista do mês por tipo, cada linha com o nome do app («OdisseIA: Conversa»). Os tokens são estimados; os do Claude e do Gemini pelo CorrerIA são os de verdade, com o custo estimado lá (0.59.0), e o limite do dia de lá conta como recusado pelo limite. Em seguida, a dobra **Onde ver o consumo e o saldo**, fechada de início, com as notas de cada IA em uso: com todas pelo CorrerIA, só a nota do CorrerIA (o consumo e o custo no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps); a nota do Gemini, do Claude ou da OpenAI só para a IA que o app chama pelo Home Assistant. No fim, **Últimos pedidos**, recolhidos, cada um com o tipo (Conversa por chat, Conversa por chat com foto, Conversa por chat e pesquisa na internet, Novidades dos jogos) e o motivo de cada erro. No computador, o cartão ocupa a largura toda: o histórico à esquerda e os **Últimos pedidos** à direita, já abertos (0.73.0).
-- **Sensores no Home Assistant** (desligados de início; não dependem da IA): para usar em painéis e automações. `sensor.odisseia_quero_ver` (quantos em Quero ver, por tipo), `sensor.odisseia_em_andamento` (as séries em andamento e onde cada uma parou), `sensor.odisseia_proximo_episodio` (a data do próximo episódio de uma série da lista, também das que estão em Concluídos, com a série e o episódio), `sensor.odisseia_proximo_jogo` (a data do próximo jogo em Quero jogar), `sensor.odisseia_concluidos_no_mes` (quantos foram vistos ou jogados neste mês), `sensor.odisseia_sai_hoje` (0.63.0: quantos episódios e jogos da lista saem hoje, unidade `itens`; no atributo `itens`, até 30, cada um com `titulo`, `episodio` e `tipo`, `serie` ou `jogo`) e `binary_sensor.odisseia_promocao` (0.63.0, com o **Menor preço** ligado: liga quando um jogo de Quero jogar ou da lista de desejos da Steam está em promoção, os mesmos do aviso; atributos `quantidade` e `itens`, o maior desconto primeiro, cada um com `nome`, `loja`, `preco`, `moeda` e `desconto`). Mudam a cada gravação e vão de novo a cada 15 minutos; quando o Home Assistant reinicia, ele esquece os sensores, e o OdisseIA confere a cada 5 minutos e manda todos de novo. Desligar tira os sensores do Home Assistant.
+- **Sensores no Home Assistant** (desligados de início; não dependem da IA): para usar em painéis e automações. `sensor.odisseia_quero_ver` (quantos em Quero ver, por tipo), `sensor.odisseia_em_andamento` (as séries em andamento e onde cada uma parou), `sensor.odisseia_proximo_episodio` (a data do próximo episódio de uma série da lista, também das que estão em Concluídos, com a série e o episódio), `sensor.odisseia_proximo_jogo` (a data do próximo jogo em Quero jogar), `sensor.odisseia_concluidos_no_mes` (quantos foram vistos ou jogados neste mês), `sensor.odisseia_sai_hoje` (0.63.0: quantos episódios, filmes e jogos da lista saem hoje, unidade `itens`; no atributo `itens`, até 30, cada um com `titulo`, `episodio` e `tipo`, `serie`, `filme` ou `jogo`) e `binary_sensor.odisseia_promocao` (0.63.0, com o **Menor preço** ligado: liga quando um jogo de Quero jogar ou da lista de desejos da Steam está em promoção, os mesmos do aviso; atributos `quantidade` e `itens`, o maior desconto primeiro, cada um com `nome`, `loja`, `preco`, `moeda` e `desconto`). Mudam a cada gravação e vão de novo a cada 15 minutos; quando o Home Assistant reinicia, ele esquece os sensores, e o OdisseIA confere a cada 5 minutos e manda todos de novo. Desligar tira os sensores do Home Assistant.
 
   Um exemplo: às 19:00, se sai alguma coisa hoje, o celular de Ana avisa.
 
@@ -248,7 +262,7 @@ Para uma análise («como estamos», «o que piorou»), a ferramenta `indicadore
 
 No `mensal`, cada mês leva `entraram` e `concluidos` (com o Guardar o que foi concluído), `episodios` (com as séries), `paginas` (com os livros) e, no mês de agora, `parcial: true`.
 
-Também dá para ver os números dos **Gráficos** (de um dos períodos da tela ou de uma data a outra), ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, as Novidades dos jogos, de quantos em quantos dias conferir as novidades e os preços, a cor do app e a Cor do dia), mudar a cor de uma categoria, **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
+Também dá para ver os números dos **Gráficos** (de um dos períodos da tela ou de uma data a outra), ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, as Novidades dos jogos, o aviso do que sai, de quantos em quantos dias conferir as novidades e os preços, a cor do app e a Cor do dia), mudar a cor de uma categoria, **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
 
 ## Dados
 

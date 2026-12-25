@@ -28,6 +28,9 @@ MAX_PAGINAS = 20
 TORTA = "O TMDB não respondeu direito. Tente de novo daqui a pouco."
 
 
+DATA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 class ErroTMDB(Exception):
     """Um erro para mostrar na tela, já em português."""
 
@@ -165,7 +168,7 @@ class TMDB:
         except (TypeError, ValueError):
             raise ErroTMDB("Esse título não tem o número do TMDB.")
         rota = f"/movie/{n}" if tipo == "filme" else f"/tv/{n}"
-        x = self._pedir(rota, {"language": IDIOMA, "append_to_response": "watch/providers"})
+        x = self._pedir(rota, {"language": IDIOMA, "append_to_response": "watch/providers" + (",release_dates" if tipo == "filme" else "")})
         if x.get("id") != n:  # 0.74.0: a resposta vazia (ou a de outro título) apagava onde assistir e o próximo episódio
             raise ErroTMDB(TORTA)
         return detalhes(x, tipo)
@@ -228,10 +231,29 @@ def _ep(e):
     if not isinstance(e, dict):
         return None
     try:
-        return {"data": str(e.get("air_date") or "")[:10], "temp": int(e.get("season_number") or 0), "ep": int(e.get("episode_number") or 0),
-                "nome": _txt(e.get("name"), 120)}
+        d = {"data": str(e.get("air_date") or "")[:10], "temp": int(e.get("season_number") or 0), "ep": int(e.get("episode_number") or 0),
+             "nome": _txt(e.get("name"), 120)}
+        m = e.get("runtime")
+        return dict(d, min=m) if isinstance(m, int) and 0 < m <= 600 else d  # 0.85.0: quanto dura, para O que ver hoje
     except (TypeError, ValueError):
         return None
+
+
+CINEMA, EM_CASA = (2, 3), (4, 6)  # os tipos de estreia do TMDB: nos cinemas; no streaming e na TV
+
+
+def estreia(x):
+    """0.85.0 (a ideia OD-R42): o dia em que o filme estreia no Brasil: nos cinemas; sem cinema, no streaming ou na TV. Sem a
+    data daqui, a principal do TMDB. "": ninguém sabe."""
+    r = x.get("release_dates")
+    paises = r.get("results") if isinstance(r, dict) else None
+    daqui = [e for p in paises if isinstance(p, dict) and p.get("iso_3166_1") == PAIS for e in (p.get("release_dates") or []) if isinstance(e, dict)] if isinstance(paises, list) else []
+    for tipos in (CINEMA, EM_CASA):
+        datas = sorted(d for e in daqui if e.get("type") in tipos for d in [str(e.get("release_date") or "")[:10]] if DATA_RE.match(d))
+        if datas:
+            return datas[0]
+    d = str(x.get("release_date") or "")[:10]
+    return d if DATA_RE.match(d) else ""
 
 
 def detalhes(x, tipo):
@@ -239,6 +261,7 @@ def detalhes(x, tipo):
     d["generos"] = [_txt(g.get("name"), 40) for g in x.get("genres") or [] if isinstance(g, dict) and g.get("name")][:6]
     d["onde"] = onde(x)
     if tipo == "filme":
+        d["data"] = estreia(x)
         try:
             d["duracao"] = int(x.get("runtime") or 0) or None
         except (TypeError, ValueError):
@@ -258,7 +281,7 @@ def detalhes(x, tipo):
     d["temporadas"] = sorted(temps, key=lambda t: t["n"])[:60]
     d["fim"] = str(x.get("status") or "") in ("Ended", "Canceled")
     prox = _ep(x.get("next_episode_to_air"))
-    d["proximo"] = prox if prox and prox["temp"] >= 1 and prox["ep"] >= 1 and re.match(r"^\d{4}-\d{2}-\d{2}$", prox["data"]) else None
+    d["proximo"] = prox if prox and prox["temp"] >= 1 and prox["ep"] >= 1 and DATA_RE.match(prox["data"]) else None
     ult = _ep(x.get("last_episode_to_air"))
     d["ultimo"] = ult if ult and ult["temp"] >= 1 and ult["ep"] >= 1 else None
     return d

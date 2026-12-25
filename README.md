@@ -5,7 +5,7 @@
 Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livros da casa, da família de apps da CorrerIA Code.
 
 <p align="center">
-  <img src="docs/agora.png" width="24%" alt="Agora: o ingresso com o próximo que vai sair, continuar vendo e os jogos que vão sair">
+  <img src="docs/agora.png" width="24%" alt="Agora: o ingresso com o próximo que vai sair, continuar vendo e o que vai sair">
   <img src="docs/adicionar.png" width="24%" alt="Adicionar: as listas prontas em capas, com Quero ver e Já vi">
   <img src="docs/titulo.png" width="24%" alt="Um título: a situação, onde parou, a categoria e quem vê">
   <img src="docs/concluidos.png" width="24%" alt="Concluídos: as séries vistas, em capas ou em lista">
@@ -13,7 +13,7 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 
 ## O que tem
 
-- **Agora**: um ingresso de cinema com o que sai hoje, ou o próximo que vai sair; o que a casa está vendo, o episódio em que cada um parou, os episódios e os jogos que vão sair e o que quer ver, jogar ou ler. A **Ordem dos cartões** muda a ordem e esconde os que a casa não usa.
+- **Agora**: um ingresso de cinema com o que sai hoje, ou o próximo que vai sair; o que a casa está vendo, o episódio em que cada um parou, os episódios, os filmes e os jogos que vão sair e o que quer ver, jogar ou ler. **O que ver hoje** sorteia um título para quem está em casa e o tempo que há. A **Ordem dos cartões** muda a ordem e esconde os que a casa não usa.
 - **Adicionar** pelo nome, pelas listas prontas (em alta, mais populares, mais bem avaliados, estreias e coleções) ou escrevendo à mão, com a capa: filmes e séries em português (TMDB), jogos (IGDB); uma série ou uma coleção inteira de uma vez. O **Falar** do alto adiciona pela voz.
 - **Livros** (opcional): pelo nome ou pelo autor no Google Books, pelo código de barras (a câmera ou uma foto) na BrasilAPI, com a capa, a sinopse e o autor; Quero ler, Lendo (com a página e o anel) e Lido.
 - **Situação, episódio, categoria (com cor), quem vê, onde assistir no Brasil** (dados da JustWatch) e **onde jogar**.
@@ -24,7 +24,8 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 - **IA**: a **Conversa** no alto de toda tela, com a IA do Home Assistant ou com o Claude e o Gemini pelo CorrerIA (as chaves ficam só lá). Pergunte o que ver ou peça para pôr um título; a mudança espera o **Sim**. Mande a foto de um pôster ou de um print e a IA acha os títulos. Ela também pesquisa na internet e usa a Memória da IA da casa. O Uso da IA mostra as chamadas.
 - **As lojas de jogos** (opcional): as bibliotecas da Steam (com as horas e as conquistas), da Epic, da GOG, do Xbox, da Amazon Games, da EA e da Ubisoft, juntas em **Biblioteca de jogos**; você escolhe o que vai para Quero jogar ou Jogando. O **Menor preço** (IsThereAnyDeal ou CheapShark) dos jogos que vocês querem, com o aviso de promoção, e o **Grátis na Epic**.
 - **Novidades dos jogos** (opcional, com a IA): a IA procura na internet as atualizações, as temporadas, as expansões e os eventos dos jogos acompanhados, em **Pesquisas da IA** e na ficha do jogo; o que ninguém leu ainda aparece no **Agora**; confere sozinha de tempos em tempos e pode avisar no celular.
-- **Pelo CorrerIA**: na Conversa do CorrerIA, no WhatsApp, em outra IA, na Ronda do lazer e nos Gráficos e quadros do CorrerIA (os episódios e os jogos que saem hoje).
+- **Aviso no celular** (opcional) no dia em que sai um episódio, um filme ou um jogo da lista, para cada pessoa só o que é dela.
+- **Pelo CorrerIA**: na Conversa do CorrerIA, no WhatsApp, em outra IA, na Ronda do lazer e nos Gráficos e quadros do CorrerIA (os episódios, os filmes e os jogos que saem hoje).
 - **Sensores no Home Assistant**: Quero ver, as séries em andamento, o próximo episódio, o próximo jogo, o que foi concluído no mês, o que sai hoje e os jogos em promoção.
 - **Dados**: exportar (também em planilha), backup na pasta share, importar, versões anteriores e começar do zero; tema claro e escuro e a cor da casa.
 

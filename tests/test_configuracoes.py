@@ -110,8 +110,8 @@ class TestConfiguracoes(unittest.TestCase):
         d["ajustes"]["tipos"].update(serie=False, jogo=False)
         d["ajustes"]["historico"] = False
         self.assertEqual(S.sensores_fora(d), ["sensor.odisseia_em_andamento", "sensor.odisseia_proximo_episodio",
-                                              "sensor.odisseia_proximo_jogo", S.SENSOR_CONCLUIDOS, S.SENSOR_SAI_HOJE, S.SENSOR_PROMOCAO])
-        self.assertEqual(list(S.estados_sensores(d)), ["sensor.odisseia_quero_ver"])
+                                              "sensor.odisseia_proximo_jogo", S.SENSOR_CONCLUIDOS, S.SENSOR_PROMOCAO])
+        self.assertEqual(list(S.estados_sensores(d)), ["sensor.odisseia_quero_ver", S.SENSOR_SAI_HOJE], "0.85.0: o que sai hoje conta os filmes também")
         # publicado: o que acabou de desligar sai do Home Assistant uma vez; o que voltou, volta
         d = S.ler()
         d["ajustes"]["sensores"] = True

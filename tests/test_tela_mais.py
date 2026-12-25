@@ -233,7 +233,7 @@ class Mais(unittest.TestCase):
 
 
     def test_agora_jogos_que_vao_sair_e_ver_todos(self):
-        """O Agora com um jogo que ainda vai sair (Jogos que vão sair, «sai …») e mais de 6 em Quero ver: o Ver todos leva ao
+        """O Agora com um jogo que ainda vai sair (Vão sair, «sai …») e mais de 6 em Quero ver: o Ver todos leva ao
         Buscar só com o Quero ver."""
         apoio.pedir(self.base, "POST", "/api/igdb", {"cliente": apoio.IGDB_ID, "segredo": apoio.IGDB_SEGREDO})
         S.adicionar({"tipo": "jogo", "igdb": 703, "situacao": "quero"}, "person.ana")
@@ -1545,7 +1545,7 @@ class Mais(unittest.TestCase):
             j["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": True, "livro": False}
         pg = self.abrir(antes=lambda p: self.com_estado(p, mudar))
         t = pg.inner_text("#app")
-        for x in ("Novos episódios", "amanhã", "Jogos que vão sair"):
+        for x in ("Novos episódios", "amanhã", "Vão sair"):
             self.assertIn(x, t)
         self.assertLess(t.index("Torre A"), t.index("Torre B"), "o que sai antes primeiro")
         pg.click("#nav [data-v=buscar]")

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.85.0
+
+- **Vão sair**: o filme que ainda vai estrear aparece no **Agora**, com o dia da estreia no Brasil, junto dos jogos. Antes, a data só aparecia na busca. O ingresso do alto conta os episódios, os filmes e os jogos do dia.
+- **O que ver hoje**: no **Quero ver** do Agora, um botão sorteia um filme ou uma série da lista. Escolha quem vai ver e o tempo: **Até 1h30**, **Até 2h** ou **Outro**. O que está numa assinatura sai mais vezes.
+- **Aviso no celular**: em **Mais › Configurações › Opções**, o cartão **O que sai** avisa no dia em que sai um episódio, um filme ou um jogo da lista. Você escolhe o horário e quem recebe. Vem desligado.
+- **Conversa e CorrerIA**: diga o tempo que tem («um filme de até 1h30») e a sugestão respeita. O sensor `sensor.odisseia_sai_hoje` conta os filmes também.
+
 ## 0.84.0
 
 - **Ordenar por**: em **Mídias** e em **Concluídos**, embaixo do **Agrupar por**: pela data, pelo **Nome**, pelo **Ano** ou pela **Duração**. Toque de novo no escolhido para inverter a ordem. O aparelho lembra. De início, o último que entrou na lista vem primeiro.

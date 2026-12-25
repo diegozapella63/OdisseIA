@@ -68,8 +68,8 @@ _DATA = {"type": "string", "description": "O dia em que viu, jogou ou leu (AAAA-
 _SIT = {"type": "string", "enum": SIT, "description": "quero (Quero ver; num jogo, Quero jogar; num livro, Quero ler) ou visto (num jogo, Jogado; num livro, Lido)."}
 FERRAMENTAS = [
     _f("resumo", "Resumo", "Quantos títulos há em cada situação, as séries em andamento (com o episódio e quantos faltam), "
-       "os episódios que vão sair nos próximos 14 dias, os jogos em Quero jogar que saem nos próximos 30 dias e as categorias da casa."),
-    _f("agora", "O que vale agora", "Em poucas linhas, o que vale agora: os episódios e os jogos que saem hoje, as séries com episódio "
+       "os episódios que vão sair nos próximos 14 dias, os filmes e os jogos da lista que saem nos próximos 30 dias e as categorias da casa."),
+    _f("agora", "O que vale agora", "Em poucas linhas, o que vale agora: os episódios, os filmes e os jogos que saem hoje, as séries com episódio "
        "para ver, os jogos com novidade para ler e os episódios dos próximos 7 dias. Para os detalhes e os ids, use odisseia_resumo ou odisseia_buscar."),
     _f("buscar", "Buscar na lista", "Os títulos da lista da casa, com filtros. Sem filtro, os mais recentes. Com onde, só os que estão "
        "num serviço (Netflix, Max, Prime Video…) por assinatura ou de graça, pelo que a JustWatch sabe; com por_servico, em vez da "
@@ -100,9 +100,10 @@ FERRAMENTAS = [
     # 0.15.0 (o dono: "pode adicionar esses também"): o que ver ou jogar hoje
     _f("sugerir", "O que ver hoje", "Sugere o que ver ou jogar da lista da casa, sem pesquisar nada: primeiro as séries em andamento "
        "com episódio para ver, depois o que está em Quero ver numa assinatura ou de graça e combina com os gêneros que a casa "
-       "mais viu. Dá para filtrar pelo tipo, por quem e por um serviço.",
+       "mais viu. Dá para filtrar pelo tipo, por quem, por um serviço e pelo tempo que há.",
        {"tipo": {"type": "string", "enum": TIPOS}, "quem": _QUEM,
         "servico": {"type": "string", "description": "Só o que está nesse serviço (o nome ou parte dele)."},
+        "minutos": {"type": "integer", "minimum": 10, "maximum": 600, "description": "Só o que cabe nesse tempo: o filme inteiro ou um episódio da série."},
         "quantos": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Padrão: 5."}}),
     _f("marcar", "Marcar", "Muda a situação (quero ou visto), a categoria, o episódio (temporada e episodio, numa série), "
        "a página (num livro: põe em Lendo), o jogando (num jogo: põe em Jogando), onde a casa joga ou assiste (plataforma), quem "
@@ -145,7 +146,7 @@ FERRAMENTAS = [
     _f("opcoes", "Opções do app", "As opções de agora do OdisseIA: o que a casa controla (filmes, séries, jogos e livros), as "
        "Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, as Novidades dos jogos e se o TMDB e o "
        "IGDB estão ligados, as lojas das bibliotecas de jogos (ligada e conectada), o Menor preço e o Grátis na Epic; "
-       "novidades_a_cada e menor_preco_a_cada são os dias entre uma conferência sozinha e outra (0: só quando pedir). Mude com "
+       "avisar_o_que_sai é o aviso no celular no dia em que sai algo da lista; novidades_a_cada e menor_preco_a_cada são os dias entre uma conferência sozinha e outra (0: só quando pedir). Mude com "
        "odisseia_mudar_opcoes."),
     _f("mudar_opcoes", "Mudar opções", "Muda opções (só o que for mandado): o que controlar (filmes, series, jogos, livros; pelo "
        "menos um ligado), categorias_unicas (uma lista de categorias para todos os tipos), marcar_quem_ve, sensores e "
@@ -153,10 +154,11 @@ FERRAMENTAS = [
        "ligar de novo), novidades_dos_jogos (a IA procura na internet as novidades dos jogos acompanhados; precisa do Usar IA e "
        "dos jogos), menor_preco (o menor preço dos jogos que a casa quer, com o aviso de promoção), novidades_a_cada e "
        "menor_preco_a_cada (de quantos em quantos dias o app confere sozinho, de 1 a 365; 0: só quando pedir), gratis_na_epic (os jogos "
-       "grátis da Epic), a cor do app e a cor_do_dia (uma cor por dia, a mesma em todos os apps). As lojas (Steam e as outras) só "
+       "grátis da Epic), avisar_o_que_sai (um aviso no celular no dia em que sai um episódio, um filme ou um jogo da lista; Quem recebe se "
+       "escolhe na tela), a cor do app e a cor_do_dia (uma cor por dia, a mesma em todos os apps). As lojas (Steam e as outras) só "
        "se conectam pela tela.",
        {**{k: {"type": "boolean"} for k in ("filmes", "series", "jogos", "livros", "categorias_unicas", "marcar_quem_ve", "sensores", "guardar_concluidos",
-                                            "novidades_dos_jogos", "menor_preco", "gratis_na_epic", "cor_do_dia")},
+                                            "novidades_dos_jogos", "menor_preco", "gratis_na_epic", "avisar_o_que_sai", "cor_do_dia")},
          **{k: {"type": "integer", "minimum": 0, "maximum": R.CADA_MAX} for k in ("novidades_a_cada", "menor_preco_a_cada")},
         "cor": {"type": "string", "enum": list(R.CORES), "description": "A cor do app (Aparência), da paleta; desliga a Cor do dia."}}, grava=True),
     # 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): o que a tela Gráficos mostra
@@ -350,7 +352,9 @@ def texto_sugestoes(d, a, pessoas, agora):
     quantos = max(1, min(10, int(a.get("quantos") or 5)))
     hoje = agora[:10]
     ts = [t for t in d["titulos"] if t["situacao"] == "quero" and (not a.get("tipo") or t["tipo"] == a["tipo"])]
-    ts = [t for t in ts if not (t["tipo"] == "jogo" and t.get("data") and t["data"] > hoje)]  # o jogo que ainda não saiu
+    ts = [t for t in ts if t["tipo"] == "serie" or R.sai_em(t, hoje) <= hoje]  # o jogo e (0.85.0) o filme que ainda não saíram
+    if a.get("minutos"):  # 0.85.0 (a ideia OD-R03): só filme e série têm quanto dura
+        ts = [t for t in ts if t["tipo"] in ("filme", "serie") and R.cabe(t, int(a["minutos"]))]
     if a.get("quem"):
         quem = set(ids_de(a["quem"], pessoas))
         ts = [t for t in ts if not t["quem"] or quem & set(t["quem"])]
@@ -433,15 +437,16 @@ def resumo(d, pessoas, hoje=None):
         out.append("Livros que a casa está lendo:")
         out += ["- " + linha(t, pessoas, d) for t in lendo[:12]]
     ate = (hoje + timedelta(days=14)).isoformat()
-    prox = sorted((t for t in ts if t["tipo"] == "serie" and t.get("proximo")
-                   and hoje.isoformat() <= t["proximo"]["data"] <= ate), key=lambda t: t["proximo"]["data"])
+    prox = [R.episodio_de(t, hoje.isoformat()) | {"serie": t["nome"]} for _, t in R.saem(d, hoje.isoformat(), ate, ("serie",))]
     if prox:
         out.append("Episódios que saem nos próximos 14 dias:")
-        out += [f"- {R.data_br(t['proximo']['data'])}: {t['nome']} {R.ep_txt(t['proximo']['temp'], t['proximo']['ep'])}" for t in prox[:12]]
+        out += [f"- {R.data_br(p['data'])}: {p['serie']} {R.ep_txt(p['temp'], p['ep'])}" for p in prox[:12]]
     # 0.9.0: os jogos em Quero jogar que saem nos próximos 30 dias (a etapa Vão sair das rondas do CorrerIA 1.37.0)
     ate_j = (hoje + timedelta(days=30)).isoformat()
-    jogos = sorted((t for t in ts if t["tipo"] == "jogo" and t["situacao"] == "quero" and t.get("data") and hoje.isoformat() <= t["data"] <= ate_j),
-                   key=lambda t: t["data"])
+    filmes, jogos = ([t for _, t in R.saem(d, hoje.isoformat(), ate_j, (k,))] for k in ("filme", "jogo"))
+    if filmes:  # 0.85.0 (a ideia OD-R42)
+        out.append("Filmes que estreiam nos próximos 30 dias:")
+        out += [f"- {R.data_br(t['data'])}: {t['nome']}" for t in filmes[:12]]
     if jogos:
         out.append("Jogos que saem nos próximos 30 dias:")
         out += [f"- {R.data_br(t['data'])}: {t['nome']}" + (f" ({', '.join(t['plataformas'][:3])})" if t.get("plataformas") else "") for t in jogos[:12]]
@@ -460,19 +465,19 @@ AGORA_DIAS = 7
 def texto_agora(d, hoje, novas=None):
     """0.19.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
     uma centralzinha de infos"): o que vale agora, em linhas curtas, para o Agora do CorrerIA: {linhas: [{texto, detalhe?,
-    tom?: hoje}], total}. Primeiro o que sai hoje (o episódio de uma série da lista, o jogo em Quero jogar), depois as séries
+    tom?: hoje}], total}. Primeiro o que sai hoje (o episódio de uma série da lista, o filme e o jogo que a casa quer), depois as séries
     com episódio para ver (o Continuar vendo do Agora daqui), as novidades dos jogos que ninguém leu ainda (0.75.0; novas:
     {id: quantas}, o cartão Novidades para ler) e, por último, os episódios dos próximos dias."""
     h, ate = hoje.isoformat(), (hoje + timedelta(days=AGORA_DIAS)).isoformat()
     itens = []
     for t in d["titulos"]:
-        p = t.get("proximo") if t["tipo"] == "serie" else None
+        p = R.episodio_de(t, h) if t["tipo"] == "serie" else None
         if p and p.get("data") == h:
             itens.append((0, h, {"texto": t["nome"], "detalhe": f"sai hoje: {R.ep_txt(p['temp'], p['ep'])}", "tom": "hoje", "tipo": "serie"}))
         elif p and h < str(p.get("data")) <= ate:
             itens.append((3, p["data"], {"texto": t["nome"], "detalhe": f"sai {R.data_br(p['data'])[:5]}: {R.ep_txt(p['temp'], p['ep'])}", "tipo": "serie"}))
-        if t["tipo"] == "jogo" and t["situacao"] == "quero" and t.get("data") == h:
-            itens.append((0, h, {"texto": t["nome"], "detalhe": "sai hoje", "tom": "hoje", "tipo": "jogo"}))
+        if t["tipo"] != "serie" and R.sai_em(t, h) == h:  # 0.85.0: o filme que estreia hoje também
+            itens.append((0, h, {"texto": t["nome"], "detalhe": "sai hoje", "tom": "hoje", "tipo": t["tipo"]}))
         n = R.faltam(t) if R.em_andamento(t) else None
         if n:
             itens.append((1, t.get("visto_em") or "", {"texto": t["nome"], "detalhe": f"{n} {'episódio' if n == 1 else 'episódios'} para ver", "tipo": "serie"}))
@@ -547,8 +552,8 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None
             if t["tipo"] == "jogo":
                 if t.get("plataformas"):
                     out.append("Plataformas: " + ", ".join(t["plataformas"]) + ".")
-                if t.get("data"):
-                    out.append(("Sai em " if t["data"] > agora[:10] else "Saiu em ") + R.data_br(t["data"]) + ".")
+            if t["tipo"] in ("filme", "jogo") and t.get("data"):  # 0.85.0: a estreia do filme também
+                out.append(("Sai em " if t["data"] > agora[:10] else "Saiu em ") + R.data_br(t["data"]) + ".")
             if t.get("plataforma"):  # 0.50.0: onde a casa joga ou assiste
                 out.append(("Onde a casa joga: " if t["tipo"] == "jogo" else "Onde a casa assiste: ") + t["plataforma"] + ".")
             if t["tipo"] in ("filme", "jogo") and t.get("colecao"):

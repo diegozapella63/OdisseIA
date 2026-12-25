@@ -57,11 +57,13 @@ class SaiHoje(Base):
         s = S.estados_sensores(d, HOJE)[S.SENSOR_SAI_HOJE]
         self.assertEqual((s["state"], s["attributes"]["itens"], s["attributes"]["icon"]), (0, [], "mdi:calendar-blank"))
 
-    def test_so_com_as_series_ou_os_jogos(self):
+    def test_so_com_as_series_os_filmes_ou_os_jogos(self):
         d = self.casa()
         d["ajustes"]["tipos"].update(serie=False, jogo=True)
         self.assertIn(S.SENSOR_SAI_HOJE, S.estados_sensores(d, HOJE))
         d["ajustes"]["tipos"].update(serie=False, jogo=False, filme=True)
+        self.assertIn(S.SENSOR_SAI_HOJE, S.estados_sensores(d, HOJE), "0.85.0: a estreia dos filmes conta também")
+        d["ajustes"]["tipos"].update(filme=False, livro=True)
         self.assertNotIn(S.SENSOR_SAI_HOJE, S.estados_sensores(d, HOJE))
         self.assertIn(S.SENSOR_SAI_HOJE, S.sensores_fora(d))
 

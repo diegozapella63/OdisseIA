@@ -344,6 +344,10 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .topo-tit .info { flex: 1; min-width: 0; display: grid; align-content: start; gap: 6px; }
 .topo-tit .orig { color: var(--muted); font-size: 14px; font-style: italic; }
 .topo-tit .meta { color: var(--text-2); font-size: 15px; }
+.topo-tit .sorte-nome { font: 600 20px/1.2 var(--font-d); overflow-wrap: anywhere; }  /* 0.85.0: O que ver hoje */
+.topo-tit .sorte-onde { display: flex; gap: 8px; }
+.sorte-onde > .ic-s { flex: none; color: var(--accent-text); }
+.sorte-onde > span { min-width: 0; overflow-wrap: anywhere; }
 .topo-tit .gens { display: flex; flex-wrap: wrap; gap: 6px; }
 .estrelas { display: flex; gap: 4px; }
 .estrelas button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--line-2); border-radius: 10px; }

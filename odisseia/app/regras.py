@@ -163,6 +163,8 @@ def _ep(v):
     if not isinstance(v, dict):
         return None
     e = {"data": str(v.get("data") or "")[:10], "temp": _int(v.get("temp"), 0, 999), "ep": _int(v.get("ep"), 0, 9999), "nome": _txt(v.get("nome"), 120)}
+    if _int(v.get("min"), 0, 600):  # 0.85.0: quanto dura, em minutos
+        e["min"] = _int(v.get("min"), 0, 600)
     return e if e["temp"] >= 1 and e["ep"] >= 1 else None
 
 
@@ -216,6 +218,7 @@ def limpar_titulo(t):
         del o["onde"], o["capa_tmdb"], o["tmdb_em"]
     elif o["tipo"] == "filme":
         o["duracao"] = _int(t.get("duracao"), 0, 2000) or None
+        o["data"] = str(t.get("data") or "") if DATA_RE.match(str(t.get("data") or "")) else ""  # 0.85.0: a estreia
         c = t.get("colecao") if isinstance(t.get("colecao"), dict) else {}
         o["colecao"] = {"id": _int(c.get("id"), 1, 10 ** 9), "nome": _txt(c.get("nome"), 160), "capa": str(c.get("capa") or "")[:90]} if _int(c.get("id"), 0, 10 ** 9) else None
     else:
@@ -349,7 +352,11 @@ def limpar_dados(d):
                "gra_para": pessoas_validas(aj.get("gra_para")),
                # 0.61.0: a Ordem dos cartões dos Gráficos (a ordem e os escondidos, para a casa toda; vazias, a de sempre)
                "graficos_ordem": cartoes(aj.get("graficos_ordem")), "graficos_ocultos": cartoes(aj.get("graficos_ocultos")),
-               "agora_ordem": cartoes(aj.get("agora_ordem")), "agora_ocultos": cartoes(aj.get("agora_ocultos"))}  # 0.74.0
+               "agora_ordem": cartoes(aj.get("agora_ordem")), "agora_ocultos": cartoes(aj.get("agora_ocultos")),
+               # 0.85.0 (a ideia OD-R43): o aviso do que sai (o Horário e Quem recebe), desligado de início
+               "sai_aviso": aj.get("sai_aviso") is True,
+               "sai_hora": aj["sai_hora"] if isinstance(aj.get("sai_hora"), str) and NOV_HORA_RE.match(aj["sai_hora"]) else "10:00",
+               "sai_para": pessoas_validas(aj.get("sai_para"))}  # 0.74.0
     return {"versao": 1, "rev": _int(d.get("rev"), 0, 10 ** 12), "titulos": titulos[:MAX_TITULOS], "categorias": categorias, "ajustes": ajustes}
 
 
@@ -468,11 +475,11 @@ def data_de_visto(v, hoje):
 def aplicar_detalhes(t, det, agora):
     """O que vem do TMDB ou do IGDB por cima do título (o que é da casa, como a situação, quem, a categoria e o
     episódio, fica)."""
-    proprios = {"jogo": ("plataformas", "data", "link"), "livro": ("autores", "paginas", "isbn", "link", "editora")}.get(t["tipo"], ("onde",))
+    proprios = {"jogo": ("plataformas", "data", "link"), "livro": ("autores", "paginas", "isbn", "link", "editora"), "filme": ("onde", "data")}.get(t["tipo"], ("onde",))
     for k in ("nome", "original", "ano", "sinopse", "generos") + proprios:
         if k == "paginas" and t.get("paginas_casa"):
             continue
-        if det.get(k) not in (None, "") or k in ("generos", "onde", "plataformas", "autores"):
+        if det.get(k) not in (None, "") or k in ("generos", "onde", "plataformas", "autores", "data"):  # 0.85.0: a data que a fonte tirou (adiado) sai daqui
             t[k] = det.get(k) if det.get(k) is not None else t.get(k)
     t["generos"] = generos_pt(t.get("generos"))  # 0.50.0: em português, sem repetir
     if t["tipo"] == "jogo":
@@ -525,7 +532,7 @@ def criar(d, det, situacao="quero", quem=(), agora=None):
         t.update(igdb=det.get("igdb"), capa_igdb="", igdb_em="", data="", plataformas=[], link="", colecao=None, jogando=False)
         del t["onde"], t["capa_tmdb"], t["tmdb_em"]
     elif t["tipo"] == "filme":
-        t.update(duracao=None, colecao=None)
+        t.update(duracao=None, colecao=None, data="")
     else:
         t.update(temporadas=[], temp=0, ep=0, proximo=None, ultimo=None, fim=False)
     aplicar_detalhes(t, det, agora)
@@ -603,6 +610,37 @@ def seguinte(t):
             return (temps[i + 1]["n"], 1) if i + 1 < len(temps) else None
     depois = [s for s in temps if s["n"] > t["temp"]]
     return (depois[0]["n"], 1) if depois else None
+
+
+def episodio_de(t, hoje):
+    """0.85.0: o episódio que vai sair, também o de hoje: no dia, o TMDB já pode contar o de hoje como o último que saiu."""
+    u = t.get("ultimo")
+    return u if u and u.get("data") == hoje else t.get("proximo")
+
+
+def sai_em(t, hoje):
+    """0.85.0 (a ideia OD-R42): o dia (de hoje em diante) em que sai algo do título, ou "": o episódio da série; a estreia do filme
+    e o lançamento do jogo que a casa quer. A mesma conta do Agora, do sensor, das ferramentas e do aviso."""
+    if t["tipo"] == "serie":
+        data = (episodio_de(t, hoje) or {}).get("data")
+    else:
+        data = t.get("data") if t["tipo"] in ("filme", "jogo") and t["situacao"] == "quero" else ""
+    return data if data and data >= hoje else ""
+
+
+def saem(d, hoje, ate=None, tipos=("serie", "filme", "jogo")):
+    """O que sai da lista da casa, de hoje até um dia (sem ele, só hoje): [(o dia, o título)], na ordem."""
+    return sorted(((x, t) for t in visiveis(d) if t["tipo"] in tipos for x in [sai_em(t, hoje)] if x and x <= (ate or hoje)),
+                  key=lambda p: (p[0], tipos.index(p[1]["tipo"]), sem_acento(p[1]["nome"])))
+
+
+def cabe(t, minutos):
+    """0.85.0 (a ideia OD-R03): o filme inteiro, ou um episódio da série, cabe nesse tempo? Sem saber quanto dura, o filme não entra
+    e o episódio conta como 1 hora. Sem o tempo (0), tudo cabe."""
+    if not minutos:
+        return True
+    dura = (t.get("duracao") or 0) if t["tipo"] == "filme" else (t.get("ultimo") or {}).get("min") or (t.get("proximo") or {}).get("min") or 60
+    return 0 < dura <= minutos
 
 
 def ja_saiu(t, temp, ep, hoje=None):
