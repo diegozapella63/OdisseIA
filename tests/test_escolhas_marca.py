@@ -69,7 +69,7 @@ class Marca(unittest.TestCase):
         botao = ('<button type="button" class="{} ir-inicio" data-a="ir" data-v="agora" tabindex="-1" '
                  'aria-label="Ir para o Agora" title="Agora">${{ICONE_APP}}Odisse<span>IA</span></button>')
         self.assertIn(botao.format("brand"), APP)
-        self.assertIn(botao.format("side-brand"), APP)
+        self.assertIn(botao.format("side-brand").replace("Odisse<span>IA</span>", "${CURTO ? '' : 'Odisse<span>IA</span>'}"), APP)  # recolhida, só o ícone
         self.assertNotIn('<span class="brand">', APP)
         self.assertNotIn('<div class="side-brand">', APP)
         self.assertIn("ir: el => ir(el.dataset.v),", APP)

@@ -63,6 +63,8 @@ O que já está na lista mostra a situação no canto da capa.
 
 Em **Mais › Categorias** ficam as categorias da casa, uma lista para cada tipo (até 40 em cada), cada uma com uma cor. O **Adicionar** do alto (no celular, o **+** da barra), nessa tela, cria uma: o nome, o tipo (Filmes, Séries, Jogos, Livros) e a cor (começa numa cor que nenhuma usa); uma lista vazia tem a **Nova categoria** no fim; tocar numa categoria muda o nome e a cor, ou apaga pela lixeira do pé (os títulos ficam sem categoria). O **Procurar** no alto mostra só as categorias com o que você escreveu (sem ligar para acento nem maiúscula; o nome do tipo, como Filmes, mostra a lista toda dele); o X limpa. Ao lado, **Fechar tudo** e **Abrir tudo** fecham ou abrem as listas de todos os tipos. No título, a categoria aparece na cor dela; **Nova** cria uma ali mesmo. O Buscar e o Concluídos filtram pela categoria. Na janela da nova, o **Adicionar e abrir outro** grava e deixa a janela aberta para a próxima.
 
+**Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.
+
 No computador, as categorias ficam também na barra lateral, cada uma com a cor e quantos títulos tem. Um toque na categoria abre a aba **Mídias** só com os títulos dela. O **Procurar** em cima da lista acha a categoria pelo nome, sem ligar para acento nem maiúscula. Criar, mudar e apagar continua em **Mais › Categorias**.
 
 ### Categorias únicas

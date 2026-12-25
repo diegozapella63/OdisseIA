@@ -296,6 +296,7 @@ class Revisao(unittest.TestCase):
         pg.click("#nav [data-v=mais]")
         pg.click("[data-a=sobre]")
         pg.wait_for_selector("#porque")
+        pg.wait_for_selector("#app .dobrar-tudo:has-text('Fechar tudo')")  # o texto chega depois da tela
         self.assertEqual((pg.locator("#app .card > .rot[aria-expanded=true]").count(), pg.locator("#app .dobrar-tudo").inner_text().strip()), (2, "Fechar tudo"))
         pg.click("#porque > .rot")
         self.assertFalse(pg.locator("#porque .sb-txt").is_visible())

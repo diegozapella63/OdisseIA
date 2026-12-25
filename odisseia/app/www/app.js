@@ -71,6 +71,8 @@
     package: '<path d="M11 21.7a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7z"/><path d="M12 22V12M3.3 7 12 12l8.7-5"/>',
     receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
     'book-open': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+    'panel-left-close': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+    'panel-left-open': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
     sliders: '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>',
     ajustes: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     nota: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
@@ -2403,14 +2405,29 @@
   const LADO_MQ = '(min-width: 1000px)';
   const comLado = () => { try { return matchMedia(LADO_MQ).matches; } catch (e) { return false; } };
   const telasDoLado = () => new Set([...navItens().map(([k]) => k).filter(k => k !== '+'), ...LADO_MAIS.map(([k]) => k)]);
+  /* 0.79.0 (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela grande"): o botão ao lado do
+     nome recolhe a barra para só os ícones das telas, e a tela ganha a largura; o aparelho lembra. O lado-curto do body só vale
+     com a barra à vista (styles.css) */
+  const LADO_CURTO = 'odisseia-lado-curto';
+  let CURTO = guardada(LADO_CURTO) === '1';
+  const vestirLado = () => document.body.classList.toggle('lado-curto', CURTO);
+  const dicaLado = nome => (CURTO ? ` title="${nome}"` : '');
+  const dobraLado = () => { const n = CURTO ? 'Abrir o menu' : 'Recolher o menu'; return `<button type="button" class="side-dobra" data-a="lado-dobrar" tabindex="-1" aria-label="${n}" title="${n}">${ic(CURTO ? 'panel-left-open' : 'panel-left-close')}</button>`; };
+  function dobrarLado() {
+    CURTO = !CURTO;
+    guardar(LADO_CURTO, CURTO ? '1' : '0');
+    vestirLado(); pintarNav();
+    dispatchEvent(new Event('resize'));  // o mosaico, as abas e os gráficos na largura nova
+  }
+  vestirLado();
   function pintarNav() {
     // 0.75.0: o número vermelho ao lado do Agora: quantas linhas do Agora pedem uma ação (o .side-badge do ResolvIA)
     const N = numeroAgora(), selo = N ? `<span class="side-badge" aria-hidden="true">${N > 99 ? '99+' : N}</span>` : '';
     const dito = k => (N && k === 'agora' ? ` aria-label="Agora: ${N === 1 ? '1 item precisa' : `${N} itens precisam`} de atenção"` : '');
     $('#nav').innerHTML = `<div class="in n${navItens().length}">${navItens().map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" ${addRotulo()}><span class="pill">${ic(i)}</span></button>`
       : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}${dito(k)}>${ic(i)}<span>${n}</span>${k === 'agora' ? selo : ''}</button>`).join('')}</div>`;
-    pintarLado(`<button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button><nav class="side-nav">${navItens().flatMap(x => x[0] === 'mais' ? [...ladoMais(), x] : [x]).map(([k, nome, i]) => k === '+' ? ''
-      : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${(LADO_MAIS.some(l => l[0] === S.tela) ? S.tela : aba()) === k && !(k === 'buscar' && soCat()) ? ' aria-current="page"' : ''}${dito(k)}>${ic(i)}${nome}${k === 'agora' ? selo : ''}</button>`).join('')}</nav>
+    pintarLado(`<div class="side-alto"><button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}${CURTO ? '' : 'Odisse<span>IA</span>'}</button>${dobraLado()}</div><nav class="side-nav">${navItens().flatMap(x => x[0] === 'mais' ? [...ladoMais(), x] : [x]).map(([k, nome, i]) => k === '+' ? ''
+      : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${(LADO_MAIS.some(l => l[0] === S.tela) ? S.tela : aba()) === k && !(k === 'buscar' && soCat()) ? ' aria-current="page"' : ''}${dito(k)}${dicaLado(nome)}>${ic(i)}<span>${nome}</span>${k === 'agora' ? selo : ''}</button>`).join('')}</nav>
       ${comLado() ? ladoCategorias() : ''}
       <div class="side-foot">OdisseIA v${esc(S.e.versao)}</div>`);
   }
@@ -2424,7 +2441,7 @@
     if (q) q.value = LADO_Q;
     letraLado();
     filtrarLado();
-    const volta = !a ? null : a.id === 'lado-q' ? q : caminho != null ? lado.querySelector(`[data-caminho="${CSS.escape(caminho)}"]`) : null;
+    const volta = !a ? null : a.id === 'lado-q' ? q : a.classList.contains('side-dobra') ? lado.querySelector('.side-dobra') : caminho != null ? lado.querySelector(`[data-caminho="${CSS.escape(caminho)}"]`) : null;
     if (volta) { volta.focus({ preventScroll: true }); voltarSelecao(volta, sel); }
   }
 
@@ -3490,6 +3507,7 @@
     },
     'mem-del': async el => { try { S.mem = await api.post('memoria-ia', { acao: 'apagar', id: el.dataset.v }); render(); } catch (err) { toast(err.message); } },
     ir: el => ir(el.dataset.v),
+    'lado-dobrar': () => dobrarLado(),
     voltar: () => history.back(),
     // abre nas listas prontas, sem o foco no campo (o teclado não sobe por cima delas)
     // 0.21.0 (PADROES.md: "o Adicionar do meio sabe onde está"): em Mais › Categorias, uma categoria nova

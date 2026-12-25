@@ -9,6 +9,12 @@ from tests.apoio import S
 
 ANA = "person.ana"
 LETRA_LINUX = "* { letter-spacing: 0.3px !important }"
+MEDE = """(lado) => { const c = lado.getBoundingClientRect(), b = lado.querySelector('.side-dobra'), t = b.getBoundingClientRect();
+  const ve = (e) => !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 2;
+  const links = [...lado.querySelectorAll('.side-link')].map((a) => { const m = a.getBoundingClientRect(), i = a.querySelector('svg').getBoundingClientRect(), s = a.querySelector('.side-badge'), q = s && s.getBoundingClientRect(), n = a.querySelector('span:not(.side-badge)');
+    return { nome: n.textContent.trim(), ve: ve(n), dica: a.getAttribute('title') || '', reto: Math.abs(i.left + i.width / 2 - m.left - m.width / 2) <= 1, selo: !q || !q.width || (q.width >= 18 && q.right <= c.right) }; });
+  return { larg: Math.round(c.width), nome: b.getAttribute('aria-label'), dica: b.title, tab: b.tabIndex, dentro: t.left >= c.left && t.right <= c.right, links,
+    resto: [...lado.children].filter((e) => !e.matches('.side-alto, .side-nav') && ve(e)).length, rola: lado.scrollWidth > lado.clientWidth }; }"""
 LINHAS = """() => [...document.querySelectorAll('#lado .side-list')].filter(b => b.offsetWidth).map(b => [b.querySelector('.sl-name').textContent, b.querySelector('.side-num').textContent])"""
 
 
@@ -40,6 +46,36 @@ class Lado(unittest.TestCase):
 
     def marcadas(self, pg):
         return pg.evaluate("() => [...document.querySelectorAll('#lado [aria-current=page]')].map(b => (b.querySelector('.sl-name') || b.childNodes[1]).textContent)")
+
+    def test_a_barra_recolhe(self):
+        """0.79.0 (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela grande"): o botão ao
+        lado do nome recolhe a barra para só os ícones das telas, a tela ganha a largura e o aparelho lembra."""
+        self.casa({"filme": [("Domingo", "ouro", 1)]})
+        pg = self.abrir(largura=1280)
+        a = pg.locator("#lado").evaluate(MEDE)
+        antes = pg.locator("#app").evaluate("e => e.getBoundingClientRect().width")
+        self.assertEqual((a["larg"], a["nome"], a["dica"], a["tab"], a["dentro"]), (272, "Recolher o menu", "Recolher o menu", -1, True))
+        self.assertTrue(all(x["ve"] and not x["dica"] for x in a["links"]), a["links"])
+        self.assertGreater(a["resto"], 0)
+        pg.click("#lado .side-dobra")
+        f = pg.locator("#lado").evaluate(MEDE)
+        self.assertEqual((f["larg"], f["nome"], f["tab"], f["dentro"], f["resto"], f["rola"]), (72, "Abrir o menu", -1, True, 0, False))
+        self.assertEqual([x["nome"] for x in f["links"]][:len(a["links"])], [x["nome"] for x in a["links"]])
+        for x in f["links"]:  # só o ícone, no meio, com o nome na dica
+            self.assertEqual((x["ve"], x["dica"], x["reto"], x["selo"]), (False, x["nome"], True, True))
+        self.assertEqual(pg.locator("#app").evaluate("e => e.getBoundingClientRect().width") - antes, 200)
+        self.assertTrue(pg.evaluate("document.activeElement.matches('.side-dobra')"))
+        pg.reload()
+        pg.wait_for_selector("#app .card")
+        self.assertEqual(pg.locator("#lado").evaluate(MEDE)["larg"], 72)
+        pg.click("#lado .side-link[title=Mídias]")
+        self.assertEqual(pg.locator("#lado [aria-current=page]").get_attribute("title"), "Mídias")
+        pg.click("#lado .side-dobra")
+        self.assertEqual(pg.locator("#lado").evaluate(MEDE)["larg"], 272)
+        self.assertEqual(pg.locator("#lado .side-list").count(), 1)
+        pg.set_viewport_size({"width": 390, "height": 800})
+        self.assertFalse(pg.locator("#lado").is_visible())
+        self.assertEqual(self.erros, [])
 
     def test_a_lista_por_tipo_e_o_toque(self):
         """Um grupo por tipo que tem categoria, na ordem da tela Categorias; o número é o da lista que o toque abre."""
