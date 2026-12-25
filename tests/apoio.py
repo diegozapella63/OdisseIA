@@ -384,6 +384,8 @@ os.environ.update(ODISSEIA_DEV="1", ODISSEIA_DATA=os.path.join(PASTA, "data"), O
                   ODISSEIA_CRONOLOGIA=os.path.join(PASTA, "share", "cronologia", "integracao.json"))  # 0.70.0: some no limpar()
 os.environ.pop("SUPERVISOR_TOKEN", None)
 import server as S  # noqa: E402
+ESPACO_LIVRE = S.espaco_livre  # 0.87.0: o de verdade; nos testes, o disco de quem roda não conta
+S.espaco_livre = lambda: 50_000_000_000
 
 
 class Servidor:

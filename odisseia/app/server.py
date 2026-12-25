@@ -44,7 +44,8 @@ import igdb as G  # noqa: E402
 import livros as L  # noqa: E402
 import lojas as LJ  # noqa: E402
 import memoria_ia  # noqa: E402
-import novidades as NV  # noqa: E402
+import novidades  # noqa: E402
+import novidades_jogos as NV  # noqa: E402
 import pessoas_cor  # noqa: E402
 import planilha  # noqa: E402
 import precos as PR  # noqa: E402
@@ -71,6 +72,7 @@ def ler_versao():
 
 
 VERSAO = ler_versao()
+DA_VERSAO = novidades.ler()  # 0.87.0: o Novidades da versão do Sobre, esta e as cinco de antes (o CHANGELOG.md)
 DEV = os.environ.get("ODISSEIA_DEV") == "1"
 DATA_DIR = os.environ.get("ODISSEIA_DATA", "/data")
 SHARE_DIR = os.environ.get("ODISSEIA_SHARE", "/share/odisseia")
@@ -1644,20 +1646,85 @@ def backups():
     return out
 
 
+BACKUP_TRAVA = threading.RLock()  # 0.87.0: um backup de cada vez, o da pessoa e o sozinho
+
+
 def fazer_backup():
-    dado = montar_zip()
-    nome = nome_zip()
-    try:
-        _gravar(os.path.join(BACKUPS, nome), dado, 0o600)
-    except OSError as e:  # 0.60.0: a pasta share cheia ou fora (antes, o «falhou ao fazer isso» de todo erro)
-        log("Backup: não gravou na pasta share", e)
-        raise ValueError(SEM_SHARE) from e
-    for b in backups()[10:]:
+    with BACKUP_TRAVA:
+        dado = montar_zip()
+        nome = nome_zip()
         try:
-            os.remove(os.path.join(BACKUPS, b["nome"]))
-        except OSError:
-            pass
-    return nome
+            _gravar(os.path.join(BACKUPS, nome), dado, 0o600)
+        except OSError as e:  # 0.60.0: a pasta share cheia ou fora (antes, o «falhou ao fazer isso» de todo erro)
+            log("Backup: não gravou na pasta share", e)
+            raise ValueError(SEM_SHARE) from e
+        for b in backups()[10:]:
+            try:
+                os.remove(os.path.join(BACKUPS, b["nome"]))
+            except OSError:
+                pass
+        return nome
+
+
+# 0.87.0 (o dono, na lista do que faltava nos 8 apps): Dados › Criar backup sozinho, ligado de início
+BACKUP_DIAS = 7
+BACKUP_TICK = 3600
+BACKUP_LIVRE = 2_000_000_000  # o sozinho nunca enche o disco: com menos que isto livre, espera; o botão continua valendo
+
+
+def espaco_livre():
+    """Os bytes livres onde ficam os backups (os testes trocam: tests/apoio.py)."""
+    return shutil.disk_usage(BACKUPS).free
+
+
+def sem_espaco():
+    """Menos de 2 GB livres. Sem a resposta (a pasta que não existe), há espaço."""
+    try:
+        return espaco_livre() < BACKUP_LIVRE
+    except OSError:
+        return False
+
+
+def falta_backup():
+    """A pasta share deixa gravar e não há nenhum backup dos últimos 7 dias."""
+    try:
+        os.makedirs(BACKUPS, exist_ok=True)
+    except OSError:
+        return False
+    limite = datetime.now() - timedelta(days=BACKUP_DIAS)
+    return os.access(BACKUPS, os.W_OK) and not any(datetime.fromisoformat(b["em"]) > limite for b in backups())
+
+
+def backup_sozinho():
+    """O mesmo arquivo do Criar backup, um por semana, sem ninguém tocar. Desligado, com os dados sem abrir, sem nenhum título, com
+    outro backup no meio ou com menos de 2 GB livres, nada. Devolve o nome do que criou, ou ""."""
+    if not BACKUP_TRAVA.acquire(blocking=False):
+        return ""
+    try:
+        d = ler()
+        if isinstance(d, _NaoAbriu) or not d["ajustes"]["backup_auto"] or not d["titulos"] or not falta_backup():
+            return ""
+        if sem_espaco():
+            log("Backup sozinho: parado, há menos de 2 GB livres na pasta share.")
+            return ""
+        nome = fazer_backup()
+        log("Backup sozinho:", nome)
+        return nome
+    except ValueError as e:  # a pasta cheia (o SEM_SHARE, já no Registro) ou os dados que pararam de abrir
+        log("Backup sozinho:", e)
+        return ""
+    finally:
+        BACKUP_TRAVA.release()
+
+
+def laco_backup():
+    time.sleep(60)
+    while True:
+        try:
+            backup_sozinho()
+        except Exception as e:  # noqa: BLE001 (o laço nunca para)
+            log("Backup sozinho:", e)
+        time.sleep(BACKUP_TICK)
 
 
 def ler_pacote(dado):
@@ -1942,7 +2009,7 @@ def ferramenta_do_servidor(nome, args):
                            "novidades_a_cada": aj["nov_cada"], "menor_preco_a_cada": aj["pre_cada"],  # 0.75.0: em dias (0: só quando pedir)
                            "lojas": {x["id"]: {"ligada": x["ligada"], "conectada": x["conectada"]} for x in estado_lojas(d)["lojas"]},
                            "menor_preco": aj.get("precos") is True, "gratis_na_epic": aj.get("gratis") is True, "avisar_o_que_sai": aj["sai_aviso"],
-                           "cor": aj["cor"], "cor_do_dia": aj.get("cor_dia") is not False,
+                           "backup_sozinho": aj["backup_auto"], "cor": aj["cor"], "cor_do_dia": aj.get("cor_dia") is not False,
                            "tmdb": estado_tmdb()["chave"], "igdb": estado_igdb()["chave"]}, ensure_ascii=False)
     if nome == "mudar_opcoes":
         corpo, mud = {}, []
@@ -1953,7 +2020,7 @@ def ferramenta_do_servidor(nome, args):
         for k, c, rot in (("categorias_unicas", "cat_unicas", "categorias únicas"), ("marcar_quem_ve", "quem", "marcar quem vê"), ("sensores", "sensores", "sensores"),
                           ("guardar_concluidos", "historico", "guardar o que foi concluído"), ("novidades_dos_jogos", "novidades", "novidades dos jogos"),
                           ("menor_preco", "precos", "menor preço"), ("gratis_na_epic", "gratis", "grátis na Epic"),
-                          ("avisar_o_que_sai", "sai_aviso", "aviso do que sai")):
+                          ("avisar_o_que_sai", "sai_aviso", "aviso do que sai"), ("backup_sozinho", "backup_auto", "backup sozinho")):
             if k in a:
                 corpo[c] = a[k]
                 mud.append(f"{rot} {'ligado' if a[k] else 'desligado'}")
@@ -2465,7 +2532,7 @@ def simulada(foto=False):
 # ---------------------------------------------------------------- as Novidades dos jogos (0.52.0)
 # o dono: «Criar opção para novidades para que a IA veja as novidades do jogo, ter uma aba de pesquisas com ia… igual o
 # pesquisar por ia do inventaria»; «E na tela de config poder definir a cada x tempo receber alerta as novidades e quem
-# recebe». As regras no novidades.py; aqui, o arquivo (/data/novidades.json, 600, gravado de uma vez), a IA (a de
+# recebe». As regras no novidades_jogos.py; aqui, o arquivo (/data/novidades.json, 600, gravado de uma vez), a IA (a de
 # pesquisar na internet, contada no Uso da IA), a conferência de todos (numa thread, com o limite por vez), a sozinha
 # (Conferir a cada) e o aviso no celular (avisos.py).
 
@@ -3525,7 +3592,7 @@ def mudar_ajustes(corpo):
             if not isinstance(corpo["cor"], str) or not re.match(r"^[a-z]{2,12}$", corpo["cor"]):
                 raise ValueError("Cor desconhecida.")
             a["cor"], a["cor_dia"] = corpo["cor"], False
-        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico", "novidades", "nov_aviso", "nov_grandes", "sai_aviso",
+        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico", "novidades", "nov_aviso", "nov_grandes", "sai_aviso", "backup_auto",
                   *("loja_" + x for x in R.LOJAS), "precos", "pre_aviso", "gratis", "gra_aviso"):  # 0.54.0: as lojas, os preços e o Grátis na Epic
             if k in corpo:
                 if not isinstance(corpo[k], bool):
@@ -3571,7 +3638,8 @@ def mudar_ajustes(corpo):
             if not any(novos.values()):
                 raise ValueError("Deixe pelo menos um ligado.")
             a["tipos"] = novos
-        for k in ("graficos_ordem", "graficos_ocultos", "agora_ordem", "agora_ocultos"):  # 0.61.0: a Ordem dos cartões (0.74.0: e a do Agora)
+        # 0.61.0: a Ordem dos cartões (0.74.0: e a do Agora; 0.87.0: e a do Relatório, que vale também no PDF)
+        for k in ("graficos_ordem", "graficos_ocultos", "agora_ordem", "agora_ocultos", "relatorio_ordem", "relatorio_ocultos"):
             if k in corpo:
                 if not isinstance(corpo[k], list) or len(corpo[k]) > R.MAX_CARTOES or R.cartoes(corpo[k]) != corpo[k]:
                     raise ValueError("Essa ordem dos cartões não vale.")
@@ -3586,6 +3654,8 @@ def mudar_ajustes(corpo):
             loja_atualizar(x)
     if corpo.get("gratis") is True:
         threading.Thread(target=gratis_atualizar, daemon=True).start()
+    if corpo.get("backup_auto") is True:  # 0.87.0: ligou, olha já se falta um
+        threading.Thread(target=backup_sozinho, daemon=True).start()
     if "sensores" in corpo:  # 0.9.0: ligou, publica já; desligou, tira do Home Assistant
         threading.Thread(target=publicar_sensores if a["sensores"] else remover_sensores, kwargs={"forcar": True} if a["sensores"] else {}, daemon=True).start()
     elif ("historico" in corpo or "tipos" in corpo or "precos" in corpo) and a["sensores"]:
@@ -3764,8 +3834,8 @@ class Handler(BaseHTTPRequestHandler):
             if c == "/api/graficos":  # 0.49.0: os Gráficos e o Relatório (a mesma conta do PDF)
                 return self.enviar(200, graficos(q))
             if c == "/api/relatorio.pdf":  # 0.49.0: o Baixar PDF do Relatório
-                r = graficos(q)
-                return self.enviar(200, relatorio.gerar_pdf(r, (q.get("cor") or [""])[0], (q.get("tinta") or [""])[0]), "application/pdf",
+                r, aj = graficos(q), ler()["ajustes"]
+                return self.enviar(200, relatorio.gerar_pdf(r, (q.get("cor") or [""])[0], (q.get("tinta") or [""])[0], aj["relatorio_ordem"], aj["relatorio_ocultos"]), "application/pdf",
                                    {"Content-Disposition": f'attachment; filename="{relatorio.nome_arquivo(r)}"', "Cache-Control": "no-store"})
             if c == "/api/lista":
                 return self.enviar(200, lista_pronta((q.get("nome") or [""])[0], (q.get("tipo") or [""])[0], (q.get("pagina") or ["1"])[0]))
@@ -3791,7 +3861,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Escolha uma coleção da busca.")
                 return self.enviar(200, {"colecao": colecao(n, "jogo" if (q.get("tipo") or [""])[0] == "jogo" else "filme")})
             if c == "/api/dados":
-                return self.enviar(200, {"backups": backups(), "versoes": versoes()})
+                return self.enviar(200, {"backups": backups(), "versoes": versoes(), "sem_espaco": sem_espaco()})
             if c == "/api/dados/planilha":
                 return self.enviar(200, exportar_planilha(), planilha.TIPO, {"Content-Disposition": f'attachment; filename="odisseia-lista-{agora_iso()[:10]}.xlsx"'})
             if c == "/api/dados/exportar":
@@ -3808,6 +3878,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, USO.resumo())
             if c == "/api/memoria-ia":
                 return self.enviar(200, {"lista": memoria_ia.ler(MEMORIA_ARQ), "max": memoria_ia.MAX_FRASES})
+            if c == "/api/novidades/versao":  # 0.87.0: o Novidades da versão, no Sobre
+                return self.enviar(200, {"versoes": DA_VERSAO})
             if c == "/api/novidades":  # 0.52.0: as Novidades dos jogos (Pesquisas da IA e a ficha do jogo)
                 nov_precisa(ler())
                 return self.enviar(200, nov_estado())
@@ -4007,6 +4079,7 @@ def main():
     threading.Thread(target=laco_sensores, daemon=True).start()
     threading.Thread(target=laco_novidades, daemon=True).start()
     threading.Thread(target=laco_lojas, daemon=True).start()
+    threading.Thread(target=laco_backup, daemon=True).start()
     srv = _Servidor(("0.0.0.0", PORTA), Handler)
     log(f"OdisseIA {VERSAO} na porta {PORTA}")
     srv.serve_forever()

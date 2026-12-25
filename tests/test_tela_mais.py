@@ -902,7 +902,7 @@ class Mais(unittest.TestCase):
         pg.wait_for_selector(".folha #cat-nome")
         self.assertEqual(pg.evaluate(campos), [nome, ["Cor", True, True]])
         self.assertTrue(pg.is_visible("#cat-nome"))
-        risco = "() => { const e = getComputedStyle(document.querySelector('.folha-corpo > .campo')); return [e.borderBottomWidth, e.borderBottomStyle, e.paddingBottom]; }"
+        risco = "() => { const e = getComputedStyle(document.querySelector('.folha-meio > .campo')); return [e.borderBottomWidth, e.borderBottomStyle, e.paddingBottom]; }"
         self.assertEqual(pg.evaluate(risco), ["1px", "solid", "16px"], "a linha fina entre o Nome e os que fecham")
         pg.keyboard.press("Escape")
         # a nova, pelo +: o Nome vem antes do Tipo
@@ -1911,8 +1911,12 @@ class Mais(unittest.TestCase):
             r.continue_()
         pg.unroute("**/api/titulo")
         pg.wait_for_function("() => document.querySelector('#f-notas') !== null")
-        pg.wait_for_timeout(300)
+        for _ in range(50):  # o servidor grava no tempo dele
+            if any(t.get("notas") == notas for t in S.ler()["titulos"]):
+                break
+            pg.wait_for_timeout(100)
         self.assertTrue(any(t.get("notas") == notas for t in S.ler()["titulos"]), "as notas gravadas")
+        pg.wait_for_timeout(300)
         pg.click(".folha .dobra-campo:has-text('Categoria')")
         pg.click(".folha .dobra-campo:has-text('Notas')")
         pg.keyboard.press("Escape")

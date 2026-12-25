@@ -15,6 +15,9 @@
     'grip-vertical': '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
     'sliders-horizontal': '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
     'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+    // 0.87.0: o Novidades da versão (o Sobre) e o Criar backup sozinho (Dados)
+    megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+    'calendar-clock': '<path d="M16 14v2.2l1.6 1"/><path d="M16 2v3"/><path d="M21 7.338V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h2.338"/><path d="M3 9h5.859"/><path d="M8 2v3"/><circle cx="16" cy="16" r="6"/>',
     archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
     flag: '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>',
     'archive-restore': '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
@@ -949,7 +952,6 @@
       <div class="rel-track"><i class="rel-fill" style="width:${Math.max(4, Math.round(l.n / mx * 100))}%"></i></div></div>`).join('')}</div>`;
   }
   // 0.53.0: as plataformas e as categorias (o rel) só no Relatório (0.78.0: os gêneros nos dois); o aviso dos jogos sem plataforma nos dois
-  const grCards = (d, rel) => d.graficos.filter(g => rel || !g.rel).map(g => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g), 'g-' + g.k)).join('');
   // os nomes numa frase («Ana, Beto e mais 3»)
   const nomesG = (l, resto) => new Intl.ListFormat('pt-BR').format(resto > 0 ? [...l, 'mais ' + resto] : l);
   const grAlertas = d => (d.alertas || []).map(a => card('g-' + a.k, a.icone, esc(a.titulo), `<p class="g-frase s-ruim"><i aria-hidden="true"></i><span>${esc(a.texto)}</span></p>
@@ -1016,8 +1018,8 @@
     const cartao = `<section class="sbar g-filtros"><div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosResumo(grupos)}</span>${ic('chev', 'ic-s seta')}</button>
       <div class="sfiltros-chips"${aberto ? '' : ' hidden'}>${grupos.map(x => x.html).join('')}</div></div></section>`;
     if (!rel) return dobrar + cartao;
-    // 0.74.0: sem nenhum título no período, o Baixar PDF fica apagado
-    const nada = g.dados && !g.dados.numeros[0].valor, pdf = ic('baixar', 'ic-s') + 'Baixar PDF';
+    // 0.74.0: sem nenhum título no período, o Baixar PDF fica apagado; 0.87.0: com todos os cartões escondidos, também
+    const nada = g.dados && !cartoesDe('relatorio').some(r => !r.off), pdf = ic('baixar', 'ic-s') + 'Baixar PDF';
     return `<div class="rep-tools">${cartao}${nada ? `<button type="button" class="btn pri rep-pdf" disabled>${pdf}</button>` : `<a class="btn pri rep-pdf" href="api/relatorio.pdf?${esc(pdfQuery())}" download="relatorio-da-jornada-${esc(hojeISO())}.pdf">${pdf}</a>`}</div>`;
   }
   // o de antes, apagado, enquanto o novo não chega (os blocos do #app ganham o .lendo e o aria-busy)
@@ -1028,15 +1030,15 @@
     if (S.gr.erro) return resumoG(deNovo(S.gr.erro, 'gr-de-novo'));
     return resumoG('<p class="sr-only">Fazendo as contas…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:42%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:70%"></div></div>');
   }
-  const grTudo = (d, rel) => d.numeros[0].valor ? resumoG(`<div class="g-nums">${d.numeros.map(numG).join('')}</div>`) + grAlertas(d) + `<div class="g-mosaico">${grCards(d, rel)}</div>`
-    : resumoG(S.e.titulos.length ? '<p class="vazio">Nenhum título nesse período.</p>' : `<p class="lead">Os números aparecem com o primeiro título na lista.</p>
+  const grVazio = () => resumoG(S.e.titulos.length ? '<p class="vazio">Nenhum título nesse período.</p>' : `<p class="lead">Os números aparecem com o primeiro título na lista.</p>
       <div class="acoes"><button class="btn nova" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button></div>`);
   /* 0.61.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
      ordem dos cards»; «Tem que ficar na aba no botão lá debaixo»; «No resolvia também opção de inativar um card»; «E em
      todos os apps onde fizemos a ordem dos cards também deve ter o botão voltar ao original, o mesmo do resolvia»): a Ordem dos cartões
-     do ResolvIA 2.165.3 no fim da aba. Os cartões (o Resumo, os alertas e os gráficos da aba; os do Relatório, não) vêm na
-     ordem guardada (graficos_ordem, a mesma para a casa toda; vazia, a de sempre; um cartão novo entra no lugar de sempre) e
-     sem os escondidos (graficos_ocultos). O Relatório e o PDF seguem na ordem de sempre. */
+     do ResolvIA 2.165.3 no fim da aba. Os cartões (o Resumo, os alertas e os gráficos da aba) vêm na ordem guardada
+     (graficos_ordem, a mesma para a casa toda; vazia, a de sempre; um cartão novo entra no lugar de sempre) e sem os
+     escondidos (graficos_ocultos). 0.87.0 (o dono: "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS"): o Relatório tem
+     a dele, com os gráficos que só ele mostra e a lista de cada tipo; o PDF sai igual (o ordenar_cartoes do relatorio.py). */
   function ordenarCartoes(ids, salvo) {
     const pos = new Map(salvo.map((id, i) => [id, i]));
     const out = ids.filter(id => pos.has(id)).sort((a, b) => pos.get(a) - pos.get(b));
@@ -1055,18 +1057,23 @@
       <div class="api-cota${tom}"><div class="api-cota-top"><span class="api-cota-k">Livros (Google Books) · hoje</span><b class="api-cota-v">${u.toLocaleString('pt-BR')} de ${lim.toLocaleString('pt-BR')} buscas</b><span class="api-cota-r">restam ${rest.toLocaleString('pt-BR')}</span></div><div class="api-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
     return card('g-cotas', 'gauge', 'Cotas das integrações', corpo, 'g-cotas');
   }
-  function listaGr(d) {
+  function listaGr(d, rel) {
     const c = [{ id: 'resumo', icone: 'layers', nome: 'Resumo', largo: true, html: () => resumoG(`<div class="g-nums">${d.numeros.map(numG).join('')}</div>`) }];
     (d.alertas || []).forEach(a => c.push({ id: a.k, icone: a.icone, nome: a.titulo, largo: true, html: () => grAlertas({ alertas: [a] }) }));
-    d.graficos.filter(g => !g.rel).forEach(g => c.push({ id: g.k, icone: g.icone, nome: g.titulo, html: () => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g), 'g-' + g.k) }));
-    if (S.e && S.e.gb && S.e.gb.chave && S.e.gb.cota && S.e.gb.cota.limite) {
+    d.graficos.filter(g => rel || !g.rel).forEach(g => c.push({ id: g.k, icone: g.icone, nome: g.titulo, html: () => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g), 'g-' + g.k) }));
+    if (!rel && S.e && S.e.gb && S.e.gb.chave && S.e.gb.cota && S.e.gb.cota.limite) {
       c.push({ id: 'cotas', icone: 'gauge', nome: 'Cotas das integrações', html: () => grCotasApis() });
     }
+    // os títulos vêm só com o Mostrar itens ligado (desligado, os de antes ficam apagados até a resposta)
+    if (rel) (d.itens || []).forEach(s => c.push({ id: 'itens_' + s.tipo, icone: s.icone, nome: s.nome, largo: true, html: () => relItensHtml(s) }));
     return c;
   }
-  // 0.74.0: a mesma Ordem dos cartões nos Gráficos e no Agora, cada tela com a sua ordem e os seus escondidos
+  const relItensHtml = s => card('r-' + s.tipo, s.icone, `${esc(s.nome)} <span class="cont">${s.titulos.length}</span>`, `<ul class="rel-list">${s.titulos.map(t => `<li><span class="rel-m"><b>${esc(t.nome)}${t.ano ? ` <span class="ano">${esc(t.ano)}</span>` : ''}</b>${t.categoria ? `<small><span class="cat-dot" style="${estiloCor(t.cor)}"></span>${esc(t.categoria)}</small>` : ''}</span><span class="rel-r${t.visto ? ' visto' : ''}">${esc(t.situacao)}${t.ep ? ` · ${esc(t.ep)}` : ''}<small>${esc(t.data)}</small></span></li>`).join('')}</ul>`, 'r-' + s.tipo);
+  // 0.74.0: a mesma Ordem dos cartões nos Gráficos e no Agora (0.87.0: e no Relatório), cada tela com a sua ordem e os seus escondidos
+  const cartoesGr = rel => { const d = S.gr.dados; return d && d.numeros[0].valor ? listaGr(d, rel) : []; };
   const ORDEM = {
-    graficos: { ordem: 'graficos_ordem', ocultos: 'graficos_ocultos', texto: 'A ordem dos Gráficos e quais cartões aparecem, para todos da casa.', lista: () => { const d = S.gr.dados; return d && d.numeros[0].valor ? listaGr(d) : []; } },
+    graficos: { ordem: 'graficos_ordem', ocultos: 'graficos_ocultos', texto: 'A ordem dos Gráficos e quais cartões aparecem, para todos da casa.', lista: () => cartoesGr(false) },
+    relatorio: { ordem: 'relatorio_ordem', ocultos: 'relatorio_ocultos', texto: 'A ordem do Relatório e do PDF e quais cartões aparecem, para todos da casa.', lista: () => cartoesGr(true) },
     agora: { ordem: 'agora_ordem', ocultos: 'agora_ocultos', texto: 'A ordem do Agora e quais cartões aparecem, para todos da casa.', lista: listaAgora },
   };
   function cartoesDe(onde, padrao) {
@@ -1074,24 +1081,23 @@
     return ordenarCartoes(c.map(x => x.id), padrao ? [] : a[o.ordem] || []).map(id => Object.assign(por.get(id), { off: oc.has(id) }));
   }
   const botaoOrdem = onde => `<button type="button" class="ordem-fim" data-a="gr-ordem-abrir" data-v="${onde}">${ic('sliders-horizontal')}Ordem dos cartões</button>`;
-  // a aba: o Resumo e os alertas na largura toda, os gráficos em mosaico entre eles; no fim, o botão (o .now-order do ResolvIA)
-  function grAba(d) {
-    if (!d.numeros[0].valor) return grTudo(d, false);
+  // a aba: o Resumo, os alertas e as listas do Relatório na largura toda, os gráficos em mosaico entre eles
+  function grAba(onde) {
     let h = '', mos = '';
     const fecha = () => { if (mos) h += `<div class="g-mosaico">${mos}</div>`; mos = ''; };
-    cartoesDe('graficos').filter(r => !r.off).forEach(r => { if (r.largo) { fecha(); h += r.html(); } else mos += r.html(); });
+    cartoesDe(onde).filter(r => !r.off).forEach(r => { if (r.largo) { fecha(); h += r.html(); } else mos += r.html(); });
     fecha();
-    return (h || '<p class="vazio gr-todos-off">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p>') + botaoOrdem('graficos');
+    return h || '<p class="vazio gr-todos-off">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p>';
   }
-  // a janela: a frase, uma linha por cartão (o ícone, o nome, a alça e a chave Mostrar; o desligado, apagado) e, sempre no
-  // fim, o Voltar à ordem de sempre (na ordem de sempre, desativado); ele volta só a ordem
+  // a janela: a frase, uma linha por cartão (o ícone, o nome, a alça e a chave Mostrar; o desligado, apagado) e, no pé, sempre
+  // à vista, o Voltar à ordem de sempre (na ordem de sempre, desativado); ele volta só a ordem
   function folhaOrdem(f) {
     const onde = f.onde || 'graficos', rows = cartoesDe(onde), salvo = S.e.ajustes[ORDEM[onde].ordem] || [];
     const linhas = rows.map(r => `<li class="ord-linha${r.off ? ' off' : ''}" data-cartao="${esc(r.id)}"><span class="ord-ic" aria-hidden="true">${ic(r.icone)}</span><b class="ord-nome">${esc(r.nome)}</b>`
       + (rows.length > 1 ? `<button type="button" class="icbtn grip" data-arrasta="gr" tabindex="-1" aria-label="Arrastar ${esc(r.nome)}" title="Arrastar para mudar a ordem">${ic('grip-vertical')}</button>` : '')
       + `<button type="button" class="sw${r.off ? '' : ' on'}" data-a="gr-mostrar" data-v="${esc(r.id)}" role="switch" aria-checked="${!r.off}" aria-label="Mostrar ${esc(r.nome)}"></button></li>`).join('');
-    return { titulo: 'Ordem dos cartões', icone: 'grip-vertical', corpo: `<p class="lead ord-nota">${ORDEM[onde].texto}</p><ol class="ord-lista">${linhas}</ol>
-      <button type="button" class="btn out ord-voltar" data-a="gr-ordem-voltar"${salvo.length ? '' : ' disabled'}>${ic('rotate-ccw', 'ic-s')}Voltar à ordem de sempre</button>` };
+    return { titulo: 'Ordem dos cartões', icone: 'grip-vertical', corpo: `<p class="lead ord-nota">${ORDEM[onde].texto}</p><ol class="ord-lista">${linhas}</ol>`,
+      pe: `<button type="button" class="btn out ord-voltar" data-a="gr-ordem-voltar"${salvo.length ? '' : ' disabled'}>${ic('rotate-ccw', 'ic-s')}Voltar à ordem de sempre</button>` };
   }
   async function salvarGr(corpo) {
     try { S.e.ajustes = (await api.post('ajustes', corpo)).ajustes; render(); } catch (err) { toast(err.message); }
@@ -1148,7 +1154,8 @@
     if (S.e.nao_abriu) return alto + cardNaoAbriu();  // 0.75.2: os zeros de uma casa vazia não são verdade
     carregarGr();
     const d = S.gr.dados, h = alto + grFiltros(false);
-    return h + (d ? lendo(grAba(d)) : grEsperando());
+    if (!d) return h + grEsperando();
+    return h + lendo(d.numeros[0].valor ? grAba('graficos') + botaoOrdem('graficos') : grVazio());
   }
   // o Relatório (0.62.2; antes «Relatório da jornada»; o modelo é o #/relatorio do InventarIA): o cabeçalho dos relatórios dos apps, os números, os
   // gráficos, os títulos de cada tipo (o Mostrar itens) e a marca da CorrerIA Code; o PDF sai igual
@@ -1159,13 +1166,11 @@
     carregarGr();
     const d = S.gr.dados, h = alto + grFiltros(true);
     if (!d) return h + grEsperando();
-    // os títulos vêm só com o Mostrar itens ligado (desligado, os de antes ficam apagados até a resposta)
-    const itens = (d.itens || []).map(s => card('r-' + s.tipo, s.icone, `${esc(s.nome)} <span class="cont">${s.titulos.length}</span>`, `<ul class="rel-list">${s.titulos.map(t => `<li><span class="rel-m"><b>${esc(t.nome)}${t.ano ? ` <span class="ano">${esc(t.ano)}</span>` : ''}</b>${t.categoria ? `<small><span class="cat-dot" style="${estiloCor(t.cor)}"></span>${esc(t.categoria)}</small>` : ''}</span><span class="rel-r${t.visto ? ' visto' : ''}">${esc(t.situacao)}${t.ep ? ` · ${esc(t.ep)}` : ''}<small>${esc(t.data)}</small></span></li>`).join('')}</ul>`, 'r-' + s.tipo)).join('');
+    const tem = d.numeros[0].valor;
     return h + lendo(`<header class="rel-cab">${ICONE_APP}<div class="rel-cab-t"><p class="rel-app"><span class="sb-wm">Odisse<span>IA</span></span> · filmes, séries, jogos e livros</p>
         <h2 class="rel-tit">Relatório</h2><p class="rel-meta">${esc(d.contagem)} · ${esc(d.quando)}</p></div></header>
-      ${grTudo(d, true)}
-      ${itens}
-      <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`);
+      ${tem ? grAba('relatorio') : grVazio()}
+      <footer class="rel-marca"><span class="rel-raio" aria-hidden="true">${ic('zap')}</span><span><b class="sb-wm">Correr<span>IA</span> Code</b><small>desenvolvimento de softwares</small></span></footer>`) + (tem ? botaoOrdem('relatorio') : '');
   }
   // no computador, os gráficos (e os cartões do Agora) em duas colunas, em mosaico (o do GerencIA): cada um na coluna mais
   // curta, sem buraco; as linhas da grade têm 2 px e cada cartão ocupa as da altura dele; no fim, o último de cada coluna
@@ -1853,7 +1858,10 @@
         ${linha('package', 'Tudo (ZIP)', 'A lista, as categorias e as capas. As chaves e as contas das lojas não vão junto.', baixar('exportar', zip))}
         ${linha('tabela', 'Planilha (Excel)', 'A lista, com a situação, quem, a categoria e a data em que viu.', baixar('planilha', ic('baixar', 'ic-s') + 'Baixar Excel'))}`)
       + card('backup', 'archive', 'Backup na pasta share', `<p class="lead">Cópia completa em <code>share/odisseia/backups</code>. Os backups do Home Assistant também incluem o OdisseIA.</p>
-        <div class="acoes${dono ? ' dois' : ''}"><button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button>${dono ? `<button class="btn out" data-a="ver-zips" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button>` : ''}</div>`)
+        <div class="acoes${dono ? ' dois' : ''}"><button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button>${dono ? `<button class="btn out" data-a="ver-zips" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button>` : ''}</div>
+        ${S.dados.sem_espaco && S.e.ajustes.backup_auto ? '<p class="status erro" role="status">O backup sozinho está parado: há menos de 2&nbsp;GB livres no Home Assistant. Libere espaço.</p>' : ''}
+        <div class="linha-sw"><div><b>${ic('calendar-clock', 'ic-s')}Criar backup sozinho</b><span>Um por semana. Ficam os 10 últimos.</span></div>
+          <button class="sw${S.e.ajustes.backup_auto ? ' on' : ''}" data-a="aj" data-k="backup_auto" role="switch" aria-checked="${S.e.ajustes.backup_auto}" aria-label="Criar backup sozinho"${ruim ? ' disabled' : ''}></button></div>`)
       + (dono ? card('importar', 'subir', 'Importar', `<p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
         ${S.importar ? confirma(`Trocar tudo pelo arquivo ${S.importar.nome}?`, 'importar', 'subir', 'Importar') : `<div class="acoes"><button class="btn out" data-a="escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}`)
       + card('versoes', 'archive-restore', 'Versões anteriores', `<p class="lead">O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.</p>
@@ -1978,10 +1986,28 @@
     ['CorrerIA', 'CorrerIA-ha', 'chat', 'Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.'],
   ];
   const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
+  /* 0.87.0 (o dono, com as notas da versão dentro do app: "importante… isso vale para todos os apps?"): o Novidades da versão, logo abaixo
+     do cartão da CorrerIA Code: o que o CHANGELOG.md diz da que está rodando (o novidades.py) e, numa linha que dobra, das de antes */
+  function carregarVersoes() {
+    if (S.versoes) return;
+    S.versoes = [];
+    api.get('novidades/versao').then(r => { S.versoes = r.versoes; render(); }, () => { S.versoes = null; });
+  }
+  // «**Nome**: o que mudou», com o nome em negrito; um ** sem par sai como veio
+  const negrito = t => { const p = esc(t).split('**'); return p.length % 2 ? p.map((x, i) => i % 2 ? `<b>${x}</b>` : x).join('') : esc(t); };
+  const versaoHtml = v => `<h3 class="versao-n">Versão ${esc(v.versao)}</h3><ul class="versao-l">${v.itens.map(t => `<li>${negrito(t)}</li>`).join('')}</ul>`;
+  function cardVersao() {
+    carregarVersoes();
+    const [esta, ...antes] = S.versoes || [], ab = !!S.versoesAbertas;
+    return !esta ? '' : card('versao', 'megaphone', 'Novidades da versão', versaoHtml(esta) + (!antes.length ? '' : `<div class="agrupar versoes-antes${ab ? '' : ' fechado'}">
+        <button type="button" class="agrupar-l" id="versoes-l" tabindex="-1" data-a="versoes-dobra" aria-expanded="${ab}">${ic('archive-restore', 'ic-s')}<span>Versões anteriores</span>${ic('chev', 'ic-s seta')}</button>
+        ${ab ? `<div class="versoes">${antes.map(versaoHtml).join('')}</div>` : ''}</div>`));
+  }
   function telaSobre() {
     return topo('Sobre', 'Mais') + `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>
       <div class="sobre-topo"><span class="sb-raio" aria-hidden="true">${ic('zap')}</span>
         <h2 class="sb-nome">Correr<span>IA</span> Code</h2><p class="sb-oque">desenvolvimento de softwares</p><p class="sb-lema">Feito na correria, rodado pela IA.</p></div>
+      ${cardVersao()}
       ${card('porque', 'hourglass', 'Por que CorrerIA?', '<p class="sb-txt">Porque eu sou um programador sem tempo: vivo na correria. Então eu uso a IA para rodar tudo isso aqui. Ela escreve, testa e publica; eu dou as ideias e reclamo dos botões tortos.</p>')}
       ${card('apps', 'layers', 'Os apps', `<ul class="sb-apps" aria-label="Os apps">${PRODUTOS.map(([n, repo, i, txt]) => `<li><a class="sb-app" href="${GITHUB}/${repo}" target="_blank" rel="noopener">
         <span class="rot-ic" aria-hidden="true">${ic(i)}</span><span class="mb"><b>${marcaNome(n)}${repo === 'OdisseIA' ? `<em class="sb-aqui">Este app · v${esc(S.e.versao)}</em>` : ''}</b><span>${txt}</span></span>${ic('external-link', 'sb-ext')}</a></li>`).join('')}</ul>`)}
@@ -2080,8 +2106,8 @@
   // 0.72.0: o Colar mensagem abre por cima do Adicionar (o Voltar volta a ele); o Ler com IA manda o texto
   function folhaColar() {
     return { titulo: 'Colar mensagem', icone: 'clipboard-paste', corpo: `<p class="lead">Cole uma mensagem com filmes, séries, jogos ou livros. A IA acha os títulos.</p>
-      <textarea id="add-colar-txt" class="inp" rows="7" placeholder="Cole aqui a mensagem" aria-label="Mensagem">${esc(S.add.colar || '')}</textarea>
-      <div class="acoes"><button class="btn pri" data-a="add-colar-ler">${ic('scan-text', 'ic-s')}Ler com IA</button></div>` };
+      <textarea id="add-colar-txt" class="inp" rows="7" placeholder="Cole aqui a mensagem" aria-label="Mensagem">${esc(S.add.colar || '')}</textarea>`,
+      pe: `<button class="btn pri" data-a="add-colar-ler">${ic('scan-text', 'ic-s')}Ler com IA</button>` };
   }
   async function lerComIA(corpo, de) {
     const a = S.add;
@@ -2104,8 +2130,8 @@
     const estado = fa === 'abrindo' ? 'Abrindo o microfone…' : ouvindo ? 'Ouvindo…' : fa === 'entendendo' ? 'Entendendo…' : 'Toque no microfone e fale';
     const dica = ouvindo ? 'Diga o nome do filme, da série, do jogo ou do livro e toque em Pronto.' : fa === 'entendendo' ? 'O que você falou abre no Adicionar, para conferir.' : '';
     return { titulo: 'Falar', icone: 'mic', corpo: `<div class="voz${ouvindo ? ' on' : ''}"><button type="button" class="voz-mic" id="voz-mic" data-a="voz-mic" aria-label="${ouvindo ? 'Pronto: buscar o que falei' : 'Começar a falar'}"${fa === 'abrindo' || fa === 'entendendo' ? ' disabled' : ''}><span class="voz-anel" aria-hidden="true"></span>${ic('mic')}</button>
-      <p class="voz-estado" aria-live="polite">${estado}</p><p class="voz-tempo" id="voz-tempo">${ouvindo ? tempoFala() : ''}</p>${dica ? `<p class="voz-dica">${dica}</p>` : ''}</div>
-      <div class="acoes voz-pe"><button class="btn pri" id="voz-pronto" data-a="voz-pronto"${ouvindo ? '' : ' disabled'}>${ic('check', 'ic-s')}Pronto</button></div>` };
+      <p class="voz-estado" aria-live="polite">${estado}</p><p class="voz-tempo" id="voz-tempo">${ouvindo ? tempoFala() : ''}</p>${dica ? `<p class="voz-dica">${dica}</p>` : ''}</div>`,
+      pe: `<button class="btn pri" id="voz-pronto" data-a="voz-pronto"${ouvindo ? '' : ' disabled'}>${ic('check', 'ic-s')}Pronto</button>` };
   }
   function abrirFalar() {
     S.add = { q: '', tipo: tipoDaTela(), res: null, erro: '', buscando: false, lista: guardada('odisseia-lista') || 'alta', listas: {}, fala: '' };
@@ -2390,9 +2416,12 @@
     // PADROES.md, «Janelas largas»): as de adicionar e de editar vão até 1280 px no computador (FOLHAS_LARGAS)
     const larga = FOLHAS_LARGAS.includes(f.tipo);
     // 0.60.0 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"): o Falar, pequeno no computador (o .falar)
+    // 0.87.0 (o dono: "Levar aos 7"; o PADROES.md, «O Salvar sempre à vista»): o pé fica dentro do que rola, preso no fim da
+    // janela (o position: sticky); o da Conversa é o campo de escrever, que não rola
+    const pe = j.pe ? `<div class="folha-pe">${j.pe}</div>` : '';
     el.innerHTML = `<div class="veu" data-a="fechar"></div><div class="folha${j.alta ? ' alta' : ''}${j.conversa ? ' conversa' : ''}${fixa ? ' fixa' : ''}${larga ? ' larga' : ''}${f.tipo === 'falar' ? ' falar' : ''}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(j.titulo)}">
       <div class="folha-cab"><h2><span class="folha-ic">${ic(j.icone)}</span><span class="folha-tt">${esc(j.titulo)}</span></h2><button class="fechar" data-a="fechar" tabindex="-1" aria-label="Fechar">${ic('x')}</button></div>
-      <div class="folha-corpo" data-k="${f.tipo + (f.id || '')}">${j.corpo}</div>${j.pe ? `<div class="folha-pe">${j.pe}</div>` : ''}</div>
+      <div class="folha-corpo" data-k="${f.tipo + (f.id || '')}"><div class="folha-meio">${j.corpo}</div>${j.conversa ? '' : pe}</div>${j.conversa ? pe : ''}</div>
       ${S.sair && mudouFolha() ? `<div class="sair-fundo" data-a="sair-ficar"><div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t" data-a="sair-nada">
         <h2 id="sair-t"><span class="folha-ic" aria-hidden="true">${ic('alert')}</span>Salvar as mudanças?</h2>
         <div class="acoes dois"><button class="btn perigo" data-a="sair-descartar">${ic('trash', 'ic-s')}Descartar</button><button class="btn pri" data-a="sair-salvar">${ic('check', 'ic-s')}Salvar</button></div></div></div>` : ''}`;
@@ -2403,7 +2432,7 @@
     // 0.75.0 (o dono: "os nomes principais de algo nunca podem ser retraidos, pois eles são o minimo básico, revisar em todos
     // os APPS"): o nome do que se cria ou edita fica sempre aberto, também no aparelho que o tinha fechado
     const F = new Set(lerJSON('odisseia-campos', []));
-    corpo.querySelectorAll(':scope > .campo, :scope > .campos-par > .campo').forEach(c => {
+    corpo.querySelectorAll('.folha-meio > .campo, .folha-meio > .campos-par > .campo').forEach(c => {
       const r = c.querySelector(':scope > .lbl, :scope > label');
       if (!r || !c.children[1] || c.querySelector(NOME_CAMPO)) return;
       const k = r.textContent.trim().replace(/^\d+ /, '');
@@ -2432,7 +2461,8 @@
   /* 0.29.0 (o PADROES.md, «Campo obrigatório»; o dono: "o foco deve ir para o campo obrigatório quando rodado em desktop, no
      celular nunca ir para o campo automático, pois isso iria disparar o teclado do celular"): o campo que o Salvar recusou
      ganha a borda vermelha (aria-invalid, que sai assim que a pessoa escreve); no computador, o foco nele, já à vista; no
-     celular, nunca o foco (abriria o teclado): só a rolagem até ele, quando está fora da tela. Devolve "foco", "rolou" ou "". */
+     celular, nunca o foco (abriria o teclado): só a rolagem até ele, quando está fora da tela ou atrás dos botões do pé.
+     Devolve "foco", "rolou" ou "". */
   function recusar(campo, win = window) {
     if (!campo) return '';
     campo.setAttribute('aria-invalid', 'true');
@@ -2442,8 +2472,8 @@
       campo.scrollIntoView({ block: 'center' });
       return 'foco';
     }
-    const r = campo.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > (win.innerHeight || 0)) { campo.scrollIntoView({ block: 'center' }); return 'rolou'; }
+    const r = campo.getBoundingClientRect(), pe = campo.closest && campo.closest('.folha-corpo') ? $('#janela .folha-pe') : null;
+    if (r.top < 0 || r.bottom > (pe ? pe.getBoundingClientRect().top : win.innerHeight || 0)) { campo.scrollIntoView({ block: 'center' }); return 'rolou'; }
     return '';
   }
   const FOCO_SEL = 'a[href], button, input, select, textarea, [tabindex]';
@@ -3877,8 +3907,9 @@
     'lado-cat': el => soCategoria(el.dataset.v),
     'ir-config': el => { if (el.dataset.v) { S.aba = el.dataset.v; guardar('odisseia-aba', S.aba); } if (S.folha) { S.folha = null; S.folhas = []; history.replaceState({ t: S.tela }, ''); } ir('config'); },
     sobre: () => ir('sobre'),
+    'versoes-dobra': () => { S.versoesAbertas = !S.versoesAbertas; semPular('#versoes-l', render); },
     'ir-graficos': () => ir('graficos'),
-    // 0.61.0: a Ordem dos cartões dos Gráficos
+    // 0.61.0: a Ordem dos cartões
     'gr-ordem-abrir': el => abrirFolha({ tipo: 'gr-ordem', onde: el.dataset.v }),
     'gr-mostrar': el => {
       const id = el.dataset.v, k = ORDEM[S.folha.onde].ocultos, oc = new Set(S.e.ajustes[k] || []);

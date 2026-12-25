@@ -104,6 +104,8 @@ class Saem(unittest.TestCase):
                 while nome() != "Curto":
                     pg.click("[data-a=sorte-outro]")
                 self.assertEqual([x.strip() for x in pg.locator(".folha .topo-tit .meta").all_inner_texts()], ["2020 · Filme · 1h 20", "Cine Casa"])
+                torto = pg.evaluate("() => { const [i, t] = [...document.querySelector('.folha .sorte-onde').children].map(e => e.getBoundingClientRect()); return Math.abs((i.top + i.bottom - t.top - t.bottom) / 2); }")
+                self.assertLess(torto, 1, "a televisão no meio da linha do Cine Casa")
                 pg.click("[data-a=sorte-quem]:has-text('Beto')")
                 self.assertEqual(nome(), "Meia Hora", "o que serve aos dois")
                 self.assertEqual(pg.locator("[data-a=sorte-outro]").count(), 0, "só um: nada para sortear de novo")

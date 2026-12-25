@@ -5,6 +5,7 @@ foi concluído). O PDF é o do pdf.py, o mesmo dos outros apps em Python (tools/
 import math
 import re
 from datetime import date, datetime, timedelta
+from itertools import groupby
 
 import pdf
 import regras as R
@@ -646,9 +647,20 @@ def mosaico(alturas, topo, fim, inicio_, vao=12):
     return pos
 
 
-def gerar_pdf(r, cor="#B99BFF", tinta=None):
-    """O PDF do relatório (o mesmo da tela): o cabeçalho, os números, os gráficos e, com o Mostrar itens, os títulos de cada
-    tipo. cor: a cor do app (#rrggbb); tinta: a cor do app que se lê no branco."""
+def ordenar_cartoes(ids, salvo):
+    """0.87.0: os cartões na ordem guardada, como o ordenarCartoes do app.js: um que ela não tem entra no lugar de sempre."""
+    pos = {k: i for i, k in enumerate(salvo)}
+    out = sorted((k for k in ids if k in pos), key=pos.get)
+    for i, k in enumerate(ids):
+        if k not in pos:
+            out.insert(min(i, len(out)), k)
+    return out
+
+
+def gerar_pdf(r, cor="#B99BFF", tinta=None, ordem=(), ocultos=()):
+    """O PDF do relatório (o mesmo da tela): o cabeçalho e os cartões, os números, os avisos, os gráficos e, com o Mostrar itens, os
+    títulos de cada tipo. cor: a cor do app (#rrggbb); tinta: a cor do app que se lê no branco. 0.87.0: ordem e ocultos, os da Ordem
+    dos cartões do Relatório."""
     A = pdf.cor_rgb(cor if re.fullmatch(r"#[0-9a-fA-F]{6}", cor or "") else "#B99BFF")
     T = pdf.cor_rgb(tinta) if re.fullmatch(r"#[0-9a-fA-F]{6}", tinta or "") else tuple(c * 0.55 for c in A)
     FG, MUT, LIN, LIN2, CARD = pdf.cor_rgb("#141a22"), pdf.cor_rgb("#5b6573"), pdf.cor_rgb("#e3e7ec"), pdf.cor_rgb("#eef1f4"), pdf.cor_rgb("#f6f7f9")
@@ -699,23 +711,24 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
     doc.texto(tx, y[0] + 72, f"{r['contagem']} · {r['quando']}", 10, False, MUT)
     y[0] += h + 14
 
-    # os números: o ícone num quadrado na cor do app e o nome em cima, o número embaixo (como na tela)
-    ns = r["numeros"]
-    gap = 10
-    tw = (W - gap * (len(ns) - 1)) / len(ns)
-    for k, n in enumerate(ns):
-        x = M + k * (tw + gap)
-        doc.retangulo(x, y[0], tw, 66, borda=LIN, raio=8)
-        doc.icone_quadro(x + 10, y[0] + 9, 17, ICONES[n["icone"]], T, claro)
-        doc.texto(x + 33, y[0] + 21, pdf.cortar(n["nome"], tw - 43, 9), 9, False, MUT)
-        doc.texto(x + 12, y[0] + 45, str(n["valor"]), 17, True, FG)
-        if n.get("de"):  # quantos de quantos: a barra fina do feito sobre o total
-            bx, bw = x + 12 + pdf.largura(str(n["valor"]), 17, True) + 10, tw - 34 - pdf.largura(str(n["valor"]), 17, True)
-            doc.retangulo(bx, y[0] + 38, bw, 4, fundo=LIN2, raio=2)
-            doc.retangulo(bx, y[0] + 38, max(2, bw * n["valor"] / n["de"]), 4, fundo=A, raio=2)
-        if n.get("sub"):
-            doc.texto(x + 12, y[0] + 58, pdf.cortar(n["sub"], tw - 24, 7.5), 7.5, False, MUT)
-    y[0] += 80
+    def numeros(ns):
+        """Os números: o ícone num quadrado na cor do app e o nome em cima, o número embaixo (como na tela)."""
+        cabe(66)
+        gap = 10
+        tw = (W - gap * (len(ns) - 1)) / len(ns)
+        for k, n in enumerate(ns):
+            x = M + k * (tw + gap)
+            doc.retangulo(x, y[0], tw, 66, borda=LIN, raio=8)
+            doc.icone_quadro(x + 10, y[0] + 9, 17, ICONES[n["icone"]], T, claro)
+            doc.texto(x + 33, y[0] + 21, pdf.cortar(n["nome"], tw - 43, 9), 9, False, MUT)
+            doc.texto(x + 12, y[0] + 45, str(n["valor"]), 17, True, FG)
+            if n.get("de"):  # quantos de quantos: a barra fina do feito sobre o total
+                bx, bw = x + 12 + pdf.largura(str(n["valor"]), 17, True) + 10, tw - 34 - pdf.largura(str(n["valor"]), 17, True)
+                doc.retangulo(bx, y[0] + 38, bw, 4, fundo=LIN2, raio=2)
+                doc.retangulo(bx, y[0] + 38, max(2, bw * n["valor"] / n["de"]), 4, fundo=A, raio=2)
+            if n.get("sub"):
+                doc.texto(x + 12, y[0] + 58, pdf.cortar(n["sub"], tw - 24, 7.5), 7.5, False, MUT)
+        y[0] += 80
 
     def grafico(g, x, top, w, h):
         doc.retangulo(x, top, w, h, borda=LIN, raio=8)
@@ -809,10 +822,11 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
             cy += LIN_G
 
     INICIO = M + 26
-    gs = r["graficos"]
     cw = (W - 12) / 2
     laranja = pdf.cor_rgb(CORES["laranja"])
-    for a in r.get("alertas") or []:  # 0.53.0: o aviso (os jogos sem plataforma), como na tela
+
+    def alerta(a):
+        """0.53.0: o aviso (os jogos sem plataforma), como na tela."""
         nomes = ", ".join(x["nome"] for x in a["titulos"]) + (", …" if a["n"] > len(a["titulos"]) else ".")
         txt = [(ln, True) for ln in pdf.quebrar(a["texto"], W - 24, 9.5, True)[:1]] + [(ln, False) for ln in pdf.quebrar(nomes, W - 24, 9)[:2]]
         hh = 12 + len(txt) * 13
@@ -821,21 +835,26 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
         for j, (ln, neg) in enumerate(txt):
             doc.texto(M + 12, y[0] + 19 + j * 13, ln, 9.5 if neg else 9, neg, FG if neg else MUT)
         y[0] += hh + 12
-    pag, fundo = 0, y[0]
-    for g, (p, c, top, h) in zip(gs, mosaico([altura(g, cw - 24) for g in gs], y[0], FIM, INICIO)):
-        while pag < p:
-            novo()
-            pag, fundo = pag + 1, y[0]
-        grafico(g, M + c * (cw + 12), top, cw, h)
-        fundo = max(fundo, top + h + 12)
-    if gs:
-        y[0] = fundo + 6
-    if not r.get("itens") and all(g.get("vazio") for g in gs):  # 0.58.0: só os gráficos ainda sem dados: o aviso também
-        doc.texto(M, y[0] + 12, "Nenhum título nesse período.", 11, False, MUT)
-        y[0] += 30
 
-    # o Mostrar itens: os títulos de cada tipo, um tipo depois do outro
-    for s in r.get("itens") or []:
+    def graficos(gs):
+        """Os gráficos seguidos, em duas colunas (o mosaico); um sozinho entre dois cartões largos, na largura toda, como na tela."""
+        if len(gs) == 1:
+            h = altura(gs[0], W - 24)
+            cabe(h)
+            grafico(gs[0], M, y[0], W, h)
+            y[0] += h + 18
+            return
+        pag, fundo = 0, y[0]
+        for g, (p, c, top, h) in zip(gs, mosaico([altura(g, cw - 24) for g in gs], y[0], FIM, INICIO)):
+            while pag < p:
+                novo()
+                pag, fundo = pag + 1, y[0]
+            grafico(g, M + c * (cw + 12), top, cw, h)
+            fundo = max(fundo, top + h + 12)
+        y[0] = fundo + 6
+
+    def lista(s):
+        """Do Mostrar itens, os títulos de um tipo."""
         cabe(80)
         x_ano, x_sit, x_data = M + W - 250, M + W - 196, M + W
 
@@ -866,6 +885,22 @@ def gerar_pdf(r, cor="#B99BFF", tinta=None):
             y[0] += hh
             doc.linha(M, y[0], M + W, y[0], LIN2, 0.6)
         y[0] += 18
+
+    # 0.87.0 (o dono: "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS"): os cartões na ordem da casa, sem os escondidos, como na
+    # tela; os gráficos seguidos ficam juntos no mosaico
+    cartoes = {"resumo": (numeros, r["numeros"]), **{a["k"]: (alerta, a) for a in r.get("alertas") or []}, **{g["k"]: (graficos, g) for g in r["graficos"]},
+               **{"itens_" + s["tipo"]: (lista, s) for s in r.get("itens") or []}}
+    ids = [k for k in ordenar_cartoes(list(cartoes), ordem) if k not in ocultos]
+    for desenha, grupo in groupby((cartoes[k] for k in ids), key=lambda c: c[0]):
+        xs = [x for _f, x in grupo]
+        if desenha is graficos:
+            graficos(xs)
+        else:
+            for x in xs:
+                desenha(x)
+    vazio = not r.get("itens") and all(g.get("vazio") for g in r["graficos"])  # 0.58.0: só os gráficos ainda sem dados: o aviso também
+    if vazio or not ids:
+        doc.texto(M, y[0] + 12, "Nenhum título nesse período." if vazio else "Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.", 11, False, MUT)
 
     # no pé de cada página: a marca da CorrerIA Code (como no Mais › Sobre) e, com mais de uma, o número da página
     n = len(doc.paginas)

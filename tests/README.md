@@ -31,3 +31,8 @@ testes, os perfis do Chromium do Playwright e o que os processos filhos criam) n
 | `test_versao.py` | a versão do config.yaml e a seção do CHANGELOG |
 | `test_adicionar_correria.py` | o Adicionar do CorrerIA no servidor: o `tela` (o X-Ingress-Path) e os `novos` no correria.json |
 | `test_tela_adicionar_correria.py` | o Adicionar do CorrerIA na tela: o `?novo=<tipo>&janela=1` num quadro (os avisos, a ordem fechar, nenhuma entrada no histórico) e o `/novo/<tipo>` |
+| `pe.py` | o pé das janelas, medido no Chromium (igual nos 8 apps, `tools/iguais.py`) |
+| `test_tela_pe.py` | o pé de cada janela com botões (a lista `janelas()`: uma nova entra nela), o aviso que nunca cobre os botões e a tela baixa |
+| `test_novidades.py` | as novidades da versão: o que sai do CHANGELOG.md (igual nos apps em Python) |
+| `test_backup_sozinho.py` | o Criar backup sozinho (um por semana, quando não cria, o disco quase cheio, o laço, as opções do CorrerIA) e a rota das novidades da versão |
+| `test_tela_versao.py` | o Novidades da versão, no Sobre, e o Criar backup sozinho, nos Dados |

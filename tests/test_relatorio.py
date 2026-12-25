@@ -227,6 +227,46 @@ class TestPdf(unittest.TestCase):
         with mock.patch.object(REL, "mosaico", no_fim):
             self.assertEqual(REL.gerar_pdf(r).count(b"/Type /Page"), n + 1)
 
+    def test_a_ordem_dos_cartoes(self):
+        """0.87.0 (o dono: "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS"): o PDF sai na ordem da casa, sem os escondidos; os
+        gráficos seguidos ficam juntos em duas colunas, e um sozinho entre dois cartões largos usa a largura toda, como na tela."""
+        r = REL.dados(casa(), "tudo", "", PESSOAS, HOJE, itens=True)
+        r["alertas"] = [{"k": "sem_plataforma", "icone": "gamepad", "titulo": "Jogos sem plataforma", "texto": "1 jogo sem a plataforma", "n": 1,
+                         "titulos": [{"id": "t00000003", "nome": "Jogo Coral"}]}]
+        numeros, aviso, fila, parado, filmes, series = "(Na lista)", "1 jogo sem a plataforma", "Entraram e conclu\xeddos", "O que est\xe1 parado", "(Cidade Sol)", "(Rio Lua)"
+
+        def pdf_(**x):
+            """O texto do PDF e quantos gráficos foram para cada mosaico."""
+            with mock.patch.object(REL, "mosaico", wraps=REL.mosaico) as m:
+                t = texto_pdf(REL.gerar_pdf(r, **x))
+            return t, [len(c[0][0]) for c in m.call_args_list]
+        em_ordem = lambda t, *ss: self.assertEqual([s for s in sorted(ss, key=t.index)], list(ss))  # noqa: E731
+        t, mos = pdf_()
+        em_ordem(t, numeros, aviso, fila, parado, filmes)
+        n = len(r["graficos"])
+        self.assertEqual(mos, [n], "de início, os gráficos todos juntos")
+        ks = [g["k"] for g in r["graficos"]]
+        t, mos = pdf_(ordem=["itens_filme", "fila", "itens_serie", "sem_plataforma", "resumo", *ks[1:]])
+        em_ordem(t, filmes, fila, series, aviso, numeros, parado)
+        self.assertEqual(mos, [n - 1], "o Entraram e concluídos, sozinho entre as duas listas, na largura toda")
+        # os escondidos não saem; o que a ordem guardada não tem entra no lugar de sempre
+        t, mos = pdf_(ordem=["parado", "fila"], ocultos=["resumo", "sem_plataforma", "itens_serie"])
+        em_ordem(t, parado, fila, filmes)
+        self.assertEqual([s for s in (numeros, aviso, "Quer") if s in t], ["Quer"], "sem os números, o aviso e a lista das séries")
+        self.assertEqual(mos, [n])
+        # todos escondidos: a frase da tela, e nenhum cartão
+        t, mos = pdf_(ocultos=["resumo", "sem_plataforma", *ks, *("itens_" + s["tipo"] for s in r["itens"])])
+        self.assertIn("Todos os cart\xf5es est\xe3o escondidos. Mostre algum em Ordem dos cart\xf5es.", t)
+        self.assertEqual(([s for s in (numeros, aviso, fila, parado, filmes, series) if s in t], mos), ([], []))
+
+    def test_ordenar_cartoes(self):
+        """A mesma regra da tela (o ordenarCartoes do app.js)."""
+        o = REL.ordenar_cartoes
+        self.assertEqual(o(["a", "b", "c"], []), ["a", "b", "c"], "sem nada guardado, a ordem de sempre")
+        self.assertEqual(o(["a", "b", "c"], ["c", "a", "b"]), ["c", "a", "b"])
+        self.assertEqual(o(["a", "b", "c"], ["c", "x"]), ["a", "b", "c"], "o que não está guardado fica no lugar de sempre; o que não há, de fora")
+        self.assertEqual(o(["a", "b", "c", "d"], ["d", "b"]), ["a", "d", "c", "b"])
+
     def test_mosaico(self):
         # cada um na coluna mais curta; no fim, o último de cada coluna estica até o fundo do outro
         self.assertEqual(REL.mosaico([100, 50, 60], 100, 700, 66), [(0, 0, 100, 122), (0, 1, 100, 50), (0, 1, 162, 60)])
@@ -271,6 +311,12 @@ class TestRotas(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertTrue(b.startswith(b"%PDF"))
         self.assertNotIn("A Grande Viagem", texto_pdf(b), "sem o Mostrar itens, sem a lista dos títulos")
+        # 0.87.0: na ordem do Relatório e sem os escondidos dele (os dos Gráficos são outros)
+        S.mudar_ajustes({"relatorio_ordem": ["itens_serie", "resumo"], "relatorio_ocultos": ["itens_filme"], "graficos_ocultos": ["resumo"]})
+        t = texto_pdf(pedir(self.base, "GET", "/api/relatorio.pdf?periodo=tudo&itens=1")[1])
+        self.assertNotIn("A Grande Viagem", t)
+        self.assertLess(t.index("(S\xe9ries)"), t.index("(Na lista)"))
+        S.mudar_ajustes({"relatorio_ordem": [], "relatorio_ocultos": [], "graficos_ocultos": []})
         # a ferramenta graficos, a cor da categoria e a cor do app
         pedir(self.base, "POST", "/api/ajustes", {"correria": True})
         cab = {"Authorization": "Bearer " + S.CORRERIA.chave()}

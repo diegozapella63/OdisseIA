@@ -48,7 +48,7 @@ class TestRegras(unittest.TestCase):
                                         "novidades": False, "nov_cada": 7, "nov_hora": "10:00", "nov_aviso": False, "nov_para": [], "nov_grandes": True, "sai_aviso": False, "sai_hora": "10:00", "sai_para": [],
                                         **{"loja_" + k: False for k in R.LOJAS}, "precos": False, "pre_cada": 1, "pre_hora": "10:00", "pre_aviso": False, "pre_para": [],
                                         "gratis": False, "gra_aviso": False, "gra_para": [], "graficos_ordem": [], "graficos_ocultos": [],
-                                         "agora_ordem": [], "agora_ocultos": []})
+                                        "relatorio_ordem": [], "relatorio_ocultos": [], "agora_ordem": [], "agora_ocultos": [], "backup_auto": True})
         # 0.7.0: a IA de cada uso só aceita uma tarefa de IA; Usar IA começa ligado
         aj = R.limpar_dados({"ajustes": {"ia": False, "ia_conversa": "ai_task.gemini", "ia_fotos": "camera.x", "ia_pesquisa": 3}})["ajustes"]
         self.assertEqual((aj["ia"], aj["ia_conversa"], aj["ia_fotos"], aj["ia_pesquisa"]), (False, "ai_task.gemini", "", ""))

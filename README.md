@@ -29,7 +29,7 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 - **Na agenda da casa**: com a [CronologIA](https://github.com/diegozapella63/cronologia-ha), o que sai nos próximos 30 dias aparece no calendário.
 - **Pelo CorrerIA**: na Conversa do CorrerIA, no WhatsApp, em outra IA, na Ronda do lazer e nos Gráficos e quadros do CorrerIA (os episódios, os filmes e os jogos que saem hoje).
 - **Sensores no Home Assistant**: Quero ver, as séries em andamento, o próximo episódio, o próximo jogo, o que foi concluído no mês, o que sai hoje e os jogos em promoção.
-- **Dados**: exportar (também em planilha), backup na pasta share, importar, versões anteriores e começar do zero; tema claro e escuro e a cor da casa.
+- **Dados**: exportar (também em planilha), backup na pasta share (sozinho, toda semana), importar, versões anteriores e começar do zero; tema claro e escuro e a cor da casa.
 
 ## Instalação
 
@@ -57,7 +57,8 @@ odisseia/app/igdb.py          jogos (IGDB)
 odisseia/app/livros.py        livros (Google Books, BrasilAPI e Open Library)
 odisseia/app/lojas.py         as bibliotecas das lojas de jogos
 odisseia/app/precos.py        o Menor preço e o Grátis na Epic
-odisseia/app/novidades.py     as novidades dos jogos, pela IA
+odisseia/app/novidades_jogos.py  as novidades dos jogos, pela IA
+odisseia/app/novidades.py     as novidades da versão, no Sobre
 odisseia/app/relatorio.py     os números dos Gráficos, o Relatório e o PDF
 odisseia/app/ferramentas.py   as ferramentas do CorrerIA
 odisseia/app/www/             interface (HTML, CSS e JavaScript, sem etapa de build)

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 0.87.0
+
+- **Salvar sempre à vista**: numa janela comprida, o **Salvar**, o **Adicionar** e o **Apagar** ficam presos no fim da janela e não somem ao rolar.
+- **Novidades da versão**: em **Mais › Sobre**, o que mudou nesta versão e nas cinco de antes.
+- **Criar backup sozinho**: vem ligado. Toda semana, um backup na pasta share. Para desligar, vá em **Mais › Configurações › Dados**.
+- **Ordem dos cartões no Relatório**: no fim do Relatório, mude a ordem dos cartões e esconda os que você não usa. Com o **Mostrar itens** ligado, cada lista também entra na ordem. O PDF sai igual à tela.
+- **Avisos**: com uma janela aberta, o aviso aparece no alto e não cobre os botões.
+
 ## 0.86.0
 
 - **Cada um no seu**: quando duas pessoas veem a mesma série em ritmos diferentes, cada uma marca onde parou. Ligue na janela da série, embaixo do **Parou em**, com o **Marcar quem vê** ligado. O **Continuar vendo** mostra o episódio de quem está na tela.
@@ -11,7 +19,7 @@
 - **Vão sair**: o filme que ainda vai estrear aparece no **Agora**, com o dia da estreia no Brasil, junto dos jogos. Antes, a data só aparecia na busca. O ingresso do alto conta os episódios, os filmes e os jogos do dia.
 - **O que ver hoje**: no **Quero ver** do Agora, um botão sorteia um filme ou uma série da lista. Escolha quem vai ver e o tempo: **Até 1h30**, **Até 2h** ou **Outro**. O que está numa assinatura sai mais vezes.
 - **Aviso no celular**: em **Mais › Configurações › Opções**, o cartão **O que sai** avisa no dia em que sai um episódio, um filme ou um jogo da lista. Você escolhe o horário e quem recebe. Vem desligado.
-- **Conversa e CorrerIA**: diga o tempo que tem («um filme de até 1h30») e a sugestão respeita. O sensor `sensor.odisseia_sai_hoje` conta os filmes também.
+- **Conversa e CorrerIA**: diga o tempo que tem («um filme de até 1h30») e a sugestão respeita. O `sensor.odisseia_sai_hoje` conta os filmes também.
 
 ## 0.84.0
 

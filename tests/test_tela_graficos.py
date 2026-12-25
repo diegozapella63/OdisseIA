@@ -12,6 +12,13 @@ from tests import test_tela as T
 from tests.apoio import S, pedir
 from tests.test_relatorio import texto_pdf
 
+# os cartões em que a folga do fim (embaixo das letras, das barras ou dos quadros) não é a do começo (em cima do título): {id: [em cima, embaixo]}
+FOLGAS = """q => { const cx = e => e.getBoundingClientRect(), fora = {};
+  for (const c of document.querySelectorAll(`#app .card:is(${q})`)) { const k = cx(c), cima = cx(c.querySelector('.rot-ic')).top - k.top;
+    const fim = Math.max(...[...c.querySelectorAll('.g-num, .rel-track, .rel-m, .rel-r, .g-parado-t, .rank-row, .rank-um, p')].filter(e => e.getClientRects().length).map(e => cx(e).bottom)), baixo = k.bottom - fim;
+    if (Math.abs(cima - baixo) > 1) fora[c.id] = [Math.round(cima), Math.round(baixo)]; }
+  return fora; }"""
+
 
 @unittest.skipIf(T.sync_playwright is None, "sem o playwright")
 class Graficos(unittest.TestCase):
@@ -103,7 +110,8 @@ class Graficos(unittest.TestCase):
 
     def arrastar(self, pg, alca, ate):
         """Segura a alça e solta na borda de cima da linha `ate`, pelo mouse (o ponteiro, como o dedo)."""
-        pg.wait_for_function("() => !document.querySelector('#janela .folha').getAnimations({ subtree: true }).length")  # a janela parada
+        # a janela parada (a linha do pé anda com a rolagem, não com o tempo: não conta)
+        pg.wait_for_function("() => !document.querySelector('#janela .folha').getAnimations({ subtree: true }).filter(a => a.animationName !== 'pe-linha').length")
         a, b = pg.locator(alca).bounding_box(), pg.locator(ate).bounding_box()
         x, y = a["x"] + a["width"] / 2, a["y"] + a["height"] / 2
         pg.mouse.move(x, y)
@@ -153,7 +161,7 @@ class Graficos(unittest.TestCase):
         self.assertEqual(S.ler()["ajustes"]["graficos_ordem"], [])
         pg.wait_for_selector("#janela .ord-voltar[disabled]")
         self.assertEqual(cards(), [c for c in sempre if c != "g-idade"])
-        # fechar e mostrar de novo; o Relatório segue na ordem de sempre, com todos
+        # fechar e mostrar de novo; o Relatório tem a ordem dele (test_a_ordem_do_relatorio)
         pg.click("#janela .ord-linha[data-cartao=idade] .sw")
         pg.wait_for_selector("#app #g-idade")
         pg.keyboard.press("Escape")
@@ -162,6 +170,90 @@ class Graficos(unittest.TestCase):
         for larg in (390, 320):
             apoio.tamanho(pg, larg, 800)
             self.assertFalse(pg.evaluate("document.documentElement.scrollWidth > innerWidth"), f"{larg} px: nada sai da tela")
+
+    def test_a_ordem_do_relatorio(self):
+        """0.87.0 (o dono: "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS"): o mesmo botão no fim do Relatório, com a ordem e os
+        escondidos dele (os dos Gráficos são outros), que valem também no PDF; as listas do Mostrar itens entram na janela quando aparecem."""
+        pg = self.abrir(1280)
+        pg.click("#lado [data-v=relatorio]")
+        pg.wait_for_selector(".rel-cab")
+        self.assertEqual(pg.locator("#app .ordem-fim").count(), 0, "sem nenhum título, nada para ordenar")
+        self.casa()
+        pg.reload()
+        pg.click("#lado [data-v=relatorio]")
+        pg.wait_for_selector("#g-fila")
+        cards = lambda: pg.evaluate("[...document.querySelectorAll('#app .card:is([id^=g-], [id^=r-])')].map(c => c.id)")  # noqa: E731
+        ids = lambda: pg.evaluate("[...document.querySelectorAll('#janela .ord-linha')].map(l => l.dataset.cartao)")  # noqa: E731
+        sempre = cards()
+        self.assertEqual(sempre[:3], ["g-resumo", "g-fila", "g-idade"])
+        self.assertEqual(pg.evaluate("(() => { const b = document.querySelector('#app .ordem-fim'); return b && !b.nextElementSibling && b.textContent.trim(); })()"),
+                         "Ordem dos cartões", "o botão é o último da aba, depois da marca")
+        pg.click("#app .ordem-fim")
+        pg.wait_for_selector("#janela .ord-lista")
+        self.assertEqual(pg.inner_text("#janela .ord-nota"), "A ordem do Relatório e do PDF e quais cartões aparecem, para todos da casa.")
+        self.assertEqual(ids(), [c[2:] for c in sempre], "sem o Mostrar itens, sem as listas")
+        self.assertTrue(pg.is_disabled("#janela .folha-pe .ord-voltar"))
+        self.arrastar(pg, "#janela .ord-linha[data-cartao=idade] .grip", "#janela .ord-linha[data-cartao=resumo]")
+        pg.wait_for_function("() => document.querySelector('#app .card[id^=g-]').id === 'g-idade'")
+        pg.click("#janela .ord-linha[data-cartao=fila] .sw")
+        pg.wait_for_selector("#app #g-fila", state="detached")
+        a = S.ler()["ajustes"]
+        self.assertEqual((a["relatorio_ordem"][:2], a["relatorio_ocultos"], a["graficos_ordem"], a["graficos_ocultos"]), (["idade", "resumo"], ["fila"], [], []))
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector("#janela .folha", state="detached")
+        # com o Mostrar itens, a lista de cada tipo é mais um cartão: os Filmes para o alto, e o PDF igual à tela
+        pg.click("[data-a=rel-itens]")
+        pg.wait_for_selector("#r-serie")
+        pg.click("#app .ordem-fim")
+        pg.wait_for_selector("#janela .ord-linha[data-cartao=itens_filme]")
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('#janela .ord-linha')].slice(-2).map(l => l.textContent.trim())"), ["Filmes", "Séries"])
+        pg.locator("#janela .ord-linha[data-cartao=itens_filme] .grip").scroll_into_view_if_needed()
+        self.arrastar(pg, "#janela .ord-linha[data-cartao=itens_filme] .grip", "#janela .ord-linha[data-cartao=generos_filme]")
+        pg.wait_for_function("() => { const f = document.querySelector('#r-filme'), s = document.querySelector('#g-generos_filme'); return f.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING; }")
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector("#janela .folha", state="detached")
+        tela = cards()
+        t = texto_pdf(pg.request.get(self.base + "/" + pg.get_attribute(".rep-tools a.btn", "href")).body())
+        nomes = {"g-idade": "H\xe1 quanto tempo esperam", "g-resumo": "(Na lista)", "r-filme": "(Farol Distante)", "g-generos_filme": "G\xeaneros dos filmes", "r-serie": "(Mar de Estrelas)"}
+        self.assertEqual(sorted(nomes, key=lambda k: t.index(nomes[k])), [c for c in tela if c in nomes], "o PDF na ordem da tela")
+        self.assertNotIn("Entraram e conclu\xeddos", t, "o escondido não sai no PDF")
+        # guardado na casa: abre de novo igual; os Gráficos, na ordem de sempre e com todos
+        pg.reload()
+        pg.click("#lado [data-v=relatorio]")
+        pg.wait_for_selector("#r-filme")
+        self.assertEqual(cards(), tela)
+        pg.click("#lado [data-v=graficos]")
+        pg.wait_for_selector("#g-fila")
+        self.assertEqual(cards()[:3], ["g-resumo", "g-fila", "g-idade"])
+        # todos escondidos: a frase, o Baixar PDF apagado e o botão para mostrar de novo
+        S.mudar_ajustes({"relatorio_ocultos": [c[2:] if c[0] == "g" else "itens_" + c[2:] for c in [*tela, "g-fila"]]})
+        pg.reload()
+        pg.click("#lado [data-v=relatorio]")
+        pg.wait_for_selector("#app .gr-todos-off")
+        self.assertEqual((pg.inner_text("#app .gr-todos-off"), cards()), ("Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.", []))
+        self.assertTrue(pg.is_disabled(".rep-tools .rep-pdf"), "nada para baixar")
+        pg.click("#app .ordem-fim")
+        pg.click("#janela .ord-linha[data-cartao=resumo] .sw")
+        pg.wait_for_selector("#app #g-resumo")
+        self.assertEqual(pg.locator(".rep-tools a.rep-pdf").count(), 1)
+        # o Voltar, só a ordem
+        pg.click("#janela .ord-voltar")
+        pg.wait_for_selector("#janela .ord-voltar[disabled]")
+        a = S.ler()["ajustes"]
+        self.assertEqual((a["relatorio_ordem"], "fila" in a["relatorio_ocultos"]), ([], True))
+        S.mudar_ajustes({"relatorio_ocultos": []})
+        pg.close()
+        for larg in (390, 320):
+            pg = self.abrir(larg, "light")
+            pg.click("#nav [data-v=mais]")
+            pg.click("[data-a=ir-relatorio]")
+            pg.wait_for_selector("#app .ordem-fim")
+            self.padrao(pg, f"Relatório com a Ordem dos cartões, {larg} px")
+            # o botão termina antes da barra de baixo, com o mesmo espaço das outras telas
+            pg.evaluate("() => scrollTo(0, document.documentElement.scrollHeight)")
+            b = pg.evaluate("() => { const r = document.querySelector('#app .ordem-fim').getBoundingClientRect(), n = document.querySelector('#nav').getBoundingClientRect(), m = document.querySelector('.rel-marca').getBoundingClientRect(); return [r.top - m.bottom, n.top - r.bottom]; }")
+            self.assertTrue(b[0] >= 18 and b[1] >= 0, b)
+            pg.close()
 
     def test_os_graficos_tambem_no_relatorio(self):
         """0.58.0: todo cartão dos Gráficos está no Relatório; o gráfico ainda sem dados diz «Ainda juntando dados»."""
@@ -356,6 +448,12 @@ class Graficos(unittest.TestCase):
         self.assertEqual(pg.evaluate("localStorage.getItem('odisseia-rel-itens')"), "1", "o aparelho lembra o Mostrar itens")
         self.assertIn("itens=1", pg.get_attribute(".rep-tools a.btn", "href"))
         self.assertIn("Farol Distante", pg.inner_text("#r-filme"))
+        # 0.87.0: a folga embaixo da última coisa de um cartão igual à de cima do título (a última linha de uma lista somava a dela)
+        self.assertEqual(pg.evaluate(FOLGAS, "[id^=r-]"), {}, "as listas, no computador")
+        apoio.tamanho(pg, 390, 800)
+        pg.wait_for_function("() => !document.querySelector('.g-mosaico.mos-on')")
+        self.assertEqual(pg.evaluate(FOLGAS, "[id^=g-], [id^=r-]"), {}, "todos os cartões do Relatório, no celular")
+        apoio.tamanho(pg, 1280, 800)
         r = pg.request.get(self.base + "/" + pg.get_attribute(".rep-tools a.btn", "href"))
         self.assertEqual((r.status, r.headers["content-type"], r.body()[:5]), (200, "application/pdf", b"%PDF-"))
         self.assertIn("attachment", r.headers["content-disposition"])

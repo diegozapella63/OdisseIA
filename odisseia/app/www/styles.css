@@ -139,13 +139,15 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 @media (min-width: 700px) { .acoes.add-ia.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); } .acoes.add-ia.tres > :last-child { grid-column: auto; } }
 .busca.add-busca { margin-bottom: 12px; }
 /* a coleção: a lista dos filmes 14 px abaixo da sinopse; e o botão embaixo de uma frase de ler (0.74.0) */
-.campo.col-itens, .sinopse + .acoes { margin-top: 14px; }
+.sinopse + .acoes { margin-top: 14px; }
+.sinopse + .col-itens { margin-top: 18px; }  /* 0.87.0: os 18 px de entre dois blocos; sem a sinopse, o alto de toda janela */
 /* o CorrerIA: o último uso logo abaixo da chave */
 .lead.correria-uso { margin: 12px 0 0; }
 /* 0.60.0: Onde ficam os dados, um arquivo por linha (como o do CorrerIA) */
 .onde-lista { margin: -8px 0 16px; padding-left: 20px; color: var(--muted); font-size: 15px; }
 .onde-lista li { margin: 4px 0; }
 .vazio { color: var(--muted); font-size: 15px; margin: 4px 0; }
+.vazio.g-ainda { margin-bottom: 0; }
 .status { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; font-size: 15px; overflow-wrap: anywhere; }
 .status::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--good); margin-top: 7px; flex: none; }
 .status.manual::before { background: var(--terc); }
@@ -324,8 +326,27 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .fechar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); flex: none; }
 .fechar:active { background: var(--card-2); }
 .folha.fixa { animation: none; }
-.folha-corpo { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 18px max(20px, env(safe-area-inset-right, 0px)) 22px max(20px, env(safe-area-inset-left, 0px)); }
-.folha-pe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line); padding: 12px max(20px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
+/* 0.87.0 (o dono: "Levar aos 7", o Salvar sempre à vista do MemorIA): o pé fica dentro do que rola, preso no fim da janela, com o
+   fundo dela; o que rola passa por trás. O .folha-meio estica: com pouca coisa na janela, o pé continua no fim */
+.folha-corpo { flex: 1 1 auto; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
+.folha-corpo:has(> .folha-pe) { scroll-padding-bottom: 96px; }
+.folha-meio { flex: 1 0 auto; padding: 18px max(20px, env(safe-area-inset-right, 0px)) 22px max(20px, env(safe-area-inset-left, 0px)); }
+.folha-meio:has(+ .folha-pe) { padding-bottom: 0; }
+.folha-meio > :last-child { margin-bottom: 0; }
+.folha-pe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* 18 px do último campo aos botões, 12 deles numa sombra que anda com o pé e cobre o que passa por trás */
+.folha-corpo > .folha-pe { position: sticky; bottom: 0; z-index: 3; flex: none; margin-top: 18px; padding: 0 max(20px, env(safe-area-inset-right, 0px)) calc(22px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); background: var(--card);
+  --pe-alto: -12px; box-shadow: 0 var(--pe-alto) 0 var(--card), 0 calc(var(--pe-alto) - 1px) 0 transparent; }
+/* a linha em cima do pé só enquanto há mais coisa para baixo (onde o navegador sabe contar a rolagem) */
+@supports (animation-timeline: scroll()) {
+  .folha-corpo > .folha-pe { animation: pe-linha linear both; animation-timeline: scroll(nearest block); }
+  @keyframes pe-linha {
+    0%, 97% { box-shadow: 0 var(--pe-alto) 0 var(--card), 0 calc(var(--pe-alto) - 1px) 0 var(--line); }
+    100% { box-shadow: 0 var(--pe-alto) 0 var(--card), 0 calc(var(--pe-alto) - 1px) 0 transparent; }
+  }
+}
+/* com o teclado aberto numa tela baixa, o pé rola com o resto e deixa o lugar para o que se escreve */
+@media (max-height: 420px) { .folha-corpo > .folha-pe { position: static; } }
 .folha-pe .btn { min-width: 0; padding: 6px 10px; }
 .folha-pe .conf { grid-column: 1 / -1; margin: 0 0 2px; color: var(--text-2); }
 /* 0.37.0 (o dono: "botão de apagar no mesmo padrão dos outros"): o Apagar do pé é só a lixeira, pequeno; o outro botão fica com o resto */
@@ -347,7 +368,7 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .topo-tit .meta { color: var(--text-2); font-size: 15px; }
 .topo-tit .sorte-nome { font: 600 20px/1.2 var(--font-d); overflow-wrap: anywhere; }  /* 0.85.0: O que ver hoje */
 .topo-tit .sorte-onde { display: flex; gap: 8px; }
-.sorte-onde > .ic-s { flex: none; color: var(--accent-text); }
+.sorte-onde > .ic-s { flex: none; height: 1lh; color: var(--accent-text); }  /* 0.87.0: no meio da primeira linha */
 .sorte-onde > span { min-width: 0; overflow-wrap: anywhere; }
 .topo-tit .gens { display: flex; flex-wrap: wrap; gap: 6px; }
 .estrelas { display: flex; gap: 4px; }
@@ -523,6 +544,15 @@ textarea.inp.umalinha::placeholder { white-space: nowrap; overflow: hidden; text
 .sb-oque { margin: 0; color: var(--muted); font: 600 13px/1.4 var(--font); letter-spacing: .14em; text-transform: uppercase; }
 .sb-lema { margin: 14px 0 0; font-size: 16px; font-style: italic; }
 .sb-txt { margin: 0; font-size: 15px; line-height: 1.55; }
+/* 0.87.0: o Novidades da versão: «Versão X» como o título de um campo e uma linha por item, com o marcador na cor do app */
+.versao-n { margin: 0 0 8px; color: var(--text-2); font: 500 14px/1.3 var(--font); }
+.versao-l { display: grid; gap: 8px; margin: 0; padding: 0 0 0 20px; font-size: 15px; line-height: 1.55; }
+.versao-l li::marker { color: var(--accent-text); }
+.versao-l + .versao-n { margin-top: 18px; }
+/* a linha já tem 10 px de folga em cima e embaixo do texto: fechada, no fim do cartão, sobram os 20 px de sempre */
+.card > .versoes-antes { margin: 12px 0 -10px; }
+.card > .versoes-antes:not(.fechado) { margin-bottom: 0; }
+.versoes { padding-top: 4px; }
 .sb-apps { list-style: none; margin: 0; padding: 0; }
 .sb-app { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); }
 .sb-apps > li:first-child > .sb-app { border-top: 0; }
@@ -657,6 +687,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .rel-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
 .rel-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--line); font-size: 15px; }
 .rel-list li:first-child { border-top: 0; }
+.rel-list li:last-child { padding-bottom: 0; }  /* 0.87.0: o fim do cartão com a folga do começo (antes, somava com a da linha) */
 .rel-m { display: grid; gap: 2px; min-width: 0; }
 .rel-m b { font-weight: 600; }
 .rel-m .ano { color: var(--muted); font-weight: 500; font-size: 13px; }
@@ -736,7 +767,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 #nav .add { color: var(--text); align-self: stretch; justify-content: center; }
 #nav .add span.pill { width: 60px; height: 42px; border-radius: 14px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
 #nav .add span.pill svg { width: 24px; height: 24px; color: var(--on-accent); }
-#toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom, 0px)); z-index: 60; transform: translate(-50%, 20px); opacity: 0; transition: .2s; pointer-events: none; background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: 12px; font-size: 15px; font-weight: 500; max-width: calc(100vw - 32px); text-align: center; }
+#toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom, 0px)); z-index: 60; transform: translate(-50%, 20px); opacity: 0; transition: .2s; pointer-events: none; background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: 12px; font-size: 15px; font-weight: 500; width: max-content; max-width: min(560px, calc(100vw - 32px)); text-align: center; }  /* 0.87.0: a largura do texto (sem o max-content, metade da tela) */
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 /* o Desfazer no aviso, como no GerencIA (no escuro o aviso é claro: a cor mais escura) */
 #toast.com-acao { pointer-events: auto; display: flex; align-items: center; gap: 14px; text-align: left; }
@@ -809,6 +840,9 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
   #app { max-width: none; padding: 28px 40px 60px; }
   #toast { bottom: 28px; left: calc(50% + var(--side-w) / 2); }
 }
+/* 0.87.0: com uma janela aberta, embaixo ficam os botões dela: o aviso vai para o alto (no computador também: na tela baixa de um
+   notebook, um de duas linhas encostava neles) */
+body.com-folha #toast { top: calc(16px + env(safe-area-inset-top, 0px)); bottom: auto; }
 
 /* ---------- 0.4.0: as linhas dos títulos (o nome e quem na linha de cima, a categoria na cor dela), Capas ou Lista, o
    Selecionar e as categorias com cor (como no MemorIA e no ResolvIA) */
@@ -910,7 +944,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 @media (min-width: 700px) { .chat-top, .mic-top { margin: 0; } }
 
 /* a Conversa: as mensagens e, embaixo, o campo com Escolher fotos e o Falar ou o Enviar */
-.folha.conversa .folha-pe { display: block; padding-top: 10px; }
+.folha.conversa .folha-pe { display: block; border-top: 1px solid var(--line); padding: 10px max(20px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
 .conv-topo { display: flex; justify-content: flex-end; margin: -6px 0 6px; }
 .conv-vazia .lead { margin: 4px 0 16px; }
 .conv-ideias { display: grid; gap: 8px; }
@@ -969,9 +1003,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .voz-estado { margin: 6px 0 0; font: 600 21px/1.2 var(--font-d); }
 .voz-tempo { margin: 0; min-height: 1.3em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .voz-dica { margin: 0; max-width: 36ch; color: var(--muted); font-size: 14px; line-height: 1.45; }
-.acoes.voz-pe { margin-top: 18px; }
 .onde-dica { margin: 10px 0 8px; color: var(--muted); font-size: 14px; line-height: 1.4; }
-.acoes.voz-pe > .btn { flex: 1 1 100%; width: 100%; max-width: none; }
 .conv-bt.gravando { box-shadow: 0 0 0 calc(3px + var(--nivel, 0) * 9px) color-mix(in srgb, var(--accent) 35%, transparent); transition: box-shadow .08s; }
 
 /* Configurações › Integrações: a IA, a Memória da IA, o Falar e o Uso da IA */
@@ -1213,7 +1245,7 @@ html:not([data-foco="teclado"]) :has(> input:focus-visible) { outline: none !imp
 html.janela, html.janela body { background: var(--card); }
 html.janela #lado, html.janela #app, html.janela #nav, html.janela #janela .veu { display: none; }
 html.janela #janela .folha { inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; transform: none; border-radius: 0; box-shadow: none; animation: none; }
-html.janela #toast { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+html.janela #toast { top: calc(16px + env(safe-area-inset-top, 0px)); bottom: auto; }
 
 /* 0.39.0 (o dono: "Espaçamentos devem ser padrões… veja o espaçamento do card filtrar e agrupar e dos botões de selecionar
    e fechar"; o PADROES.md, «Espaçamentos»): entre dois blocos de uma tela, 18 px; a linha sem cartão (a do Abrir tudo
@@ -1361,7 +1393,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .sub-box > .acoes + .campo { margin-top: 14px; }
 /* 0.74.0: as lojas num cartão só: o quadro de cada uma logo embaixo da chave dela */
 .loja + .loja { margin-top: 16px; }
-.acoes + .linha-sw { margin-top: 14px; }
+.acoes + .linha-sw { margin-top: 18px; }
+#backup .status { margin: 18px 0; }  /* 0.87.0: o backup sozinho parado, sem espaço */
 .pre-promo { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-weight: 600; color: var(--good); }
 a.tit { color: inherit; text-decoration: none; }
 [id^=loja-] .acoes + .campo {margin-top:14px}
@@ -1372,6 +1405,7 @@ a.tit { color: inherit; text-decoration: none; }
 .ordem-fim { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin: 4px 0 0; padding: 10px 4px 14px;
   border: 0; background: none; color: var(--muted); font: 600 14px/1.2 var(--font); cursor: pointer; }
 .ordem-fim .ic { width: 18px; height: 18px; }
+.rel-marca + .ordem-fim { margin-top: 18px; }  /* 0.87.0: no Relatório, solto da marca */
 .gr-todos-off { margin: 18px 0 0; }
 .ord-nota { margin: 0 0 6px; }
 .ord-lista { list-style: none; margin: 0; padding: 0; }
@@ -1381,7 +1415,6 @@ a.tit { color: inherit; text-decoration: none; }
 .ord-ic .ic { width: 20px; height: 20px; }
 .ord-nome { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
 .ord-linha.off .ord-nome, .ord-linha.off .ord-ic { color: var(--muted); }
-.ord-voltar { width: 100%; margin-top: 14px; justify-content: center; }
 .grip { color: var(--muted); cursor: grab; touch-action: none; }
 .grip:active { cursor: grabbing; }
 .ord-linha.arrastando { position: relative; z-index: 5; background: var(--card); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }

@@ -50,6 +50,10 @@ class TestConfiguracoes(unittest.TestCase):
         self.assertEqual(S.R.cartoes(None), [])
         pedir(self.base, "POST", "/api/ajustes", {"graficos_ordem": []})
         self.assertEqual(S.ler()["ajustes"]["graficos_ordem"], [], "Voltar à ordem de sempre")
+        # 0.87.0: a do Relatório (e do PDF), com as listas do Mostrar itens; uma não mexe na outra
+        st, r = pedir(self.base, "POST", "/api/ajustes", {"relatorio_ordem": ["itens_filme", "resumo"], "relatorio_ocultos": ["quem_jogo"]})
+        self.assertEqual((st, r["ajustes"]["relatorio_ordem"], r["ajustes"]["relatorio_ocultos"], r["ajustes"]["graficos_ordem"]), (200, ["itens_filme", "resumo"], ["quem_jogo"], []))
+        self.assertEqual(pedir(self.base, "POST", "/api/ajustes", {"relatorio_ocultos": ["quem jogo"]})[0], 400)
 
     def test_a_lista_segue_o_que_esta_ligado(self):
         todas = [f["nome"] for f in S.ferramentas.lista()]

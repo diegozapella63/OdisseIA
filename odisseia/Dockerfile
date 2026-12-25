@@ -11,5 +11,7 @@ WORKDIR /app
 COPY app/ /app/
 # a versão fica só no config.yaml: o servidor lê daqui (e a tela recebe pelo /api/estado)
 COPY config.yaml /app/config.yaml
+# o Novidades da versão, no Sobre
+COPY CHANGELOG.md /app/CHANGELOG.md
 
 CMD ["python3", "/app/server.py"]

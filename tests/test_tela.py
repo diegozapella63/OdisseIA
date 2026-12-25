@@ -1013,7 +1013,7 @@ class TestTela(unittest.TestCase):
         pg.wait_for_selector(".folha .voz-estado >> text=Ouvindo")
         self.assertEqual(pg.inner_text(".folha .folha-tt"), "Falar")
         self.assertEqual(pg.locator(".folha.conversa").count(), 0, "não abre a Conversa")
-        self.assertEqual([b.strip() for b in pg.locator(".folha .acoes .btn").all_inner_texts()], ["Pronto"], "só o Pronto embaixo")
+        self.assertEqual([b.strip() for b in pg.locator(".folha .btn").all_inner_texts()], ["Pronto"], "só o Pronto, no pé")
         self.assertEqual(pg.locator(".folha .folha-cab .folha-ic svg").count(), 1, "o título com o ícone do microfone")
         self.padrao(pg, "Falar ouvindo")
         # o som já chegando (o nível no microfone) e o tempo andando; só então os 0,7 s: o app pede 0,4 s gravados

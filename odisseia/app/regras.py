@@ -72,13 +72,13 @@ PLATAFORMAS_PT = {
 }
 MAX_TITULOS = 3000
 MAX_NOTAS = 2000
-# 0.61.0: a Ordem dos cartões dos Gráficos: os ids dos cartões (resumo e o k de cada gráfico e de cada alerta)
+# 0.61.0: a Ordem dos cartões: os ids dos cartões (resumo, o k de cada gráfico e de cada alerta e, no Relatório, o itens_<tipo>)
 CARTAO_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 MAX_CARTOES = 60
 
 
 def cartoes(v):
-    """A lista de cartões dos Gráficos guardada: só os ids que valem, sem repetir, até MAX_CARTOES."""
+    """Uma lista de cartões guardada: só os ids que valem, sem repetir, até MAX_CARTOES."""
     out = []
     for x in v if isinstance(v, list) else []:
         if isinstance(x, str) and CARTAO_RE.match(x) and x not in out:
@@ -362,6 +362,9 @@ def limpar_dados(d):
                # 0.61.0: a Ordem dos cartões dos Gráficos (a ordem e os escondidos, para a casa toda; vazias, a de sempre)
                "graficos_ordem": cartoes(aj.get("graficos_ordem")), "graficos_ocultos": cartoes(aj.get("graficos_ocultos")),
                "agora_ordem": cartoes(aj.get("agora_ordem")), "agora_ocultos": cartoes(aj.get("agora_ocultos")),
+               "relatorio_ordem": cartoes(aj.get("relatorio_ordem")), "relatorio_ocultos": cartoes(aj.get("relatorio_ocultos")),
+               # 0.87.0: Dados › Criar backup sozinho (um por semana), ligado de início
+               "backup_auto": aj.get("backup_auto") is not False,
                # 0.85.0 (a ideia OD-R43): o aviso do que sai (o Horário e Quem recebe), desligado de início
                "sai_aviso": aj.get("sai_aviso") is True,
                "sai_hora": aj["sai_hora"] if isinstance(aj.get("sai_hora"), str) and NOV_HORA_RE.match(aj["sai_hora"]) else "10:00",

@@ -39,7 +39,8 @@ odisseia/app/ferramentas.py   as ferramentas do CorrerIA (a lista em `lista(d)`,
 odisseia/app/ia.py            a Conversa: a IA do Home Assistant com as ferramentas daqui (lê na hora, muda depois do Sim)
 odisseia/app/central_ia.py    o Claude e o Gemini do CorrerIA nas caixas das IAs (0.59.0; o «Central do CorrerIA (v1)» do CONTRATO.md de
                               lá): igual ao do GerencIA e do InventarIA, byte a byte; nunca mude só aqui
-odisseia/app/novidades.py     as regras das Novidades dos jogos (o pedido à IA, a conferência do que ela devolve, o Novo, quem é
+odisseia/app/novidades.py     as novidades da versão, no Sobre (0.87.0): lê o CHANGELOG.md; igual nos apps em Python (tools/iguais.py)
+odisseia/app/novidades_jogos.py  as regras das Novidades dos jogos (o pedido à IA, a conferência do que ela devolve, o Novo, quem é
                               acompanhado, a hora de conferir sozinho, o texto do aviso e o da ferramenta)
 odisseia/app/lojas.py         as lojas de jogos (0.54.0): o pedir de cada uma (sessão, mudou o acesso, rede), a Steam, a Epic e a GOG (0.55.0), o Xbox e a Amazon (0.56.0), a EA e a Ubisoft (0.57.0) e o registro LOJAS
 odisseia/app/precos.py        o menor preço (IsThereAnyDeal, CheapShark), o em promoção, o Grátis na Epic e o nome para comparar (norm)
@@ -120,6 +121,8 @@ A lista fica em `tools/iguais.py` e as regras, em **Arquivos iguais** e **Os app
 - Tudo em português do Brasil, sem palavras em inglês na tela. **Menos é mais**: textos curtos, sem avisos repetidos.
 - Celular primeiro (390 px; nada passa da largura em 320 px); com 1000 px ou mais, a barra lateral (`#lado`) no lugar da de
   baixo e as janelas no meio. Tema claro e escuro.
+- **Os botões de uma janela** (0.87.0) vão no `pe` da folha, nunca no fim do `corpo`: o `pintarJanela` deixa o pé preso no fim dela.
+  Janela nova com botões entra na lista `janelas()` do `tests/test_tela_pe.py`.
 - A barra de baixo: **Agora**, **Mídias** (até a 0.77, Buscar; a rota continua `/buscar`), o **+** (Adicionar, só o ícone), **Concluídos** e **Mais**; sem guardar o que foi concluído, os **Gráficos** no lugar do Concluídos (e fora do Mais). (0.51.1)
 - **Caixas de seleção no visual do app** (`selectsheet.js`): a temporada e o episódio são `<select class="inp select">`.
 - Dados de exemplo e de testes sempre inventados (Ana, Beto, títulos inventados): nunca a lista real do dono.
