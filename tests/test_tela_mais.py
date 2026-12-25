@@ -276,7 +276,7 @@ class Mais(unittest.TestCase):
         self.assertEqual(pg.evaluate("a => { const d = s => document.querySelector(s).innerHTML; return d(a + ' svg') === d('.cab-tela h1 svg, .cab-tela .cab-ic svg'); }", aba), True, "o mesmo ícone na barra e no alto")
         # (o dono: "agrupar e ver como em linhas separadas"): também no computador, cada um na largura toda do cartão
         cx = pg.evaluate("[...document.querySelectorAll('.sbar .agrupar')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.top), Math.round(r.bottom)]; })")
-        self.assertEqual((len(cx), cx[0][:2] == cx[1][:2], cx[1][2] - cx[0][3], cx[0][1] > 700), (2, True, 8, True), cx)
+        self.assertEqual((len(cx), cx[0][:2] == cx[1][:2] == cx[2][:2], cx[1][2] - cx[0][3], cx[2][2] - cx[1][3], cx[0][1] > 700), (3, True, 8, 8, True), cx)
         pg.click('[data-a="filtro-set"][data-k="situacao"][data-v="visto"]')
         pg.wait_for_function("() => (document.querySelector('[data-k=situacao].on') || {dataset: {}}).dataset.v === 'visto'")
         self.assertEqual(pg.locator("#lado [aria-current=page]").evaluate_all("bs => bs.map(b => b.dataset.v)"), ["buscar"])

@@ -21,6 +21,10 @@
     gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    tabela: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 9v12M15 9v12"/>',
+    ordenar: '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
+    'arrow-up': '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+    'arrow-down': '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
     mais: '<circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/><circle cx="5" cy="12" r="1.6" fill="currentColor"/>',
     film: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4"/>',
     tv: '<rect x="2" y="7" width="20" height="15" rx="2"/><path d="m17 2-5 5-5-5"/>',
@@ -96,8 +100,9 @@
   // 0.74.0: na primeira vez, o Filtros, o Agrupar por e o Ver como começam abertos no computador e fechados no celular, com o
   // escolhido ao lado do nome (a lista já aparece na primeira tela); depois, vale o que o aparelho lembra
   // os filtros, só de 1200 px para cima: no notebook estreito eles tomam quatro fileiras, e nenhum título aparecia
-  const filtrosAbertos = k => { const v = guardada(k); return v === 'aberto' || (v !== 'fechado' && matchMedia('(min-width: 1200px)').matches); };
-  const dobraFechada = k => { const v = guardada(k); return v === '1' || (v == null && !comLado()); };
+  const telaLarga = () => matchMedia('(min-width: 1200px)').matches;
+  const filtrosAbertos = k => { const v = guardada(k); return v === 'aberto' || (v !== 'fechado' && telaLarga()); };
+  const dobraFechada = k => { const v = guardada(k); return v === '1' || (v == null && !(k === 'odisseia-ordenar-fechado' ? telaLarga() : comLado())); };
   const lerJSON = (k, padrao) => { try { return JSON.parse(guardada(k) || '') || padrao; } catch (e) { return padrao; } };
 
   /* 0.31.0 (o contrato «Adicionar pelo CorrerIA»; o dono, no CorrerIA: "não queria escrever as telas do zero no correria
@@ -360,7 +365,9 @@
   // as telas com o Procurar no alto e os cartões que fecham: Categorias, Pesquisas da IA e (0.74.0) Biblioteca de jogos
   const DOBRAR_CARTOES = '<button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" hidden></button>';
   const topo = (titulo, volta) => `<header class="cab-tela">${barraTopo()}${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1><span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>${titulo}</h1></header>`;
-  const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="api/capa/${esc(t.capa)}" data-ic="${TIPO[t.tipo][1]}" alt="" width="${g ? 108 : 46}" height="${g ? 162 : 69}" ${g ? 'decoding="async" fetchpriority="high"' : 'loading="lazy" decoding="async"'}>` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
+  // 0.84.0: a capa de um título escrito à mão troca sem mudar de nome: a hora da mudança no endereço
+  const capaUrl = t => `api/capa/${esc(t.capa)}${ref(t) ? '' : '?v=' + encodeURIComponent(t.atualizado)}`;
+  const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="${capaUrl(t)}" data-ic="${TIPO[t.tipo][1]}" alt="" width="${g ? 108 : 46}" height="${g ? 162 : 69}" ${g ? 'decoding="async" fetchpriority="high"' : 'loading="lazy" decoding="async"'}>` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
   // 0.74.0: a capa que não abre (depois de restaurar uma versão, até ela chegar de novo) vira o ícone do tipo
   document.addEventListener('error', ev => {
     const im = ev.target;
@@ -430,7 +437,8 @@
     return p.join(' · ');
   }
   // 0.74.0: quando a casa viu, jogou ou leu, nos Concluídos
-  const vistoEm = t => t.visto_em ? `${sitN(t.tipo, 'visto').toLowerCase()} em ${new Date(String(t.visto_em).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR')}` : '';
+  const dataBR = iso => new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR');
+  const vistoEm = t => t.visto_em ? `${sitN(t.tipo, 'visto').toLowerCase()} em ${dataBR(t.visto_em)}` : '';
   // 0.4.0 (o dono: "o nome ali, D ou T, deixar no final, na direita, na mesma linha de cima, para ganhar uma linha, e
   // adicionar a categoria"): o nome e quem na linha de cima; embaixo, o tipo, a duração, o ano e a categoria na cor dela.
   // sel: o Selecionar (um toque marca); lado: o tipo do que já foi marcado (os outros ficam de fora)
@@ -475,6 +483,39 @@
     const ordem = ag === 'categoria' ? Object.values(S.e.categorias).flat().map(c => c.id) : [];
     return [...m.values()].sort((a, b) => (!a.k) - (!b.k) || (ag === 'categoria' ? ordem.indexOf(a.k) - ordem.indexOf(b.k) : a.nome.localeCompare(b.nome, 'pt-BR')));
   }
+  /* 0.84.0 (a ideia OD-R21, aprovada em 25/12): no computador, o Ver como › Capas é uma parede de capas, a peça do Adicionar
+     (.cartazes), com o próximo episódio ou a situação num botão em cima da capa */
+  function cartazTit(t, o) {
+    const sel = o.sel, marcado = sel && sel.has(t.id), fora = sel && o.lado && t.tipo !== o.lado, s = !sel && o.mais1 && podeProximo(t);
+    const bt = s ? `<button class="cz-bt cz-ep" data-a="proximo" data-id="${t.id}" data-t="${s[0]}" data-e="${s[1]}"${espera(t.id)} aria-label="Vi o ${ep(s[0], s[1])} de ${esc(t.nome)}">${ic('check', 'ic-s')}${ep(s[0], s[1])}</button>` : !sel && o.sits ? sitToque(t, true) : '';
+    return `<li class="cz${fora ? ' fora' : ''}"><div class="cz-quadro"><button class="cz-capa" data-a="${sel ? 'sel-marcar' : 'abrir'}" data-id="${t.id}"${fora ? ' disabled' : ''}${sel ? ` aria-pressed="${!!marcado}"` : ''} aria-label="${esc(t.nome)}">${t.capa
+      ? `<img src="${capaUrl(t)}" data-ic="${TIPO[t.tipo][1]}" alt="" width="120" height="180" loading="lazy" decoding="async">` : `<span class="cz-sem">${ic(TIPO[t.tipo][1])}</span>`}
+        ${sel ? `<span class="marca${marcado ? ' on' : ''}">${ic('check', 'ic-s')}</span>` : o.comSit && t.situacao === 'visto' ? `<span class="cz-sit">${ic('visto', 'ic-s')}${sitN(t.tipo, 'visto')}</span>` : ''}</button>${bt ? `<span class="cz-acoes">${bt}</span>` : ''}</div>
+      <b class="cz-nome">${esc(t.nome)}</b><small>${esc([meta(t, o.semTipo), o.comData ? vistoEm(t) : ''].filter(Boolean).join(' · '))}</small>${avs(t.quem)}${sel ? '' : tagCatToque(catDe(t), t.id)}</li>`;
+  }
+  /* 0.84.0 (a ideia OD-R01): o Ordenar por, embaixo do Agrupar por, em Mídias e nos Concluídos (lá, o primeiro é a data em que viu). O toque
+     no escolhido inverte a ordem (a seta diz qual). A Duração só com filmes na lista; o que não tem o dado fica no fim, nas duas ordens */
+  const ORDENS = { data: ['', 'clock', 'mais novos primeiro', 'mais antigos primeiro'], nome: ['Nome', 'texto', 'de A a Z', 'de Z a A'],
+    ano: ['Ano', 'calendar', 'mais novos primeiro', 'mais antigos primeiro'], duracao: ['Duração', 'hourglass', 'mais curtos primeiro', 'mais longos primeiro'] };
+  const COLAR = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+  const ordChave = () => S.tela === 'vistos' ? 'odisseia-ordenar-vistos' : 'odisseia-ordenar';
+  const ordOps = ts => Object.keys(ORDENS).filter(k => k !== 'duracao' || ts.some(t => t.duracao));
+  function ordemAgora(ts) {
+    const [k, inv] = (guardada(ordChave()) || 'data').split('-');
+    return ordOps(ts).includes(k) ? { k, inv: !!inv } : { k: 'data', inv: false };
+  }
+  function ordenarPor(ts) {
+    const { k, inv } = ordemAgora(ts), campo = k !== 'data' ? k : S.tela === 'vistos' ? 'visto_em' : 'criado';
+    const dir = (k === 'data' || k === 'ano' ? -1 : 1) * (inv ? -1 : 1);
+    return ts.toSorted((a, b) => !a[campo] - !b[campo] || dir * COLAR.compare(a[campo] || '', b[campo] || '') || COLAR.compare(a.nome, b.nome));
+  }
+  function ordenarBloco(ts) {
+    if (S.sel) return '';
+    const { k, inv } = ordemAgora(ts), f = dobraFechada('odisseia-ordenar-fechado'), ops = ordOps(ts), como = ORDENS[k][inv ? 3 : 2];
+    const nome = x => ORDENS[x][0] || (S.tela === 'vistos' ? `${sitN((ts[0] || {}).tipo, 'visto')} em` : 'Adicionado');
+    return `<div class="agrupar ordenar${f ? ' fechado' : ''}"><button class="agrupar-l" id="ordenar-l" tabindex="-1" data-a="ordenar-dobra" aria-expanded="${!f}">${ic('ordenar', 'ic-s')}<span>Ordenar por</span>${f ? `<span class="agrupar-val">· ${nome(k)}, ${como.replace(' primeiro', '')}</span>` : ''}${ic('chev', 'ic-s seta')}</button>
+      <div class="modo agrupar-seg${ops.length === 4 ? ' n2' : ''}" role="group" aria-labelledby="ordenar-l"${f ? ' hidden' : ''}>${ops.map(x => `<button class="${k === x ? 'on' : ''}" data-a="ordenar" data-v="${x}" aria-pressed="${k === x}"${k === x ? ` aria-label="${nome(x)}, ${como}. Inverter a ordem" title="${como[0].toUpperCase() + como.slice(1)}"` : ''}>${ic(k !== x ? ORDENS[x][1] : inv ? 'arrow-up' : 'arrow-down', 'ic-s')}<span>${nome(x)}</span></button>`).join('')}</div></div>`;
+  }
   // 0.38.0: o Abrir tudo e o Fechar tudo dos grupos do Agrupar por; com o Procurar, ao lado dele (o Buscar); sem, na linha da
   // contagem, antes do Selecionar (o Concluídos); já com um grupo
   const DOBRAR_GRUPOS = '<button type="button" class="dobrar-tudo" data-cabecas=".card.gcard > .rot" data-escopo="#app" data-min="1" hidden></button>';
@@ -494,7 +535,7 @@
       : `<div class="ssum"><span class="ssum-n">${plural(ts.length, un[0], un[1])}</span><button class="btn fino" data-a="sel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button></div>`;
     const ag = guardada('odisseia-agrupar') || '';
     const o = { mais1: opts.mais1, sits: opts.sits, sel, lado, curta: modo === 'lista', catToque: true, comSit: opts.comSit, comData: opts.comData, semTipo: opts.semTipo, porCat: ag === 'categoria' };
-    const ul = l => `<ul class="titulos${modo === 'lista' ? ' curtas' : ''}">${l.map(t => linhaTit(t, o)).join('')}</ul>`;
+    const ul = l => modo === 'capas' && comLado() ? `<ul class="cartazes">${l.map(t => cartazTit(t, o)).join('')}</ul>` : `<ul class="titulos${modo === 'lista' ? ' curtas' : ''}">${l.map(t => linhaTit(t, o)).join('')}</ul>`;
     const gs = ag ? grupos(ts, ag) : [{ k: 'todos', c: null, nome: opts.nome || 'Títulos', ts }], F = fechadas();
     // 0.74.0: quantos, à direita do nome do grupo (o PADROES.md); num grupo só, a linha de cima já diz. data-resultados: a seta
     // para baixo no Procurar vai para a lista (o teclas.js)
@@ -530,7 +571,7 @@
   }
   // 0.78.0 (o dono, com o print do computador: "agrupar e ver como em linhas separadas"): cada um na sua linha, em qualquer
   // largura; na 0.74.0 os dois dividiam a linha no computador
-  const altoLinhas = () => agruparBloco() + verComoBloco();
+  const altoLinhas = ts => agruparBloco() + ordenarBloco(ts) + verComoBloco();
   /* 0.74.0 (o PADROES.md, «Abas»): a barra das abas rola com o dedo; quando não cabem todas, a borda daquele lado apaga com uma
      seta (o marcarAbas diz onde há mais), e a aba escolhida fica sempre inteira à vista */
   const barraAbas = (botoes, cls = '', nome = '') => `<div class="abas-wrap${cls ? ' ' + cls : ''}"><div class="abas" role="tablist"${nome ? ` aria-label="${nome}"` : ''}>${botoes}</div><span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
@@ -711,9 +752,9 @@
   }
   function filtrados() {
     const b = S.busca, alvo = semAcento(b.texto.trim()), cat = catDaBusca(), sit = opsSit().some(([k]) => k === b.situacao) ? b.situacao : '';
-    return ordem(S.e.titulos.filter(t => (!alvo || nomeTem(t, alvo))
+    return S.e.titulos.filter(t => (!alvo || nomeTem(t, alvo))
       && (!b.tipo || t.tipo === b.tipo || !ligados().includes(b.tipo)) && (!b.quem || t.quem.includes(b.quem))
-      && (!sit || sitDe(t) === sit) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat))));
+      && (!sit || sitDe(t) === sit) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat)));
   }
   // a categoria só vale com um tipo escolhido (ou um tipo só ligado)
   // 0.17.0: com as Categorias únicas, uma lista só vale para todos os tipos
@@ -764,12 +805,12 @@
       const pNome = ((e.pessoas.find(p => p.id === b.quem) || {}).nome || '').split(' ')[0];
       grupos.push({ html: filtroGrupo('quem', 'users', 'Quem', ops, b.quem), ativo: pNome, todos: 'Todas as pessoas' });
     }
-    const ts = filtrados();
+    const ts = ordenarPor(filtrados());
     let h = topo('Mídias');  // 0.78.0 (o dono: "BUscar renomear para Midias")
     if (e.nao_abriu) return h + cardNaoAbriu();
     h += `<section class="sbar"><div class="busca-linha"><label class="busca">${ic('search')}<input id="b-texto" type="search" placeholder="Procurar" aria-label="${procurarPor()}" value="${esc(b.texto)}" enterkeyhint="search" autocomplete="off"><kbd aria-hidden="true">/</kbd>${b.texto ? `<button class="limpar" data-a="b-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>${DOBRAR_GRUPOS}</div>
       <div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosResumo(grupos)}</span>${ic('chev', 'ic-s seta')}</button>
-      <div class="sfiltros-chips"${aberto ? '' : ' hidden'}>${grupos.map(g => g.html).join('')}</div>${ts.length ? altoLinhas() : ''}</div></section>`;
+      <div class="sfiltros-chips"${aberto ? '' : ' hidden'}>${grupos.map(g => g.html).join('')}</div>${ts.length ? altoLinhas(ts) : ''}</div></section>`;
     if (ts.length) return h + listaSel(ts, { mais1: true, sits: true, comSit: true, id: 'resultado' });
     // 0.74.0: sem nada para mostrar, o que houve e o próximo passo
     const [frase, bt] = !e.titulos.length ? ['A lista está vazia.', `<button class="btn nova" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button>`]
@@ -790,8 +831,7 @@
     const cats = S.e.categorias[aba] || [], todos = S.e.titulos.filter(t => t.situacao === 'visto' && t.tipo === aba);
     const semCat = todos.some(t => !catDe(t)), fc = S.vcat[aba] || '', alvo = semAcento(S.vtexto.trim());
     const f = fc === 'sem' ? (semCat ? 'sem' : '') : cats.some(c => c.id === fc) ? fc : '';
-    const ts = todos.filter(t => (!f || (f === 'sem' ? !catDe(t) : t.categoria === f)) && (!alvo || nomeTem(t, alvo)))
-      .sort((a, b) => String(b.visto_em || '').localeCompare(String(a.visto_em || '')) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    const ts = ordenarPor(todos.filter(t => (!f || (f === 'sem' ? !catDe(t) : t.categoria === f)) && (!alvo || nomeTem(t, alvo))));
     let h = topo('Concluídos') + (abas.length < 2 ? '' : barraAbas(abas.map(([k, n, i]) => `<button role="tab" aria-selected="${aba === k}" class="${aba === k ? 'on' : ''}" data-a="hist" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')));
     if (!todos.length) return h + card('nada-visto', icone, vazio, `<p class="lead">O que a casa ${aba === 'jogo' ? 'jogou' : aba === 'livro' ? 'leu' : 'viu'} aparece aqui.</p>
       <div class="acoes"><button class="btn nova" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button></div>`, 'nada-visto');
@@ -804,7 +844,7 @@
     const grCat = [{ html: filtroGrupo('vcat', 'tag', 'Categoria', opsCat, f), ativo: ativoCat, todos: 'Todas as categorias' }];
     h += `<section class="sbar"><div class="busca-linha"><label class="busca">${ic('search')}<input id="v-texto" type="search" placeholder="Procurar" aria-label="${procurarPor(aba)}" value="${esc(S.vtexto)}" enterkeyhint="search" autocomplete="off"><kbd aria-hidden="true">/</kbd>${S.vtexto ? `<button class="limpar" data-a="v-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>${DOBRAR_GRUPOS}</div>
       <div class="alto-card"><button class="filtros-h" id="vistos-filtros" tabindex="-1" data-a="vistos-filtros" aria-expanded="${!vf}">${ic('sliders', 'ic-s')}<span>Filtros${vf ? filtrosResumo(grCat) : ''}</span>${ic('chev', 'ic-s seta')}</button>
-      <div class="sfiltros-chips"${vf ? ' hidden' : ''}>${grCat[0].html}</div>${ts.length ? altoLinhas() : ''}</div></section>`;
+      <div class="sfiltros-chips"${vf ? ' hidden' : ''}>${grCat[0].html}</div>${ts.length ? altoLinhas(ts) : ''}</div></section>`;
     if (ts.length) return h + listaSel(ts, { unidade: UNIDADE[aba], nome: nomeAba, icone, id: 'vistos', comData: true, semTipo: true });
     const [frase, a, rot] = f ? ['Nenhum com essa categoria.', 'v-limpar-filtros', 'Limpar os filtros'] : ['Nada com esse nome. Tente outra palavra.', 'v-limpar', 'Limpar'];
     return h + card('vistos', icone, titulo, `<p class="lead">${frase}</p><div class="acoes"><button class="btn out" data-a="${a}">${ic('x', 'ic-s')}${rot}</button></div>`, 'vistos-' + aba);
@@ -909,9 +949,11 @@
     return [a, b].map(x => `${x[2]} ${MES_C[x[1] - 1]}${ano(x, ' ')}`).join(' a ');
   }
   const anoMes = (a, m) => { const d = new Date(a, m, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  // 0.84.0: também na janela, para o Visto em (o S.cal, com a data nele)
+  const calAgora = () => S.folha ? S.cal : S.gr.cal;
   function mesG(c) {
-    const v = S.gr[c.qual], hj = hojeISO(), min = c.qual === 'ate' ? S.gr.de : '', [a, m] = c.mes.split('-').map(Number), marca = (sim, eHoje) => (sim ? ' on' : '') + (eHoje ? ' hoje' : '');
-    const cab = (n, antes, depois, temAntes, temDepois, nome, dito) => `<div class="cal-cab"><button type="button" class="icbtn cal-nav" id="cal-antes" data-a="cal-mes" data-v="${-n}" aria-label="${antes}"${temAntes ? '' : ' disabled'}>${ic('back')}</button><button type="button" class="cal-tit" id="cal-tit" data-a="cal-meses" aria-label="${dito}">${nome}</button><button type="button" class="icbtn cal-nav" id="cal-depois" data-a="cal-mes" data-v="${n}" aria-label="${depois}"${temDepois ? '' : ' disabled'}>${ic('chev')}</button></div>`;
+    const v = c.v || S.gr[c.qual], j = c.v ? '-j' : '', hj = hojeISO(), min = c.qual === 'ate' ? S.gr.de : '', [a, m] = c.mes.split('-').map(Number), marca = (sim, eHoje) => (sim ? ' on' : '') + (eHoje ? ' hoje' : '');
+    const cab = (n, antes, depois, temAntes, temDepois, nome, dito) => `<div class="cal-cab"><button type="button" class="icbtn cal-nav" id="cal-antes${j}" data-a="cal-mes" data-v="${-n}" aria-label="${antes}"${temAntes ? '' : ' disabled'}>${ic('back')}</button><button type="button" class="cal-tit" id="cal-tit${j}" data-a="cal-meses" aria-label="${dito}">${nome}</button><button type="button" class="icbtn cal-nav" id="cal-depois${j}" data-a="cal-mes" data-v="${n}" aria-label="${depois}"${temDepois ? '' : ' disabled'}>${ic('chev')}</button></div>`;
     if (c.meses) return `<div class="cal" role="group" aria-label="Escolher o mês">${cab(12, 'Ano anterior', 'Próximo ano', min.slice(0, 4) < c.mes.slice(0, 4), hj.slice(0, 4) > c.mes.slice(0, 4), a, 'Voltar aos dias')}
       <div class="cal-meses">${MES_C.map((t, k) => { const x = anoMes(a, k); return `<button type="button" class="cal-m${marca(x === v.slice(0, 7), x === hj.slice(0, 7))}" data-a="cal-ir" data-v="${x}" aria-pressed="${x === v.slice(0, 7)}"${x > hj.slice(0, 7) || x < min.slice(0, 7) ? ' disabled' : ''}>${t}</button>`; }).join('')}</div></div>`;
     const dias = Array.from({ length: new Date(a, m, 0).getDate() }, (_, i) => {
@@ -939,9 +981,9 @@
   const focar = id => { const el = document.getElementById(id); if (el) el.focus({ preventScroll: true }); };
   // o mês redesenhado: o foco continua na seta tocada; quando ela apaga (ou o mês foi escolhido), vai para o nome do mês
   function pintarMes(muda) {
-    Object.assign(S.gr.cal, muda);
+    Object.assign(calAgora(), muda);
     render();
-    if (!document.activeElement || !document.activeElement.closest('.cal')) focar('cal-tit');
+    if (!document.activeElement || !document.activeElement.closest('.cal')) focar(S.folha ? 'cal-tit-j' : 'cal-tit');
   }
   // os filtros: o período e o tipo (com mais de um ligado), em botões (0.75.0); no Relatório, o Mostrar itens ao lado do Baixar PDF
   function grFiltros(rel) {
@@ -1643,7 +1685,10 @@
       jogo: () => um('plataformas', 'gamepad', 'Plataformas', 'Ex.: PC, PlayStation 5'), livro: () => um('autores', 'user', 'Autor') + num('paginas', 'book-open', 'Páginas', 5) }[m.tipo]();
     const corpo = um('nome', 'nota', 'Nome', '', 'aria-required="true" enterkeyhint="done"') + tipo + num('ano', 'calendar', 'Ano', 4) + dele + um('generos', 'tag', 'Gêneros', 'Ex.: Aventura, Comédia')
       + `<div class="campo">${lbl('texto', 'Sinopse', 'mao-sinopse')}<textarea class="inp" rows="3" id="mao-sinopse" data-mao="sinopse" maxlength="1200">${esc(m.sinopse)}</textarea></div>`;
-    return { titulo: f.id ? 'Editar' : 'Escrever à mão', icone: 'nota', corpo, pe: `<button class="btn pri" data-a="mao-salvar">${ic(f.id ? 'check' : 'plus', 'ic-s')}${f.id ? 'Salvar' : 'Adicionar'}</button>` };
+    // 0.84.0 (a ideia OD-R04): a foto da capa, que não é obrigatória
+    const foto = m.foto ? 'data:image/jpeg;base64,' + m.foto : m.sem_foto ? '' : m.capa;
+    const capaMao = `<div class="campo" data-resumo="${foto ? 'com a foto' : 'sem a foto'}">${lbl('image', 'Foto da capa')}${foto ? `<div class="mao-capa"><img class="capa g" src="${foto}" alt="A foto da capa" width="108" height="162"></div>` : ''}<div class="acoes${foto ? ' dois' : ''}">${foto ? `<button class="btn perigo" data-a="mao-sem-foto">${ic('trash', 'ic-s')}Tirar a foto</button>` : ''}<button class="btn out" data-a="mao-foto">${ic('image', 'ic-s')}${foto ? 'Trocar a foto' : 'Escolher a foto'}</button></div></div>`;
+    return { titulo: f.id ? 'Editar' : 'Escrever à mão', icone: 'nota', corpo: corpo + capaMao, pe: `<button class="btn pri" data-a="mao-salvar">${ic(f.id ? 'check' : 'plus', 'ic-s')}${f.id ? 'Salvar' : 'Adicionar'}</button>` };
   }
   function folhaCategoria(f) {
     const c = f.id ? (S.e.categorias[f.k] || []).find(x => x.id === f.id) : null, F = S.catf;
@@ -1667,14 +1712,17 @@
     if (!ts.length || !L) return null;
     const cats = e.categorias[ts[0].tipo] || [];
     const esc_ = (a, v, nome, icone, on) => `<button class="escolha${on ? ' on' : ''}" data-a="${a}" data-v="${esc(v)}">${on ? ic('check', 'ic-s') : icone}${esc(nome)}</button>`;
-    let h = `<div class="campo">${lbl('tag', 'Categoria')}<div class="escolhas">${esc_('lote-cat', MANTER, 'Manter', ic('igual', 'ic-s'), L.cat === MANTER)}
+    // 0.84.0 (a ideia OD-R02): a Situação de todos; no Visto, a data (a de hoje, enquanto ninguém escolhe outra)
+    const tipo = ts[0].tipo;
+    let h = !guarda() ? '' : `<div class="campo">${lbl('bookmark', 'Situação')}<div class="escolhas">${esc_('lote-sit', MANTER, 'Manter', ic('igual', 'ic-s'), L.sit === MANTER)}${['quero', 'visto'].map(k => esc_('lote-sit', k, sitN(tipo, k), ic(SIT[k][1], 'ic-s'), L.sit === k)).join('')}</div></div>${L.sit === 'visto' ? campoVisto(tipo, L.data || hojeISO()) : ''}`;
+    h += `<div class="campo">${lbl('tag', 'Categoria')}<div class="escolhas">${esc_('lote-cat', MANTER, 'Manter', ic('igual', 'ic-s'), L.cat === MANTER)}
       ${cats.map(c => pickCat('lote-cat', c, L.cat === c.id)).join('')}${esc_('lote-cat', '', 'Sem categoria', ic('x', 'ic-s'), L.cat === '')}</div></div>`;
     if (e.ajustes.quem && e.pessoas.length) {
       const q = L.quem, todos = q && e.pessoas.every(p => q.includes(p.id));
       h += `<div class="campo">${lbl('users', 'Quem')}<div class="escolhas">${esc_('lote-quem', MANTER, 'Manter', ic('igual', 'ic-s'), !q)}${esc_('lote-quem', '__ninguem__', 'Ninguém', ic('x', 'ic-s'), !!q && !q.length)}
         ${e.pessoas.length > 1 ? esc_('lote-quem', '__todos__', 'Todos', ic('users', 'ic-s'), todos) : ''}${e.pessoas.map(p => pickPessoa('lote-quem', p, !!q && q.includes(p.id))).join('')}</div></div>`;
     }
-    const muda = L.cat !== MANTER || L.quem;
+    const muda = L.cat !== MANTER || L.quem || L.sit !== MANTER;
     const pe = `<button class="btn pri" data-a="lote-aplicar"${muda ? '' : ' disabled'}>${ic('check', 'ic-s')}Aplicar</button>`;
     return { titulo: 'Alterar ' + plural(ts.length, 'título', 'títulos'), icone: 'nota', corpo: h, pe };
   }
@@ -1773,10 +1821,12 @@
   function abaDados() {
     pedirDados();
     const ruim = S.e.nao_abriu, zip = ic('baixar', 'ic-s') + 'Baixar ZIP', dono = administra();
+    const baixar = (rota, rot) => ruim ? `<button type="button" class="btn out" disabled>${rot}</button>` : `<a class="btn out" href="api/dados/${rota}" download>${rot}</a>`;
     const linha = (icone, nome, txt, botao) => `<div class="exp-linha"><div><b>${ic(icone, 'ic-s')}${nome}</b><span>${txt}</span></div>${botao}</div>`;
     return (ruim ? card('nao-abriu', 'alert', 'Os dados não abriram', `<p class="lead">${naoAbriu()}</p><p class="lead">Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma lista vazia.</p>`) : '')
       + card('exportar', 'baixar', 'Exportar', `<p class="lead">Um arquivo para guardar ou levar para outra casa.</p>
-        ${linha('package', 'Tudo (ZIP)', 'A lista, as categorias e as capas. As chaves e as contas das lojas não vão junto.', ruim ? `<button type="button" class="btn out" disabled>${zip}</button>` : `<a class="btn out" href="api/dados/exportar" download>${zip}</a>`)}`)
+        ${linha('package', 'Tudo (ZIP)', 'A lista, as categorias e as capas. As chaves e as contas das lojas não vão junto.', baixar('exportar', zip))}
+        ${linha('tabela', 'Planilha (Excel)', 'A lista, com a situação, quem, a categoria e a data em que viu.', baixar('planilha', ic('baixar', 'ic-s') + 'Baixar Excel'))}`)
       + card('backup', 'archive', 'Backup na pasta share', `<p class="lead">Cópia completa em <code>share/odisseia/backups</code>. Os backups do Home Assistant também incluem o OdisseIA.</p>
         <div class="acoes${dono ? ' dois' : ''}"><button class="btn pri" data-a="backup"${ruim ? ' disabled' : ''}>${ic('archive', 'ic-s')}Criar backup</button>${dono ? `<button class="btn out" data-a="ver-zips" data-v="backups">${ic('archive-restore', 'ic-s')}Ver backups</button>` : ''}</div>`)
       + (dono ? card('importar', 'subir', 'Importar', `<p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
@@ -2125,10 +2175,12 @@
   }
   /* 0.78.0 (o dono, com o print de Mídias: "na aba midias as opções de Jogando, Quero Jogar, concluido e Acompanhar"): no fim da linha, a situação de
      agora num botão, que abre a escolha das outras (a janela da categoria); a série segue com o próximo episódio. No celular, só o ícone */
-  function sitToque(t) {
+  function sitToque(t, naCapa) {
     const s = t.tipo === 'serie' ? [] : sitsDe(t), on = s.find(([k]) => k === sitAgora(t));
-    return s.length < 2 || !on ? '' : `<button class="mais1 sit-toque" data-a="sit-rapida" data-id="${t.id}" aria-haspopup="dialog" aria-label="${on[1]}: ${esc(t.nome)}. Mudar" title="${on[1]}">${ic(on[2], 'ic-s')}<span>${on[1]}</span></button>`;
+    return s.length < 2 || !on ? '' : `<button class="${naCapa ? 'cz-bt' : 'mais1 sit-toque'}" data-a="sit-rapida" data-id="${t.id}" aria-haspopup="dialog" aria-label="${on[1]}: ${esc(t.nome)}. Mudar" title="${on[1]}">${ic(on[2], 'ic-s')}${naCapa ? '' : `<span>${on[1]}</span>`}</button>`;
   }
+  // 0.84.0 (a ideia OD-R41): a data em que viu, jogou ou leu: o botão com ela abre o mês embaixo
+  const campoVisto = (tipo, v) => `<div class="campo" data-resumo="${v ? dataBR(v) : 'sem a data'}">${lbl('calendar', sitN(tipo, 'visto') + ' em')}<div class="escolhas"><button type="button" class="escolha" id="visto-data" data-a="visto-data" data-v="${esc(String(v || hojeISO()).slice(0, 10))}" aria-expanded="${!!S.cal}">${ic('calendar', 'ic-s')}${v ? dataBR(v) : 'Escolher a data'}</button></div>${S.cal ? mesG(S.cal) : ''}</div>`;
   const folhaSitTitulo = t => ({ titulo: t.nome, icone: ICONE_TIPO[t.tipo], corpo: campoSituacao(t) });
   function folhaTitulo(t) {
     const e = S.e, pode = podeProximo(t), lado = comLado();
@@ -2144,6 +2196,7 @@
     // a página e leva ao Lendo do Agora). No filme e no jogo só sobraria o Quero: a seção sai. Terminou: a lixeira tira da lista
     // 0.54.0: num jogo, Quero jogar, Jogando e Jogado (sem guardar o que foi concluído, o Andamento: Quero jogar e Jogando)
     C.sit = campoSituacao(t);
+    if (t.situacao === 'visto') C.visto = campoVisto(t.tipo, t.visto_em);
     if (lv && t.situacao === 'quero') C.anda = campoPagina(t);
     if (t.tipo === 'serie' && t.temporadas.length) {
       const tempSel = S.tempEsc[t.id] != null ? S.tempEsc[t.id] : t.temp;
@@ -2184,7 +2237,7 @@
     // 0.74.0: no computador, a sinopse ao lado da capa e os campos em pares, lado a lado (o que fica sem par usa a linha inteira;
     // 0.78.0, o dono: "catregoria e quenm em linhas separadas");
     // no celular, um embaixo do outro, como sempre
-    const pares = lado ? [['sit', 'anda'], ['cat'], ['quem'], ['col', 'onde'], ['preco', 'nov'], ['notas']] : [['sit'], ['anda'], ['col'], ['cat'], ['quem'], ['onde'], ['nov'], ['preco'], ['sin'], ['notas']];
+    const pares = lado ? [...(C.visto ? [['sit', 'visto'], ['anda']] : [['sit', 'anda']]), ['cat'], ['quem'], ['col', 'onde'], ['preco', 'nov'], ['notas']] : [['sit'], ['visto'], ['anda'], ['col'], ['cat'], ['quem'], ['onde'], ['nov'], ['preco'], ['sin'], ['notas']];
     const corpo = pares.map(p => p.map(k => C[k]).filter(Boolean)).map(p => p.length > 1 ? `<div class="campos-par">${p.join('')}</div>` : p.join('')).join('');
     const pe = S.conf === 'apagar:' + t.id ? `<p class="conf">${guarda() ? `Apagar «${esc(t.nome)}» da lista?` : `Terminou «${esc(t.nome)}»? Sai da lista.`}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="apagar" data-id="${t.id}">${ic('trash', 'ic-s')}Apagar</button>`
       : `${apagarPe('apagar:' + t.id)}${ref(t) ? `<button class="btn out" data-a="atualizar" data-id="${t.id}">${ic('refresh', 'ic-s')}Atualizar</button>` : `<button class="btn out" data-a="mao-editar" data-id="${t.id}">${ic('nota', 'ic-s')}Editar</button>`}`;
@@ -2543,6 +2596,7 @@
   // do celular, o X e o Esc voltam para a de baixo; sem sobre, troca a de agora
   function abrirFolha(f, sobre) {
     S.conf = '';
+    S.cal = null;
     const est = n => Object.assign({ t: S.tela, folha: n }, S.sel ? { sel: 1 } : {});
     if (S.folhas.length && sobre) { S.folhas.push(f); history.pushState(est(S.folhas.length), ''); }
     else if (S.folhas.length) { S.folhas[S.folhas.length - 1] = f; history.replaceState(est(S.folhas.length), ''); }
@@ -2569,7 +2623,7 @@
      aberta, fecha a janela sem salvar (0.25.1; o dono: "O voltar deve fechar a tela"). */
   let PULA_POP = 0;
   // o que o Escrever à mão mostra de um título (as séries, com as temporadas do mesmo tamanho)
-  const maoDe = t => ({ tipo: t.tipo || '', nome: t.nome || '', ano: t.ano ? String(t.ano) : '', generos: (t.generos || []).join(', '), sinopse: t.sinopse || '', autores: (t.autores || []).join(', '), paginas: t.paginas ? String(t.paginas) : '',
+  const maoDe = t => ({ foto: '', sem_foto: false, capa: t.capa ? capaUrl(t) : '', tipo: t.tipo || '', nome: t.nome || '', ano: t.ano ? String(t.ano) : '', generos: (t.generos || []).join(', '), sinopse: t.sinopse || '', autores: (t.autores || []).join(', '), paginas: t.paginas ? String(t.paginas) : '',
     plataformas: (t.plataformas || []).join(', '), duracao: t.duracao ? String(t.duracao) : '', temporadas: (t.temporadas || []).length ? String(t.temporadas.length) : '', episodios: (t.temporadas || []).length ? String(t.temporadas[0].episodios) : '' });
   const fotoGuarda = f => !f ? null : f.tipo === 'mao' ? JSON.stringify(Object.assign({}, S.mao, { tipo: '' })) : f.tipo === 'categoria' ? JSON.stringify(S.catf || {}) : f.tipo === 'lote' ? JSON.stringify(S.lote || {}) : null;
   const mudouFolha = () => !!(S.folha && S.folha.orig != null && fotoGuarda(S.folha) !== S.folha.orig);
@@ -3665,6 +3719,8 @@
     },
     'mao-editar': el => { const t = S.e.titulos.find(x => x.id === el.dataset.id); if (t) { S.mao = maoDe(t); abrirFolha({ tipo: 'mao', id: t.id }, true); } },
     'mao-tipo': el => { S.mao.tipo = el.dataset.v; render(); },
+    'mao-foto': () => escolherArquivo($('#mao-foto-arquivo')),
+    'mao-sem-foto': () => { Object.assign(S.mao, { foto: '', sem_foto: true }); render(); },
     'mao-salvar': async el => {
       const f = S.folha, m = S.mao;
       if (!m.nome.trim()) { toast('Escreva o nome.'); recusar($('#mao-nome')); return; }
@@ -3682,6 +3738,12 @@
     'cat-rapida': el => abrirFolha({ tipo: 'cat-titulo', id: el.dataset.id }, true),
     'col-cat': el => { S.colCat = el.dataset.v; render(); },
     agrupar: el => { guardar('odisseia-agrupar', el.dataset.v); render(); },
+    ordenar: el => {
+      const k = el.dataset.v;
+      guardar(ordChave(), k + (el.classList.contains('on') && !(guardada(ordChave()) || '').endsWith('-i') ? '-i' : ''));
+      render();
+    },
+    'ordenar-dobra': () => { guardar('odisseia-ordenar-fechado', dobraFechada('odisseia-ordenar-fechado') ? '0' : '1'); semPular('#ordenar-l', render); },
     'vercomo-dobra': () => { guardar('odisseia-ver-fechado', dobraFechada('odisseia-ver-fechado') ? '0' : '1'); semPular('#vercomo-l', render); },
     'agrupar-dobra': () => { guardar('odisseia-agrupar-fechado', dobraFechada('odisseia-agrupar-fechado') ? '0' : '1'); semPular('#agrupar-l', render); },
     // 0.74.0: vai só quem entrou ou saiu: duas pessoas marcando ao mesmo tempo, cada uma no seu celular, não se apagam
@@ -3774,12 +3836,25 @@
       if (c) c.scrollIntoView({ block: 'nearest' });
     },
     'cal-mes': el => {
-      const [a, m] = S.gr.cal.mes.split('-').map(Number), hj = hojeISO().slice(0, 7), min = S.gr.cal.qual === 'ate' ? S.gr.de.slice(0, 7) : '', x = anoMes(a, m - 1 + +el.dataset.v);
+      const c = calAgora(), [a, m] = c.mes.split('-').map(Number), hj = hojeISO().slice(0, 7), min = c.qual === 'ate' ? S.gr.de.slice(0, 7) : '', x = anoMes(a, m - 1 + +el.dataset.v);
       pintarMes({ mes: x > hj ? hj : x < min ? min : x });
     },
-    'cal-meses': () => pintarMes({ meses: !S.gr.cal.meses }),
+    'cal-meses': () => pintarMes({ meses: !calAgora().meses }),
     'cal-ir': el => pintarMes({ mes: el.dataset.v, meses: false }),
-    'cal-dia': el => {
+    'visto-data': el => {
+      const v = el.dataset.v;
+      S.cal = S.cal ? null : { v, mes: v.slice(0, 7), meses: false };
+      render();
+      focar('visto-data');
+      const c = $('#janela .cal');
+      if (c) c.scrollIntoView({ block: 'nearest' });
+    },
+    'cal-dia': async el => {
+      if (S.folha) {
+        S.cal = null;
+        if (S.folha.tipo === 'lote') { S.lote.data = el.dataset.v; render(); } else await mudar(S.folha.id, { visto_em: el.dataset.v }, x => `${x.nome}: ${vistoEm(x)}.`);
+        return focar('visto-data');
+      }
       const g = S.gr, q = g.cal.qual;
       g[q] = el.dataset.v;
       if (g.ate < g.de) g.ate = g.de;
@@ -3875,7 +3950,7 @@
     'sel-fim': () => { if (history.state && history.state.sel) history.back(); else { S.sel = null; render(); } },
     'sel-marcar': el => { const id = el.dataset.id; if (S.sel.has(id)) S.sel.delete(id); else S.sel.add(id); render(); },
     'sel-todos': () => { const todos = S.podem.length && S.podem.every(id => S.sel.has(id)); S.sel = new Set(todos ? [] : S.podem); render(); },
-    'sel-alterar': () => { S.lote = { cat: MANTER, quem: null }; abrirFolha({ tipo: 'lote' }); },
+    'sel-alterar': () => { S.lote = { cat: MANTER, quem: null, sit: MANTER, data: '' }; abrirFolha({ tipo: 'lote' }); },
     'sel-apagar': async el => {
       const ids = [...S.sel];
       if (!ids.length) return;
@@ -3890,6 +3965,7 @@
         } });
       } catch (err) { el.disabled = false; toast(err.message); }
     },
+    'lote-sit': el => { S.lote.sit = el.dataset.v; S.cal = null; render(); },
     'lote-cat': el => { S.lote.cat = el.dataset.v; render(); },
     'lote-quem': el => {
       const v = el.dataset.v, L = S.lote, todos = S.e.pessoas.map(p => p.id);
@@ -3905,6 +3981,8 @@
         const c = {}, b = {};
         if (L.cat !== MANTER && L.cat !== (t.categoria || '')) { c.categoria = L.cat; b.categoria = t.categoria || ''; }
         if (L.quem && (L.quem.length !== t.quem.length || L.quem.some(p => !t.quem.includes(p)))) { c.quem = L.quem; b.quem = t.quem; }
+        if (L.sit !== MANTER && L.sit !== t.situacao) c.situacao = L.sit;
+        if (L.sit === 'visto' && L.data && L.data !== t.visto_em) c.visto_em = L.data;
         if (Object.keys(c).length) { itens.push({ id: t.id, campos: c }); antes.push({ id: t.id, campos: b }); }
       }
       if (!itens.length) { fecharFolha(); toast('Nada mudou.'); return; }
@@ -3916,7 +3994,7 @@
         S.sel = new Set();
         fecharFolha();
         toast(plural(r.titulos.length, 'título alterado', 'títulos alterados'), { rotulo: 'Desfazer', fazer: async () => {
-          try { const v = await api.post('titulo', { acao: 'lote', itens: antes }); v.titulos.forEach(trocar); novaRev(v.rev); render(); toast('Desfeito.'); } catch (err) { toast(err.message); }
+          try { const v = await api.post('titulo', { acao: 'lote', itens: antes.map(x => r.antes[x.id] ? Object.assign(x, { antes: r.antes[x.id] }) : x) }); v.titulos.forEach(trocar); novaRev(v.rev); render(); toast('Desfeito.'); } catch (err) { toast(err.message); }
         } });
       } catch (err) { el.disabled = false; toast(err.message); }
     },
@@ -4123,10 +4201,15 @@
   function mudouCampo(ev) {
     const id = ev.target.id, t = S.folha && S.e.titulos.find(x => x.id === S.folha.id);
     if (id === 'cod-foto' && ev.target.files && ev.target.files[0]) { lerFoto(ev.target.files[0]); ev.target.value = ''; return; }
-    if (id === 'add-ler-foto' && ev.target.files && ev.target.files[0]) {  // 0.72.0: a foto diminuída, como na Conversa
+    if ((id === 'add-ler-foto' || id === 'mao-foto-arquivo') && ev.target.files && ev.target.files[0]) {  // 0.72.0: a foto diminuída, como na Conversa
       const arq = ev.target.files[0], url = URL.createObjectURL(arq), img = new Image();
       ev.target.value = '';
-      img.onload = () => { const b = encolher(img, 1600, 0.85); URL.revokeObjectURL(url); lerComIA({ anexos: [{ tipo: 'image/jpeg', b64: b.split(',')[1] }] }, 'foto'); };
+      img.onload = () => {
+        const b = encolher(img, id === 'mao-foto-arquivo' ? 720 : 1600, 0.85).split(',')[1];
+        URL.revokeObjectURL(url);
+        if (id !== 'mao-foto-arquivo') return lerComIA({ anexos: [{ tipo: 'image/jpeg', b64: b }] }, 'foto');
+        if (S.mao) { Object.assign(S.mao, { foto: b, sem_foto: false }); render(); }  // 0.84.0: a da capa do Escrever à mão
+      };
       img.onerror = () => { URL.revokeObjectURL(url); toast('Não consegui abrir a foto.'); };
       img.src = url;
       return;

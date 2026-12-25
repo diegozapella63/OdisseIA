@@ -64,6 +64,7 @@ def _f(nome, titulo, descricao, props=None, obrig=(), grava=False, apaga=False):
 _TIT = {"type": "string", "description": "O id do título (t…) ou o nome."}
 _QUEM = {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa (troca a lista); «todos» põe a casa toda."}
 _CAT = {"type": "string", "description": "O nome de uma categoria da casa (as do tipo do título); vazio tira."}
+_DATA = {"type": "string", "description": "O dia em que viu, jogou ou leu (AAAA-MM-DD, até hoje). Sem a data, ao concluir, vale hoje."}
 _SIT = {"type": "string", "enum": SIT, "description": "quero (Quero ver; num jogo, Quero jogar; num livro, Quero ler) ou visto (num jogo, Jogado; num livro, Lido)."}
 FERRAMENTAS = [
     _f("resumo", "Resumo", "Quantos títulos há em cada situação, as séries em andamento (com o episódio e quantos faltam), "
@@ -106,7 +107,7 @@ FERRAMENTAS = [
     _f("marcar", "Marcar", "Muda a situação (quero ou visto), a categoria, o episódio (temporada e episodio, numa série), "
        "a página (num livro: põe em Lendo), o jogando (num jogo: põe em Jogando), onde a casa joga ou assiste (plataforma), quem "
        "vê e as notas de um título.",
-       {"titulo": _TIT, "situacao": _SIT, "categoria": _CAT,
+       {"titulo": _TIT, "situacao": _SIT, "data": _DATA, "categoria": _CAT,
         "temporada": {"type": "integer", "minimum": 0}, "episodio": {"type": "integer", "minimum": 0},
         "pagina": {"type": "integer", "minimum": 0, "description": "Num livro, a página em que parou (Lendo); 0 volta para Quero ler."},
         "jogando": {"type": "boolean", "description": "Num jogo, true põe em Jogando; false volta para Quero jogar."},
@@ -116,7 +117,7 @@ FERRAMENTAS = [
         "notas": {"type": "string"}}, ["titulo"], grava=True),
     _f("marcar_varios", "Marcar vários", "Muda de uma vez a categoria, quem vê e a situação de vários títulos (os ids ou os "
        "nomes). A categoria vale para os títulos do tipo dela.",
-       {"titulos": {"type": "array", "items": {"type": "string"}, "description": "Os ids (t…) ou os nomes."}, "situacao": _SIT,
+       {"titulos": {"type": "array", "items": {"type": "string"}, "description": "Os ids (t…) ou os nomes."}, "situacao": _SIT, "data": _DATA,
         "categoria": _CAT, "quem": _QUEM}, ["titulos"], grava=True),
     # 0.50.0 (o dono: «Google Books» e «brasilapi ISBN também»): os livros
     _f("lendo", "O que estou lendo", "Os livros que a casa está lendo (Lendo: em Quero ler, com a página), com a página em que "
@@ -259,7 +260,7 @@ def lista(d=None):
         for k, p in f["entrada"]["properties"].items():
             if k == "tipo" and "enum" in p:
                 p = dict(p, enum=[t for t in p["enum"] if t in lig])
-            elif k == "situacao" and f["nome"] in SEM_SITUACAO and not guarda:
+            elif k in ("situacao", "data") and f["nome"] in SEM_SITUACAO and not guarda:
                 continue  # 0.51.2: sem guardar o que foi concluído, sem a situacao (só sobraria o quero)
             props[k] = p
         g = dict(f, entrada=dict(f["entrada"], properties=props))
@@ -318,6 +319,8 @@ def linha(t, pessoas, d=None):
     sem = d is not None and not R.guarda_concluidos(d)  # 0.51.2: sem guardar o que foi concluído, só está na lista
     sit = "lendo" if R.lendo(t) else "jogando" if R.jogando(t) else "acompanhando" if R.acompanhando(t) else "" if sem else R.nome_sit(t['tipo'], t['situacao']).lower()
     s = f"{t['id']} | {t['nome']}" + (f" ({t['ano']})" if t["ano"] else "") + f" · {R.TIPOS[t['tipo']].lower()}" + (f" · {sit}" if sit else "")
+    if t["situacao"] == "visto" and t.get("visto_em") and not sem:  # 0.84.0: a data em que viu
+        s += " em " + R.data_br(t["visto_em"])
     if t["tipo"] == "livro" and t.get("autores"):
         s += " · " + t["autores"][0]
     if R.lendo(t):
@@ -581,6 +584,8 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None
             return f"Adicionado: {linha(novo, pessoas, d)}", True
         if nome == "marcar":
             campos = {k: a[k] for k in ("situacao", "notas", "pagina", "plataforma", "jogando", "acompanhando") if k in a}
+            if "data" in a:
+                campos["visto_em"] = a["data"]
             if "categoria" in a:
                 campos["categoria"] = R.achar_categoria(d, t["tipo"], a["categoria"])
             if "temporada" in a or "episodio" in a:
@@ -591,18 +596,18 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None
             if "quem" in a:
                 campos["quem"] = ids_de(a["quem"], pessoas)
             if not campos:
-                raise ErroFerramenta("Diga o que mudar: situacao, categoria, temporada e episodio, pagina, jogando, quem ou notas.")
+                raise ErroFerramenta("Diga o que mudar: situacao, data, categoria, temporada e episodio, pagina, jogando, quem ou notas.")
             R.mudar(t, campos, {p["id"] for p in pessoas}, agora)
             return f"Feito: {linha(t, pessoas, d)}", True
         if nome == "marcar_varios":
             ts = list({id(t): t for t in (R.achar(d, x) for x in a["titulos"])}.values())
             if not ts:
                 raise ErroFerramenta("Diga quais títulos.")
-            base = {k: a[k] for k in ("situacao",) if k in a}
+            base = {c: a[k] for k, c in (("situacao", "situacao"), ("data", "visto_em")) if k in a}
             if "quem" in a:
                 base["quem"] = ids_de(a["quem"], pessoas)
             if not base and "categoria" not in a:
-                raise ErroFerramenta("Diga o que mudar: situacao, categoria ou quem.")
+                raise ErroFerramenta("Diga o que mudar: situacao, data, categoria ou quem.")
             itens = []
             for t in ts:
                 c = dict(base)

@@ -447,6 +447,24 @@ def nome_sit(tipo, s):
     return (SIT_JOGO if tipo == "jogo" else SIT_LIVRO if tipo == "livro" else SITUACOES)[s]
 
 
+def nome_situacao(t):
+    """0.84.0: a situação de agora com o nome da tela (Vendo, Jogando, Acompanhando, Lendo; senão, a do nome_sit)."""
+    return "Vendo" if em_andamento(t) else "Lendo" if lendo(t) else "Jogando" if jogando(t) else "Acompanhando" if acompanhando(t) else nome_sit(t["tipo"], t["situacao"])
+
+
+def data_de_visto(v, hoje):
+    """0.84.0: a data em que viu, jogou ou leu: um dia que existe, até hoje."""
+    try:
+        ok = isinstance(v, str) and DATA_RE.match(v) and date.fromisoformat(v)
+    except ValueError:
+        ok = None
+    if not ok:
+        raise ErroRegra("A data vai no formato AAAA-MM-DD.")
+    if v > hoje:
+        raise ErroRegra("A data vai até hoje.")
+    return v
+
+
 def aplicar_detalhes(t, det, agora):
     """O que vem do TMDB ou do IGDB por cima do título (o que é da casa, como a situação, quem, a categoria e o
     episódio, fica)."""
@@ -688,6 +706,7 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
         t["acompanhando"] = campos["acompanhando"]
         if campos["acompanhando"]:
             t["jogando"] = False
+    quando = data_de_visto(campos["visto_em"], hoje) if "visto_em" in campos else None  # 0.84.0: a data em que viu
     if "situacao" in campos:
         s = campos["situacao"]
         if not isinstance(s, str) or s not in SITUACOES:  # a revisão: uma lista dava TypeError (a conexão caía sem resposta)
@@ -698,10 +717,10 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
             t["jogando"] = False
             t["acompanhando"] = False
         if s == "visto" and antes != "visto":
-            t["visto_em"] = hoje
+            t["visto_em"] = quando or hoje
             if t["tipo"] == "livro":  # o que faltava ler conta no mês; o Lido não tem página
                 if t.get("pagina") and t.get("paginas"):
-                    ler_paginas(t, t["paginas"] - t["pagina"], hoje[:7])
+                    ler_paginas(t, t["paginas"] - t["pagina"], t["visto_em"][:7])
                 t["pagina"] = 0
             if t["tipo"] == "serie" and "temp" not in campos and "ep" not in campos:
                 u = t.get("ultimo") or ({"temp": t["temporadas"][-1]["n"], "ep": t["temporadas"][-1]["episodios"]} if t.get("temporadas") else None)
@@ -709,6 +728,10 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
                     t["temp"], t["ep"] = u["temp"], u["ep"]
         elif s != "visto":
             t["visto_em"] = None
+    if quando:
+        if t["situacao"] != "visto":
+            raise ErroRegra("A data é só do que já foi concluído.")
+        t["visto_em"] = quando
     t["atualizado"] = agora
     return t
 
@@ -725,7 +748,7 @@ def lote(d, itens, pessoas, agora=None):
         if not t:
             raise ErroRegra("Um dos títulos não está mais na lista.")
         campos = it.get("campos") if isinstance(it.get("campos"), dict) else {}
-        campos = {k: v for k, v in campos.items() if k in ("categoria", "quem", "situacao")}
+        campos = {k: v for k, v in campos.items() if k in ("categoria", "quem", "situacao", "visto_em")}
         mudar(t, campos, pessoas | set(t["quem"]) if pessoas is not None else None, agora, d["categorias"][t["tipo"]])
         mudados.append(t)
     return mudados
@@ -742,6 +765,14 @@ def proximo_ep(t, agora=None):
     if t.get("fim") and not seguinte(t) or t.get("fim") and t.get("ultimo") and (t["temp"], t["ep"]) >= (t["ultimo"]["temp"], t["ultimo"]["ep"]):
         mudar(t, {"situacao": "visto"}, None, agora)
     return t
+
+
+def dia_de(iso):
+    """A data de um texto AAAA-MM-DD, ou None."""
+    try:
+        return date.fromisoformat(str(iso or "")[:10])
+    except ValueError:
+        return None
 
 
 def data_br(iso):

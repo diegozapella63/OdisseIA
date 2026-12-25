@@ -47,32 +47,32 @@ class Revisao(unittest.TestCase):
 
     # ---------------------------------------------------------------- as listas
     def test_no_celular_o_alto_da_lista_comeca_fechado(self):
-        """O Filtros, o Agrupar por e o Ver como começam fechados no celular, para a lista aparecer, e abertos no computador;
+        """O Filtros, o Agrupar por, o Ordenar por e o Ver como começam fechados no celular, para a lista aparecer, e abertos no computador;
         o que a pessoa abre fica aberto."""
         self.casa(FILME, SERIE)
         zerar = lambda p: p.add_init_script("""if (!sessionStorage.z) { sessionStorage.z = 1;
-            for (const k of ['odisseia-filtros', 'odisseia-vistos-filtros', 'odisseia-agrupar-fechado', 'odisseia-ver-fechado']) localStorage.removeItem(k); }""")
+            for (const k of ['odisseia-filtros', 'odisseia-vistos-filtros', 'odisseia-agrupar-fechado', 'odisseia-ordenar-fechado', 'odisseia-ver-fechado']) localStorage.removeItem(k); }""")
         ALTO = "() => [...document.querySelectorAll('#app .filtros-h, #app .agrupar-l')].map(b => b.getAttribute('aria-expanded'))"
         pg = self.abrir(antes=zerar)
         pg.click("#nav [data-v=buscar]")
         pg.wait_for_selector("#resultado .tit")
-        self.assertEqual(pg.evaluate(ALTO), ["false"] * 3)
+        self.assertEqual(pg.evaluate(ALTO), ["false"] * 4)
         self.assertLess(pg.evaluate("() => document.querySelector('#resultado .tit').getBoundingClientRect().top"), 520, "o primeiro título sem rolar")
         pg.click("#app .filtros-h")
-        self.assertEqual(pg.evaluate(ALTO), ["true", "false", "false"])
+        self.assertEqual(pg.evaluate(ALTO), ["true", "false", "false", "false"])
         pg.reload()
         pg.wait_for_selector("#app .card")
         pg.click("#nav [data-v=buscar]")
         self.assertEqual(pg.get_attribute("#app .filtros-h", "aria-expanded"), "true", "o aparelho lembra")
         pg = self.abrir(largura=1280, antes=zerar)
         pg.click("#lado [data-v=buscar]")
-        pg.wait_for_selector("#resultado .tit")
-        self.assertEqual(pg.evaluate(ALTO), ["true"] * 3)
+        pg.wait_for_selector("#resultado .cz")
+        self.assertEqual(pg.evaluate(ALTO), ["true"] * 4)
         pg = self.abrir(largura=1000, antes=zerar)
         pg.click("#lado [data-v=buscar]")
-        pg.wait_for_selector("#resultado .tit")
-        self.assertEqual(pg.evaluate(ALTO), ["false", "true", "true"], "no notebook estreito, os filtros abertos tomariam a tela")
-        self.assertLess(pg.evaluate("() => document.querySelector('#resultado .tit').getBoundingClientRect().top"), 620)
+        pg.wait_for_selector("#resultado .cz")
+        self.assertEqual(pg.evaluate(ALTO), ["false", "true", "false", "true"], "no notebook estreito, os filtros e o Ordenar por abertos tomariam a tela")
+        self.assertLess(pg.evaluate("() => document.querySelector('#resultado .cz').getBoundingClientRect().top"), 620)
 
     def test_o_meio_da_linha_abre_o_titulo(self):
         """A etiqueta da categoria tem mais lugar para o dedo, mas o meio da linha continua abrindo o título."""
@@ -489,13 +489,13 @@ class Revisao(unittest.TestCase):
         pg.click("#lado [data-v=buscar]")
         pg.click("[data-k=tipo][data-v=jogo]")
         pg.click("[data-a=b-limpar-filtros]")
-        pg.wait_for_selector("#resultado .tit:has-text('Rio Lua')")
+        pg.wait_for_selector("#resultado .cz:has-text('Rio Lua')")
         pg.click("#lado [data-v=vistos]")
         pg.click("[data-a=hist][data-v=serie]")
-        pg.wait_for_selector("#vistos .tit:has-text('Casa no Morro')")
+        pg.wait_for_selector("#vistos .cz:has-text('Casa no Morro')")
         pg.click("#app .sfiltros-chips button:has-text('Favoritas')")
         pg.click("[data-a=v-limpar-filtros]")
-        pg.wait_for_selector("#vistos .tit:has-text('Casa no Morro')")
+        pg.wait_for_selector("#vistos .cz:has-text('Casa no Morro')")
 
     def test_a_seta_do_comeco_acima_do_selecionar(self):
         """A seta de ir para o começo fica acima da barra do Selecionar, sem cobrir os botões, e some com uma janela aberta."""

@@ -34,6 +34,7 @@ odisseia/app/tmdb.py          o TMDB: busca, detalhes em pt-BR, onde assistir no
 odisseia/app/igdb.py          o IGDB: o acesso pela Twitch (na memória), a busca (com as coleções), as listas (a popularidade do
                               IGDB), as coleções, os detalhes e as capas; consultas em Apicalypse (POST)
 odisseia/app/livros.py        os livros: a Open Library, o Google Books (a chave opcional) e a BrasilAPI (o ISBN); a busca, os detalhes e as capas
+odisseia/app/planilha.py      a Lista em planilha (0.84.0, Dados › Exportar): um .xlsx com uma folha, só com a biblioteca padrão
 odisseia/app/ferramentas.py   as ferramentas do CorrerIA (a lista em `lista(d)`, só com o que está ligado: resumo, agora, buscar, ver, adicionar, marcar…)
 odisseia/app/ia.py            a Conversa: a IA do Home Assistant com as ferramentas daqui (lê na hora, muda depois do Sim)
 odisseia/app/central_ia.py    o Claude e o Gemini do CorrerIA nas caixas das IAs (0.59.0; o «Central do CorrerIA (v1)» do CONTRATO.md de
@@ -156,6 +157,8 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - **Gráficos** (0.53.0): cada gráfico dos Gráficos traz `frase` e `sinal` (`ruim`, `bom`, `neutro`) e leva a uma ação; contagem parada não entra. Os de `rel: true` (`SO_RELATORIO`: gêneros, plataformas, categorias) só no Relatório. O que está parado usa o log do andamento (`prog_registrar` no `salvar`, nunca segura a gravação) e, antes dele, o `atualizado`. A ferramenta `indicadores` (`relatorio.indicadores`, os ids no DOCS) sai das mesmas funções da tela; com `graficos: true`, menos de 6 KB.
 - **Guardar o que foi concluído** (`ajustes.historico`) começa ligado; desligado, `R.visiveis` esconde os vistos de tudo (tela, gráficos, IA, CorrerIA, sensores) sem apagar. Desligado, nada oferece Visto, Jogado ou Lido (0.51.2): a ficha sem a Situação (o livro com o Andamento: Quero ler e Lendo), a lixeira diz «Terminou? Sai da lista.», e as ferramentas sem a `situacao` e com os textos do `SEM_HISTORICO_TROCA` e do `SEM_HISTORICO_DESC`. O **Mostrar itens** do Relatório começa desligado (o aparelho lembra, `odisseia-rel-itens`). (0.49.0)
 - No **Concluídos**, **Agrupar por Nenhum** é um grupo só ("Títulos") e o Abrir/Fechar tudo dos grupos aparece mesmo assim. (0.48.0)
+- **Ordenar por** (0.84.0): `filtrados()` não ordena; quem ordena é o `ordenarPor`, dentro de cada grupo. De início, Mídias vai pelo `criado` e Concluídos pelo `visto_em`, os mais novos primeiro; o toque no escolhido inverte, e o título sem o dado fica no fim. **Capas** no computador é a parede (`cartazTit`, a peça do Adicionar); no celular, a linha com a capa.
+- **`visto_em`** muda pela ficha, pelo Alterar vários e pelas ferramentas `marcar` e `marcar_varios` (`data`), só no que está `visto` e até hoje. O Desfazer de vários devolve o andamento de cada um (`antes`). (0.84.0)
 - Categorias com cor (uma das 12 da paleta); sem cor, `R.cor_livre`; escolher a categoria no título fecha a janela da escolha. (0.4.0, 0.5.0)
 
 ## Conversa com o dono

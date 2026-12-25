@@ -442,10 +442,10 @@ def tamanho(pg, largura, altura):
 
 
 def filtros_abertos(pg):
-    """0.74.0: no celular, os Filtros, o Agrupar por e o Ver como começam fechados, com o escolhido ao lado. O teste que não é
+    """0.74.0: no celular, os Filtros, o Agrupar por, o Ordenar por e o Ver como começam fechados, com o escolhido ao lado. O teste que não é
     disso abre o app com eles abertos (o que o aparelho já lembra vale mais)."""
     pg.add_init_script("""try { for (const [k, v] of [['odisseia-filtros', 'aberto'], ['odisseia-vistos-filtros', 'aberto'],
-        ['odisseia-agrupar-fechado', '0'], ['odisseia-ver-fechado', '0']]) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+        ['odisseia-agrupar-fechado', '0'], ['odisseia-ordenar-fechado', '0'], ['odisseia-ver-fechado', '0']]) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
       } catch (e) { /* sem o armazenamento */ }""")
 
 

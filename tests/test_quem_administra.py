@@ -123,7 +123,7 @@ class NaTela(unittest.TestCase):
             with self.subTest(largura=largura):
                 app = self.na_casa({"id": "u-beto", "is_admin": False}, largura)
                 self.assertEqual(self.cartoes(app), ["exportar", "backup", "onde"])
-                self.assertEqual([t.strip() for t in app.locator("#app .card .btn").all_inner_texts()], ["Baixar ZIP", "Criar backup"])
+                self.assertEqual([t.strip() for t in app.locator("#app .card .btn").all_inner_texts()], ["Baixar ZIP", "Baixar Excel", "Criar backup"])
                 self.assertNotRegex(app.locator("#app").inner_text(), "Apagar tudo|Importar|Versões anteriores|Ver backups")
                 bt, cartao = (app.eval_on_selector(s, "e => { const r = e.getBoundingClientRect(); return [r.left, r.width]; }") for s in ("#backup .btn", "#backup"))
                 self.assertAlmostEqual(bt[1], 280 if largura == 1280 else cartao[1] - 2 * (bt[0] - cartao[0]), delta=1.5, msg="sozinho, como os outros botões do cartão")

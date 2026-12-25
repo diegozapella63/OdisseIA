@@ -158,7 +158,7 @@ class SemCorte(unittest.TestCase):
             ver("a ficha do jogo", 2, ".folha .topo-tit")
             fechar()
             pg.click("[data-a=sel-comecar]")
-            pg.click("#app .linha-tit .tit:not([disabled]) >> nth=0")
+            pg.click("#app .lista-g :is(.tit, .cz-capa):not([disabled]) >> nth=0")
             pg.click("[data-a=sel-alterar]")
             ver("Alterar vários", 2, ".folha .escolhas")
             fechar()

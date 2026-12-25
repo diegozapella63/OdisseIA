@@ -46,6 +46,7 @@ import lojas as LJ  # noqa: E402
 import memoria_ia  # noqa: E402
 import novidades as NV  # noqa: E402
 import pessoas_cor  # noqa: E402
+import planilha  # noqa: E402
 import precos as PR  # noqa: E402
 import relatorio  # noqa: E402
 import seguranca  # noqa: E402
@@ -805,12 +806,29 @@ def adicionar(corpo, quem_usa=""):
     return {"titulo": t, "novo": novo}
 
 
+def foto_da_capa(b64):
+    """0.84.0: a foto da capa de um título escrito à mão (a tela já a diminuiu): os bytes, só JPG ou PNG."""
+    try:
+        dado = base64.b64decode(str(b64), validate=True)
+    except ValueError:
+        dado = b""
+    if not (dado[:3] == b"\xff\xd8\xff" or dado[:8] == b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Não consegui abrir a foto. Escolha outra, em JPG ou PNG.")
+    return dado
+
+
 def escrever(corpo, quem_usa=""):
     """0.78.0 (o dono: "e se eu quiser adicionar simplesmente escrevendo as infos ao invés de improtar de apis?"): o título escrito à mão (sem o
     número de uma fonte, a conferência de cada dia não o toca)."""
+    foto = foto_da_capa(corpo["foto"]) if corpo.get("foto") else None
     with TRAVA:
         d = ler()
         t, novo = R.escrever(d, corpo, [quem_usa] if quem_usa and d["ajustes"]["quem"] else [], agora_iso())
+        if foto:
+            gravar_capa(t, foto)
+        elif corpo.get("sem_foto") is True:
+            apagar_capa(t["capa"])
+            t["capa"] = ""
         salvar(d)
     return {"titulo": t, "novo": novo, "rev": d["rev"]}
 
@@ -1168,15 +1186,20 @@ def tirar_concluidos(d, antes):
 
 
 def mudar_varios(corpo):
-    """O Alterar do Selecionar: {itens: [{id, campos: {categoria?, quem?}}]} → {titulos, rev, concluidos}."""
+    """O Alterar do Selecionar: {itens: [{id, campos: {categoria?, quem?, situacao?, visto_em?}, antes?}]} → {titulos, rev, concluidos,
+    antes}. 0.84.0: antes: o andamento de cada um que mudou de situação ou de data, que o Desfazer manda de volta no item."""
     with TRAVA:
         d = ler()
-        antes = copias(d)
+        antes, era = copias(d), {t["id"]: andamento_de(t) for t in d["titulos"]}
         ts = R.lote(d, corpo.get("itens"), {p["id"] for p in pessoas()}, agora_iso())
+        for t, it in zip(ts, corpo["itens"]):
+            if "antes" in it:
+                desfazer_andamento(t, it["antes"])
         fora = tirar_concluidos(d, antes)
         salvar(d)
     ficam = {t["id"] for t in d["titulos"]}
-    return {"titulos": [t for t in ts if t["id"] in ficam], "rev": d["rev"], "concluidos": fora}
+    return {"titulos": [t for t in ts if t["id"] in ficam], "rev": d["rev"], "concluidos": fora,
+            "antes": {t["id"]: era[t["id"]] for t in ts if t["id"] in ficam and era[t["id"]] != andamento_de(t)}}
 
 
 LIXO_DIAS = 1  # 0.10.0: as capas do Apagar do Selecionar ficam um dia (o Desfazer as traz de volta)
@@ -1264,12 +1287,7 @@ def mudar_titulo(corpo):
                 return {"titulo": t, "rev": d["rev"], "concluidos": [], "antes": None}
             R.proximo_ep(t, agora_iso())
         elif acao == "desfazer":  # 0.74.0: a situação, o episódio, a página e a data como estavam
-            volta = corpo.get("antes")
-            novo = R.limpar_titulo(dict(t, **{k: volta[k] for k in ANDAMENTO if k in volta})) if isinstance(volta, dict) else None
-            if not novo:
-                raise ValueError("Mande o que desfazer.")
-            prog_desfazer(novo, t)
-            t.update(novo, atualizado=agora_iso())
+            desfazer_andamento(t, corpo.get("antes"))
         elif acao == "apagar":
             d["titulos"] = [x for x in d["titulos"] if x["id"] != tid]
             apagar_capa(t.get("capa"))
@@ -1287,6 +1305,14 @@ ANDAMENTO = ("situacao", "visto_em", "temp", "ep", "pagina", "paginas_mes", "jog
 
 def andamento_de(t):
     return json.loads(json.dumps({k: t[k] for k in ANDAMENTO if k in t}))
+
+
+def desfazer_andamento(t, volta):
+    novo = R.limpar_titulo(dict(t, **{k: volta[k] for k in ANDAMENTO if k in volta})) if isinstance(volta, dict) else None
+    if not novo:
+        raise ValueError("Mande o que desfazer.")
+    prog_desfazer(novo, t)
+    t.update(novo, atualizado=agora_iso())
 
 
 def precisa_atualizar(t, agora):
@@ -1537,6 +1563,21 @@ def montar_zip():
             if t.get("capa") and os.path.exists(caminho_capa(t["capa"])):
                 z.write(caminho_capa(t["capa"]), "capas/" + t["capa"], compress_type=zipfile.ZIP_STORED)
     return buf.getvalue()
+
+
+def exportar_planilha():
+    """0.84.0: Dados › Exportar › Planilha (Excel): a lista à vista (sem os tipos desligados), pelo tipo e pelo nome."""
+    with TRAVA:
+        d = ler()
+    if isinstance(d, _NaoAbriu):
+        raise ErroDados(NAO_ABRIU)
+    nomes, ordem = {p["id"]: p["nome"] for p in pessoas()}, list(R.TIPOS)
+    colunas = [("Nome", 44, lambda t: t["nome"]), ("Tipo", 10, lambda t: R.TIPOS[t["tipo"]]), ("Situação", 16, R.nome_situacao),
+               *([("Quem", 26, lambda t: ", ".join(nomes.get(p, p[7:]) for p in t["quem"]))] if d["ajustes"]["quem"] else []),
+               ("Categoria", 20, lambda t: R.nome_categoria(d, t)),
+               *([("Concluído em", 14, lambda t: R.dia_de(t.get("visto_em")))] if R.guarda_concluidos(d) else [])]
+    ts = sorted(R.visiveis(d), key=lambda t: (ordem.index(t["tipo"]), R.sem_acento(t["nome"])))
+    return planilha.xlsx("Lista", [c[0] for c in colunas], [[c[2](t) for c in colunas] for t in ts], [c[1] for c in colunas])
 
 
 def nome_zip():
@@ -3649,6 +3690,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, {"colecao": colecao(n, "jogo" if (q.get("tipo") or [""])[0] == "jogo" else "filme")})
             if c == "/api/dados":
                 return self.enviar(200, {"backups": backups(), "versoes": versoes()})
+            if c == "/api/dados/planilha":
+                return self.enviar(200, exportar_planilha(), planilha.TIPO, {"Content-Disposition": f'attachment; filename="odisseia-lista-{agora_iso()[:10]}.xlsx"'})
             if c == "/api/dados/exportar":
                 return self.enviar(200, montar_zip(), "application/zip", {"Content-Disposition": f'attachment; filename="{nome_zip()}"'})
             if c == "/api/integracao/ferramentas":

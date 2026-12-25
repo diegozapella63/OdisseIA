@@ -19,7 +19,7 @@ class Midias(unittest.TestCase):
     def midias(self, largura):
         pg = self.abrir(largura)
         pg.click("#nav [data-v=buscar]" if largura < 1000 else "#lado [data-v=buscar]")
-        pg.wait_for_selector("#resultado .linha-tit")
+        pg.wait_for_selector("#resultado :is(.linha-tit, .cz)")
         return pg
 
     def test_a_situacao_na_linha_e_no_filtro(self):
@@ -30,23 +30,25 @@ class Midias(unittest.TestCase):
                 self.casa(I.jogo(1, "Ilha Azul"), I.jogo(2, "Torre Verde", jogando=True), I.jogo(3, "Vale Cinza", acompanhando=True), livro, I.filme(1),
                           I.serie(1, "Mar Alto", temp=1, ep=2))
                 pg = self.midias(largura)
-                bt = "() => Object.fromEntries([...document.querySelectorAll('#resultado .linha-tit')].map(l => [l.querySelector('.t-g b').textContent, l.querySelector('.mais1') && (l.querySelector('.mais1').title || l.querySelector('.mais1').innerText.trim())]))"
+                # 0.84.0: no computador, a parede de capas: o episódio ou a situação num botão em cima da capa
+                item, toque = ("#resultado .linha-tit", ".sit-toque") if largura < 1000 else ("#resultado .cz", ".cz-bt")
+                bt = f"() => Object.fromEntries([...document.querySelectorAll('{item}')].map(l => [l.querySelector('.t-g b, .cz-nome').textContent, (b => b && (b.title || b.innerText.trim()))(l.querySelector('.mais1, .cz-bt'))]))"
                 self.assertEqual(pg.evaluate(bt), {"Ilha Azul": "Quero jogar", "Torre Verde": "Jogando", "Vale Cinza": "Acompanhando", "Farol Azul": "Lendo", "Rio Lua": "Quero ver", "Mar Alto": "T1 E3"})
-                b = pg.locator("#resultado .linha-tit:has-text('Ilha Azul') .sit-toque")
-                self.assertEqual(b.locator("span").is_visible(), largura == 1280, "no celular, só o ícone")
-                self.assertGreaterEqual(b.bounding_box()["width"], 44)
+                b = pg.locator(f"{item}:has-text('Ilha Azul') {toque}")
+                self.assertEqual((b.locator("span:visible").count(), b.get_attribute("aria-label")), (0, "Quero jogar: Ilha Azul. Mudar"), "só o ícone")
+                self.assertGreaterEqual(b.bounding_box()["width"], 44 if largura < 1000 else 36)
                 self.padrao(pg, "Mídias com a situação")
                 b.click()
                 pg.wait_for_selector(".folha [data-a=sit]")
                 self.assertEqual([x.strip() for x in pg.locator(".folha [data-a=sit]").all_inner_texts()], ["Quero jogar", "Jogando", "Acompanhando", "Jogado"])
                 pg.click(".folha [data-a=sit][data-v=jogando]")
                 pg.wait_for_selector(".folha", state="detached")
-                pg.wait_for_function("() => document.querySelector(\"#resultado .sit-toque[aria-label^='Jogando: Ilha Azul']\")")
+                pg.wait_for_function("() => document.querySelector(\"#resultado :is(.sit-toque, .cz-bt)[aria-label^='Jogando: Ilha Azul']\")")
                 self.assertTrue(next(t for t in S.ler()["titulos"] if t["nome"] == "Ilha Azul")["jogando"])
                 pg.click("#toast button")  # o Desfazer
-                pg.wait_for_function("() => document.querySelector(\"#resultado .sit-toque[aria-label^='Quero jogar: Ilha Azul']\")")
+                pg.wait_for_function("() => document.querySelector(\"#resultado :is(.sit-toque, .cz-bt)[aria-label^='Quero jogar: Ilha Azul']\")")
                 # o Filtros
-                nomes = "() => [...document.querySelectorAll('#resultado .linha-tit .t-g b')].map(b => b.textContent).sort()"
+                nomes = "() => [...document.querySelectorAll('#resultado :is(.t-g b, .cz-nome)')].map(b => b.textContent).sort()"
                 ops = "() => [...document.querySelectorAll('[data-a=filtro-set][data-k=situacao]')].map(b => b.textContent.trim())"
                 self.assertEqual(pg.evaluate(ops), ["Todas", "Quero", "Em andamento", "Acompanhando", "Concluídos"])
                 for k, quais in (("andamento", ["Farol Azul", "Mar Alto", "Torre Verde"]), ("acompanhando", ["Vale Cinza"]), ("quero", ["Ilha Azul", "Rio Lua"])):
@@ -94,7 +96,7 @@ class Midias(unittest.TestCase):
         self.casa(I.jogo(1, "Ilha Azul", plataformas=["PC", "Switch"]))
         apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "jogo", "nome": "Para dois"})
         pg = self.midias(1280)
-        pg.click("#resultado .tit")
+        pg.click("#resultado .cz-capa")
         pg.wait_for_selector(".folha [data-a=quem]")
         self.assertEqual(pg.locator(".folha [data-a=cat-nova-t]").count(), 0)
         q = "(s) => { const r = document.querySelector('.folha ' + s).closest('.campo').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; }"

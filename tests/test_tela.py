@@ -108,7 +108,7 @@ class TestTela(unittest.TestCase):
         # e o Ver como, cada um na sua linha, em qualquer largura
         self.assertEqual(pg.evaluate("[...document.querySelector('.sbar').children].map(c => c.className)"), ["busca-linha", "alto-card"])
         self.assertEqual(pg.locator(".sbar > .busca-linha > .busca #b-texto").count(), 1)
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.replace(/ n\\d+$/, ''))"), ["filtros-h", "sfiltros-chips", "agrupar", "agrupar vercomo"], "0.50.0: o Ver como embaixo do Agrupar por")
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.replace(/ n\\d+$/, ''))"), ["filtros-h", "sfiltros-chips", "agrupar", "agrupar ordenar", "agrupar vercomo"], "0.50.0: o Ver como embaixo do Agrupar por")
         pg.fill("#b-texto", "zzz")
         self.assertIn("Nenhum título com esses filtros.", pg.inner_text("#resultado"))
         self.padrao(pg, "Mídias")
@@ -436,7 +436,7 @@ class TestTela(unittest.TestCase):
         pg.wait_for_selector(".folha", state="detached")
         self.assertEqual(next(t for t in S.ler()["titulos"] if t["nome"] == "Farol Distante")["categoria"], c["id"])
         self.assertIn("Favoritos", pg.inner_text("#vistos .linha-tit:has-text('Farol Distante') .cat-tag"))
-        self.assertEqual([t.strip() for t in pg.locator(".agrupar:not(.vercomo) .agrupar-seg button").all_inner_texts()], ["Categoria", "Gênero", "Nenhum"], "0.12.0: Categoria, Gênero e o Nenhum por último")
+        self.assertEqual([t.strip() for t in pg.locator(".agrupar:not(.vercomo, .ordenar) .agrupar-seg button").all_inner_texts()], ["Categoria", "Gênero", "Nenhum"], "0.12.0: Categoria, Gênero e o Nenhum por último")
         # 0.12.0 (PADROES.md, "O alto das listas"): fora do cartão, logo embaixo do Filtros, as duas linhas do mesmo tamanho
         # 0.12.1: o Filtros fechado sempre diz o que vale (sem nada escolhido, a primeira caixa)
         aberto = pg.get_attribute(".sbar .filtros-h", "aria-expanded") == "true"
@@ -452,7 +452,7 @@ class TestTela(unittest.TestCase):
         # 0.27.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"):
         # um cartão só, com o fundo, a borda, os cantos e o respiro dos cartões do app; as categorias abertas dentro dele
         # 0.50.0: embaixo do Agrupar por, o Ver como (as Capas e a Lista), uma linha como ele
-        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.sbar > .alto-card > *')].map(c => c.className)"), ["filtros-h", "sfiltros-chips", "agrupar", "agrupar vercomo"])
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.sbar > .alto-card > *')].map(c => c.className)"), ["filtros-h", "sfiltros-chips", "agrupar", "agrupar ordenar", "agrupar vercomo"])
         estilo = "(s => [s.backgroundColor, s.borderTopWidth, s.borderTopColor, s.borderTopLeftRadius])(getComputedStyle(document.querySelector(%r)))"
         self.assertEqual(pg.evaluate(estilo % ".sbar > .alto-card"), pg.evaluate(estilo % "#vistos .gcard"), "o cartão com o visual dos outros")
         self.assertEqual(pg.evaluate("(s => [s.paddingTop, s.paddingBottom, s.paddingLeft])(getComputedStyle(document.querySelector('.sbar > .alto-card')))"),
@@ -463,8 +463,8 @@ class TestTela(unittest.TestCase):
         self.assertLess(abs(fh["y"] + fh["height"] - ah["y"]), 1, "fechado o Filtros, o Agrupar por logo embaixo, sem vão")
         if aberto:
             pg.click(".sbar .filtros-h")
-        larg = pg.evaluate("[...document.querySelectorAll('.agrupar:not(.vercomo) .agrupar-seg button')].map(b => Math.round(b.getBoundingClientRect().width))")
-        self.assertEqual(len(set(larg)), 1, f"as escolhas do mesmo tamanho ({larg})")
+        larg = pg.evaluate("[...document.querySelectorAll('.agrupar .agrupar-seg')].map(g => [...g.querySelectorAll('button')].map(b => Math.round(b.getBoundingClientRect().width)))")
+        self.assertEqual([len(set(g)) for g in larg], [1, 1, 1], f"em cada linha, as escolhas do mesmo tamanho ({larg})")
         pg.click("[data-a=agrupar][data-v=categoria]")
         # 0.50.0 (o dono: "Deleta o «Filmes vistos»… daí os cards de dentro viram os principais"): cada grupo é um cartão
         grupos = "[...document.querySelectorAll('#vistos .gcard > .rot')].map(g => [g.querySelector('h2').textContent.trim(), g.querySelector('.cont').textContent.trim()])"

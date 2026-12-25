@@ -118,13 +118,13 @@ class Lado(unittest.TestCase):
         self.assertEqual(self.marcadas(pg), ["Mídias"], "com uma situação, a aba")
         for nome, tipo, quantos in (("Para ver a dois", "filme", 3), ("No sofá", "jogo", 1)):
             pg.click(f"#lado .side-list:has-text('{nome}')")
-            pg.wait_for_function("n => document.querySelectorAll('#resultado .tit').length === n", arg=quantos)
+            pg.wait_for_function("n => document.querySelectorAll('#resultado :is(.tit, .cz-capa)').length === n", arg=quantos)
             self.assertEqual(self.marcadas(pg), [nome], "não também a aba Mídias")
             self.assertEqual(pg.get_attribute("[data-k=tipo].on", "data-v"), tipo)
             self.assertEqual(pg.get_attribute("[data-k=categoria].on", "data-v"), ids[nome])
             self.assertEqual(pg.get_attribute("[data-k=situacao].on", "data-v"), "")
         pg.click("#lado .side-list:has-text('Domingo')")
-        pg.wait_for_function("() => !document.querySelector('#resultado .tit')")
+        pg.wait_for_function("() => !document.querySelector('#resultado :is(.tit, .cz-capa)')")
         # com mais um filtro, a lista já não é a da linha: quem acende é a aba Mídias
         pg.fill("#b-texto", "x")
         pg.wait_for_function("() => !document.querySelector('#lado .side-list[aria-current]')")
@@ -138,7 +138,7 @@ class Lado(unittest.TestCase):
         pg = self.abrir(largura=1280)
         for alvo in (".side-list:has-text('Domingo')", ".side-list:has-text('Para ver a dois')"):
             pg.click("#lado " + alvo)
-            pg.wait_for_selector("#resultado .tit")
+            pg.wait_for_selector("#resultado :is(.tit, .cz-capa)")
             self.assertEqual(pg.evaluate("window.scrollY"), 0, alvo)
             pg.evaluate("window.scrollTo(0, 900)")
             pg.wait_for_function("() => window.scrollY > 300")
@@ -150,11 +150,11 @@ class Lado(unittest.TestCase):
         self.assertEqual(pg.locator("#lado .side-sub").count(), 0)
         self.assertEqual(pg.evaluate(LINHAS), [["Para ver a dois", "5"], ["Domingo", "2"]])
         pg.click("#lado .side-list:has-text('Para ver a dois')")
-        pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 5")
+        pg.wait_for_function("() => document.querySelectorAll('#resultado :is(.tit, .cz-capa)').length === 5")
         self.assertEqual(pg.get_attribute("[data-k=tipo].on", "data-v"), "")
         self.assertEqual(self.marcadas(pg), ["Para ver a dois"])
         pg.click("[data-k=tipo][data-v=filme]")
-        pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 2")
+        pg.wait_for_function("() => document.querySelectorAll('#resultado :is(.tit, .cz-capa)').length === 2")
         self.assertEqual(self.marcadas(pg), ["Mídias"], "só os filmes dela não são os 5 da linha")
 
     def test_sem_categoria_e_no_celular(self):
@@ -194,7 +194,7 @@ class Lado(unittest.TestCase):
         pg.keyboard.press("ArrowUp")
         self.assertEqual(pg.evaluate(nome), "Ficção científica")
         pg.keyboard.press("Enter")
-        pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 2")
+        pg.wait_for_function("() => document.querySelectorAll('#resultado :is(.tit, .cz-capa)').length === 2")
         self.assertEqual((pg.evaluate(nome), self.marcadas(pg)), ("Ficção científica", ["Ficção científica"]))
         self.assertEqual((pg.input_value("#lado-q"), len(pg.evaluate(LINHAS))), ("FICCAO", 2), "o que a pessoa procurou continua")
         # o Tab sai da lista para o próximo bloco, e o Shift+Tab volta para o Procurar
@@ -278,10 +278,10 @@ class Lado(unittest.TestCase):
         app = next(f for f in pg.frames if f != pg.main_frame)
         mandar = lambda p: pg.evaluate("p => document.querySelector('#app').contentWindow.postMessage({type: 'home-assistant/properties', route: {path: p}}, '*')", p)
         mandar("/categoria/" + ids["Noite"])
-        app.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 2")
+        app.wait_for_function("() => document.querySelectorAll('#resultado :is(.tit, .cz-capa)').length === 2")
         self.assertEqual(self.marcadas(app), ["Noite"])
         mandar("/categoria/c0000aa")
-        app.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 3")
+        app.wait_for_function("() => document.querySelectorAll('#resultado :is(.tit, .cz-capa)').length === 3")
         self.assertEqual(self.marcadas(app), ["Mídias"])
 
 

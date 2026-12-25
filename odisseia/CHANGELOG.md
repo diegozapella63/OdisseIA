@@ -1,5 +1,15 @@
 # Mudanças
 
+## 0.84.0
+
+- **Ordenar por**: em **Mídias** e em **Concluídos**, embaixo do **Agrupar por**: pela data, pelo **Nome**, pelo **Ano** ou pela **Duração**. Toque de novo no escolhido para inverter a ordem. O aparelho lembra. De início, o último que entrou na lista vem primeiro.
+- **Capas**: no computador, o **Ver como › Capas** mostra as capas grandes, com o nome embaixo e o botão do episódio em cima delas.
+- **Visto em**: a janela do que já foi visto, jogado ou lido mostra o dia. Toque nele para pôr o dia certo: os Gráficos, o Relatório e a ordem dos Concluídos acompanham.
+- **Vários de uma vez**: o **Alterar** do **Selecionar** tem a **Situação**. Marque todos como Visto, com o dia, ou como Quero ver. O **Desfazer** volta cada um como estava, com o episódio.
+- **Escrever à mão**: agora com a **Foto da capa**.
+- **Planilha**: em **Mais › Configurações › Dados**, o Exportar tem o **Baixar Excel**, com o nome, o tipo, a situação, quem, a categoria e o dia em que viu.
+- **Conversa e CorrerIA**: diga o dia («vi Rio Lua ontem»), e o título entra nos Concluídos com ele.
+
 ## 0.83.0
 
 - **Proteção**: o Home Assistant só deixa o app abrir as pastas dele, e nenhum outro programa roda dentro dele.

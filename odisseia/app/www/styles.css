@@ -400,6 +400,14 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cz-bt:active { transform: scale(.92); }
 .cz-nome { font: 600 16px/1.15 var(--font-d); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .cz small { color: var(--muted); font-size: 13px; line-height: 1.3; }
+/* 0.84.0 (a ideia OD-R21): no computador, o Ver como › Capas é uma parede destas, dentro do cartão do grupo */
+.gcard > .cartazes { margin: 0; }
+.cz-ep { width: auto; padding: 0 12px; display: flex; align-items: center; gap: 4px; border-radius: 999px; font: 600 14px/1 var(--font); }
+.cz-capa > .marca { position: absolute; left: 8px; top: 8px; background: rgba(10, 12, 16, .55); border-color: #fff; color: #fff; }
+.cz-capa > .marca.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cz.fora { opacity: .38; }
+.cz > .pessoas-mini { justify-self: start; }
+.mao-capa { margin-bottom: 12px; }
 @media (max-width: 340px) { .cartazes { gap: 14px 8px; } .cz-bt { width: 36px; height: 36px; } }
 @media (max-width: 380px) { .cz-sit { left: 4px; top: 4px; max-width: calc(100% - 8px); padding: 3px 6px; border-radius: 11px; line-height: 1.15; white-space: normal; } }  /* 0.75.0: «Quero jogar» inteiro, em duas linhas, com o ícone */
 .cz-col { justify-self: start; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin-top: 2px; padding: 0 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 600 13px/1 var(--font); }
@@ -854,6 +862,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .agrupar-l { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 2px; color: var(--text); font: 500 15px/1.2 var(--font); text-align: left; -webkit-tap-highlight-color: transparent; }
 .agrupar-l > .seta { margin-left: auto; color: var(--muted); transition: transform .2s; transform: rotate(90deg); }
 .agrupar.fechado > .agrupar-l > .seta { transform: none; }
+.agrupar-l > span:not(.agrupar-val) { flex: none; }  /* 0.84.0: quem encolhe com «…» é o escolhido, nunca o nome da linha */
 .agrupar-l > .agrupar-val { margin-left: -4px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-weight: 500; }
 .modo.agrupar-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .modo.agrupar-seg[hidden] { display: none; }
