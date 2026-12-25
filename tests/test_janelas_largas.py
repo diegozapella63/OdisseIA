@@ -13,7 +13,7 @@ JS = (RAIZ / "odisseia/app/www/app.js").read_text(encoding="utf-8")
 
 class TestJanelasLargas(unittest.TestCase):
     def test_so_as_de_adicionar_e_editar(self):
-        self.assertIn("const FOLHAS_LARGAS = ['adicionar', 'titulo', 'cat-titulo', 'categoria', 'lote'];", JS)
+        self.assertIn("const FOLHAS_LARGAS = ['adicionar', 'titulo', 'sit-titulo', 'mao', 'cat-titulo', 'categoria', 'lote'];", JS)
         pinta = JS[JS.index("function pintarJanela()"):JS.index("function pintarJanela()") + 3000]
         self.assertIn("const larga = FOLHAS_LARGAS.includes(f.tipo);", pinta)
         self.assertIn("${larga ? ' larga' : ''}", pinta)

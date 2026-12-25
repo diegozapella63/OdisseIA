@@ -155,6 +155,20 @@ class TestBuscar(Base):
         self.assertEqual(g["novas_agora"], 1)
         self.assertEqual(g["novidades"][1]["desde"], apoio.HOJE, "desde quando aparece")
 
+    def test_078_as_de_antes_voltam_a_contar_uma_vez(self):
+        """0.78.0: até a 0.77, abrir a ficha dava as novidades como lidas também com a seção fechada. No arquivo de antes (versao
+        1), as achadas nos últimos 30 dias voltam a contar como por ler; lidas ou conferidas de novo, o arquivo já é o novo."""
+        dia = lambda n: (S.nov_agora() - timedelta(days=n)).isoformat(timespec="seconds")  # noqa: E731
+        ns = [{"tipo": "evento", "titulo": f"Evento inventado {n}", "desde": dia(n)} for n in (2, 29, 31)] + [{"tipo": "evento", "titulo": "Sem data"}, "torta"]
+        S._gravar(S.NOV_ARQ, json.dumps({"versao": 1, "acompanhar": {}, "jogos": {self.torre: {"at": dia(2), "novidades": ns}, "vazio": None}}), 0o600)
+        novas = lambda: [n["titulo"] for n in S.nov_ler()["jogos"][self.torre]["novidades"] if isinstance(n, dict) and n.get("nova")]  # noqa: E731
+        self.assertEqual(novas(), ["Evento inventado 2", "Evento inventado 29"])
+        d = S.nov_ler()
+        d["jogos"][self.torre]["novidades"].pop()
+        S.NV.visto(d["jogos"][self.torre])
+        S.nov_gravar(d)
+        self.assertEqual((novas(), S.nov_ler()["versao"]), ([], 2), "depois de lidas, não voltam")
+
     def test_acompanhar_e_deixar_de_fora(self):
         self.ligar()
         r = self.pedir("GET", "/api/novidades")[1]

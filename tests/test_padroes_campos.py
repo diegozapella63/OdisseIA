@@ -58,10 +58,9 @@ console.log(JSON.stringify([a, b, procurarPor()]));
 
 class Obrigatorio(unittest.TestCase):
     def test_o_nome_da_categoria(self):
-        for i in ("cat-nome", "cat-nova-t"):
-            m = re.search(r'<textarea[^>]*id="%s"[^>]*>' % i, APP)
-            self.assertIn('aria-required="true"', m.group(0), i)
-            self.assertIn("toast('Escreva o nome da categoria.'); recusar($('#%s')); return; }" % i, APP)
+        m = re.search(r'<textarea[^>]*id="cat-nome"[^>]*>', APP)
+        self.assertIn('aria-required="true"', m.group(0))
+        self.assertIn("toast('Escreva o nome da categoria.'); recusar($('#cat-nome')); return; }", APP)
         self.assertIn('.inp[aria-required="true"] { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); }', CSS)
         self.assertIn('.inp[aria-invalid="true"], .inp[aria-invalid="true"]:focus { border-color: var(--danger); }', CSS)
 

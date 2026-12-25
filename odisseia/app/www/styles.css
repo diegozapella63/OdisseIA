@@ -107,13 +107,7 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
    .alto-lista do EconomIA 1.108.0): 4 px em cima e embaixo, 50 px fechado (a linha de 40 px); aberto, o vão embaixo das
    escolhas igual ao de cima do ícone (4 + 11 px); dos lados, 14 px */
 .alto-card { padding: 4px 14px; }
-.alto-card > :last-child:not(.fechado):not(.filtros-h):not(.alto-dois) { margin-bottom: 11px; }
-/* 0.74.0: o Agrupar por e o Ver como, um embaixo do outro; no computador, lado a lado */
-.alto-card > .alto-dois > .agrupar:last-child:not(.fechado) { margin-bottom: 11px; }
-@media (min-width: 1000px) {
-  .alto-card > .alto-dois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; align-items: start; }
-  .alto-card > .alto-dois > .agrupar:not(.fechado) { margin-bottom: 11px; }
-}
+.alto-card > :last-child:not(.fechado):not(.filtros-h) { margin-bottom: 11px; }
 .rot { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
 .rot h2 { flex: 1; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-d); } /* o PADROES.md: 23 px, peso 700, o ícone num quadrado de 38 px */
 .rot-ic { width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
@@ -139,6 +133,10 @@ button.side-brand.ir-inicio { display: block; width: 100%; }
 /* o Adicionar: o aviso, a espera, o erro e os botões do código 14 px abaixo das abas; o Mostrar mais 16 px abaixo da grade */
 .add-msg, .acoes.add-cod, .acoes.add-ia { margin-top: 14px; }
 .acoes.mais-pe { margin-top: 16px; }
+/* 0.78.0: o Colar mensagem, o Ler com IA e o Escrever à mão: dois por linha no celular (o terceiro na linha toda), três no computador */
+.acoes.add-ia.tres { grid-template-columns: 1fr 1fr; }
+.acoes.add-ia.tres > :last-child { grid-column: 1 / -1; }
+@media (min-width: 700px) { .acoes.add-ia.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); } .acoes.add-ia.tres > :last-child { grid-column: auto; } }
 .busca.add-busca { margin-bottom: 12px; }
 /* a coleção: a lista dos filmes 14 px abaixo da sinopse; e o botão embaixo de uma frase de ler (0.74.0) */
 .campo.col-itens, .sinopse + .acoes { margin-top: 14px; }
@@ -273,6 +271,10 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .linha-tit .tit { flex: 1; }
 .mais1 { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 50px; padding: 0 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 600 14px/1 var(--font); }
 .mais1:active { transform: scale(.96); }
+/* 0.78.0: a situação de agora na linha de Mídias (o toque abre as outras): no celular, só o ícone */
+.sit-toque { min-width: 50px; justify-content: center; border: 1.5px solid var(--line-2); background: none; color: var(--text-2); }
+.sit-toque .ic-s { color: var(--accent-text); }
+@media (max-width: 999.98px) { .sit-toque { padding: 0; } .sit-toque > span { display: none; } }
 .pessoas-mini { display: inline-flex; gap: 3px; vertical-align: middle; }
 .av { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--c, var(--card-2)); color: #141a22; font: 700 12px/1 var(--font); }
 .av.mais { width: auto; min-width: 22px; padding: 0 4px; border-radius: 11px; color: var(--text-2); }
@@ -288,12 +290,12 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 /* 0.74.0 (o PADROES.md, «Tela grande»; como os Itens do InventarIA): no computador, as linhas de cada grupo do Buscar e dos
    Concluídos em duas colunas, com a linha fina em pé entre elas; a última linha do cartão, sem a de baixo */
 @media (min-width: 1200px) {
-  .gcard > .titulos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gcard > .titulos > li { min-width: 0; border-top: 0; border-bottom: 1px solid var(--line); }
-  .gcard > .titulos > li:nth-child(odd) { padding-right: 14px; box-shadow: inset -1px 0 0 var(--line); }
-  .gcard > .titulos > li:nth-child(even) { padding-left: 14px; }
-  .gcard > .titulos > li:only-child { padding-right: 0; box-shadow: none; }
-  .gcard > .titulos > li:last-child, .gcard > .titulos > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+  :is(.gcard, .largo) > .titulos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.gcard, .largo) > .titulos > li { min-width: 0; border-top: 0; border-bottom: 1px solid var(--line); }
+  :is(.gcard, .largo) > .titulos > li:nth-child(odd) { padding-right: 14px; box-shadow: inset -1px 0 0 var(--line); }
+  :is(.gcard, .largo) > .titulos > li:nth-child(even) { padding-left: 14px; }
+  :is(.gcard, .largo) > .titulos > li:only-child { padding-right: 0; box-shadow: none; }
+  :is(.gcard, .largo) > .titulos > li:last-child, :is(.gcard, .largo) > .titulos > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
 }
 
 /* ---------- Buscar */
@@ -621,16 +623,14 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .g-col-m { font-size: 12px; color: var(--muted); }
 /* 0.74.0: em 320 px, doze meses não cabem lado a lado: um sim, um não, e o último sempre */
 @media (max-width: 359px) { .g-cols:has(> :nth-child(9)) > :nth-last-child(even) > .g-col-m { visibility: hidden; } }
-/* 0.50.0 (o dono: "No relatório os filtros não precisam ser retraíveis e nem deve chamar de filtros"; o .panel.rep-tools do
-   CronologIA 1.179.0 e do InventarIA): um cartão sem título, com o período, o tipo, o Mostrar itens e o Baixar PDF. 0.75.0: o
-   período e o tipo em botões, na largura toda; o Mostrar itens e o Baixar PDF lado a lado (no computador, um em cada ponta, com
-   a largura dos botões de ação); no celular, um embaixo do outro, o Baixar PDF por último */
-.rep-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: center; padding: 18px; margin: 0 0 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); }
-.rep-tools > .fg { grid-column: 1 / -1; margin-bottom: 10px; }
+/* 0.78.0 (o dono, com o print do Relatório: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do retrair"; "igual o gerencia"):
+   o cartão do Filtros e, embaixo, o Baixar PDF: a largura toda no celular, 280 px à direita no computador */
+.rep-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin: 0 0 18px; }
+.rep-tools > .sbar { margin: 0; }
 .rep-tools > .btn { min-width: 0; width: 100%; }
 .rep-tools a.btn { text-decoration: none; }
-@media (max-width: 499px) { .rep-tools { grid-template-columns: minmax(0, 1fr); } }  /* 0.75.0: com lugar, o Mostrar itens tem o ícone e a chave das outras telas */
-@media (min-width: 1000px) { .rep-tools { grid-template-columns: repeat(2, 280px); justify-content: space-between; } }
+.sfiltros-chips > .rel-sw { width: 100%; }
+@media (min-width: 1000px) { .rep-tools > .btn { justify-self: end; width: 280px; } .sfiltros-chips > .rel-sw { flex: 0 0 280px; width: auto; } }
 .rep-tools .btn.rel-sw { justify-content: space-between; gap: 10px; padding: 0 12px 0 14px; text-align: left; }
 .rel-sw-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .rel-sw .sw { pointer-events: none; }
@@ -666,7 +666,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
   .g-mosaico.mos-on { grid-auto-rows: 2px; row-gap: 0; align-items: stretch; margin-bottom: calc(18px - var(--mos-vao, 0px)); }
   .g-mosaico.mos-on > * { margin-top: 0; margin-bottom: var(--mos-vao, 0px); grid-row-end: span var(--mos, 1); }
   .g-mosaico.mos-on.medindo > * { align-self: start; }
-  .g-mosaico.mos-um > *, .g-mosaico > .ingresso.inteiro { grid-column: 1 / -1; }
+  .g-mosaico.mos-um > *, .g-mosaico > :is(.mos-so, .largo, .ingresso.inteiro) { grid-column: 1 / -1; }  /* 0.78.0: o .largo é o Quero ver, o Quero jogar e o Quero ler */
 }
 /* 0.76.0 (o dossiê, OD-A01): o ingresso de cinema que abre o Agora, na cor do app. As mordidas dos lados, os dois entalhes e a
    linha de furos (o picote) onde o canhoto se solta; o número com a letra do caderno do ResolvIA e da etiqueta do InventarIA.
@@ -688,13 +688,19 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .ing-canhoto::before { left: -3px; }
 .ingresso p { margin: 0; }
 .ing-rot { font: 600 16px/1.3 var(--font); }
-.ingresso .ing-n { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 6px 0 10px; font: 700 min(clamp(48px, 14vw, 76px), 20cqi)/.95 var(--font-d); font-variant-numeric: tabular-nums; }
+.ingresso .ing-n { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 6px 0 10px; font: 700 min(var(--ing-n, clamp(48px, 14vw, 76px)), 20cqi)/.95 var(--font-d); font-variant-numeric: tabular-nums; }
 .ing-n small { font: 600 20px/1.15 var(--font-d); }
 .ingresso .ing-nome { margin-bottom: 4px; font: 600 16px/1.3 var(--font); overflow-wrap: anywhere; }
 .ing-l { display: flex; flex-wrap: wrap; overflow: hidden; font: 500 14px/1.35 var(--font); }
 .ing-l span { position: relative; padding-right: 13px; }
 .ing-l span + span::before { content: "·"; position: absolute; left: -9px; }
 .ing-l b { font-weight: 600; }
+/* 0.78.0: no mosaico do computador, a altura de dois cartões fechados e o vão deles (80 + 18 + 80), para os cartões das duas colunas ficarem na mesma linha */
+@media (min-width: 1000px) {
+  .g-mosaico > .ingresso:not(.inteiro) :is(.ing-corpo, .ing-canhoto) { min-height: 178px; }
+  .g-mosaico > .ingresso:not(.inteiro) .ing-corpo { padding-top: 12px; padding-bottom: 12px; }
+  .g-mosaico > .ingresso:not(.inteiro) .ing-n { --ing-n: 64px; margin: 4px 0 8px; }
+}
 .ing-play { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid currentColor; border-radius: 50%; }
 .ing-play .ic { width: 20px; height: 20px; margin-left: 2px; fill: currentColor; }
 @container (max-width: 339px) {
@@ -815,9 +821,6 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 :root[data-theme="light"] .cat-tile { color: var(--ci); }
 .cat-linha .rot-ic { width: 40px; height: 40px; border-radius: 12px; }
 .cat-linha.nova b { color: var(--accent-text); }
-.nova-cat { display: flex; gap: 8px; margin-top: 8px; }
-.nova-cat .inp { flex: 1; }
-.nova-cat .btn { flex: none; }
 .seg.n4 button { padding: 8px 4px; }
 .seg.n5 button { padding: 8px 2px; font-size: 14px; min-width: 0; }
 @media (min-width: 1000px) { .selbar { bottom: 0; } }
@@ -1309,12 +1312,11 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .g-parados { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .g-parado { display: grid; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .g-parado:first-child { padding-top: 0; border-top: 0; }
-.g-parado-t { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.g-parado-t { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .g-parado-t > span { display: grid; min-width: 0; }
 .g-parado-t b { font-weight: 600; line-height: 1.25; overflow-wrap: break-word; }
 .g-parado-t small { font-size: 13px; color: var(--muted); }
 .g-parado-t .ic-s { flex: none; color: var(--muted); }
-.g-parado .conf-box { margin: 0; }
 .g-mais { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .rel-bar.zero .rel-fill { display: none; }
 /* no computador, o Continuar e o Largar cabem no cartão de meia largura (como no .cfg-grade) */

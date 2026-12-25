@@ -118,18 +118,6 @@ class Revisao(unittest.TestCase):
         pg.click("[data-a=v-limpar]")
         pg.wait_for_function("() => document.querySelectorAll('#vistos .tit').length === 2")
 
-    def test_a_barra_do_lado_diz_a_situacao(self):
-        """No computador, as situações da barra do lado: o toque deixa só a situação, e a linha dela fica marcada."""
-        self.casa(FILME, dict(SERIE, situacao="visto"))
-        pg = self.abrir(largura=1280)
-        pg.click("#lado [data-a=lado-sit][data-v=quero]")
-        pg.wait_for_selector("#resultado .tit")
-        self.assertEqual(pg.locator("#lado [aria-current=page]").all_inner_texts()[0].split("\n")[0].strip(), "Quero")
-        self.assertEqual(pg.locator("#lado [aria-current=page]").count(), 1, "só a situação, não também o Buscar")
-        self.assertEqual(pg.locator("#resultado .tit").count(), 1)
-        self.assertIn("Rio Lua", pg.inner_text("#resultado"))
-        self.assertEqual(pg.locator("#lado [data-a=lado-sit]").evaluate_all("bs => bs.map(b => b.dataset.caminho)"), ["/buscar/quero", "/buscar/visto"], "o endereço da aba nova")
-
     # ---------------------------------------------------------------- os dados que não abriram
     def test_o_arquivo_que_voltou_e_o_que_nao_abriu(self):
         """O app voltou sozinho a uma versão: o cartão diz de quando ela é, até o Entendi. Nada abriu: o cartão no lugar da
@@ -301,28 +289,32 @@ class Revisao(unittest.TestCase):
         pg.evaluate("() => { document.querySelector('.folha .abas').scrollLeft = 0; }")
         pg.wait_for_function("() => !document.querySelector('.folha .abas-wrap').classList.contains('tem-esq')")
 
-    def test_o_sobre_nao_fecha_e_as_lojas_num_cartao(self):
-        """O Sobre como nos outros apps, sem a seta de fechar; as lojas de jogos juntas num cartão só, cada uma com a chave."""
+    def test_o_sobre_fecha_e_as_lojas_num_cartao(self):
+        """O Sobre como nos outros apps, com a seta e o Fechar tudo; as lojas de jogos juntas num cartão só, cada uma com a chave."""
         self.casa(FILME)
         pg = self.abrir()
         pg.click("#nav [data-v=mais]")
         pg.click("[data-a=sobre]")
         pg.wait_for_selector("#porque")
-        self.assertEqual(pg.locator("#app .card > .rot[data-dobra], #app .card .dobra-ic").count(), 0)
+        self.assertEqual((pg.locator("#app .card > .rot[aria-expanded=true]").count(), pg.locator("#app .dobrar-tudo").inner_text().strip()), (2, "Fechar tudo"))
+        pg.click("#porque > .rot")
+        self.assertFalse(pg.locator("#porque .sb-txt").is_visible())
+        pg.click("#porque > .rot")
+        self.assertTrue(pg.locator("#porque .sb-txt").is_visible())
         self.config(pg)
         self.assertEqual(pg.locator("#lojas .loja").count(), 7)
         self.assertEqual(pg.locator("#lojas .loja > .linha-sw .sw").count(), 7)
 
     def test_o_relatorio_no_notebook_estreito(self):
-        """Com 1000 px e a barra do lado, a caixa dos tipos sumia embaixo do Mostrar itens. 0.75.0: o período, o tipo e os dois
-        botões, em três linhas."""
+        """Com 1000 px e a barra do lado, a caixa dos tipos sumia embaixo do Mostrar itens. 0.78.0: o período, o tipo e o Mostrar
+        itens no Filtros e, embaixo do cartão, o Baixar PDF: cada um na sua linha."""
         self.casa(FILME, SERIE)
         for largura in (1000, 1280):
             pg = self.abrir(largura=largura)
             pg.click("#lado [data-v=relatorio]")
             pg.wait_for_selector('.rep-tools [data-k="g-tipo"]')
-            cx = pg.evaluate("() => [...document.querySelectorAll('.rep-tools > *')].map(e => e.getBoundingClientRect()).map(r => [r.left, r.right, r.top, r.width])")
-            self.assertEqual(len({round(c[2]) for c in cx}), 3, largura)
+            cx = pg.evaluate("() => [...document.querySelectorAll('.rep-tools .sfiltros-chips > *, .rep-tools > .btn')].map(e => e.getBoundingClientRect()).map(r => [r.left, r.right, r.top, r.width])")
+            self.assertEqual((len(cx), len({round(c[2]) for c in cx})), (4, 4), largura)
             self.assertGreaterEqual(round(min(c[3] for c in cx)), 280, largura)
             for i, a in enumerate(cx):
                 for b in cx[i + 1:]:

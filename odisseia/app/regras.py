@@ -516,6 +516,42 @@ def criar(d, det, situacao="quero", quem=(), agora=None):
     return t, True
 
 
+def escrever(d, c, quem, agora):
+    """0.78.0: o título escrito pela casa, sem TMDB, IGDB nem fonte de livros. Com o id, muda um que a casa escreveu. Devolve (título, é novo)."""
+    t = next((x for x in d["titulos"] if x["id"] == c.get("id")), None) if c.get("id") else None
+    if c.get("id") and not t:
+        raise ErroRegra("Esse título não está mais na lista.")
+    if t and ref(t):
+        raise ErroRegra("Os dados desse título vêm de uma busca.")
+    tipo = t["tipo"] if t else c.get("tipo")
+    if not t:
+        if not isinstance(tipo, str) or tipo not in TIPOS:
+            raise ErroRegra("Escolha o tipo.")
+        conferir_tipo(d, tipo)
+    lista = lambda k, n: _nomes([x.strip() for x in str(c.get(k) or "").split(",")], n)  # noqa: E731
+    nome, ano = _txt(c.get("nome"), 160), _int(c.get("ano"), 0, 3000) or None
+    if not nome:
+        raise ErroRegra("Escreva o nome.")
+    if any(x is not t and x["tipo"] == tipo and sem_acento(x["nome"]) == sem_acento(nome) and (x.get("ano") or None) == ano for x in visiveis(d)):
+        raise ErroRegra(f"{nome} já está na lista.")
+    novo = not t
+    if novo:
+        t, _ = criar(d, {"tipo": tipo, "nome": nome}, "quero", quem, agora)
+    t.update(nome=nome, ano=ano, sinopse=_txt(c.get("sinopse"), 1200), generos=generos_pt(lista("generos", 12)), atualizado=agora)
+    if tipo == "livro":
+        t.update(autores=lista("autores", 4), paginas=_int(c.get("paginas"), 0, 20000) or None)
+    elif tipo == "jogo":
+        t["plataformas"] = plataformas_pt(lista("plataformas", 12))
+    elif tipo == "filme":
+        t["duracao"] = _int(c.get("duracao"), 0, 2000) or None
+    else:
+        n, eps = _int(c.get("temporadas"), 0, 60), _int(c.get("episodios"), 0, 9999)
+        t["temporadas"] = [{"n": i, "episodios": eps} for i in range(1, n + 1)] if n and eps else []
+        if t["temp"] > n or t["ep"] > eps:  # menos temporadas ou episódios do que a casa já viu: a casa marca de novo
+            t["temp"] = t["ep"] = 0
+    return t, novo
+
+
 def episodios_ate(t, temp, ep):
     """Quantos episódios há do começo até temp/ep (inclusive), pelas temporadas que o TMDB conhece."""
     n = 0

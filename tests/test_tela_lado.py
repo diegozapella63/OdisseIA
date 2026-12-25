@@ -45,35 +45,37 @@ class Lado(unittest.TestCase):
         """Um grupo por tipo que tem categoria, na ordem da tela Categorias; o número é o da lista que o toque abre."""
         ids = self.casa({"filme": [("Para ver a dois", "rosa", 3), ("Domingo", "ouro", 0)], "jogo": [("No sofá", "verde", 1)]})
         pg = self.abrir(largura=1280)
-        self.assertEqual(pg.evaluate("() => [...document.querySelectorAll('#lado > .side-h')].map(h => h.innerText.replace(/\\s+/g, ' '))"), ["Na lista", "Categorias 3"])
+        self.assertEqual(pg.evaluate("() => [...document.querySelectorAll('#lado > .side-h')].map(h => h.innerText.replace(/\\s+/g, ' '))"), ["Categorias 3"], "0.78.0: sem o Na lista (o dono: «pode tirar fora esse na lista aqui»)")
         self.assertEqual(pg.locator("#lado .side-sub").all_inner_texts(), ["Filmes", "Jogos"], "as Séries e os Livros não têm categoria")
         self.assertEqual(pg.evaluate(LINHAS), [["Para ver a dois", "3"], ["Domingo", "0"], ["No sofá", "1"]])
         self.assertEqual(pg.locator("#lado .side-list").evaluate_all("bs => bs.map(b => b.dataset.caminho)"), [f"/categoria/{ids[n]}" for n in ("Para ver a dois", "Domingo", "No sofá")], "o endereço da aba nova")
         cores = pg.locator("#lado .side-list .dot").evaluate_all("ds => ds.map(d => getComputedStyle(d).backgroundColor)")
         self.assertEqual(cores, ["rgb(255, 119, 169)", "rgb(242, 193, 78)", "rgb(139, 212, 95)"])
         # o que estava filtrado sai; fica só a categoria, e a linha dela acesa
-        pg.click("#lado [data-a=lado-sit][data-v=visto]")
+        pg.click("#lado .side-link[data-v=buscar]")
+        pg.click('[data-a="filtro-set"][data-k="situacao"][data-v="visto"]')
+        self.assertEqual(self.marcadas(pg), ["Mídias"], "com uma situação, a aba")
         for nome, tipo, quantos in (("Para ver a dois", "filme", 3), ("No sofá", "jogo", 1)):
             pg.click(f"#lado .side-list:has-text('{nome}')")
             pg.wait_for_function("n => document.querySelectorAll('#resultado .tit').length === n", arg=quantos)
-            self.assertEqual(self.marcadas(pg), [nome], "nem o Buscar nem a situação")
+            self.assertEqual(self.marcadas(pg), [nome], "não também a aba Mídias")
             self.assertEqual(pg.get_attribute("[data-k=tipo].on", "data-v"), tipo)
             self.assertEqual(pg.get_attribute("[data-k=categoria].on", "data-v"), ids[nome])
             self.assertEqual(pg.get_attribute("[data-k=situacao].on", "data-v"), "")
         pg.click("#lado .side-list:has-text('Domingo')")
         pg.wait_for_function("() => !document.querySelector('#resultado .tit')")
-        # com mais um filtro, a lista já não é a da linha: quem acende é o Buscar
+        # com mais um filtro, a lista já não é a da linha: quem acende é a aba Mídias
         pg.fill("#b-texto", "x")
         pg.wait_for_function("() => !document.querySelector('#lado .side-list[aria-current]')")
-        self.assertEqual(self.marcadas(pg), ["Buscar"])
+        self.assertEqual(self.marcadas(pg), ["Mídias"])
         pg.click("#lado [data-v=agora].side-link")
         self.assertEqual(self.marcadas(pg), ["Agora"])
 
     def test_a_lista_nova_comeca_do_alto(self):
-        """Com o Buscar rolado, o toque noutra categoria (ou numa situação) mostra a lista dela pelo começo."""
+        """Com o Buscar rolado, o toque noutra categoria mostra a lista dela pelo começo."""
         self.casa({"filme": [("Para ver a dois", "rosa", 40), ("Domingo", "ouro", 38)]})
         pg = self.abrir(largura=1280)
-        for alvo in (".side-list:has-text('Domingo')", ".side-list:has-text('Para ver a dois')", "[data-a=lado-sit][data-v=quero]"):
+        for alvo in (".side-list:has-text('Domingo')", ".side-list:has-text('Para ver a dois')"):
             pg.click("#lado " + alvo)
             pg.wait_for_selector("#resultado .tit")
             self.assertEqual(pg.evaluate("window.scrollY"), 0, alvo)
@@ -92,12 +94,12 @@ class Lado(unittest.TestCase):
         self.assertEqual(self.marcadas(pg), ["Para ver a dois"])
         pg.click("[data-k=tipo][data-v=filme]")
         pg.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 2")
-        self.assertEqual(self.marcadas(pg), ["Buscar"], "só os filmes dela não são os 5 da linha")
+        self.assertEqual(self.marcadas(pg), ["Mídias"], "só os filmes dela não são os 5 da linha")
 
     def test_sem_categoria_e_no_celular(self):
         self.casa({})
         pg = self.abrir(largura=1280)
-        self.assertEqual(pg.locator("#lado .side-h").all_inner_texts(), ["Na lista"], "sem nenhuma, a lista não aparece")
+        self.assertEqual(pg.locator("#lado .side-h").all_inner_texts(), [], "sem nenhuma, a lista não aparece")
         self.assertEqual(pg.locator("#lado-q").count(), 0)
         self.casa({"filme": [("Domingo", "ouro", 1)]})
         pg = self.abrir(largura=390)
@@ -219,7 +221,7 @@ class Lado(unittest.TestCase):
         self.assertEqual(self.marcadas(app), ["Noite"])
         mandar("/categoria/c0000aa")
         app.wait_for_function("() => document.querySelectorAll('#resultado .tit').length === 3")
-        self.assertEqual(self.marcadas(app), ["Buscar"])
+        self.assertEqual(self.marcadas(app), ["Mídias"])
 
 
 if __name__ == "__main__":

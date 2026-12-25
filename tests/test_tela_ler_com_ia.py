@@ -50,7 +50,12 @@ class TestLerComIA(unittest.TestCase):
                 pg.keyboard.press("F2")
                 pg.wait_for_selector(".folha .add-ia")
                 cx = self.caixas(pg)
-                self.assertEqual([c[3] for c in cx], ["Colar mensagem", "Ler com IA"])
+                self.assertEqual([c[3] for c in cx], ["Colar mensagem", "Ler com IA", "Escrever à mão"])
+                if largura > 700:
+                    self.assertEqual(cx[2][:3], cx[0][:3], "0.78.0: os três na mesma linha")
+                else:
+                    self.assertGreater(cx[2][0], cx[0][0])
+                    self.assertGreater(cx[2][1], 2 * cx[0][1], "o terceiro na linha toda")
                 self.assertEqual(cx[0][0], cx[1][0], "lado a lado")
                 self.assertEqual((cx[0][1], cx[0][2]), (cx[1][1], cx[1][2]), "do mesmo tamanho")
                 self.assertGreaterEqual(cx[0][2], 50)
@@ -72,6 +77,9 @@ class TestLerComIA(unittest.TestCase):
                 pg.click('.folha [data-a="cz-quero"]')
                 pg.wait_for_selector('.folha [data-a="cz-quero"][aria-pressed="true"]')
                 self.assertEqual([t["nome"] for t in S.ler()["titulos"]], ["Farol Distante"])
+                # 0.78.0 (o dono, com o print: "quase comendo a letra entre o botão e o nome do jogo")
+                vao = pg.evaluate("document.querySelector('[data-a=add-lidos-x]').getBoundingClientRect().top - document.querySelector('.folha .cartazes').getBoundingClientRect().bottom")
+                self.assertGreaterEqual(vao, 16)
                 pg.click('[data-a="add-lidos-x"]')
                 pg.wait_for_selector(".listas-prontas")
                 pg.go_back()
@@ -98,7 +106,7 @@ class TestLerComIA(unittest.TestCase):
         pg = self.abrir()
         pg.click("#nav .add")
         pg.wait_for_selector(".listas-prontas")
-        self.assertEqual(pg.locator(".add-ia").count(), 0, "sem a IA, sem os dois botões")
+        self.assertEqual([x.strip() for x in pg.locator(".add-ia .btn").all_inner_texts()], ["Escrever à mão"], "sem a IA, sem os dois botões dela")
 
 
 if __name__ == "__main__":

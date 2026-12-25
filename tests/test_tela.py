@@ -104,15 +104,14 @@ class TestTela(unittest.TestCase):
         self.assertFalse(pg.is_visible(".sfiltros-chips"))
         pg.click("[data-a=filtros]")
         # 0.27.0 (o PADROES.md, «O alto das listas»): a busca em cima e, embaixo, um cartão só com o Filtros, as caixas e o
-        # Agrupar por, sem vão entre eles; 0.38.0: a busca na .busca-linha, com o Abrir tudo ao lado; 0.74.0: no computador, o
-        # Agrupar por e o Ver como dividem a linha (o .alto-dois)
+        # Agrupar por, sem vão entre eles; 0.38.0: a busca na .busca-linha, com o Abrir tudo ao lado; 0.78.0: o Agrupar por
+        # e o Ver como, cada um na sua linha, em qualquer largura
         self.assertEqual(pg.evaluate("[...document.querySelector('.sbar').children].map(c => c.className)"), ["busca-linha", "alto-card"])
         self.assertEqual(pg.locator(".sbar > .busca-linha > .busca #b-texto").count(), 1)
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.replace(/ n\\d+$/, ''))"), ["filtros-h", "sfiltros-chips", "alto-dois"])
-        self.assertEqual(pg.evaluate("[...document.querySelector('.alto-dois').children].map(c => c.className)"), ["agrupar", "agrupar vercomo"], "0.50.0: o Ver como embaixo do Agrupar por")
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className.replace(/ n\\d+$/, ''))"), ["filtros-h", "sfiltros-chips", "agrupar", "agrupar vercomo"], "0.50.0: o Ver como embaixo do Agrupar por")
         pg.fill("#b-texto", "zzz")
         self.assertIn("Nenhum título com esses filtros.", pg.inner_text("#resultado"))
-        self.padrao(pg, "Buscar")
+        self.padrao(pg, "Mídias")
         self.assertEqual(pg.locator('[data-k="categoria"]').count(), 0, "0.5.0: com todos os tipos, a categoria fica inativa")
         pg.click('[data-a="filtro-set"][data-k="tipo"][data-v="filme"]')
         pg.click('[data-a="filtro-set"][data-k="categoria"][data-v="__criar"]')  # sem nenhuma categoria, a caixa leva a criar
@@ -295,12 +294,17 @@ class TestTela(unittest.TestCase):
         pg.click(".folha [data-a=cat] >> text=Em família")
         pg.wait_for_selector(".folha .escolha.cor.on >> text=Em família")
         self.assertEqual(S.ler()["titulos"][0]["categoria"], S.ler()["categorias"]["filme"][0]["id"])
-        pg.click(".folha [data-a=cat-nova-t]")
-        pg.fill("#cat-nova-t", "Clássicos")
-        pg.keyboard.press("Enter")
+        # 0.78.0 (o dono, com o print da ficha: "atirar esse botão da categoria daqui"): sem a Nova; as categorias nascem em Mais › Categorias
+        self.assertEqual(pg.locator(".folha [data-a=cat-nova-t]").count(), 0)
+        apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "filme", "nome": "Clássicos"})
+        pg.go_back()
+        pg.wait_for_selector(".folha", state="detached")
+        pg.reload()
+        pg.click("#quero .tit")
+        pg.click(".folha [data-a=cat] >> text=Clássicos")
         pg.wait_for_selector(".folha .escolha.cor.on >> text=Clássicos")
         cs = S.ler()["categorias"]["filme"]
-        self.assertEqual(([c["nome"] for c in cs], S.ler()["titulos"][0]["categoria"]), (["Em família", "Dramas", "Clássicos"], cs[2]["id"]), "a Nova já fica escolhida")
+        self.assertEqual(([c["nome"] for c in cs], S.ler()["titulos"][0]["categoria"]), (["Em família", "Dramas", "Clássicos"], cs[2]["id"]))
         self.padrao(pg, "o título")
         pg.go_back()
         pg.wait_for_selector("#quero .cat-tag >> text=Clássicos")
@@ -448,7 +452,7 @@ class TestTela(unittest.TestCase):
         # 0.27.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"):
         # um cartão só, com o fundo, a borda, os cantos e o respiro dos cartões do app; as categorias abertas dentro dele
         # 0.50.0: embaixo do Agrupar por, o Ver como (as Capas e a Lista), uma linha como ele
-        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.sbar > .alto-card > *, .alto-dois > *')].map(c => c.className)"), ["filtros-h", "sfiltros-chips", "alto-dois", "agrupar", "agrupar vercomo"])
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('.sbar > .alto-card > *')].map(c => c.className)"), ["filtros-h", "sfiltros-chips", "agrupar", "agrupar vercomo"])
         estilo = "(s => [s.backgroundColor, s.borderTopWidth, s.borderTopColor, s.borderTopLeftRadius])(getComputedStyle(document.querySelector(%r)))"
         self.assertEqual(pg.evaluate(estilo % ".sbar > .alto-card"), pg.evaluate(estilo % "#vistos .gcard"), "o cartão com o visual dos outros")
         self.assertEqual(pg.evaluate("(s => [s.paddingTop, s.paddingBottom, s.paddingLeft])(getComputedStyle(document.querySelector('.sbar > .alto-card')))"),
@@ -887,7 +891,7 @@ class TestTela(unittest.TestCase):
         pg = self.abrir(1280)
         todas = ["Adicionar", "adicionar", "Adicionar", "Adicionar", 1]
         for como, titulo, esperado in (
-                (None, "Agora", todas), ("#lado [data-v=buscar]", "Buscar", todas), ("#lado [data-v=vistos]", "Concluídos", todas),
+                (None, "Agora", todas), ("#lado [data-v=buscar]", "Mídias", todas), ("#lado [data-v=vistos]", "Concluídos", todas),
                 ("#lado [data-v=graficos]", "Gráficos", todas), ("#lado [data-v=relatorio]", "Relatório", todas),
                 ("#lado [data-v=mais]", "Mais", todas),
                 (".linha[data-tela=categorias]", "Categorias", ["Adicionar", "adicionar", "Adicionar: nova categoria", "Nova categoria", 1]),

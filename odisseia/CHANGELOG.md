@@ -1,5 +1,22 @@
 # Mudanças
 
+## 0.78.0
+
+- A aba **Buscar** agora se chama **Mídias**: os filmes, as séries, os jogos e os livros da casa.
+- **Agora**: a novidade de um jogo fica em **Novidades para ler** até aparecer na tela. Antes, abrir a ficha com a seção **Novidades** fechada já contava como lida. As achadas nos últimos 30 dias voltam uma vez.
+- **Relatório**: o período, o tipo e o **Mostrar itens** ficam no **Filtros**, que fecha pelo título. O **Baixar PDF** fica fora, sempre à vista.
+- O **Na lista** saiu da barra do lado.
+- **Mídias** e **Concluídos**: no computador, o **Agrupar por** e o **Ver como** ficam cada um na sua linha.
+- **Quero ver**, **Quero jogar** e **Quero ler**: um toque na linha começa o jogo (**Jogando**) ou o livro (**Lendo**), marca o próximo episódio da série ou o filme como **Visto**. O **Desfazer** volta atrás. No computador, os títulos ficam em duas colunas.
+- **Mídias**: no fim de cada linha, um botão mostra a situação e troca ali mesmo: **Quero jogar**, **Jogando**, **Acompanhando** ou **Jogado**. A **Situação** do **Filtros** ganhou **Em andamento** e **Acompanhando**.
+- **Adicionar**: o **Escrever à mão** põe na lista um título com o que você escrever, sem busca. A ficha dele tem o **Editar**.
+- **Adicionar**: saiu o texto comprido da câmera, e o **Ver as listas prontas** não fica mais colado nas capas.
+- **Ficha**: no computador, a **Categoria** e o **Quem** ficam cada um na sua linha. O **Nova** saiu dali: as categorias são criadas em **Mais › Categorias**.
+- **Agora**: no computador, os cartões fechados das duas colunas ficam na mesma altura.
+- **Gráficos**: os **Gêneros** de cada tipo aparecem aqui também, não só no Relatório.
+- **Gráficos**: os cartões só mostram, sem nada para tocar dentro deles, como nos outros apps. Saíram o **Continuar**, o **Largar** e o **Ver mais**.
+- **Sobre**: os cartões **Por que CorrerIA?** e **Os apps** voltam a fechar pelo título, com a seta, e o **Fechar tudo** fica no alto.
+
 ## 0.77.3
 
 - **Aparência**: os cantos dos quadros, dos botões e dos campos e a chave de ligar têm a mesma medida nos 8 apps.

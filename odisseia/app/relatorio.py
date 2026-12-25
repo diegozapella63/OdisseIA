@@ -116,12 +116,12 @@ def _meses(ini, ate):
 
 # 0.53.0 (o estudo dos gráficos dos apps; o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»): os
 # Gráficos dizem o que pede atenção, cada um com a frase do bom ou do ruim: a fila cresce ou diminui, o que está parado, há
-# quanto tempo a lista Quero espera e o aviso dos jogos sem plataforma. Os gêneros, as plataformas e as categorias ficam só
-# no Relatório da jornada (o rel de cada gráfico). O andamento de cada dia vem do log do server.py (/data/andamento.json)
+# quanto tempo a lista Quero espera e o aviso dos jogos sem plataforma. As plataformas e as categorias ficam só
+# no Relatório da jornada (o rel de cada gráfico; 0.78.0: os gêneros, nos dois). O andamento de cada dia vem do log do server.py (/data/andamento.json)
 PARADO = 30  # sem andar há 30 dias: parado
 VELHO = 183  # na lista há mais de 6 meses
 FAIXAS = [(30, "Até 1 mês"), (91, "1 a 3 meses"), (183, "3 a 6 meses"), (365, "6 meses a 1 ano"), (None, "Mais de 1 ano")]
-SO_RELATORIO = ("generos_", "plataformas_", "categorias")
+SO_RELATORIO = ("plataformas_", "categorias")
 FILA = "Entraram e concluídos"
 MAX_PARADOS = 8  # as linhas do cartão (a frase conta todos)
 
@@ -282,7 +282,7 @@ def parado(base, prog, hoje):
         quem = ("O que está em andamento não anda" if a == 1 else f"Os {a} em andamento não andam" if n == a
                 else f"{n} de {a} em andamento não {'anda' if n == 1 else 'andam'}")
         frase = quem + " há mais de um mês: continue ou largue."
-    return {"k": "parado", "icone": "clock", "titulo": "O que está parado", "total": a, "n": n, "parados": xs[:MAX_PARADOS], "mais": xs[MAX_PARADOS:],
+    return {"k": "parado", "icone": "clock", "titulo": "O que está parado", "total": a, "n": n, "parados": xs[:MAX_PARADOS],
             "frase": frase, "sinal": "ruim" if n else "bom"}
 
 
@@ -404,8 +404,7 @@ def dados(d, periodo="tudo", tipo="", pessoas=(), hoje=None, itens=False, agora=
     if sem:
         alertas.append({"k": "sem_plataforma", "icone": "gamepad", "titulo": "Jogos sem plataforma", "n": len(sem),
                         "texto": f"{plural(len(sem), 'jogo sem plataforma', 'jogos sem plataforma')}: diga na ficha onde a casa joga.",
-                        "titulos": [{"id": t["id"], "nome": t["nome"]} for t in sem[:MAX_PARADOS]],
-                        "mais": [{"id": t["id"], "nome": t["nome"]} for t in sem[MAX_PARADOS:]]})
+                        "titulos": [{"id": t["id"], "nome": t["nome"]} for t in sem[:MAX_PARADOS]]})
     agora = agora or datetime.now()
     # de e ate (0.75.0): as datas do que está na tela, com que o Outro abre (no Tudo, do título mais antigo até hoje)
     out = {"periodo": periodo, "periodo_nome": nome_per, "inicio": ini, "tipo": tipo, "tipos": lig, "historico": guarda,
@@ -457,6 +456,7 @@ PERGUNTAS = {"fila": "Se a lista cresce ou diminui: quantos títulos entraram e 
              "idade": "Há quanto tempo os títulos da lista esperam, por faixa (o que espera há mais de 6 meses talvez não interesse mais)",
              "tipos": "Quantos títulos de cada tipo há na lista", "paginas": "Quantas páginas a casa leu em cada mês",
              "episodios": "Quantos episódios a casa viu em cada mês",
+             "generos": "Quantos títulos há de cada gênero, em cada tipo (os maiores)",
              "quem": "Quem da casa vê, joga ou lê mais"}
 
 

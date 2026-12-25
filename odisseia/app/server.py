@@ -805,6 +805,16 @@ def adicionar(corpo, quem_usa=""):
     return {"titulo": t, "novo": novo}
 
 
+def escrever(corpo, quem_usa=""):
+    """0.78.0 (o dono: "e se eu quiser adicionar simplesmente escrevendo as infos ao invés de improtar de apis?"): o título escrito à mão (sem o
+    número de uma fonte, a conferência de cada dia não o toca)."""
+    with TRAVA:
+        d = ler()
+        t, novo = R.escrever(d, corpo, [quem_usa] if quem_usa and d["ajustes"]["quem"] else [], agora_iso())
+        salvar(d)
+    return {"titulo": t, "novo": novo, "rev": d["rev"]}
+
+
 SEM_HISTORICO = "O Guardar o que foi concluído está desligado: o que já foi visto não entra na lista."
 
 
@@ -2367,11 +2377,13 @@ def nov_ler():
     for k in ("jogos", "acompanhar"):
         if not isinstance(d.get(k), dict):
             d[k] = {}
+    if d.get("versao") == 1:
+        NV.reler(d["jogos"], nov_agora())
     return d
 
 
 def nov_gravar(d):
-    d["versao"] = 1
+    d["versao"] = 2  # 0.78.0: a 1 é a de antes do lida só quando aparece (NV.reler)
     _gravar(NOV_ARQ, json.dumps(d, ensure_ascii=False), 0o600)
 
 
@@ -3719,6 +3731,8 @@ class Handler(BaseHTTPRequestHandler):
             if c == "/api/titulo":
                 if corpo.get("acao") == "adicionar":
                     return self.enviar(200, adicionar(corpo, eu(self.usuario())))
+                if corpo.get("acao") == "escrever":
+                    return self.enviar(200, escrever(corpo, eu(self.usuario())))
                 if corpo.get("acao") == "adicionar_colecao":
                     return self.enviar(200, adicionar_colecao(corpo, eu(self.usuario())))
                 if corpo.get("acao") == "atualizar":

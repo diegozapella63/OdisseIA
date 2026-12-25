@@ -1,5 +1,5 @@
 /* OdisseIA · a tela (JavaScript puro, sem build). Os filmes, as séries e os jogos da casa: Agora (o que a casa está
-   vendo, os episódios e os jogos que vão sair e o que quer ver ou jogar), Buscar, o + (procura no TMDB e no IGDB),
+   vendo, os episódios e os jogos que vão sair e o que quer ver ou jogar), Mídias (o telaBuscar, na rota /buscar), o + (procura no TMDB e no IGDB),
    Vistos e Mais (Categorias, Configurações e Sobre).
    Ações por data-a; tudo vem de /api/estado e as mudanças voltam pelo /api/titulo. */
 (function () {
@@ -57,6 +57,7 @@
     'external-link': '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
     gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 11 5 12 8c1-3 2.5-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+    midias: '<path d="M10 7.75a.75.75 0 0 1 1.142-.638l3.664 2.249a.75.75 0 0 1 0 1.278l-3.664 2.25a.75.75 0 0 1-1.142-.64z"/><path d="M12 17v4"/><path d="M8 21h8"/><rect x="2" y="3" width="20" height="14" rx="2"/>',
     library: '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
     percent: '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
     chat: '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>',
@@ -330,9 +331,9 @@
   let semDobra = false;
   const semFechar = tela => { semDobra = true; try { return tela(); } finally { semDobra = false; } };
   const cab = (icone, titulo, chave, extra = '') => semDobra ? `<div class="rot"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}</div>` : `<div class="rot" role="button" tabindex="-1" data-dobra="${esc(chave || titulo)}" aria-expanded="${!fechadas().has(chave || titulo)}"><span class="rot-ic">${ic(icone)}</span><h2>${titulo}</h2>${extra}<span class="dobra-ic" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
-  const card = (id, icone, titulo, corpo, chave) => `<section class="card${!semDobra && fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
+  const card = (id, icone, titulo, corpo, chave, classe = '') => `<section class="card${classe}${!semDobra && fechadas().has(chave || titulo) ? ' fechada' : ''}" id="${id}">${cab(icone, titulo, chave)}${corpo}</section>`;
   const lbl = (icone, titulo, para) => para ? `<label for="${para}">${ic(icone, 'ic-s')}${titulo}</label>` : `<span class="lbl">${ic(icone, 'ic-s')}${titulo}</span>`;
-  const ICONE_TELA = { Agora: 'clock', Buscar: 'search', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório': 'relatorio', 'Pesquisas da IA': 'sparkles', 'Biblioteca de jogos': 'library' };
+  const ICONE_TELA = { Agora: 'clock', 'Mídias': 'midias', 'Concluídos': 'visto', Mais: 'mais', Categorias: 'tag', 'Configurações': 'ajustes', Sobre: 'info', 'Gráficos': 'chart', 'Relatório': 'relatorio', 'Pesquisas da IA': 'sparkles', 'Biblioteca de jogos': 'library' };
   // 0.60.0 (o dono: "na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve sempre
   // se chamar Adicionar"): o laranja do alto e o + da barra dizem sempre Adicionar, com a ação da tela (o adicionar das
   // ACOES). Como o botaoAdicionar do CorrerIA: quando cria uma coisa só (a categoria, em Mais › Categorias), o aria-label
@@ -432,13 +433,20 @@
   // 0.74.0: as bolinhas de quem seguem no fim da linha do nome; onde a coluna é estreita (o celular com o botão do episódio, a
   // coluna do computador), descem para o fim da linha de baixo, e o nome fica com a linha inteira (o .t-g do styles.css). Na
   // Lista, a categoria é o pontinho da cor (nenhum no agrupado por categoria). comSit: o que já foi visto diz isso (o Buscar)
+  /* 0.78.0 (o dono, com o print do Quero jogar: "atalhos rapidos na linha para Jogando"; "lendo, etc..."): o que está em Quero e já saiu
+     começa num toque: Jogando, Lendo ou, num filme, Visto (sem guardar o que foi concluído, não). A série já tem o do próximo episódio */
+  function atalhoSit(t) {
+    if (!quieto(t) || (t.data && t.data > hojeISO())) return null;
+    return t.tipo === 'jogo' ? ['jogando', 'play', 'Jogando'] : t.tipo === 'livro' ? ['lendo', 'book-open', 'Lendo'] : t.tipo === 'filme' && guarda() ? ['visto', 'visto', 'Visto'] : null;
+  }
   function linhaTit(t, opts = {}) {
     const sel = opts.sel, marcado = sel && sel.has(t.id), fora = sel && opts.lado && t.tipo !== opts.lado, c = catDe(t);
     const tag = opts.catToque && !sel ? tagCatToque(c, t.id) : c ? tagCat(c) : '';
-    const s = !sel && opts.mais1 && podeProximo(t);
+    const s = !sel && opts.mais1 && podeProximo(t), st = !sel && !s && opts.sits ? sitToque(t) : '', at = !sel && opts.mais1 && !s && !opts.sits && atalhoSit(t);
     const marca = sel ? `<span class="marca${marcado ? ' on' : ''}">${ic('check', 'ic-s')}</span>` : '';
     const acao = `data-a="${sel ? 'sel-marcar' : 'abrir'}" data-id="${t.id}"${fora ? ' disabled' : ''}${sel ? ` aria-pressed="${!!marcado}"` : ''}`;
-    const mais = s ? `<button class="mais1" data-a="proximo" data-id="${t.id}" data-t="${s[0]}" data-e="${s[1]}"${espera(t.id)} aria-label="Vi o ${ep(s[0], s[1])}">${ic('check', 'ic-s')}${ep(s[0], s[1])}</button>` : '';
+    const mais = s ? `<button class="mais1" data-a="proximo" data-id="${t.id}" data-t="${s[0]}" data-e="${s[1]}"${espera(t.id)} aria-label="Vi o ${ep(s[0], s[1])}">${ic('check', 'ic-s')}${ep(s[0], s[1])}</button>`
+      : st || !at ? st : `<button class="mais1" data-a="sit" data-id="${t.id}" data-v="${at[0]}" aria-label="${at[2]}: ${esc(t.nome)}">${ic(at[1], 'ic-s')}${at[2]}</button>`;
     const feito = opts.comSit && t.situacao === 'visto' ? sitN(t.tipo, 'visto') : '';
     if (opts.curta) {
       return `<li class="linha-tit curta${fora ? ' fora' : ''}"><button class="tit" ${acao}>${marca}<span class="t-txt"><span class="t-l1">${c && !opts.porCat ? `<span class="cat-dot" style="${estiloCor(c.cor)}" title="${esc(c.nome)}"></span><span class="sr-only">${esc(c.nome)}</span>` : ''}<b>${esc(t.nome)}</b>${feito ? `<span class="t-visto" title="${feito}">${ic('visto', 'ic-s')}<span class="sr-only">${feito}</span></span>` : ''}${t.ano ? `<small class="ano">${t.ano}</small>` : ''}${avs(t.quem, 2)}</span></span></button>${mais}</li>`;
@@ -481,7 +489,7 @@
         <button class="btn fino" data-a="sel-todos">${ic('list-checks', 'ic-s')}${todos ? 'Nenhum' : 'Todos'}</button></div>`
       : `<div class="ssum"><span class="ssum-n">${plural(ts.length, un[0], un[1])}</span><button class="btn fino" data-a="sel-comecar">${ic('list-checks', 'ic-s')}Selecionar</button></div>`;
     const ag = guardada('odisseia-agrupar') || '';
-    const o = { mais1: opts.mais1, sel, lado, curta: modo === 'lista', catToque: true, comSit: opts.comSit, comData: opts.comData, semTipo: opts.semTipo, porCat: ag === 'categoria' };
+    const o = { mais1: opts.mais1, sits: opts.sits, sel, lado, curta: modo === 'lista', catToque: true, comSit: opts.comSit, comData: opts.comData, semTipo: opts.semTipo, porCat: ag === 'categoria' };
     const ul = l => `<ul class="titulos${modo === 'lista' ? ' curtas' : ''}">${l.map(t => linhaTit(t, o)).join('')}</ul>`;
     const gs = ag ? grupos(ts, ag) : [{ k: 'todos', c: null, nome: opts.nome || 'Títulos', ts }], F = fechadas();
     // 0.74.0: quantos, à direita do nome do grupo (o PADROES.md); num grupo só, a linha de cima já diz. data-resultados: a seta
@@ -516,8 +524,9 @@
     return `<div class="agrupar${agF ? ' fechado' : ''}"><button class="agrupar-l" id="agrupar-l" tabindex="-1" data-a="agrupar-dobra" aria-expanded="${!agF}">${ic('layers', 'ic-s')}<span>Agrupar por</span>${agF ? `<span class="agrupar-val">· ${(AG.find(([k]) => k === ag) || AG[2])[1]}</span>` : ''}${ic('chev', 'ic-s seta')}</button>
       <div class="modo agrupar-seg" role="group" aria-labelledby="agrupar-l"${agF ? ' hidden' : ''}>${AG.map(([k, n, i]) => `<button class="${ag === k ? 'on' : ''}" data-a="agrupar" data-v="${k}" aria-pressed="${ag === k}">${ic(i, 'ic-s')}<span>${n}</span></button>`).join('')}</div></div>`;
   }
-  // 0.74.0: no computador, o Agrupar por e o Ver como lado a lado (o .alto-dois do styles.css)
-  const altoDois = () => S.sel ? '' : `<div class="alto-dois">${agruparBloco()}${verComoBloco()}</div>`;
+  // 0.78.0 (o dono, com o print do computador: "agrupar e ver como em linhas separadas"): cada um na sua linha, em qualquer
+  // largura; na 0.74.0 os dois dividiam a linha no computador
+  const altoLinhas = () => agruparBloco() + verComoBloco();
   /* 0.74.0 (o PADROES.md, «Abas»): a barra das abas rola com o dedo; quando não cabem todas, a borda daquele lado apaga com uma
      seta (o marcarAbas diz onde há mais), e a aba escolhida fica sempre inteira à vista */
   const barraAbas = (botoes, cls = '', nome = '') => `<div class="abas-wrap${cls ? ' ' + cls : ''}"><div class="abas" role="tablist"${nome ? ` aria-label="${nome}"` : ''}>${botoes}</div><span class="abas-fim esq" aria-hidden="true">${ic('back', 'ic-s')}</span><span class="abas-fim dir" aria-hidden="true">${ic('chev', 'ic-s')}</span></div>`;
@@ -595,12 +604,14 @@
     });
     if (graOn()) cartao('gratis', 'gift', 'Grátis na Epic', agoraGratis);  // 0.54.0
     if (preOn()) cartao('promo', 'zap', 'Em promoção', agoraPromo);
+    // 0.78.0 (o dono, com o print do Quero jogar: "os quero jogar, quero assiostir quero ler em 2 colunas dai"): no computador, estes três na
+    // largura toda, com os títulos em duas colunas (o .largo do styles.css)
     for (const [id, dom, nome, icone, so, vt] of [['quero', 'quero', 'Quero ver', 'bookmark', t => ehTV(t.tipo), ''], ['quero_jogar', 'quero-jogar', 'Quero jogar', 'gamepad', t => t.tipo === 'jogo', 'jogo'], ['quero_ler', 'quero-ler', 'Quero ler', 'book-open', t => t.tipo === 'livro', 'livro']]) {
       if (vt ? !l.includes(vt) : !l.some(ehTV)) continue;
       cartao(id, icone, nome, () => {
         const quero = ordem(ts.filter(t => quieto(t) && so(t)));
-        return quero.length ? card(dom, icone, `${nome} <span class="cont">${quero.length}</span>`, lista(quero.slice(0, 6)) +
-          (quero.length > 6 ? `<div class="acoes ver-todos"><button class="btn out" data-a="ver-quero" data-v="${vt}">${ic('list', 'ic-s')}Ver todos</button></div>` : ''), nome) : '';
+        return quero.length ? card(dom, icone, `${nome} <span class="cont">${quero.length}</span>`, lista(quero.slice(0, 6), { mais1: true }) +
+          (quero.length > 6 ? `<div class="acoes ver-todos"><button class="btn out" data-a="ver-quero" data-v="${vt}">${ic('list', 'ic-s')}Ver todos</button></div>` : ''), nome, ' largo') : '';
       });
     }
     return c;
@@ -676,11 +687,19 @@
   }
 
   /* ---------- Buscar */
+  // 0.78.0: a Situação dos Filtros separa também o que está em andamento e o Acompanhando, como os cartões do Agora
+  const sitDe = t => t.situacao === 'visto' ? 'visto' : acompanhandoJogo(t) ? 'acompanhando' : quieto(t) ? 'quero' : 'andamento';
+  const ANDA = { serie: 'Vendo', jogo: 'Jogando', livro: 'Lendo' };
+  function opsSit() {
+    const l = ligados(), quais = l.includes(S.busca.tipo) ? [S.busca.tipo] : l, anda = quais.map(k => ANDA[k]).filter(Boolean);
+    return [['quero', nomeSit('quero', quais), 'bookmark'], anda.length && ['andamento', anda.length > 1 ? 'Em andamento' : anda[0], 'play'],
+      quais.includes('jogo') && ['acompanhando', 'Acompanhando', 'sparkles'], guarda() && ['visto', nomeSit('visto', quais), 'visto']].filter(Boolean);
+  }
   function filtrados() {
-    const b = S.busca, alvo = semAcento(b.texto.trim()), cat = catDaBusca();
+    const b = S.busca, alvo = semAcento(b.texto.trim()), cat = catDaBusca(), sit = opsSit().some(([k]) => k === b.situacao) ? b.situacao : '';
     return ordem(S.e.titulos.filter(t => (!alvo || nomeTem(t, alvo))
       && (!b.tipo || t.tipo === b.tipo || !ligados().includes(b.tipo)) && (!b.quem || t.quem.includes(b.quem))
-      && (!b.situacao || !guarda() || t.situacao === b.situacao) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat))));
+      && (!sit || sitDe(t) === sit) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat))));
   }
   // a categoria só vale com um tipo escolhido (ou um tipo só ligado)
   // 0.17.0: com as Categorias únicas, uma lista só vale para todos os tipos
@@ -715,10 +734,10 @@
     if (tipos.length > 1) {
       grupos.push({ html: filtroGrupo('tipo', 'film', 'Tipo', opsTipo(), tipo), ativo: tipo ? NOMES[tipo] : '', todos: todos.slice(0, -1).join(', ') + ' e ' + todos[todos.length - 1] });
     }
-    if (guarda()) {
-      const quais = tipo ? [tipo] : tipos, qRot = nomeSit('quero', quais), vRot = nomeSit('visto', quais);
-      const ops = [['', 'Todas', mini('layers')], ['quero', qRot, mini('bookmark')], ['visto', vRot, mini('visto')]];
-      grupos.push({ html: filtroGrupo('situacao', 'bookmark', 'Situação', ops, b.situacao), ativo: b.situacao === 'quero' ? qRot : b.situacao === 'visto' ? vRot : '', todos: 'Todas as situações' });
+    const sits = opsSit();
+    if (sits.length > 1) {
+      const ops = [['', 'Todas', mini('layers')], ...sits.map(([k, n, i]) => [k, n, mini(i)])], on = sits.find(([k]) => k === b.situacao);
+      grupos.push({ html: filtroGrupo('situacao', 'bookmark', 'Situação', ops, on ? on[0] : ''), ativo: on ? on[1] : '', todos: 'Todas as situações' });
     }
     if (tipoUm) {
       const ops = [['', 'Todas', mini('layers')]].concat(cats.map(c => [c.id, c.nome, '', c.cor])).concat([['sem', 'Sem categoria', mini('x')]]);
@@ -732,12 +751,12 @@
       grupos.push({ html: filtroGrupo('quem', 'users', 'Quem', ops, b.quem), ativo: pNome, todos: 'Todas as pessoas' });
     }
     const ts = filtrados();
-    let h = topo('Buscar');
+    let h = topo('Mídias');  // 0.78.0 (o dono: "BUscar renomear para Midias")
     if (e.nao_abriu) return h + cardNaoAbriu();
     h += `<section class="sbar"><div class="busca-linha"><label class="busca">${ic('search')}<input id="b-texto" type="search" placeholder="Procurar" aria-label="${procurarPor()}" value="${esc(b.texto)}" enterkeyhint="search" autocomplete="off">${b.texto ? `<button class="limpar" data-a="b-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>${DOBRAR_GRUPOS}</div>
       <div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosResumo(grupos)}</span>${ic('chev', 'ic-s seta')}</button>
-      <div class="sfiltros-chips"${aberto ? '' : ' hidden'}>${grupos.map(g => g.html).join('')}</div>${ts.length ? altoDois() : ''}</div></section>`;
-    if (ts.length) return h + listaSel(ts, { mais1: true, comSit: true, id: 'resultado' });
+      <div class="sfiltros-chips"${aberto ? '' : ' hidden'}>${grupos.map(g => g.html).join('')}</div>${ts.length ? altoLinhas() : ''}</div></section>`;
+    if (ts.length) return h + listaSel(ts, { mais1: true, sits: true, comSit: true, id: 'resultado' });
     // 0.74.0: sem nada para mostrar, o que houve e o próximo passo
     const [frase, bt] = !e.titulos.length ? ['A lista está vazia.', `<button class="btn nova" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button>`]
       : grupos.some(g => g.ativo) ? ['Nenhum título com esses filtros.', `<button class="btn out" data-a="b-limpar-filtros">${ic('x', 'ic-s')}Limpar os filtros</button>`]
@@ -770,7 +789,7 @@
     const grCat = [{ html: filtroGrupo('vcat', 'tag', 'Categoria', opsCat, f), ativo: ativoCat, todos: 'Todas as categorias' }];
     h += `<section class="sbar"><div class="busca-linha"><label class="busca">${ic('search')}<input id="v-texto" type="search" placeholder="Procurar" aria-label="${procurarPor(aba)}" value="${esc(S.vtexto)}" enterkeyhint="search" autocomplete="off">${S.vtexto ? `<button class="limpar" data-a="v-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>${DOBRAR_GRUPOS}</div>
       <div class="alto-card"><button class="filtros-h" id="vistos-filtros" tabindex="-1" data-a="vistos-filtros" aria-expanded="${!vf}">${ic('sliders', 'ic-s')}<span>Filtros${vf ? filtrosResumo(grCat) : ''}</span>${ic('chev', 'ic-s seta')}</button>
-      <div class="sfiltros-chips"${vf ? ' hidden' : ''}>${grCat[0].html}</div>${ts.length ? altoDois() : ''}</div></section>`;
+      <div class="sfiltros-chips"${vf ? ' hidden' : ''}>${grCat[0].html}</div>${ts.length ? altoLinhas() : ''}</div></section>`;
     if (ts.length) return h + listaSel(ts, { unidade: UNIDADE[aba], nome: nomeAba, icone, id: 'vistos', comData: true, semTipo: true });
     const [frase, a, rot] = f ? ['Nenhum com essa categoria.', 'v-limpar-filtros', 'Limpar os filtros'] : ['Nada com esse nome. Tente outra palavra.', 'v-limpar', 'Limpar'];
     return h + card('vistos', icone, titulo, `<p class="lead">${frase}</p><div class="acoes"><button class="btn out" data-a="${a}">${ic('x', 'ic-s')}${rot}</button></div>`, 'vistos-' + aba);
@@ -826,15 +845,11 @@
   // dos Gráficos com a frase do bom ou do ruim (a bolinha na cor do sinal); a fila × concluídos com as duas colunas de cada
   // mês; o que está parado com o Continuar (abre a ficha) e o Largar (tira da lista, depois do Sim), só nos Gráficos
   const grFrase = g => g.frase ? `<p class="g-frase s-${g.sinal}"><i aria-hidden="true"></i><span>${esc(g.frase)}</span></p>` : '';
-  function grParados(g, acoes) {
-    const quais = acoes && S.abertos.has('parado') ? g.parados.concat(g.mais || []) : g.parados;
-    const linhas = quais.map(x => `<li class="g-parado"><button class="g-parado-t" data-a="abrir" data-id="${x.id}">${ic(x.icone, 'ic-s')}<span><b>${esc(x.nome)}</b><small>${esc(x.onde)} · parado há ${esc(x.ha)}</small></span></button>${!acoes ? ''
-      : S.conf === 'largar:' + x.id ? confirma(`Largar «${x.nome}»? Sai da lista.`, 'largar', 'trash', 'Largar', `data-id="${x.id}"`, 'perigo')
-        : `<div class="acoes dois"><button class="btn out" data-a="abrir" data-id="${x.id}">${ic('play', 'ic-s')}Continuar</button><button class="btn out" data-a="conf" data-v="largar:${x.id}">${ic('x', 'ic-s')}Largar</button></div>`}</li>`).join('');
-    return (linhas ? `<ul class="g-parados">${linhas}</ul>` : '') + restoG('parado', g.n - quais.length, acoes);
-  }
-  // 0.74.0: os que não couberam: na aba, o Ver mais (N) mostra; no Relatório, só quantos
-  const restoG = (k, n, acoes) => n < 1 ? '' : acoes ? verMais(k, n) : `<p class="g-mais">e mais ${n}</p>`;
+  /* 0.78.0 (o dono, com o print dos Jogos sem plataforma: "nada de dentro dos gráficos opção de clicar, gráfico é gráfico, igual os outrros apps"): nada
+     dentro dos cartões dos Gráficos e do Relatório se toca; os que não couberam, só quantos */
+  const restoG = n => n < 1 ? '' : `<p class="g-mais">e mais ${n}</p>`;
+  const grParados = g => (g.parados.length ? `<ul class="g-parados">${g.parados.map(x => `<li class="g-parado"><span class="g-parado-t">${ic(x.icone, 'ic-s')}<span><b>${esc(x.nome)}</b><small>${esc(x.onde)} · parado há ${esc(x.ha)}</small></span></span></li>`).join('')}</ul>` : '')
+    + restoG(g.n - g.parados.length);
   function grDupla(g) {
     const mx = Math.max(1, ...g.colunas.flatMap(c => [c.n, c.entrou])), alt = v => (v ? Math.max(4, Math.round(v / mx * 100)) : 0);
     const txt = c => `${c.rotulo}/${c.ano}: entraram ${c.entrou}, concluídos ${c.n}`;
@@ -842,7 +857,7 @@
       <p class="g-legenda"><span><i class="ent"></i>Entraram ${g.entraram}</span><span><i></i>Concluídos ${g.total}</span></p>`;
   }
   // 0.58.0: o gráfico ainda sem dados mostra o «Ainda juntando dados» da família no lugar do desenho
-  const grCorpo = (g, acoes) => grFrase(g) + (g.vazio ? `<p class="vazio g-ainda">${esc(g.vazio)}</p>` : g.dupla ? grDupla(g) : g.parados ? grParados(g, acoes) : grCorpoAntes(g));
+  const grCorpo = g => grFrase(g) + (g.vazio ? `<p class="vazio g-ainda">${esc(g.vazio)}</p>` : g.dupla ? grDupla(g) : g.parados ? grParados(g) : grCorpoAntes(g));
   function grCorpoAntes(g) {
     // 0.50.0 (o dono: "Separar quem vê mais bonito. Quem vê mais série, quem joga mais, etc."; o placar do CronologIA): a
     // bolinha na cor da pessoa com a inicial, o nome, a barra e quantos; o da frente marcado. Uma pessoa só, sem placar
@@ -860,13 +875,12 @@
     return `<div class="rel-bars">${g.linhas.map(l => `<div class="rel-bar${l.cor ? ' cor' : l.cor === '' ? ' sem' : ''}${l.n ? '' : ' zero'}"${l.cor ? ` style="${estiloCor(l.cor)}"` : ''}><div class="rel-bar-top"><b>${l.icone ? ic(l.icone, 'ic-s') : ''}${esc(l.nome)}</b><span>${l.n} · ${l.parte}</span></div>
       <div class="rel-track"><i class="rel-fill" style="width:${Math.max(4, Math.round(l.n / mx * 100))}%"></i></div></div>`).join('')}</div>`;
   }
-  // 0.53.0: os gêneros, as plataformas e as categorias (o rel) só no Relatório; o aviso dos jogos sem plataforma nos dois
-  const grCards = (d, rel) => d.graficos.filter(g => rel || !g.rel).map(g => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g, !rel), 'g-' + g.k)).join('');
-  const grAlertas = (d, acoes) => (d.alertas || []).map(a => {
-    const quais = acoes && S.abertos.has(a.k) ? a.titulos.concat(a.mais || []) : a.titulos;
-    return card('g-' + a.k, a.icone, esc(a.titulo), `<p class="g-frase s-ruim"><i aria-hidden="true"></i><span>${esc(a.texto)}</span></p>
-    <div class="escolhas">${quais.map(x => `<button class="escolha" data-a="abrir" data-id="${x.id}">${ic('gamepad', 'ic-s')}${esc(x.nome)}</button>`).join('')}</div>${restoG(a.k, a.n - quais.length, acoes)}`, 'g-' + a.k);
-  }).join('');
+  // 0.53.0: as plataformas e as categorias (o rel) só no Relatório (0.78.0: os gêneros nos dois); o aviso dos jogos sem plataforma nos dois
+  const grCards = (d, rel) => d.graficos.filter(g => rel || !g.rel).map(g => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g), 'g-' + g.k)).join('');
+  // os nomes numa frase («Ana, Beto e mais 3»)
+  const nomesG = (l, resto) => new Intl.ListFormat('pt-BR').format(resto > 0 ? [...l, 'mais ' + resto] : l);
+  const grAlertas = d => (d.alertas || []).map(a => card('g-' + a.k, a.icone, esc(a.titulo), `<p class="g-frase s-ruim"><i aria-hidden="true"></i><span>${esc(a.texto)}</span></p>
+    <p class="lead">${esc(nomesG(a.titulos.map(x => x.nome), a.n - a.titulos.length))}</p>`, 'g-' + a.k)).join('');
   /* 0.75.0 (o dono: "filtros por data também precisam de um Outro"): o Outro do Período abre o De e o Até embaixo dos botões, com
      as datas do que está na tela. Cada um é um botão que abre o mês logo embaixo dele (o campo de data dos outros apps, nunca a
      janela de data do celular); tocar no nome do mês mostra os meses do ano. Nada depois de hoje, e o Até não vem antes do De. */
@@ -921,18 +935,15 @@
     const grupos = [{ html: filtroGrupo('g-periodo', 'calendar', 'Período', ops, g.periodo, outro ? grDatas() : ''), ativo: outro ? datasTexto(g.de, g.ate) : G_PERIODOS.find(([k]) => k === g.periodo)[1] }];
     if (tipos.length > 1) grupos.push({ html: filtroGrupo('g-tipo', 'film', 'Tipo', opsTipo(), tipo), ativo: tipo ? NOMES[tipo] : '' });
     const dobrar = '<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="#app .card > .rot" data-escopo="#app" hidden></button></div>';
-    // 0.50.0 (o dono: "No relatório os filtros não precisam ser retraíveis e nem deve chamar de filtros, considerar igual dos
-    // outros apps"): no Relatório, o cartão das opções (o .rep-tools do CronologIA e do InventarIA), sem título e sem fechar:
-    // o período, o tipo, o Mostrar itens e o Baixar PDF (0.75.0: os dois últimos lado a lado; no celular, um embaixo do outro,
-    // o Baixar PDF por último, na largura toda)
-    if (rel) {
-      // 0.74.0: sem nenhum título no período, o Baixar PDF fica apagado
-      const nada = g.dados && !g.dados.numeros[0].valor, pdf = ic('baixar', 'ic-s') + 'Baixar PDF';
-      return `<section class="rep-tools">${grupos.map(x => x.html).join('')}<button type="button" class="btn out rel-sw" data-a="rel-itens" role="switch" aria-checked="${relItens()}"><span class="rel-sw-l">${ic('list', 'ic-s')}<span>Mostrar itens</span></span><span class="sw${relItens() ? ' on' : ''}" aria-hidden="true"></span></button>
-      ${nada ? `<button type="button" class="btn pri rep-pdf" disabled>${pdf}</button>` : `<a class="btn pri rep-pdf" href="api/relatorio.pdf?${esc(pdfQuery())}" download="relatorio-da-jornada-${esc(hojeISO())}.pdf">${pdf}</a>`}</section>`;
-    }
-    return dobrar + `<section class="sbar g-filtros"><div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosResumo(grupos)}</span>${ic('chev', 'ic-s seta')}</button>
+    // 0.78.0 (o dono, com o print do Relatório: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do retrair"; "igual o gerencia"):
+    // o Filtros dos Gráficos, com o Mostrar itens dentro, e só o Baixar PDF fora dele, sempre à vista
+    if (rel) grupos.push({ html: `<button type="button" class="btn out rel-sw" data-a="rel-itens" role="switch" aria-checked="${relItens()}"><span class="rel-sw-l">${ic('list', 'ic-s')}<span>Mostrar itens</span></span><span class="sw${relItens() ? ' on' : ''}" aria-hidden="true"></span></button>`, ativo: relItens() ? 'com os itens' : '' });
+    const cartao = `<section class="sbar g-filtros"><div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosResumo(grupos)}</span>${ic('chev', 'ic-s seta')}</button>
       <div class="sfiltros-chips"${aberto ? '' : ' hidden'}>${grupos.map(x => x.html).join('')}</div></div></section>`;
+    if (!rel) return dobrar + cartao;
+    // 0.74.0: sem nenhum título no período, o Baixar PDF fica apagado
+    const nada = g.dados && !g.dados.numeros[0].valor, pdf = ic('baixar', 'ic-s') + 'Baixar PDF';
+    return `<div class="rep-tools">${cartao}${nada ? `<button type="button" class="btn pri rep-pdf" disabled>${pdf}</button>` : `<a class="btn pri rep-pdf" href="api/relatorio.pdf?${esc(pdfQuery())}" download="relatorio-da-jornada-${esc(hojeISO())}.pdf">${pdf}</a>`}</div>`;
   }
   // o de antes, apagado, enquanto o novo não chega (os blocos do #app ganham o .lendo e o aria-busy)
   const lendo = h => S.gr.lendo ? h.replace(/<(header|section|footer|div) class="(card|rel-cab|rel-marca|g-mosaico)/g, '<$1 aria-busy="true" class="lendo $2') : h;
@@ -971,8 +982,8 @@
   }
   function listaGr(d) {
     const c = [{ id: 'resumo', icone: 'layers', nome: 'Resumo', largo: true, html: () => resumoG(`<div class="g-nums">${d.numeros.map(numG).join('')}</div>`) }];
-    (d.alertas || []).forEach(a => c.push({ id: a.k, icone: a.icone, nome: a.titulo, largo: true, html: () => grAlertas({ alertas: [a] }, true) }));
-    d.graficos.filter(g => !g.rel).forEach(g => c.push({ id: g.k, icone: g.icone, nome: g.titulo, html: () => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g, true), 'g-' + g.k) }));
+    (d.alertas || []).forEach(a => c.push({ id: a.k, icone: a.icone, nome: a.titulo, largo: true, html: () => grAlertas({ alertas: [a] }) }));
+    d.graficos.filter(g => !g.rel).forEach(g => c.push({ id: g.k, icone: g.icone, nome: g.titulo, html: () => card('g-' + g.k, g.icone, esc(g.titulo), grCorpo(g), 'g-' + g.k) }));
     if (S.e && S.e.gb && S.e.gb.chave && S.e.gb.cota && S.e.gb.cota.limite) {
       c.push({ id: 'cotas', icone: 'gauge', nome: 'Cotas das integrações', html: () => grCotasApis() });
     }
@@ -1092,30 +1103,57 @@
   // ingresso, vai para a largura toda (o inteiro), com os cartões embaixo
   function mosaicoGrade(g, inteiro) {
     const cards = [...g.children].filter(c => !c.hidden), ing = cards.find(c => c.classList.contains('ingresso'));
-    cards.forEach(c => c.style.removeProperty('--mos'));
+    // 0.78.0: um .largo (os três Quero) corta o mosaico em trechos, e as duas colunas de cada um terminam juntas; o cartão sozinho no trecho dele e o
+    // ingresso sem ninguém ao lado ocupam a largura toda: nada solto no vazio
+    const largo = c => c.classList.contains('largo'), trechos = [[]];
+    if (ing && cards.length > 1 && largo(cards[cards.indexOf(ing) + 1] || ing)) inteiro = true;
+    cards.forEach(c => { if (largo(c) || (inteiro && c === ing)) trechos.push([]); else trechos[trechos.length - 1].push(c); });
+    cards.forEach(c => { c.style.removeProperty('--mos'); c.classList.remove('mos-so'); });
+    trechos.forEach(x => { if (x.length === 1) x[0].classList.add('mos-so'); });
     g.classList.remove('mos-on');
     g.classList.toggle('mos-um', cards.length - (inteiro ? 1 : 0) < 2);
     if (ing) ing.classList.toggle('inteiro', !!inteiro);
+    if (ing && !ing.dataset.nivel) ing.style.removeProperty('min-height');
     if (cards.length < 2 || getComputedStyle(g).gridTemplateColumns.split(' ').length < 2) return;
     g.classList.add('mos-on', 'medindo');
     const vao = parseFloat(getComputedStyle(g).getPropertyValue('--mos-vao')) || 0;
-    const span = cards.map(c => Math.max(1, Math.ceil((c.getBoundingClientRect().height + vao) / MOSAICO_LINHA)));
+    const span = new Map(cards.map(c => [c, Math.max(1, Math.ceil((c.getBoundingClientRect().height + vao) / MOSAICO_LINHA))]));
     g.classList.remove('medindo');
-    cards.forEach((c, i) => c.style.setProperty('--mos', span[i]));
-    const ult = new Map();
-    cards.forEach((c, i) => {
-      const r = c.getBoundingClientRect(), x = Math.round(r.left);
-      if (!ult.has(x) || r.bottom > ult.get(x).b) ult.set(x, { i, b: r.bottom });
+    span.forEach((n, c) => c.style.setProperty('--mos', n));
+    // o último de cada coluna, em cada trecho
+    const verFins = () => trechos.filter(x => x.length).map(x => {
+      const ult = new Map();
+      x.forEach(c => { const r = c.getBoundingClientRect(), k = Math.round(r.left); if (!ult.has(k) || r.bottom > ult.get(k).b) ult.set(k, { c, b: r.bottom }); });
+      return { us: [...ult.values()], max: Math.max(...[...ult.values()].map(u => u.b)) };
     });
-    const max = Math.max(...[...ult.values()].map(u => u.b));
-    if (ing && !inteiro && [...ult.values()].some(u => cards[u.i] === ing && max > u.b)) {
-      const r = ing.getBoundingClientRect();
-      if (max - r.top > Math.min(320, r.width / 1.5)) { mosaicoGrade(g, true); return; }
+    let fins = verFins();
+    if (ing && !inteiro && fins.some(f => f.us.some(u => u.c === ing && f.max > u.b))) {
+      const r = ing.getBoundingClientRect(), f = fins.find(x => x.us.some(u => u.c === ing));
+      if (f.max - r.top > Math.min(320, r.width / 1.5)) { mosaicoGrade(g, true); return; }
     }
-    ult.forEach(({ i, b }) => {
-      const n = Math.round((max - b) / MOSAICO_LINHA);
-      if (n > 0 && !cards[i].classList.contains('fechada')) cards[i].style.setProperty('--mos', span[i] + n);
-    });
+    /* 0.78.0 (o dono, com o print do Agora fechado: "card desalinahdos, n~so pode acontecer nunca"): o cartão embaixo do ingresso começa na altura de
+       um da outra coluna. Com o nome comprido, o ingresso passa dos dois cartões fechados e cresce até o seguinte */
+    if (ing && !inteiro && !ing.dataset.nivel) {
+      const r = ing.getBoundingClientRect(), fim = r.bottom + vao, topos = cards.map(c => c.getBoundingClientRect()).filter(c => Math.abs(c.left - r.left) > 1).map(c => c.top);
+      const n = Math.round((Math.min(...topos.filter(y => y >= fim - 1)) - fim) / MOSAICO_LINHA);
+      if (n > 0 && n * MOSAICO_LINHA <= 100) {
+        ing.style.minHeight = `${r.height + n * MOSAICO_LINHA}px`; ing.dataset.nivel = '1';
+        mosaicoGrade(g); delete ing.dataset.nivel; return;
+      }
+    }
+    // dois cartões lado a lado que terminariam quase juntos terminam juntos, e os de baixo começam na mesma linha
+    trechos.forEach(x => x.forEach(c => {
+      if (c === ing || c.classList.contains('fechada')) return;
+      const r = c.getBoundingClientRect(), falta = x.map(o => o.getBoundingClientRect()).filter(o => Math.abs(o.left - r.left) > 1).map(o => o.bottom - r.bottom).filter(d => d > 1 && d <= 24);
+      if (!falta.length) return;
+      span.set(c, span.get(c) + Math.round(Math.min(...falta) / MOSAICO_LINHA));
+      c.style.setProperty('--mos', span.get(c));
+    }));
+    fins = verFins();
+    fins.forEach(f => f.us.forEach(({ c, b }) => {
+      const n = Math.round((f.max - b) / MOSAICO_LINHA);
+      if (n > 0 && !c.classList.contains('fechada')) c.style.setProperty('--mos', span.get(c) + n);
+    }));
   }
   // 0.74.0 (o PADROES.md, «Mais»): primeiro as telas do app, depois os Gráficos e o Relatório, como nos outros apps
   const MAIS = [['pesquisas', 'ir-pesquisas', 'sparkles', 'Pesquisas da IA', 'Novidades dos jogos, pela internet.'],  // 0.52.0: só com as Novidades dos jogos
@@ -1181,6 +1219,28 @@
     delete S.novas[id];
     if ((j && daqui === n) || await carregarNov(true)) await api.post('novidades', { acao: 'visto', id }).then(() => { S.novSujo = true; }).catch(() => {});
     S.novLidas.delete(id);
+  }
+  /* 0.78.0 (o dono: "no agora do odisseia tem que mostrar as novidades de jogos pendentes de leitura"): a novidade conta como
+     lida quando aparece na tela. Antes, abrir a ficha já contava, também com a seção Novidades fechada ou lá embaixo, e ela
+     saía do Agora sem ninguém ver. Pelo Agora e pelas Pesquisas da IA, a ficha abre direto na seção */
+  let NOV_OLHO = null;
+  function olharNov(f, corpo) {
+    if (NOV_OLHO) NOV_OLHO.disconnect();
+    const c = f.tipo === 'titulo' && corpo.querySelector('.nov-campo'), n = c ? S.novas[f.id] || 0 : 0, daqui = c ? novNovas((novDe(f.id) || {}).res) : 0;
+    const li = c && c.querySelector('.nov-lista > li');
+    // rola até a seção; se a lista ainda está chegando, de novo com ela na tela (a seção curta não chegava ao alto)
+    if (c && f.nov && !f.novRolou) { f.novRolou = !!(li || S.novErro || (S.nov && (!n || f.novConta === n))); c.scrollIntoView({ block: 'start' }); }
+    // o que este aparelho tem não é o de agora: lê de novo, uma vez para cada conta, para a lista ter o que é novo
+    if (n && S.nov && !S.novErro && f.novConta !== n && daqui !== n) { f.novConta = n; carregarNov(true); }
+    if (!li || !(n || (daqui && !f.novLeu))) return;  // a conta do estado ou, sem ela, a da lista (uma vez por janela)
+    const olho = NOV_OLHO = new IntersectionObserver(xs => {
+      if (!xs.some(x => x.intersectionRatio >= .5)) return;
+      olho.disconnect();
+      f.novLeu = true;
+      novVisto(f.id);
+      render();  // a linha do Agora e o número saem na hora
+    }, { threshold: .5 });
+    olho.observe(li);
   }
   function listaNov(r) {
     const l = r.novidades || [];
@@ -1557,11 +1617,24 @@
     return h;
   }
   const ICONE_TIPO = { serie: 'tv', filme: 'film', jogo: 'gamepad', livro: 'book-open' };
+  /* 0.78.0: o título escrito pela casa, sem TMDB, IGDB nem fonte de livros: só o Nome é obrigatório. O Editar da ficha dele abre esta janela
+     de novo. S.mao guarda o que está escrito (o input do teclado põe pelo data-mao) */
+  function folhaMao(f) {
+    const m = S.mao, l = ligados();
+    const um = (k, i, n, ph = '', extra = '') => `<div class="campo">${lbl(i, n, 'mao-' + k)}<textarea class="inp umalinha" rows="1" id="mao-${k}" data-mao="${k}" maxlength="160" placeholder="${ph}" ${extra}>${esc(m[k])}</textarea></div>`;
+    const num = (k, i, n, max) => `<div class="campo">${lbl(i, n, 'mao-' + k)}<input class="inp" id="mao-${k}" data-mao="${k}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="${max}" autocomplete="off" value="${esc(m[k])}"></div>`;
+    const tipo = !f.id && l.length > 1 ? `<div class="campo">${lbl('film', 'Tipo')}<div class="escolhas">${l.map(k => `<button class="escolha${m.tipo === k ? ' on' : ''}" data-a="mao-tipo" data-v="${k}">${ic(TIPO[k][1], 'ic-s')}${TIPO[k][0]}</button>`).join('')}</div></div>` : '';
+    const dele = { filme: () => num('duracao', 'clock', 'Duração em minutos', 4), serie: () => num('temporadas', 'tv', 'Temporadas', 2) + num('episodios', 'list', 'Episódios em cada temporada', 3),
+      jogo: () => um('plataformas', 'gamepad', 'Plataformas', 'Ex.: PC, PlayStation 5'), livro: () => um('autores', 'user', 'Autor') + num('paginas', 'book-open', 'Páginas', 5) }[m.tipo]();
+    const corpo = um('nome', 'nota', 'Nome', '', 'aria-required="true" enterkeyhint="done"') + tipo + num('ano', 'calendar', 'Ano', 4) + dele + um('generos', 'tag', 'Gêneros', 'Ex.: Aventura, Comédia')
+      + `<div class="campo">${lbl('texto', 'Sinopse', 'mao-sinopse')}<textarea class="inp" rows="3" id="mao-sinopse" data-mao="sinopse" maxlength="1200">${esc(m.sinopse)}</textarea></div>`;
+    return { titulo: f.id ? 'Editar' : 'Escrever à mão', icone: 'nota', corpo, pe: `<button class="btn pri" data-a="mao-salvar">${ic(f.id ? 'check' : 'plus', 'ic-s')}${f.id ? 'Salvar' : 'Adicionar'}</button>` };
+  }
   function folhaCategoria(f) {
     const c = f.id ? (S.e.categorias[f.k] || []).find(x => x.id === f.id) : null, F = S.catf;
     const n = c ? S.e.titulos.filter(t => t.categoria === c.id).length : 0;
     // 0.21.0: pelo + da tela Categorias, com mais de um tipo (sem as categorias únicas), o tipo da categoria nova
-    const tipo = f.escolher ? `<div class="campo">${lbl('tag', 'Tipo')}<div class="escolhas">${ligados()
+    const tipo = f.escolher ? `<div class="campo">${lbl('film', 'Tipo')}<div class="escolhas">${ligados()
       .map(k => `<button class="escolha${F.k === k ? ' on' : ''}" data-a="cat-tipo" data-v="${k}">${ic(F.k === k ? 'check' : ICONE_TIPO[k], 'ic-s')}${NOMES[k]}</button>`).join('')}</div></div>` : '';
     // 0.75.0: o Nome é o primeiro campo e não fecha (o NOME_CAMPO, no pintarJanela)
     const corpo = `<div class="campo">${lbl('nota', 'Nome', 'cat-nome')}<textarea class="inp umalinha" rows="1" id="cat-nome" maxlength="40" aria-required="true" placeholder="${unicas() ? 'Ex.: Favoritos' : EXEMPLO_CAT[F.k || f.k]}" enterkeyhint="done">${esc(F.nome)}</textarea></div>${tipo}
@@ -1814,9 +1887,9 @@
     ['CorrerIA', 'CorrerIA-ha', 'chat', 'Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.'],
   ];
   const marcaNome = n => `<span class="sb-wm">${n.slice(0, -2)}<span>${n.slice(-2)}</span></span>`;
-  const telaSobre = () => semFechar(telaSobreCorpo);
-  function telaSobreCorpo() {
-    return topo('Sobre', 'Mais') + `<div class="sobre-topo"><span class="sb-raio" aria-hidden="true">${ic('zap')}</span>
+  function telaSobre() {
+    return topo('Sobre', 'Mais') + `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".card > .rot" data-escopo="#app" data-min="1" hidden></button></div>
+      <div class="sobre-topo"><span class="sb-raio" aria-hidden="true">${ic('zap')}</span>
         <h2 class="sb-nome">Correr<span>IA</span> Code</h2><p class="sb-oque">desenvolvimento de softwares</p><p class="sb-lema">Feito na correria, rodado pela IA.</p></div>
       ${card('porque', 'hourglass', 'Por que CorrerIA?', '<p class="sb-txt">Porque eu sou um programador sem tempo: vivo na correria. Então eu uso a IA para rodar tudo isso aqui. Ela escreve, testa e publica; eu dou as ideias e reclamo dos botões tortos.</p>')}
       ${card('apps', 'layers', 'Os apps', `<ul class="sb-apps" aria-label="Os apps">${PRODUTOS.map(([n, repo, i, txt]) => `<li><a class="sb-app" href="${GITHUB}/${repo}" target="_blank" rel="noopener">
@@ -1868,16 +1941,19 @@
     // 0.72.0 (o dono: "senti falta no odisseia no f2 ele ter a opção de colar mensagem, ler com IA"): com a IA ligada, o
     // Colar mensagem e o Ler com IA (a foto) em cima das listas; o que a IA achou aparece em capas, como a busca
     const comIA = iaOn() && !semChave && !busca;
-    const botoesIA = comIA ? `<div class="acoes add-ia dois"><button class="btn out" data-a="add-colar"${a.lendo ? ' disabled' : ''}>${ic('clipboard-paste', 'ic-s')}Colar mensagem</button><button class="btn out" data-a="add-ler"${a.lendo ? ' disabled' : ''}>${ic('scan-text', 'ic-s')}Ler com IA</button></div><input type="file" id="add-ler-foto" accept="image/*" hidden>` : '';
+    /* 0.78.0 (o dono, com o print desta janela: "e se eu quiser adicionar simplesmente escrevendo as infos ao invés de improtar de apis?"): o Escrever à
+       mão, ao lado dos dois da IA, embaixo do que a busca achou e quando falta a conta */
+    const aMao = `<button class="btn out" data-a="add-mao">${ic('nota', 'ic-s')}Escrever à mão</button>`;
+    const botoesIA = comIA ? `<div class="acoes add-ia tres"><button class="btn out" data-a="add-colar"${a.lendo ? ' disabled' : ''}>${ic('clipboard-paste', 'ic-s')}Colar mensagem</button><button class="btn out" data-a="add-ler"${a.lendo ? ' disabled' : ''}>${ic('scan-text', 'ic-s')}Ler com IA</button>${aMao}</div><input type="file" id="add-ler-foto" accept="image/*" hidden>` : `<div class="acoes add-ia">${aMao}</div>`;
     const faltaJogo = a.tipo === 'jogo' || (!a.tipo && !l.some(ehTV));
     // 0.74.0: sem a chave do TMDB e a conta do IGDB, em Tudo só os livros têm de onde vir
     const soLivro = a.tipo === 'livro' || (l.length === 1 && l[0] === 'livro') || (!a.tipo && l.includes('livro') && !l.some(k => k !== 'livro' && temFonte(k)));
-    if (semChave) res = `<p class="lead add-msg">${faltaJogo ? 'Falta a conta do IGDB.' : 'Falta a chave do TMDB.'}</p><div class="acoes"><button class="btn pri" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}${faltaJogo ? 'Conectar a conta' : 'Pôr a chave'}</button></div>`;
+    if (semChave) res = `<p class="lead add-msg">${faltaJogo ? 'Falta a conta do IGDB.' : 'Falta a chave do TMDB.'}</p><div class="acoes"><button class="btn pri" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}${faltaJogo ? 'Conectar a conta' : 'Pôr a chave'}</button>${aMao}</div>`;
     else if (busca) {
       if (a.erro) res = `<div class="add-msg">${deNovo(a.erro, 'add-de-novo')}</div>`;
       else if (!a.res) res = '<p class="vazio add-msg">Procurando…</p>';
       else {
-        res = a.res.length ? grade(a.res, 'busca') : (a.falhas || []).length ? '' : `<div class="add-msg"><p class="lead">Nada com esse nome. ${soLivro ? 'Tente outra palavra' : 'Tente o nome original'}.</p><div class="acoes"><button class="btn out" data-a="add-limpar">${ic('x', 'ic-s')}Limpar</button></div></div>`;
+        res = a.res.length ? grade(a.res, 'busca') + `<div class="acoes mais-pe">${aMao}</div>` : (a.falhas || []).length ? '' : `<div class="add-msg"><p class="lead">Nada com esse nome. ${soLivro ? 'Tente outra palavra' : 'Tente o nome original'}.</p><div class="acoes dois"><button class="btn out" data-a="add-limpar">${ic('x', 'ic-s')}Limpar</button>${aMao}</div></div>`;
         res += falhasAdd(a.falhas);
       }
     } else if (comIA && (a.lendo || a.lidos)) {
@@ -1885,13 +1961,13 @@
       res = botoesIA + (a.lendo ? `<p class="vazio add-msg">${a.lendo === 'foto' ? 'Lendo a foto…' : 'Lendo a mensagem…'}</p>`
         : `<p class="${L.res.length ? 'lead' : 'vazio'} add-msg add-lidos">${L.res.length ? `Achei ${L.res.length === 1 ? '1 título' : L.res.length + ' títulos'}` : 'Nenhum título achado'} ${L.de === 'foto' ? 'na foto' : 'na mensagem'}.</p>${L.res.length ? grade(L.res, 'lidos') : ''}
           ${L.nao.length ? `<p class="lead add-msg">Não achei: ${esc(L.nao.join(', '))}. Procure pelo nome.</p>` : ''}
-          <div class="acoes"><button class="btn out" data-a="add-lidos-x">${ic('list', 'ic-s')}Ver as listas prontas</button></div>`);
+          <div class="acoes mais-pe"><button class="btn out" data-a="add-lidos-x">${ic('list', 'ic-s')}Ver as listas prontas</button></div>`);
     } else if (soLivro) {
       // os livros não têm listas prontas: o nome, o autor ou o código de barras (o ISBN)
       // 0.50.0: sem https não há câmera ao vivo: a foto do código (a câmera do celular abre do mesmo jeito) ou o número.
-      // 0.60.0: o texto da câmera dos 8 apps (textos-familia.md), e o número do código, que só o livro tem
+      // 0.78.0 (o dono: "pode tirar essa info"): sem o texto da câmera
       const aoVivo = camPode();
-      res = botoesIA + `${aoVivo ? '' : '<p class="lead add-msg">A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher. Ou escreva na busca o número embaixo do código de barras.</p>'}
+      res = botoesIA + `
         <div class="acoes add-cod${aoVivo ? ' dois' : ''}">${aoVivo ? `<button class="btn out" data-a="add-foto">${ic('image', 'ic-s')}Foto do código</button><button class="btn pri" data-a="add-codigo">${ic('camera', 'ic-s')}Ler código de barras</button>` : `<button class="btn pri" data-a="add-foto">${ic('camera', 'ic-s')}Foto do código</button>`}</div>
         <input type="file" id="cod-foto" accept="image/*" capture="environment" hidden>
         <p class="credito">Dados do ${site('https://books.google.com', 'Google Books')}, da ${site('https://brasilapi.com.br', 'BrasilAPI')} e da ${site('https://openlibrary.org', 'Open Library')}.</p>`;
@@ -1953,13 +2029,11 @@
     if (ops.length < 2) return '';
     return `<p class="onde-dica">${jg ? 'Onde a casa joga' : 'Onde a casa assiste'}: toque para marcar.</p><div class="escolhas">${ops.map(p => `<button class="escolha${t.plataforma === p ? ' on' : ''}" data-a="plataforma" data-v="${esc(p)}" aria-pressed="${t.plataforma === p}">${ic(t.plataforma === p ? 'check' : jg ? 'gamepad' : 'tv', 'ic-s')}${esc(p)}</button>`).join('')}</div>`;
   }
-  // Sem categoria, as da casa e a Nova (o nome aparece embaixo; a categoria nasce com uma cor livre), como no MemorIA
+  // Sem categoria e as da casa. 0.78.0 (o dono, com o print da ficha: "atirar esse botão da categoria daqui"): sem o Nova; a categoria nasce em Mais ›
+  // Categorias, e sem nenhuma o campo não aparece
   function campoCategoria(t) {
-    const cats = S.e.categorias[t.tipo] || [], semC = !(t.categoria && cats.some(c => c.id === t.categoria));
-    return `<div class="campo">${lbl('tag', 'Categoria')}<div class="escolhas"><button class="escolha${semC && S.novaCat == null ? ' on' : ''}" data-a="cat" data-v="">${ic('x', 'ic-s')}Sem categoria</button>
-      ${cats.map(c => pickCat('cat', c, t.categoria === c.id && S.novaCat == null)).join('')}<button class="escolha${S.novaCat != null ? ' on' : ''}" data-a="cat-nova-t">${ic('plus', 'ic-s')}Nova</button></div>
-      ${S.novaCat != null ? `<div class="nova-cat"><textarea class="inp umalinha" rows="1" id="cat-nova-t" maxlength="40" aria-required="true" placeholder="Nome da nova categoria" aria-label="Nome da nova categoria" enterkeyhint="done">${esc(S.novaCat)}</textarea>
-        <button class="btn pri" data-a="cat-nova-criar">${ic('plus', 'ic-s')}Adicionar</button></div>` : ''}</div>`;
+    const cats = S.e.categorias[t.tipo] || [], semC = !cats.some(c => c.id === t.categoria);
+    return !cats.length ? '' : `<div class="campo">${lbl('tag', 'Categoria')}<div class="escolhas"><button class="escolha${semC ? ' on' : ''}" data-a="cat" data-v="">${ic('x', 'ic-s')}Sem categoria</button>${cats.map(c => pickCat('cat', c, t.categoria === c.id)).join('')}</div></div>`;
   }
   // 0.5.0 (o dono: "colocar a categoria em cada linha ali"): o toque na categoria de uma linha (ou no Sem categoria) abre só a
   // escolha dela; escolhida, a janela fecha
@@ -2025,6 +2099,22 @@
   // tira o foco do teclado)
   const VENDO = new Set();
   const espera = id => VENDO.has(id) ? ' aria-disabled="true"' : '';
+  // as situações de um título, na ficha e na linha de Mídias, e a de agora
+  const sitsDe = t => (t.tipo === 'livro' ? [['quero', 'Quero ler', 'bookmark'], ['lendo', 'Lendo', 'book-open'], ['visto', 'Lido', 'visto']]
+    : t.tipo === 'jogo' ? [['quero', 'Quero jogar', 'bookmark'], ['jogando', 'Jogando', 'play'], ['acompanhando', 'Acompanhando', 'sparkles'], ['visto', 'Jogado', 'visto']]
+      : Object.entries(SIT).map(([k, [, i]]) => [k, sitN(t.tipo, k), i])).filter(([k]) => k !== 'visto' || guarda());
+  const sitAgora = t => lendoLivro(t) ? 'lendo' : jogandoJogo(t) ? 'jogando' : acompanhandoJogo(t) ? 'acompanhando' : t.situacao;
+  function campoSituacao(t) {
+    const sits = sitsDe(t), on = sitAgora(t);
+    return sits.length < 2 ? '' : `<div class="campo">${lbl('bookmark', guarda() ? 'Situação' : 'Andamento')}<div class="escolhas">${sits.map(([k, n, i]) => `<button class="escolha${on === k ? ' on' : ''}" data-a="sit" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div>`;
+  }
+  /* 0.78.0 (o dono, com o print de Mídias: "na aba midias as opções de Jogando, Quero Jogar, concluido e Acompanhar"): no fim da linha, a situação de
+     agora num botão, que abre a escolha das outras (a janela da categoria); a série segue com o próximo episódio. No celular, só o ícone */
+  function sitToque(t) {
+    const s = t.tipo === 'serie' ? [] : sitsDe(t), on = s.find(([k]) => k === sitAgora(t));
+    return s.length < 2 || !on ? '' : `<button class="mais1 sit-toque" data-a="sit-rapida" data-id="${t.id}" aria-haspopup="dialog" aria-label="${on[1]}: ${esc(t.nome)}. Mudar" title="${on[1]}">${ic(on[2], 'ic-s')}<span>${on[1]}</span></button>`;
+  }
+  const folhaSitTitulo = t => ({ titulo: t.nome, icone: ICONE_TIPO[t.tipo], corpo: campoSituacao(t) });
   function folhaTitulo(t) {
     const e = S.e, pode = podeProximo(t), lado = comLado();
     const jg = t.tipo === 'jogo', lv = t.tipo === 'livro';
@@ -2038,11 +2128,7 @@
     // título só está na lista. O que anda continua: a série pelo Parou em; o livro pelo Andamento (Quero ler ou Lendo, que põe
     // a página e leva ao Lendo do Agora). No filme e no jogo só sobraria o Quero: a seção sai. Terminou: a lixeira tira da lista
     // 0.54.0: num jogo, Quero jogar, Jogando e Jogado (sem guardar o que foi concluído, o Andamento: Quero jogar e Jogando)
-    const sits = (lv ? [['quero', 'Quero ler', 'bookmark'], ['lendo', 'Lendo', 'book-open'], ['visto', 'Lido', 'visto']]
-      : jg ? [['quero', 'Quero jogar', 'bookmark'], ['jogando', 'Jogando', 'play'], ['acompanhando', 'Acompanhando', 'sparkles'], ['visto', 'Jogado', 'visto']] : Object.entries(SIT).map(([k, [, i]]) => [k, sitN(t.tipo, k), i]))
-      .filter(([k]) => k !== 'visto' || guarda());
-    const sitOn = lv && lendoLivro(t) ? 'lendo' : jogandoJogo(t) ? 'jogando' : acompanhandoJogo(t) ? 'acompanhando' : t.situacao;
-    if (sits.length > 1) C.sit = `<div class="campo">${lbl('layers', guarda() ? 'Situação' : 'Andamento')}<div class="escolhas">${sits.map(([k, n, i]) => `<button class="escolha${sitOn === k ? ' on' : ''}" data-a="sit" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div>`;
+    C.sit = campoSituacao(t);
     if (lv && t.situacao === 'quero') C.anda = campoPagina(t);
     if (t.tipo === 'serie' && t.temporadas.length) {
       const tempSel = S.tempEsc[t.id] != null ? S.tempEsc[t.id] : t.temp;
@@ -2065,28 +2151,28 @@
       const todos = e.pessoas.every(p => t.quem.includes(p.id));
       C.quem = `<div class="campo">${lbl('users', 'Quem')}<div class="escolhas">${e.pessoas.length > 1 ? `<button class="escolha${todos ? ' on' : ''}" data-a="quem-todos">${ic(todos ? 'check' : 'users', 'ic-s')}Todos</button>` : ''}${e.pessoas.map(p => pickPessoa('quem', p, t.quem.includes(p.id))).join('')}</div></div>`;
     }
+    const daFonte = !!ref(t), credito = h => daFonte ? `
+        <p class="credito">${h}</p>` : '';  // 0.78.0: o escrito à mão não tem fonte
     if (lv) {
       const fl = fonteLivro(t), autores = (t.autores || []).join(', ');
-      C.onde = `<div class="campo" data-resumo="${esc(autores || 'sem o autor')}">${lbl('user', (t.autores || []).length > 1 ? 'Autores' : 'Autor')}${autores ? `<p class="sinopse">${esc(autores)}</p>` : '<p class="vazio">A fonte não diz o autor.</p>'}
-        <p class="credito">${t.editora ? `${esc(t.editora)} · ` : ''}${t.isbn ? `ISBN ${esc(t.isbn)} · ` : ''}Dados ${fl[0]} ${t.link ? site(esc(t.link), fl[1]) : fl[1]}${t.ol_em ? `, de ${esc(dia(t.ol_em.slice(0, 10)))}` : ''}.</p></div>`;
+      C.onde = `<div class="campo" data-resumo="${esc(autores || 'sem o autor')}">${lbl('user', (t.autores || []).length > 1 ? 'Autores' : 'Autor')}${autores ? `<p class="sinopse">${esc(autores)}</p>` : `<p class="vazio">${daFonte ? 'A fonte não diz o autor.' : 'Sem o autor.'}</p>`}${credito(`${t.editora ? `${esc(t.editora)} · ` : ''}${t.isbn ? `ISBN ${esc(t.isbn)} · ` : ''}Dados ${fl[0]} ${t.link ? site(esc(t.link), fl[1]) : fl[1]}${t.ol_em ? `, de ${esc(dia(t.ol_em.slice(0, 10)))}` : ''}.`)}</div>`;
     } else if (jg) {
-      C.onde = `<div class="campo" data-resumo="${esc(t.plataforma || (t.plataformas || []).join(', ') || 'sem as plataformas')}">${lbl('gamepad', 'Onde jogar')}${escolhasOnde(t) || ((t.plataformas || []).length ? `<dl class="onde"><div><dt>Plataformas</dt><dd>${esc(t.plataformas.join(', '))}</dd></div></dl>` : '<p class="vazio">O IGDB não diz as plataformas.</p>')}
-        <p class="credito">Dados do ${t.link ? site(esc(t.link), 'IGDB') : 'IGDB'}${t.igdb_em ? `, de ${esc(dia(t.igdb_em.slice(0, 10)))}` : ''}.</p></div>`;
-    } else {
+      C.onde = `<div class="campo" data-resumo="${esc(t.plataforma || (t.plataformas || []).join(', ') || 'sem as plataformas')}">${lbl('gamepad', 'Onde jogar')}${escolhasOnde(t) || ((t.plataformas || []).length ? `<dl class="onde"><div><dt>Plataformas</dt><dd>${esc(t.plataformas.join(', '))}</dd></div></dl>` : '<p class="vazio">O IGDB não diz as plataformas.</p>')}${credito(`Dados do ${t.link ? site(esc(t.link), 'IGDB') : 'IGDB'}${t.igdb_em ? `, de ${esc(dia(t.igdb_em.slice(0, 10)))}` : ''}.`)}</div>`;
+    } else if (daFonte) {
       const o = t.onde || {}, partes = [['assinatura', 'Assinatura'], ['gratis', 'Grátis'], ['alugar', 'Alugar'], ['comprar', 'Comprar']].filter(([k]) => (o[k] || []).length);
-      C.onde = `<div class="campo" data-resumo="${esc(t.plataforma || [...new Set(partes.flatMap(([k]) => o[k]))].join(', ') || 'nada no Brasil')}">${lbl('tv', 'Onde assistir')}${partes.length ? `<dl class="onde">${partes.map(([k, n]) => `<div><dt>${n}</dt><dd>${esc(o[k].join(', '))}</dd></div>`).join('')}</dl>` : '<p class="vazio">Nada no Brasil, pelo que a JustWatch sabe.</p>'}${escolhasOnde(t)}
-        <p class="credito">Dados da ${o.link ? site(esc(o.link), 'JustWatch') : 'JustWatch'}${t.tmdb_em ? `, de ${esc(dia(t.tmdb_em.slice(0, 10)))}` : ''}.</p></div>`;
+      C.onde = `<div class="campo" data-resumo="${esc(t.plataforma || [...new Set(partes.flatMap(([k]) => o[k]))].join(', ') || 'nada no Brasil')}">${lbl('tv', 'Onde assistir')}${partes.length ? `<dl class="onde">${partes.map(([k, n]) => `<div><dt>${n}</dt><dd>${esc(o[k].join(', '))}</dd></div>`).join('')}</dl>` : '<p class="vazio">Nada no Brasil, pelo que a JustWatch sabe.</p>'}${escolhasOnde(t)}${credito(`Dados da ${o.link ? site(esc(o.link), 'JustWatch') : 'JustWatch'}${t.tmdb_em ? `, de ${esc(dia(t.tmdb_em.slice(0, 10)))}` : ''}.`)}</div>`;
     }
     C.nov = campoNovidades(t);  // 0.52.0: no jogo, com as Novidades dos jogos ligadas
     C.preco = campoPreco(t);  // 0.54.0: o Menor preço, num jogo em Quero jogar
     if (t.sinopse && !lado) C.sin = `<div class="campo" data-resumo="${esc(t.sinopse.slice(0, 60))}">${lbl('texto', 'Sinopse')}<p class="sinopse">${esc(t.sinopse)}</p></div>`;
     C.notas = campoNotas(t);
-    // 0.74.0: no computador, a sinopse ao lado da capa e os campos em pares, lado a lado (o que fica sem par usa a linha inteira);
+    // 0.74.0: no computador, a sinopse ao lado da capa e os campos em pares, lado a lado (o que fica sem par usa a linha inteira;
+    // 0.78.0, o dono: "catregoria e quenm em linhas separadas");
     // no celular, um embaixo do outro, como sempre
-    const pares = lado ? [['sit', 'anda'], ['cat', 'quem'], ['col', 'onde'], ['preco', 'nov'], ['notas']] : [['sit'], ['anda'], ['col'], ['cat'], ['quem'], ['onde'], ['nov'], ['preco'], ['sin'], ['notas']];
+    const pares = lado ? [['sit', 'anda'], ['cat'], ['quem'], ['col', 'onde'], ['preco', 'nov'], ['notas']] : [['sit'], ['anda'], ['col'], ['cat'], ['quem'], ['onde'], ['nov'], ['preco'], ['sin'], ['notas']];
     const corpo = pares.map(p => p.map(k => C[k]).filter(Boolean)).map(p => p.length > 1 ? `<div class="campos-par">${p.join('')}</div>` : p.join('')).join('');
     const pe = S.conf === 'apagar:' + t.id ? `<p class="conf">${guarda() ? `Apagar «${esc(t.nome)}» da lista?` : `Terminou «${esc(t.nome)}»? Sai da lista.`}</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="apagar" data-id="${t.id}">${ic('trash', 'ic-s')}Apagar</button>`
-      : `${apagarPe('apagar:' + t.id)}<button class="btn out" data-a="atualizar" data-id="${t.id}"${ref(t) ? '' : ' disabled'}>${ic('refresh', 'ic-s')}Atualizar</button>`;
+      : `${apagarPe('apagar:' + t.id)}${ref(t) ? `<button class="btn out" data-a="atualizar" data-id="${t.id}">${ic('refresh', 'ic-s')}Atualizar</button>` : `<button class="btn out" data-a="mao-editar" data-id="${t.id}">${ic('nota', 'ic-s')}Editar</button>`}`;
     return { titulo: t.nome, icone: TIPO[t.tipo][1], corpo: h + corpo, pe };
   }
   function folhaColecao(f) {
@@ -2146,15 +2232,15 @@
 
   /** 0.45.0: as janelas com campos (o Adicionar, a ficha do título, a categoria, o Alterar); a Conversa, os Backups, as
    *  Versões e a coleção ficam com os 600 px. */
-  const FOLHAS_LARGAS = ['adicionar', 'titulo', 'cat-titulo', 'categoria', 'lote'];
-  const NOME_CAMPO = '#cat-nome';
+  const FOLHAS_LARGAS = ['adicionar', 'titulo', 'sit-titulo', 'mao', 'cat-titulo', 'categoria', 'lote'];
+  const NOME_CAMPO = '#cat-nome, #mao-nome';
 
   function pintarJanela() {
     const el = $('#janela');
     const f = S.folha;
-    const t = f && (f.tipo === 'titulo' || f.tipo === 'cat-titulo') ? S.e.titulos.find(x => x.id === f.id) : null;
-    const j = !f || ((f.tipo === 'titulo' || f.tipo === 'cat-titulo') && !t) || (f.tipo === 'conversa' && !iaOn()) || (f.tipo === 'falar' && !S.add) ? null : f.tipo === 'conversa' ? folhaConversa() : f.tipo === 'falar' ? folhaFalar() : f.tipo === 'adicionar' ? folhaAdicionar() : f.tipo === 'colar' && S.add ? folhaColar() : f.tipo === 'colecao' ? folhaColecao(f)
-      : f.tipo === 'gr-ordem' ? folhaOrdem(f) : f.tipo === 'categoria' ? folhaCategoria(f) : f.tipo === 'bib' ? folhaBib(f) : f.tipo === 'lote' ? folhaLote() : f.tipo === 'cat-titulo' ? folhaCatTitulo(t)
+    const doTit = f && ['titulo', 'cat-titulo', 'sit-titulo'].includes(f.tipo), t = doTit ? S.e.titulos.find(x => x.id === f.id) : null;
+    const j = !f || (doTit && !t) || (f.tipo === 'conversa' && !iaOn()) || (f.tipo === 'falar' && !S.add) ? null : f.tipo === 'conversa' ? folhaConversa() : f.tipo === 'falar' ? folhaFalar() : f.tipo === 'adicionar' ? folhaAdicionar() : f.tipo === 'colar' && S.add ? folhaColar() : f.tipo === 'colecao' ? folhaColecao(f)
+      : f.tipo === 'gr-ordem' ? folhaOrdem(f) : f.tipo === 'categoria' ? folhaCategoria(f) : f.tipo === 'bib' ? folhaBib(f) : f.tipo === 'lote' ? folhaLote() : f.tipo === 'mao' ? folhaMao(f) : f.tipo === 'sit-titulo' ? folhaSitTitulo(t) : f.tipo === 'cat-titulo' ? folhaCatTitulo(t)
         : f.tipo === 'backups' || f.tipo === 'versoes' ? folhaZips(f) : folhaTitulo(t);
     if (!j) {
       if (el.hasChildNodes()) el.replaceChildren();
@@ -2191,15 +2277,17 @@
       r.classList.add('dobra-campo');
       r.dataset.campo = k;
       r.setAttribute('role', 'button');
-      r.setAttribute('aria-expanded', String(!F.has(k)));
+      const fechado = F.has(k) && !(f.nov && c.classList.contains('nov-campo'));  // 0.78.0: quem veio pelas novidades acha a seção aberta
+      r.setAttribute('aria-expanded', String(!fechado));
       // 0.8.0 (o dono: "tem que mostrar o que foi selecionado do ladinho, quando eu retraio"): fechado, o escolhido ou o
       // escrito ao lado do título, como nos outros apps
       // 0.12.2 (o dono: "quando retraído sem selecionar nada deve estar como nenhum… em todos os apps")
       const v = valorCampo(c) || (c.dataset.resumo != null ? '' : vazioDe(k));
       r.insertAdjacentHTML('beforeend', (v ? `<span class="fl-val">· ${esc(v)}</span>` : '<span class="fl-val"></span>') + ic('chev', 'ic-s seta'));
-      c.classList.toggle('fechado', F.has(k));
+      c.classList.toggle('fechado', fechado);
     });
     if (rolou) corpo.scrollTop = rolou;
+    olharNov(f, corpo);
     if (j.conversa && S.ch.rolar) { corpo.scrollTop = corpo.scrollHeight; S.ch.rolar = false; }  // a mensagem nova à vista
     if (foco && $('#' + foco)) { const x = $('#' + foco); x.focus({ preventScroll: true }); voltarSelecao(x, sel); }
     else if (focoBt) voltarFoco(el, focoBt);
@@ -2238,7 +2326,7 @@
   }
 
   /* ---------- a barra de baixo e a lateral (o padrão da família) */
-  const NAV = [['agora', 'Agora', 'clock'], ['buscar', 'Buscar', 'search'], ['+', 'Adicionar', 'plus'], ['vistos', 'Concluídos', 'visto'], ['mais', 'Mais', 'mais']];
+  const NAV = [['agora', 'Agora', 'clock'], ['buscar', 'Mídias', 'midias'], ['+', 'Adicionar', 'plus'], ['vistos', 'Concluídos', 'visto'], ['mais', 'Mais', 'mais']];
   /* 0.49.0 (o dono: "Criar parâmetro para desligar o recurso de histórico, quando isso acontece daí só serve o odisseia para o
      que está acontecendo agora… o concluir simplesmente some com ele"): Opções › Guardar o que foi concluído. Desligado, o
      Concluídos sai da barra (a de baixo fica com quatro, o + no lugar dele), o Visto sai da lateral e dos filtros, o Já vi
@@ -2249,10 +2337,7 @@
      lateral eles já estavam logo depois do Buscar: ficam lá, uma vez só */
   const NAV_GRAFICOS = ['graficos', 'Gráficos', 'chart'];
   const navItens = () => NAV.map(x => (x[0] === 'vistos' && !guarda() ? NAV_GRAFICOS : x));
-  const sitsLado = () => Object.entries(SIT).filter(([k]) => k !== 'visto' || guarda()).map(([k, [, i]]) => [k, nomeSit(k, ligados()), i]);
-  // 0.74.0: o Buscar mostrando só uma situação (o toque na linha dela na barra lateral): a linha acesa é a dela
-  const soSit = () => { const b = S.busca; return S.tela === 'buscar' && !b.texto && !b.tipo && !b.quem && !b.categoria ? b.situacao : ''; };
-  // e o toque (nela, no Ver todos do Agora e no link /buscar/quero) deixa só a situação: o número da linha é o da lista que abre
+  // o toque no Ver todos do Agora e o link /buscar/quero deixam só a situação
   const soSituacao = (situacao, tipo = '') => soFiltro({ situacao, tipo });
   function soFiltro(f) {
     Object.assign(S.busca, { texto: '', tipo: '', situacao: '', quem: '', categoria: '' }, f);
@@ -2324,10 +2409,8 @@
     const dito = k => (N && k === 'agora' ? ` aria-label="Agora: ${N === 1 ? '1 item precisa' : `${N} itens precisam`} de atenção"` : '');
     $('#nav').innerHTML = `<div class="in n${navItens().length}">${navItens().map(([k, n, i]) => k === '+' ? `<button class="add" data-a="adicionar" ${addRotulo()}><span class="pill">${ic(i)}</span></button>`
       : `<button class="${aba() === k ? 'on' : ''}" data-a="ir" data-v="${k}"${aba() === k ? ' aria-current="page"' : ''}${dito(k)}>${ic(i)}<span>${n}</span>${k === 'agora' ? selo : ''}</button>`).join('')}</div>`;
-    const ts = S.e.titulos, n = k => ts.filter(t => t.situacao === k).length;
     pintarLado(`<button type="button" class="side-brand ir-inicio" data-a="ir" data-v="agora" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${ICONE_APP}Odisse<span>IA</span></button><nav class="side-nav">${navItens().flatMap(x => x[0] === 'mais' ? [...ladoMais(), x] : [x]).map(([k, nome, i]) => k === '+' ? ''
-      : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${(LADO_MAIS.some(l => l[0] === S.tela) ? S.tela : aba()) === k && !(k === 'buscar' && (soSit() || soCat())) ? ' aria-current="page"' : ''}${dito(k)}>${ic(i)}${nome}${k === 'agora' ? selo : ''}</button>`).join('')}</nav>
-      <div class="side-h">Na lista</div><nav class="side-nav">${sitsLado().map(([k, nome, i]) => `<button class="side-link" data-a="lado-sit" data-v="${k}" data-caminho="/buscar/${k}"${soSit() === k ? ' aria-current="page"' : ''}>${ic(i)}${nome}<span class="side-num">${n(k)}</span></button>`).join('')}</nav>
+      : `<button class="side-link" data-a="ir" data-v="${k}" data-caminho="/${k === 'agora' ? '' : k}"${(LADO_MAIS.some(l => l[0] === S.tela) ? S.tela : aba()) === k && !(k === 'buscar' && soCat()) ? ' aria-current="page"' : ''}${dito(k)}>${ic(i)}${nome}${k === 'agora' ? selo : ''}</button>`).join('')}</nav>
       ${comLado() ? ladoCategorias() : ''}
       <div class="side-foot">OdisseIA v${esc(S.e.versao)}</div>`);
   }
@@ -2429,9 +2512,7 @@
   // sobre: a janela abre por cima da de agora (uma coleção a partir da busca, um filme a partir da coleção) e o Voltar
   // do celular, o X e o Esc voltam para a de baixo; sem sobre, troca a de agora
   function abrirFolha(f, sobre) {
-    if (f.tipo === 'titulo') novVisto(f.id);
     S.conf = '';
-    S.novaCat = null;
     const est = n => Object.assign({ t: S.tela, folha: n }, S.sel ? { sel: 1 } : {});
     if (S.folhas.length && sobre) { S.folhas.push(f); history.pushState(est(S.folhas.length), ''); }
     else if (S.folhas.length) { S.folhas[S.folhas.length - 1] = f; history.replaceState(est(S.folhas.length), ''); }
@@ -2457,7 +2538,10 @@
      No Voltar, o app volta para a entrada da janela com o history.forward() (PULA_POP); o Voltar de novo, com a pergunta
      aberta, fecha a janela sem salvar (0.25.1; o dono: "O voltar deve fechar a tela"). */
   let PULA_POP = 0;
-  const fotoGuarda = f => !f ? null : f.tipo === 'categoria' ? JSON.stringify(S.catf || {}) : f.tipo === 'lote' ? JSON.stringify(S.lote || {}) : null;
+  // o que o Escrever à mão mostra de um título (as séries, com as temporadas do mesmo tamanho)
+  const maoDe = t => ({ tipo: t.tipo || '', nome: t.nome || '', ano: t.ano ? String(t.ano) : '', generos: (t.generos || []).join(', '), sinopse: t.sinopse || '', autores: (t.autores || []).join(', '), paginas: t.paginas ? String(t.paginas) : '',
+    plataformas: (t.plataformas || []).join(', '), duracao: t.duracao ? String(t.duracao) : '', temporadas: (t.temporadas || []).length ? String(t.temporadas.length) : '', episodios: (t.temporadas || []).length ? String(t.temporadas[0].episodios) : '' });
+  const fotoGuarda = f => !f ? null : f.tipo === 'mao' ? JSON.stringify(Object.assign({}, S.mao, { tipo: '' })) : f.tipo === 'categoria' ? JSON.stringify(S.catf || {}) : f.tipo === 'lote' ? JSON.stringify(S.lote || {}) : null;
   const mudouFolha = () => !!(S.folha && S.folha.orig != null && fotoGuarda(S.folha) !== S.folha.orig);
   function guardaFechar() {
     if (mudouFolha()) { S.sair = true; render(); return; }
@@ -2488,7 +2572,6 @@
     if (S.ch.fala && !(S.folha && S.folha.tipo === 'conversa')) pararFala();  // o Voltar fechou a Conversa: o microfone para
     if (S.add && S.add.fala && !(S.folha && S.folha.tipo === 'falar')) pararFalaAdd();  // e o do Adicionar
     S.conf = '';
-    S.novaCat = null;
     if (COD.aberto && !st.cod) fecharCodigo();  // e fecha a câmera do código de barras
     if (S.sel && !st.sel) S.sel = null; // o Voltar do celular sai do Selecionar
     if (!st.painel) { S.ch.rapidas = false; S.ch.editando = null; }  // e fecha as perguntas prontas
@@ -2700,15 +2783,15 @@
   const desfazer = (id, antes) => ({ rotulo: 'Desfazer', fazer: async () => {
     try { const v = await api.post('titulo', { acao: 'desfazer', id, antes }); trocar(v.titulo); novaRev(v.rev); delete S.tempEsc[id]; render(); toast('Desfeito.'); } catch (err) { toast(err.message); }
   } });
-  // 0.74.0: um título que sai da lista (o Apagar da ficha, o Largar dos Gráficos) volta pelo Desfazer, com a capa, as notas e o
+  // 0.74.0: um título que sai da lista (o Apagar da ficha) volta pelo Desfazer, com a capa, as notas e o
   // episódio: o mesmo caminho do Selecionar
-  async function tirarDaLista(id, aviso, depois = render) {
+  async function tirarDaLista(id, aviso) {
     const r = await api.post('titulo', { acao: 'apagar_varios', ids: [id] });
     S.e.titulos = S.e.titulos.filter(t => t.id !== id);
     novaRev(r.rev);
     S.conf = '';
     toast(aviso, { rotulo: 'Desfazer', fazer: async () => {
-      try { const v = await api.post('titulo', { acao: 'restaurar', titulos: r.apagados }); v.titulos.forEach(trocar); novaRev(v.rev); depois(); toast('Desfeito.'); } catch (err) { toast(err.message); }
+      try { const v = await api.post('titulo', { acao: 'restaurar', titulos: r.apagados }); v.titulos.forEach(trocar); novaRev(v.rev); render(); toast('Desfeito.'); } catch (err) { toast(err.message); }
     } });
   }
   async function carregar() {
@@ -3423,8 +3506,8 @@
     'sair-ficar': () => { S.sair = false; render(); },
     'sair-nada': () => {},
     'sair-descartar': () => { S.sair = false; fecharFolha(); },
-    'sair-salvar': () => { S.sair = false; const b = $(`#janela [data-a="${S.folha && S.folha.tipo === 'lote' ? 'lote-aplicar' : 'cat-salvar'}"]`); if (b) ACOES[b.dataset.a](b); else render(); },
-    abrir: el => abrirFolha({ tipo: 'titulo', id: el.dataset.id }),
+    'sair-salvar': () => { S.sair = false; const b = $(`#janela [data-a="${{ lote: 'lote-aplicar', mao: 'mao-salvar' }[S.folha && S.folha.tipo] || 'cat-salvar'}"]`); if (b) ACOES[b.dataset.a](b); else render(); },
+    abrir: el => abrirFolha({ tipo: 'titulo', id: el.dataset.id, nov: !!el.closest('#para-ler, #nov-jogos') }),  // 0.78.0: do Agora e das Pesquisas da IA, direto nas novidades
     'add-tipo': el => { S.add.tipo = el.dataset.v; if (S.add.q.trim().length >= 2) { S.add.res = null; buscarTMDB(); } render(); },
     'add-lista': el => { S.add.lista = el.dataset.v; guardar('odisseia-lista', S.add.lista); render(); },
     'add-mais': () => carregarLista(true),
@@ -3521,13 +3604,15 @@
         salvoNaJanela(r.nome);
       } catch (err) { el.disabled = false; toast(err.message); }
     },
-    sit: el => {
-      const v = el.dataset.v, id = S.folha.id, t = S.e.titulos.find(x => x.id === id) || {};
+    sit: async el => {  // 0.78.0: também o atalho da linha (com o data-id)
+      const v = el.dataset.v, id = el.dataset.id || S.folha.id, t = S.e.titulos.find(x => x.id === id) || {};
       const nome = { lendo: 'Lendo', jogando: 'Jogando', acompanhando: 'Acompanhando' }[v] || sitN(t.tipo, v);
       const aviso = x => `${x.nome}: ${nome}` + (v === 'visto' && x.temp ? `, até ${ep(x.temp, x.ep)}.` : '.');
-      if (t.tipo === 'jogo' && v !== 'visto') return mudar(id, { situacao: 'quero', jogando: v === 'jogando', acompanhando: v === 'acompanhando' }, aviso);  // 0.67.0
-      if (t.tipo !== 'livro' || v === 'visto') return mudar(id, { situacao: v }, aviso);
-      return mudar(id, { situacao: 'quero', pagina: v === 'lendo' ? Math.max(1, t.pagina || 0) : 0 }, aviso);  // 0.50.0: o Lendo põe a página
+      const campos = t.tipo === 'jogo' && v !== 'visto' ? { situacao: 'quero', jogando: v === 'jogando', acompanhando: v === 'acompanhando' }  // 0.67.0
+        : t.tipo !== 'livro' || v === 'visto' ? { situacao: v } : { situacao: 'quero', pagina: v === 'lendo' ? Math.max(1, t.pagina || 0) : 0 };  // 0.50.0: o Lendo põe a página
+      if (el.dataset.id) el.disabled = true;
+      if (!await mudar(id, campos, aviso)) el.disabled = false;
+      else if (S.folha && S.folha.tipo === 'sit-titulo') fecharFolha();
     },
     pagina: () => {
       const cp = $('#f-pagina'), ct = $('#f-paginas'), v = cp.value.trim(), tot = ct.value.trim();  // o botão e o Enter ficam ao lado do campo
@@ -3537,26 +3622,34 @@
       return mudar(t.id, Object.assign({ pagina: +v }, tot && +tot !== t.paginas ? { paginas: +tot } : {}), x => `${x.nome}: ${x.pagina ? paginaTxt(x) : 'ainda não começou'}.`);
     },
     'nota-salvar': el => salvarNota(el.dataset.id),
-    cat: async el => { S.novaCat = null; await mudar(S.folha.id, { categoria: el.dataset.v }); if (S.folha && S.folha.tipo === 'cat-titulo') fecharFolha(); },
+    cat: async el => { await mudar(S.folha.id, { categoria: el.dataset.v }); if (S.folha && S.folha.tipo === 'cat-titulo') fecharFolha(); },
+    'add-mao': () => {
+      const l = ligados();
+      S.mao = Object.assign(maoDe({}), { tipo: l.includes(S.add.tipo) ? S.add.tipo : l[0] });
+      abrirFolha({ tipo: 'mao' }, true);
+      if (S.add.q.trim()) { S.mao.nome = S.add.q.trim(); render(); }  // o que se procurou já é o nome (e conta como escrito)
+    },
+    'mao-editar': el => { const t = S.e.titulos.find(x => x.id === el.dataset.id); if (t) { S.mao = maoDe(t); abrirFolha({ tipo: 'mao', id: t.id }, true); } },
+    'mao-tipo': el => { S.mao.tipo = el.dataset.v; render(); },
+    'mao-salvar': async el => {
+      const f = S.folha, m = S.mao;
+      if (!m.nome.trim()) { toast('Escreva o nome.'); recusar($('#mao-nome')); return; }
+      el.disabled = true;
+      try {
+        const r = await api.post('titulo', Object.assign({ acao: 'escrever' }, m, f.id ? { id: f.id } : {}));
+        if (r.novo) S.e.titulos.unshift(r.titulo); else trocar(r.titulo);
+        novaRev(r.rev);
+        f.orig = fotoGuarda(f);
+        toast(r.novo ? `${r.titulo.nome}: ${sitN(r.titulo.tipo, 'quero')}.` : 'Salvo.');
+        if (f.id) fecharFolha(); else abrirFolha({ tipo: 'titulo', id: r.titulo.id });
+      } catch (err) { el.disabled = false; toast(err.message); }
+    },
+    'sit-rapida': el => abrirFolha({ tipo: 'sit-titulo', id: el.dataset.id }, true),
     'cat-rapida': el => abrirFolha({ tipo: 'cat-titulo', id: el.dataset.id }, true),
     'col-cat': el => { S.colCat = el.dataset.v; render(); },
     agrupar: el => { guardar('odisseia-agrupar', el.dataset.v); render(); },
     'vercomo-dobra': () => { guardar('odisseia-ver-fechado', dobraFechada('odisseia-ver-fechado') ? '0' : '1'); semPular('#vercomo-l', render); },
     'agrupar-dobra': () => { guardar('odisseia-agrupar-fechado', dobraFechada('odisseia-agrupar-fechado') ? '0' : '1'); semPular('#agrupar-l', render); },
-    'cat-nova-t': () => { S.novaCat = S.novaCat == null ? '' : null; render(); if (S.novaCat != null) { const c = $('#cat-nova-t'); if (c) c.focus(); } },
-    'cat-nova-criar': async el => {
-      const t = S.e.titulos.find(x => x.id === S.folha.id), nome = (S.novaCat || '').trim();
-      if (!nome) { toast('Escreva o nome da categoria.'); recusar($('#cat-nova-t')); return; }
-      el.disabled = true;
-      try {
-        const r = await api.post('categorias', { acao: 'nova', tipo: t.tipo, nome });
-        S.e.categorias = r.categorias;
-        const c = r.categorias[t.tipo].find(x => x.nome === nome) || r.categorias[t.tipo][r.categorias[t.tipo].length - 1];
-        S.novaCat = null;
-        await mudar(t.id, { categoria: c.id });
-        if (S.folha && S.folha.tipo === 'cat-titulo') fecharFolha();
-      } catch (err) { el.disabled = false; toast(err.message); }
-    },
     // 0.74.0: vai só quem entrou ou saiu: duas pessoas marcando ao mesmo tempo, cada uma no seu celular, não se apagam
     'quem-todos': () => { const t = S.e.titulos.find(x => x.id === S.folha.id), ids = S.e.pessoas.map(p => p.id); mudar(t.id, { [ids.every(p => t.quem.includes(p)) ? 'quem_tira' : 'quem_poe']: ids }); },
     'ir-categorias': () => { if (S.folha) { S.folha = null; S.folhas = []; history.replaceState({ t: S.tela }, ''); } ir('categorias'); },
@@ -3601,7 +3694,7 @@
     'v-limpar-filtros': () => vCat(''),
     'ver-mais': el => { S.abertos.add(el.dataset.v); semPular('#' + CSS.escape((el.closest('.card') || {}).id || 'app') + ' > .rot', render); },
     'ver-quero': el => soSituacao('quero', el.dataset.v || ''),
-    'lado-sit': el => soSituacao(el.dataset.v), 'lado-cat': el => soCategoria(el.dataset.v),
+    'lado-cat': el => soCategoria(el.dataset.v),
     'ir-config': el => { if (el.dataset.v) { S.aba = el.dataset.v; guardar('odisseia-aba', S.aba); } if (S.folha) { S.folha = null; S.folhas = []; history.replaceState({ t: S.tela }, ''); } ir('config'); },
     sobre: () => ir('sobre'),
     'ir-graficos': () => ir('graficos'),
@@ -3615,10 +3708,6 @@
     'gr-ordem-voltar': () => salvarGr({ [ORDEM[S.folha.onde].ordem]: [] }),
     'gr-de-novo': () => { carregarGr(true); render(); },
     'falta-de-novo': el => { pedirDeNovo(el.dataset.v); render(); },
-    largar: async el => {  // 0.53.0: o Largar do O que está parado (o Apagar da ficha, depois do Sim)
-      const depois = () => { carregarGr(true); render(); };
-      try { await tirarDaLista(el.dataset.id, 'Largado: saiu da lista.', depois); depois(); } catch (err) { toast(err.message); }
-    },
     // 0.52.0: as Novidades dos jogos (Pesquisas da IA, a ficha do jogo e Opções)
     'ir-pesquisas': () => { S.nov = null; S.novErro = ''; ir('pesquisas'); },
     'nov-de-novo': () => { S.novErro = ''; carregarNov(true); render(); },
@@ -3918,8 +4007,9 @@
     const campo = ev.target.closest('[data-campo]');
     if (campo) {
       ev.preventDefault();
-      const F = new Set(lerJSON('odisseia-campos', [])), k = campo.dataset.campo;
-      if (F.has(k)) F.delete(k); else F.add(k);
+      const F = new Set(lerJSON('odisseia-campos', [])), k = campo.dataset.campo, veio = !!(S.folha && S.folha.nov && campo.closest('.nov-campo'));
+      if (veio) S.folha.nov = false;
+      if (F.has(k) && !veio) F.delete(k); else F.add(k);
       guardar('odisseia-campos', JSON.stringify([...F]));
       semPular(`[data-campo="${CSS.escape(k)}"]`, render);
       return;
@@ -3958,7 +4048,8 @@
     if (ev.key === 'Enter' && ev.target.id === 'f-itad') { ev.preventDefault(); ACOES['itad-salvar']($('[data-a="itad-salvar"]')); }
     // o nome da categoria: um campo de uma linha só, o Enter salva
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'cat-nome') { ev.preventDefault(); ACOES['cat-salvar']($('[data-a="cat-salvar"]')); }
-    if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'cat-nova-t') { ev.preventDefault(); ACOES['cat-nova-criar']($('[data-a="cat-nova-criar"]')); }
+    // 0.78.0: no Escrever à mão também, menos na Sinopse, que tem linhas
+    if (ev.key === 'Enter' && !ev.shiftKey && ev.target.dataset && ev.target.dataset.mao && ev.target.id !== 'mao-sinopse') { ev.preventDefault(); ACOES['mao-salvar']($('[data-a="mao-salvar"]')); }
   });
   document.addEventListener('input', ev => {
     const id = ev.target.id;
@@ -3976,7 +4067,7 @@
     if (id === 'add-q') { S.add.q = ev.target.value; buscarTMDB(); }
     if (id === 'add-colar-txt' && S.add) S.add.colar = ev.target.value;
     if (id === 'cat-nome' && S.catf) S.catf.nome = ev.target.value;
-    if (id === 'cat-nova-t') S.novaCat = ev.target.value;
+    if (ev.target.dataset.mao && S.mao) S.mao[ev.target.dataset.mao] = ev.target.value;
     if (id === 'perg-nova' && S.ch.editando) S.ch.editando.rascunho = ev.target.value;
     if (ev.target.dataset && ev.target.dataset.edI != null && S.ch.editando) S.ch.editando.lista[Number(ev.target.dataset.edI)] = ev.target.value;
     if (id === 'conv-texto') {  // o botão troca entre o Falar e o Enviar quando o campo fica vazio ou não

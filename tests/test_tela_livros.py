@@ -233,9 +233,9 @@ class Livros(unittest.TestCase):
         pg = self.abrir(antes=lambda p: p.add_init_script("Object.defineProperty(window, 'isSecureContext', { get: () => false });"))
         pg.click("#nav .add")
         pg.wait_for_selector(".folha [data-a=add-foto].pri")
-        # 0.60.0 (os textos da família): o texto da câmera dos 8 apps e o número do código, que só o livro tem
-        self.assertEqual(pg.inner_text(".folha .lead"), "A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home "
-                         "Assistant Cloud. Dá para tirar a foto pelo celular e escolher. Ou escreva na busca o número embaixo do código de barras.")
+        # 0.78.0 (o dono, com o texto do https: "pode tirar essa info")
+        self.assertNotIn("https", pg.inner_text(".folha"))
+        self.assertNotIn("câmera", pg.inner_text(".folha"))
         self.assertEqual(pg.locator(".folha [data-a=add-codigo]").count(), 0)
 
     def test_perguntas_dos_livros(self):

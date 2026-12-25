@@ -186,6 +186,16 @@ def _dt(v):
         return None
 
 
+def reler(jogos, agora):
+    """0.78.0: até a 0.77, abrir a ficha do jogo dava as novidades como lidas também com a seção fechada. No arquivo de antes,
+    as achadas nos últimos 30 dias voltam a contar como por ler, uma vez (o nov_ler)."""
+    for g in jogos.values():
+        for n in (g or {}).get("novidades") or []:
+            desde = _dt(n.get("desde")) if isinstance(n, dict) else None
+            if desde and agora - desde < timedelta(days=30):
+                n["nova"] = True
+
+
 def fresco(g, agora):
     """Conferido há menos de 3 dias: vale o guardado."""
     at = _dt((g or {}).get("at"))

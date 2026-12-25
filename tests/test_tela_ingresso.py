@@ -137,22 +137,38 @@ class Ingresso(unittest.TestCase):
             embaixo = [c for c in m["cards"] if c["l"] == m["l"]]
             self.assertEqual(min(c["t"] for c in embaixo) - m["b"], 18, "e o seguinte embaixo do ingresso")
             self.assertEqual(max(c["b"] for c in embaixo), max(c["b"] for c in m["cards"]), "as duas colunas terminam juntas")
-        # um cartão só, curto: os dois com a mesma altura
-        self.casa(filme(1))
+        # um cartão só, curto, ao lado: os dois com a mesma altura
+        self.casa(jogo(1, "Ilha Azul", jogando=True))
         pg = self.abrir(largura=1280)
         m = pg.evaluate(self.LUGAR)
         self.assertEqual((m["cards"][0]["t"], m["cards"][0]["b"]), (m["t"], m["b"]))
         # um cartão só, comprido: a largura toda para os dois
-        self.casa(*[filme(i, f"Filme {i}") for i in range(6)])
+        self.casa(*[jogo(i, f"Jogo {i}", jogando=True) for i in range(6)])
         pg = self.abrir(largura=1280)
         m = pg.evaluate(self.LUGAR)
         self.assertEqual((m["l"], m["r"]), tuple(m["app"]))
         self.assertEqual((m["cards"][0]["l"], m["cards"][0]["r"], m["cards"][0]["t"] - m["b"]), (m["l"], m["r"], 18))
         # fechado o cartão, o ingresso volta para o lado dele
-        pg.click("#quero > .rot")
+        pg.click("#app .card > .rot")
         pg.wait_for_function("() => !document.querySelector('.ingresso.inteiro')")
         m = pg.evaluate(self.LUGAR)
         self.assertEqual(m["cards"][0]["t"], m["t"])
+        # 0.78.0: os Quero têm a largura toda. Só com eles, o ingresso também; com outros antes, as duas colunas de cima terminam juntas
+        self.casa(*[filme(i, f"Filme {i}") for i in range(6)])
+        pg = self.abrir(largura=1280)
+        m = pg.evaluate(self.LUGAR)
+        self.assertEqual((m["l"], m["r"], m["cards"][0]["l"], m["cards"][0]["r"], m["cards"][0]["t"] - m["b"]), tuple(m["app"]) * 2 + (18,))
+        self.casa(jogo(1, "Ilha Azul", jogando=True), serie(1, "Mar Alto", temp=1, ep=2), {"id": "t0000c001", "tipo": "livro", "nome": "Farol Azul", "pagina": 20, "paginas": 200}, *[filme(i, f"Filme {i}") for i in range(6)])
+        for largura in (1000, 1280, 1920):
+            pg = self.abrir(largura=largura)
+            pg.wait_for_selector(".g-mosaico.mos-on")
+            m = pg.evaluate(self.LUGAR)
+            quero = next(c for c in m["cards"] if c["r"] - c["l"] == m["app"][1] - m["app"][0])
+            cima = [c for c in m["cards"] if c["b"] <= quero["t"]]
+            fins = {max([c["b"] for c in cima if c["l"] == x] + ([m["b"]] if x == m["l"] else [])) for x in {c["l"] for c in cima} | {m["l"]}}
+            self.assertEqual((len(fins), quero["t"] - max(fins)), (1, 18), m)
+            if largura >= 1280:  # um título em cada: a segunda linha começa junto, sem os 4 px de diferença do ingresso
+                self.assertEqual({c["t"] for c in cima if c["t"] > m["t"]}, {m["b"] + 18}, m)
         # todos escondidos
         self.casa(filme(1), agora_ocultos=["quero"])
         pg = self.abrir_sem_cartao(1280)

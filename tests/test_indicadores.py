@@ -101,11 +101,11 @@ class TestSinais(unittest.TestCase):
         d["titulos"].append(dict(d["titulos"][2], id="t00000071", nome="Ilha Inventada", situacao="quero", visto_em=None, plataforma="", plataformas=["PC"]))
         r = REL.dados(d, "tudo", "", PESSOAS, HOJE)
         self.assertEqual({g["k"]: g["rel"] for g in r["graficos"]}, {
-            "fila": False, "parado": False, "idade": False, "episodios": False, "tipos": False, "generos_serie": True, "generos_filme": True, "generos_jogo": True,
+            "fila": False, "parado": False, "idade": False, "episodios": False, "tipos": False, "generos_serie": False, "generos_filme": False, "generos_jogo": False,
             "plataformas_serie": True, "plataformas_filme": True, "plataformas_jogo": True, "categorias": True, "quem_serie": False,
             "quem_filme": False, "quem_jogo": False})
         self.assertEqual(r["alertas"], [{"k": "sem_plataforma", "icone": "gamepad", "titulo": "Jogos sem plataforma", "n": 1,
-                                         "texto": "1 jogo sem plataforma: diga na ficha onde a casa joga.", "titulos": [{"id": "t00000070", "nome": "Torre Inventada"}], "mais": []}],
+                                         "texto": "1 jogo sem plataforma: diga na ficha onde a casa joga.", "titulos": [{"id": "t00000070", "nome": "Torre Inventada"}]}],
                          "o de uma plataforma só já tem onde jogar")
         txt = REL.texto(r)
         self.assertIn("Atenção: 1 jogo sem plataforma: diga na ficha onde a casa joga. (Torre Inventada)", txt)
@@ -240,8 +240,9 @@ class TestIndicadores(unittest.TestCase):
                          "0.58.0: o Cidade Sol, visto dia 20 pelos dois (o Jogo Coral, de abril, não conta)")
         self.assertNotIn("graficos", r)
         r = json.loads(self.usar({"graficos": True}))
-        self.assertEqual([g["id"] for g in r["graficos"]], ["fila", "parado", "idade", "episodios", "tipos", "quem_filme", "quem_serie", "quem_jogo"],
-                         "só os da tela Gráficos (os gêneros, as plataformas e as categorias ficam no Relatório)")
+        self.assertEqual([g["id"] for g in r["graficos"]], ["fila", "parado", "idade", "episodios", "tipos", "generos_filme", "generos_serie", "generos_jogo", "quem_filme",
+                                                                "quem_serie", "quem_jogo"],
+                         "só os da tela Gráficos (as plataformas e as categorias ficam no Relatório; 0.78.0: os gêneros também aqui)")
         g = {x["id"]: x for x in r["graficos"]}
         self.assertEqual(g["fila"]["serie"][-1], {"mes": "2026-11", "entraram": 1, "concluidos": 1})
         self.assertIn("pergunta", g["idade"])

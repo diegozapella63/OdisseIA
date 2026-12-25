@@ -262,16 +262,24 @@ class Mais(unittest.TestCase):
         pg.click("[data-a=b-limpar]")
         pg.wait_for_function("() => document.querySelector('#b-texto').value === ''")
 
-    def test_computador_na_lista_e_voltar(self):
-        """No computador, a barra lateral leva ao Buscar de cada situação (Na lista); o ‹ do alto volta."""
+    def test_computador_midias_e_voltar(self):
+        """0.78.0 (o dono: "pode tirar fora esse na lista aqui"; "BUscar renomear para Midias"): no computador, a barra do lado sem
+        as situações; a aba Mídias, com o ícone dela, fica acesa também com uma situação escolhida; o ‹ do alto volta."""
         S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "visto"}, "person.ana")
         S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.ana")
         pg = self.abrir(1280)
-        pg.click("#lado [data-a=lado-sit][data-v=visto]")
+        self.assertNotIn("Na lista", pg.inner_text("#lado"))
+        aba = "#lado .side-link[data-v=buscar]"
+        pg.click(aba)
         pg.wait_for_selector("#b-texto")
-        self.assertEqual(pg.get_attribute('[data-k="situacao"].on', "data-v"), "visto")
-        pg.click("#lado [data-a=lado-sit][data-v=quero]")
-        pg.wait_for_function("() => (document.querySelector('[data-k=situacao].on') || {dataset: {}}).dataset.v === 'quero'")
+        self.assertEqual((pg.inner_text(aba).strip(), pg.inner_text("#app h1").strip()), ("Mídias", "Mídias"))
+        self.assertEqual(pg.evaluate("a => { const d = s => document.querySelector(s).innerHTML; return d(a + ' svg') === d('.cab-tela h1 svg, .cab-tela .cab-ic svg'); }", aba), True, "o mesmo ícone na barra e no alto")
+        # (o dono: "agrupar e ver como em linhas separadas"): também no computador, cada um na largura toda do cartão
+        cx = pg.evaluate("[...document.querySelectorAll('.sbar .agrupar')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.top), Math.round(r.bottom)]; })")
+        self.assertEqual((len(cx), cx[0][:2] == cx[1][:2], cx[1][2] - cx[0][3], cx[0][1] > 700), (2, True, 8, True), cx)
+        pg.click('[data-a="filtro-set"][data-k="situacao"][data-v="visto"]')
+        pg.wait_for_function("() => (document.querySelector('[data-k=situacao].on') || {dataset: {}}).dataset.v === 'visto'")
+        self.assertEqual(pg.locator("#lado [aria-current=page]").evaluate_all("bs => bs.map(b => b.dataset.v)"), ["buscar"])
         pg.click("#lado [data-a=ir][data-v=mais]") if pg.locator("#lado [data-a=ir][data-v=mais]").count() else pg.click("#lado [data-v=mais]")
         pg.click("[data-a=sobre]")
         pg.wait_for_function("() => document.querySelector('#app h1').textContent.includes('Sobre')")
@@ -1048,7 +1056,7 @@ class Mais(unittest.TestCase):
 
     def test_gravacoes_que_falham(self):
         """Cada gravação que o servidor recusa diz o porquê e não muda nada: na janela da série (o próximo episódio, o
-        Atualizar, o Quem, a Nova categoria e o Apagar), no Selecionar (o Alterar sem mudança, o Alterar e o Apagar), nas
+        Atualizar, o Quem e o Apagar), no Selecionar (o Alterar sem mudança, o Alterar e o Apagar), nas
         Configurações (uma chave, a chave do TMDB, a conta do IGDB, a cor, um tipo e as categorias únicas) e na categoria
         (o Salvar e o Apagar)."""
         S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "person.ana")
@@ -1064,11 +1072,6 @@ class Mais(unittest.TestCase):
         self.viu(pg, "Recusado: titulo atualizar.")
         pg.click(".folha [data-a=quem][data-v='person.beto']")
         self.viu(pg, "Recusado: titulo mudar.")
-        pg.click(".folha [data-a=cat-nova-t]")
-        pg.fill("#cat-nova-t", "Ficção")
-        self.assertEqual(pg.inner_text(".folha [data-a=cat-nova-criar]").strip(), "Adicionar")
-        pg.click(".folha [data-a=cat-nova-criar]")
-        self.viu(pg, "Recusado: categorias nova.")
         pg.click(".folha [data-a=conf][data-v^='apagar:']")
         pg.click(".folha [data-a=apagar]")
         self.viu(pg, "Recusado: titulo apagar_varios.")  # 0.74.0: o Apagar da ficha também tem o Desfazer
@@ -1530,7 +1533,7 @@ class Mais(unittest.TestCase):
                  proximo={"data": d(0), "temp": 6, "ep": 3, "nome": ""}, fim=True),
             dict(base, id="t00000003", tipo="serie", nome="Vazia", situacao="quero", temp=0, ep=0, temporadas=[], ultimo={"data": d(-9), "temp": 1, "ep": 1, "nome": ""}),
             dict(base, id="t00000004", tipo="filme", nome="Curta", situacao="quero", duracao=45, quem=["person.ze"], categoria="c000002",
-                 onde={"assinatura": ["Netflix"], "gratis": [], "alugar": [], "comprar": [], "link": "https://www.justwatch.com/br/filme/curta"}, tmdb_em=d(-2) + "T10:00:00"),
+                 onde={"assinatura": ["Netflix"], "gratis": [], "alugar": [], "comprar": [], "link": "https://www.justwatch.com/br/filme/curta"}, tmdb=90004, tmdb_em=d(-2) + "T10:00:00"),
             dict(base, id="t00000005", tipo="filme", nome="Longa", situacao="quero", duracao=None, categoria="c000001", onde={}),
             dict(base, id="t00000006", tipo="jogo", nome="Torre B", situacao="quero", data=d(40), plataformas=[]),
             dict(base, id="t00000007", tipo="jogo", nome="Torre A", situacao="quero", data=d(20), plataformas=[]),
@@ -1676,9 +1679,9 @@ class Mais(unittest.TestCase):
             pg.click(".folha [data-a=conv-ideia]:has-text('O que tem de novo?')")
         pg.wait_for_selector(".folha .conv-rapidas", state="detached")
 
-    def test_categoria_nova_quem_e_a_serie_que_acaba(self):
-        """Na janela de um título: a Nova categoria abre e fecha, vazia avisa e, escrita, cria e escolhe (na janela só da
-        categoria, ela fecha); tirar uma pessoa e o Todos com todos marcados (tira todos); o último episódio acaba a série;
+    def test_categoria_quem_e_a_serie_que_acaba(self):
+        """Na janela de um título: sem a Nova categoria (0.78.0); na janela só da categoria, escolher fecha; tirar uma
+        pessoa e o Todos com todos marcados (tira todos); o último episódio acaba a série;
         o Atualizar de um jogo diz o IGDB. No Selecionar, desmarcar um e o Apagar sem nenhum marcado não faz nada."""
         apoio.pedir(self.base, "POST", "/api/igdb", {"cliente": apoio.IGDB_ID, "segredo": apoio.IGDB_SEGREDO})
         S.adicionar({"tipo": "serie", "tmdb": 204, "situacao": "quero"}, "person.ana")
@@ -1692,12 +1695,8 @@ class Mais(unittest.TestCase):
         pg = self.abrir()
         pg.click("#nav [data-v=buscar]")
         pg.click("#resultado .tit:has-text('Casa no Morro')")
-        pg.click(".folha [data-a=cat-nova-t]")
-        pg.wait_for_selector("#cat-nova-t")
-        pg.click(".folha [data-a=cat-nova-t]")
-        pg.wait_for_selector("#cat-nova-t", state="detached")
-        pg.click(".folha [data-a=cat-nova-t]")
-        self.tocar_e_ver(pg, ".folha [data-a=cat-nova-criar]", "Escreva o nome da categoria.")
+        pg.wait_for_selector(".folha [data-a=quem-todos]")
+        self.assertEqual(pg.locator(".folha [data-a=cat-nova-t]").count(), 0)
         pg.click(".folha [data-a=quem-todos]")  # os dois marcados: tira todos
         pg.wait_for_function("() => !document.querySelector('.folha [data-a=quem].on')")
         pg.click(".folha [data-a=quem][data-v='person.ana']")
@@ -1707,7 +1706,7 @@ class Mais(unittest.TestCase):
         self.tocar_e_ver(pg, ".folha [data-a=proximo]", "A série acabou.")
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
-        # a categoria pela etiqueta da linha (a janela só da categoria): criar fecha a janela. 0.50.0: sem categoria, a linha
+        # a categoria pela etiqueta da linha (a janela só da categoria): escolher fecha a janela. 0.50.0: sem categoria, a linha
         # não mostra nada (o «+ Categoria» tracejado saiu); a etiqueta é a da categoria que o título já tem
         apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "jogo", "nome": "Velha"})
         d = S.ler()
@@ -1718,9 +1717,7 @@ class Mais(unittest.TestCase):
         pg.click("#nav [data-v=buscar]")
         self.assertEqual(pg.locator("#resultado [data-a=cat-rapida]").count(), 1, "só a linha com categoria tem a etiqueta")
         pg.click("#resultado [data-a=cat-rapida] >> nth=0")
-        pg.click(".folha [data-a=cat-nova-t]")
-        pg.fill("#cat-nova-t", "Rever")
-        pg.click(".folha [data-a=cat-nova-criar]")
+        pg.click(".folha [data-a=cat] >> text=Sem categoria")
         pg.wait_for_selector(".folha", state="detached")
         pg.click("#resultado .tit:has-text('Torre do Relógio')")
         self.tocar_e_ver(pg, ".folha [data-a=atualizar]", "Atualizado pelo IGDB.")
@@ -1891,6 +1888,7 @@ class Mais(unittest.TestCase):
         S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "person.ana")
         S.adicionar({"tipo": "filme", "tmdb": 101, "situacao": "quero"}, "person.ana")
         S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.ana")
+        apoio.pedir(self.base, "POST", "/api/categorias", {"acao": "nova", "tipo": "serie", "nome": "Dramas"})
         pg = self.abrir()
         pg.click("#nav [data-v=buscar]")
         pg.click("#resultado .tit:has-text('Mar de Estrelas')")
@@ -2248,18 +2246,6 @@ class Mais(unittest.TestCase):
             self.config(pg2)
             pg2.wait_for_function("t => (document.querySelector('#uso-ia') || {}).innerText.includes(t)", arg=esperado)
             pg2.close()
-        # a categoria nova com dois espaços no nome: o servidor junta os espaços e a tela acha a que acabou de entrar
-        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.ana")
-        pg3 = self.abrir()
-        pg3.click("#nav [data-v=buscar]")
-        pg3.click("#resultado .tit >> nth=0")
-        pg3.click(".folha [data-a=cat-nova-t]")
-        pg3.fill("#cat-nova-t", "Para  rever")
-        pg3.click(".folha [data-a=cat-nova-criar]")
-        pg3.wait_for_selector(".folha [data-a=cat].on:has-text('Para rever')")
-        pg3.keyboard.press("Escape")
-        pg3.wait_for_selector(".folha", state="detached")
-        pg3.wait_for_selector("#resultado .cat-tag:has-text('Para rever')")
 
     def test_painel_do_home_assistant_mais(self):
         """No painel do Home Assistant: a mensagem que não vem da página em volta não vale; o mesmo caminho duas vezes não

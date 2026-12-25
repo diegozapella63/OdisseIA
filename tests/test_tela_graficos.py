@@ -25,6 +25,10 @@ class Graficos(unittest.TestCase):
         self.addCleanup(lambda: self.assertEqual(self.erros, [], "nenhum erro na página"))
         return pg
 
+    # 0.78.0 (o dono: "nada de dentro dos gráficos opção de clicar, gráfico é gráfico"): o que dá para tocar num cartão, fora o título, que fecha
+    SOLTOS = """[...document.querySelectorAll('#app .card[id^=g-]')].flatMap(c => [...c.querySelectorAll('a, button, input, [data-a], [role=button]')]
+        .filter(e => !e.closest('.rot')).map(e => c.id + ': ' + e.outerHTML.slice(0, 80)))"""
+
     def filtro(self, pg, k, v):
         """0.75.0: o Período e o Tipo são botões, nos Gráficos e no Relatório."""
         pg.click(f'[data-a="filtro-set"][data-k="{k}"][data-v="{v}"]')
@@ -72,8 +76,8 @@ class Graficos(unittest.TestCase):
         self.assertEqual(pg.inner_text(".g-num.com-anel .anel b"), "33%", "o Quantos de quantos: 1 de 3")
         # 0.50.0: os gêneros, onde a casa assiste e quem vê, um cartão de cada tipo, com o ícone do tipo
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#app .card h2')].map(x => x.textContent)"),
-                         ["Resumo", "Entraram e concluídos", "Há quanto tempo esperam", "Episódios por mês", "Por tipo", "Quem vê mais filmes", "Quem vê as séries"],
-                         "0.53.0: os gêneros e onde a casa assiste, só no Relatório")
+                         ["Resumo", "Entraram e concluídos", "Há quanto tempo esperam", "Episódios por mês", "Por tipo", "Gêneros dos filmes", "Gêneros das séries",
+                          "Quem vê mais filmes", "Quem vê as séries"], "onde a casa assiste, só no Relatório; 0.78.0: os gêneros também aqui")
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#g-quem_filme .rank-row')].map(r => [r.querySelector('.rank-nome').textContent, r.querySelector('.pav').textContent, r.classList.contains('frente')])"),
                          [["Ana", "A", False], ["Beto", "B", False]], "o placar: empatados, ninguém na frente")
         self.assertEqual(pg.inner_text("#g-quem_serie .rank-um b"), "Ana", "uma pessoa só: sem o placar")
@@ -89,7 +93,7 @@ class Graficos(unittest.TestCase):
         self.assertFalse(pg.evaluate("window.__pisca"), "sem o esqueleto ao trocar o filtro")
         self.assertNotIn("Por tipo", pg.inner_text("#app"), "com um tipo, sem o Por tipo")
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#app .card h2')].filter(x => /Gêneros|Quem/.test(x.textContent)).map(x => x.textContent)"),
-                         ["Quem vê as séries"], "com o tipo escolhido, só os cartões dele")
+                         ["Gêneros das séries", "Quem vê as séries"], "com o tipo escolhido, só os cartões dele")
         self.filtro(pg, "g-periodo", "ano")
         pg.wait_for_function("() => !document.querySelector('#app .lendo')")
         self.assertEqual(pg.evaluate("localStorage.getItem('odisseia-g-periodo')"), "ano", "o aparelho lembra o período")
@@ -118,7 +122,7 @@ class Graficos(unittest.TestCase):
         pg.click("[data-a=ir-graficos]")
         pg.wait_for_selector(".g-nums")
         cards = lambda: pg.evaluate("[...document.querySelectorAll('#app .card[id^=g-]')].map(c => c.id)")  # noqa: E731
-        sempre = ["g-resumo", "g-fila", "g-idade", "g-episodios", "g-tipos", "g-quem_filme", "g-quem_serie"]
+        sempre = ["g-resumo", "g-fila", "g-idade", "g-episodios", "g-tipos", "g-generos_filme", "g-generos_serie", "g-quem_filme", "g-quem_serie"]
         self.assertEqual(cards(), sempre)
         self.assertEqual(pg.evaluate("(() => { const b = document.querySelector('#app .ordem-fim'); return b && !b.nextElementSibling && b.textContent.trim(); })()"),
                          "Ordem dos cartões", "o botão é o último da aba")
@@ -281,12 +285,14 @@ class Graficos(unittest.TestCase):
         self.assertIn("1 título · 5 a 22 de nov", pg.inner_text(".rel-meta"))
         self.assertEqual(pg.evaluate(ver), [nomes, ["Outro"], True], "o mesmo Período no Relatório")
         self.padrao(pg, "Relatório com o Outro")
+        pg.click(".g-filtros .filtros-h")  # 0.78.0: o Filtros dos Gráficos, fechado lá, vale aqui
         pg.click("#g-de")
         self.padrao(pg, "Relatório com o mês aberto")
         href = pg.get_attribute(".rep-tools a.btn", "href")
         self.assertIn("periodo=outro&de=2026-11-05&ate=2026-11-22", href)
         r = pg.request.get(self.base + "/" + href)
         self.assertEqual((r.status, "5 a 22 de nov" in texto_pdf(r.body())), (200, True), "o PDF com as mesmas datas")
+        pg.click(".g-filtros .filtros-h")
         # de um ano para o outro, a tela e o servidor escrevem igual; uma data torta no aparelho volta para o Tudo
         for datas, nome in (({"de": "2025-12-23", "ate": "2026-01-05"}, "23 dez 2025 a 5 jan"), ({"de": "2025-03-01", "ate": "2025-03-09"}, "1 a 9 de mar de 2025"), ({"de": "ontem"}, "Tudo")):
             pg.evaluate("d => localStorage.setItem('odisseia-g-datas', JSON.stringify(d))", datas)
@@ -395,23 +401,30 @@ class Graficos(unittest.TestCase):
             m = self.medidas(pg)
             self.assertTrue(50 <= m["filtros"] <= 68, f"{largura}: o Filtros fechado com {m['filtros']} px")
             self.assertEqual(round(m["resumo"] - m["sbar"]), 18, f"{largura}: fechado, do Filtros ao Resumo")
-            # o Relatório: o cartão das opções, sem título: o Período e o Tipo (0.75.0: em botões, na largura toda), o Mostrar
-            # itens e o Baixar PDF, no celular um embaixo do outro; no computador, um em cada ponta, com 280 px
+            # o Relatório (0.78.0, o dono: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve
+            # estar fora do retrair"): o Filtros dos Gráficos (aqui, fechado, como ficou lá), com o Período, o Tipo e o Mostrar
+            # itens; embaixo do cartão, sempre à vista, o Baixar PDF: a largura toda no celular, 280 px à direita no computador
             if largura < 1000:
                 pg.go_back()
                 pg.click("[data-a=ir-relatorio]")
             else:
                 pg.click("#lado [data-v=relatorio]")
             pg.wait_for_selector(".rep-tools")
-            self.assertEqual((pg.locator(".rep-tools .filtros-h").count(), pg.locator(".rep-tools .rot").count()), (0, 0), "sem título e sem fechar")
-            caixas = pg.evaluate("[...document.querySelector('.rep-tools').children].map(c => { const r = c.getBoundingClientRect(); return [c.className.split(' ').pop(), Math.round(r.top), Math.round(r.width)]; })")
-            self.assertEqual([c[0] for c in caixas], ["fg", "fg", "rel-sw", "rep-pdf"])
-            if largura < 1000:
-                self.assertEqual(len({c[1] for c in caixas}), 4, "no celular, um por linha")
-                self.assertEqual(len({c[2] for c in caixas}), 1, "todos na largura do cartão")
-            else:
-                self.assertEqual((len({c[1] for c in caixas}), caixas[2][1] == caixas[3][1], [c[2] for c in caixas[2:]]), (3, True, [280, 280]))
-                self.assertEqual(caixas[0][2], caixas[1][2])
+            caixas = lambda s: pg.evaluate("s => [...document.querySelectorAll(s)].map(c => { const r = c.getBoundingClientRect(); return [c.className.split(' ').pop(), Math.round(r.top), Math.round(r.width), Math.round(r.right), Math.round(r.bottom)]; })", s)  # noqa: E731
+            self.assertEqual((pg.get_attribute(".rep-tools .filtros-h", "aria-expanded"), pg.is_visible("[data-a=rel-itens]"), pg.is_visible(".rep-pdf")), ("false", False, True))
+            self.padrao(pg, f"Relatório em {largura}, com o Filtros fechado")
+            for aberto in (False, True):
+                if aberto:
+                    pg.click(".rep-tools .filtros-h")
+                    pg.wait_for_selector("[data-a=rel-itens]")
+                cartao, pdf = caixas(".rep-tools > *")
+                self.assertEqual((cartao[0], pdf[0], pdf[1] - cartao[4], pdf[3]), ("g-filtros", "rep-pdf", 18, cartao[3]), largura)
+                self.assertEqual(pdf[2], cartao[2] if largura < 1000 else 280, largura)
+            dentro = caixas(".rep-tools .sfiltros-chips > *")
+            self.assertEqual(([c[0] for c in dentro], len({c[1] for c in dentro})), (["fg", "fg", "rel-sw"], 3), "um por linha")
+            self.assertEqual(dentro[0][2], dentro[1][2])
+            self.assertEqual(dentro[2][2], dentro[0][2] if largura < 1000 else 280)
+            if largura >= 1000:
                 # o Mostrar mais (das listas do TMDB) como os botões de ação: à direita, com 280 px
                 mp = pg.evaluate("""(() => { document.querySelector('#app').insertAdjacentHTML('beforeend', '<div class="acoes mais-pe" id="mp"><button class="btn out">Mostrar mais</button></div>');
                   const d = document.querySelector('#mp').getBoundingClientRect(), b = document.querySelector('#mp .btn').getBoundingClientRect();
@@ -438,7 +451,7 @@ class Graficos(unittest.TestCase):
         S.salvar(d)
         pg = self.abrir()
         pg.click("#nav [data-v=buscar]")
-        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar .alto-dois').children].map(c => c.className)").count("agrupar vercomo"), 1)
+        self.assertEqual(pg.evaluate("[...document.querySelector('.sbar > .alto-card').children].map(c => c.className)").count("agrupar vercomo"), 1)
         self.assertEqual(pg.locator("#resultado .ssum .modo").count(), 0, "fora da linha do Selecionar")
         pg.click(".vercomo [data-a=modo][data-v=lista]")
         pg.wait_for_selector("#resultado .titulos.curtas")
@@ -522,11 +535,10 @@ class Graficos(unittest.TestCase):
         self.assertFalse(S.ler()["ajustes"]["historico"])
         self.assertEqual(pg.evaluate("[...document.querySelectorAll('#nav .in > button')].map(b => b.dataset.v || 'add')"), ["agora", "buscar", "add", "graficos", "mais"], "0.51.1: os Gráficos no lugar do Concluídos")
         self.assertEqual(pg.get_attribute("#nav .in", "class"), "in n5")
-        self.assertEqual(pg.locator("#lado [data-a=lado-sit]").count(), 1, "na lateral, só o Quero ver")
         # 0.51.2 (o dono: «Não faz sentido mostrar a situação [se] eu desliguei o recurso de concluídos»): a ficha sem a
         # Situação; terminar é a lixeira, que tira da lista
         pg.click("#nav [data-v=buscar]")
-        self.assertEqual(pg.locator('[data-k="situacao"]').count(), 0, "sem a Situação nos filtros")
+        self.assertEqual(pg.locator('[data-k="situacao"][data-v="visto"]').count(), 0, "sem o Visto na Situação dos filtros")
         self.assertEqual(pg.locator("#resultado .tit").count(), 2, "o Farol Distante (visto) não aparece")
         pg.click("#resultado .tit:has-text('A Grande Viagem')")
         pg.wait_for_selector(".folha .topo-tit")
@@ -578,50 +590,32 @@ class Graficos(unittest.TestCase):
         pg.wait_for_selector("#g-fila .g-frase")
         cards = pg.evaluate("[...document.querySelectorAll('#app .card')].map(c => c.id)")
         self.assertEqual(cards[:5], ["g-resumo", "g-sem_plataforma", "g-fila", "g-parado", "g-idade"])
-        self.assertFalse([c for c in cards if c.startswith(("g-generos", "g-plataformas", "g-categorias"))], "só no Relatório")
+        self.assertFalse([c for c in cards if c.startswith(("g-plataformas", "g-categorias"))], "só no Relatório")
         self.assertIn("a fila", pg.inner_text("#g-fila .g-frase"))
         self.assertEqual(pg.get_attribute("#g-parado .g-frase", "class"), "g-frase s-ruim")
         self.assertIn("Mar de Estrelas", pg.inner_text("#g-parado"))
         self.assertIn("T1 E2 · parado há 2 meses", pg.inner_text("#g-parado"))
         self.assertIn("1 jogo sem plataforma", pg.inner_text("#g-sem_plataforma"))
         self.padrao(pg, "Gráficos com os sinais")
-        pg.click("#g-parado [data-a=abrir].btn")
-        pg.wait_for_selector(".folha .topo-tit")
-        self.assertEqual(pg.inner_text(".folha .folha-h h2, .folha h2").strip(), "Mar de Estrelas")
-        pg.keyboard.press("Escape")
-        pg.wait_for_selector(".folha", state="detached")
-        pg.click(f"#g-parado [data-a=conf][data-v='largar:{serie['id']}']")
-        self.assertIn("Largar «Mar de Estrelas»? Sai da lista.", pg.inner_text("#g-parado"))
-        self.padrao(pg, "O Largar")
-        pg.click("#g-parado [data-a=largar]")
-        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Largado: saiu da lista.')")
-        self.assertNotIn(serie["id"], [t["id"] for t in S.ler()["titulos"]])
-        pg.wait_for_function("() => !document.querySelector('#g-parado')")
+        self.assertEqual(pg.evaluate(self.SOLTOS), [], "nada para clicar dentro dos gráficos")
         # o Relatório: tudo, e os do Relatório; o O que está parado sem os botões
         pg.click("#nav [data-v=mais]")
         pg.click("[data-a=ir-relatorio]")
-        pg.wait_for_selector("#g-generos_filme")
-        self.assertEqual(pg.locator("#app [data-a=largar], #app [data-a=conf]").count(), 0)
-        for k in ("g-fila", "g-idade", "g-sem_plataforma", "g-generos_filme", "g-plataformas_filme"):
+        pg.wait_for_selector("#g-plataformas_filme")
+        self.assertEqual(pg.evaluate(self.SOLTOS), [], "nem no Relatório")
+        for k in ("g-fila", "g-parado", "g-idade", "g-sem_plataforma", "g-generos_filme", "g-plataformas_filme"):
             self.assertEqual(pg.locator(f"#{k}").count(), 1, k)
         pg.close()
-        # no computador, com uma série parada de novo (o Continuar e o Largar no cartão de meia largura)
-        S.adicionar({"tipo": "serie", "tmdb": 202, "situacao": "quero"}, "")
-        d = S.ler()
-        next(t for t in d["titulos"] if t["tipo"] == "serie").update(temp=1, ep=2, atualizado="2026-09-01T10:00:00")
-        S.salvar(d)
-        os.remove(S.PROG_ARQ)
+        # no computador
         pc = self.abrir(1280, "light")
         pc.click("#lado [data-v=graficos]")
         pc.wait_for_selector("#g-parado .g-parado")
         self.padrao(pc, "Gráficos com os sinais no computador")
-        fora = pc.evaluate("""[...document.querySelectorAll('#app .card .btn')].filter(b => b.getBoundingClientRect().right > b.closest('.card').getBoundingClientRect().right + 0.5).map(b => b.textContent)""")
-        self.assertEqual(fora, [], "o Continuar e o Largar dentro do cartão de meia largura")
+        self.assertEqual(pc.evaluate(self.SOLTOS), [], "nada para clicar no computador também")
         pc.close()
 
-    def test_paginas_muitos_parados_e_o_largar_que_falha(self):
-        """As páginas lidas por mês (colunas simples), o «e mais» do O que está parado e do aviso dos jogos sem plataforma
-        (as linhas de cada um até 8), e o Largar que falha: o erro no aviso de baixo, e o título continua na lista."""
+    def test_paginas_e_muitos_parados(self):
+        """As páginas lidas por mês (colunas simples) e, com mais de 8, o «e mais» do O que está parado e dos jogos sem plataforma, só escrito."""
         S.guardar_igdb(apoio.IGDB_ID, apoio.IGDB_SEGREDO)
         d = S.ler()
         d["ajustes"]["tipos"]["livro"] = True
@@ -644,19 +638,10 @@ class Graficos(unittest.TestCase):
         pg.wait_for_selector("#g-paginas .g-cols")
         self.assertIn("40", pg.inner_text("#g-paginas"))
         self.assertEqual(pg.locator("#g-parado .g-parado").count(), 8)
-        # 0.74.0: o resto abre aqui mesmo (era um «e mais 2» que não abria nada)
-        self.assertEqual(pg.inner_text("#g-parado [data-a=ver-mais]").strip(), "Ver mais (2)")
-        self.assertEqual(pg.locator("#g-sem_plataforma .escolha").count(), 8)
+        self.assertEqual(pg.inner_text("#g-parado .g-mais"), "e mais 2")
+        self.assertIn("e mais 2", pg.inner_text("#g-sem_plataforma .lead"))
+        self.assertEqual(pg.evaluate(self.SOLTOS), [])
         self.padrao(pg, "Gráficos com muitos parados")
-        for k, linhas in (("parado", ".g-parado"), ("sem_plataforma", ".escolha")):
-            pg.click(f"#g-{k} [data-a=ver-mais]")
-            pg.wait_for_function("([k, s]) => document.querySelectorAll(`#g-${k} ${s}`).length === 10", arg=[k, linhas])
-            self.assertEqual(pg.locator(f"#g-{k} [data-a=ver-mais]").count(), 0)
-        pg.route("**/api/titulo", lambda r: r.fulfill(status=500, content_type="application/json", body='{"erro": "Sem gravar agora."}'))
-        pg.click(f"#g-parado [data-a=conf][data-v='largar:{serie['id']}']")
-        pg.click("#g-parado [data-a=largar]")
-        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Sem gravar agora.')")
-        self.assertIn(serie["id"], [t["id"] for t in S.ler()["titulos"]])
 
     def test_ficha_sem_situacao(self):
         """0.51.2 (o dono, com o print da ficha de um jogo: «Não faz sentido mostrar a situação [se] eu desliguei o recurso de
@@ -831,9 +816,17 @@ class Graficos(unittest.TestCase):
         pg.click("[data-a=rel-itens]")
         pg.wait_for_function("() => !document.querySelector('.rel-list')")
         self.assertEqual(pg.evaluate("localStorage.getItem('odisseia-rel-itens')"), "0")
-        # 0.50.0 (o dono: "No relatório os filtros não precisam ser retraíveis e nem deve chamar de filtros"): as opções
-        # num cartão sem título, sempre abertas
-        self.assertEqual((pg.locator(".g-filtros").count(), pg.locator(".rep-tools .fg-ops[aria-label=Período]").count()), (0, 1))
+        # 0.78.0 (o dono: "O mostrar deve estar dentro do retrivel de filtros"): as opções no Filtros dos Gráficos; fechado, ele
+        # diz o que está escolhido, também o Mostrar itens
+        self.assertEqual((pg.locator(".rep-tools > .g-filtros").count(), pg.locator(".rep-tools .fg-ops[aria-label=Período]").count()), (1, 1))
+        pg.click("[data-a=rel-itens]")
+        pg.wait_for_selector(".rel-list")
+        pg.click(".rep-tools .filtros-h")
+        pg.wait_for_selector(".rep-tools .sfiltros-chips[hidden]", state="attached")
+        self.assertIn("com os itens", pg.inner_text(".rep-tools .filtros-h"))
+        pg.click(".rep-tools .filtros-h")
+        pg.click("[data-a=rel-itens]")
+        pg.wait_for_function("() => !document.querySelector('.rel-list')")
         # nada no período: os títulos são de antes
         d = S.ler()
         for t in d["titulos"]:

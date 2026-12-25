@@ -210,10 +210,64 @@ class Novidades(unittest.TestCase):
                 # a última: o cartão e o número somem
                 pg.click("#para-ler .tit")
                 pg.wait_for_selector(".folha .nov-lista .tag.novo")
+                self.agora(pg, [], "", None)
                 pg.keyboard.press("Escape")
                 self.agora(pg, [], "", None)
                 self.assertEqual(pg.locator("#para-ler").count(), 0)
                 pg.close()
+
+    def test_0_78_so_conta_como_lida_quando_aparece(self):
+        """0.78.0 (o dono: "no agora do odisseia tem que mostrar as novidades de jogos pendentes de leitura"): com a seção
+        Novidades fechada neste aparelho, ou lá embaixo, abrir a ficha não dá as novidades como lidas; aberta e à vista, dá. Pelo
+        Agora, a ficha abre direto na seção, e o aparelho continua lembrando dela fechada."""
+        S.mudar_ajustes({"novidades": True})
+        nome = next(t["nome"] for t in S.ler()["titulos"] if t["id"] == self.torre)
+        porler = lambda: S.NV.novas(S.nov_ler()["jogos"][self.torre])  # noqa: E731
+        uma = ([[nome, "2 novas"]], "1", "Agora: 1 item precisa de atenção")
+        pg = self.abrir(390)
+
+        def ficha(fechada):
+            """A ficha pela aba Mídias, não pelo Agora."""
+            pg.click("#nav [data-v=buscar]")
+            pg.click(f"#resultado [data-a=abrir][data-id={self.torre}]")
+            pg.wait_for_selector(".folha .nov-campo" + (".fechado" if fechada else ":not(.fechado)"))
+            pg.wait_for_selector(".folha .nov-lista li", state="attached")
+
+        def recomeca(fechadas, altura=800):
+            self.guardar(**{self.torre: (1, 1)})
+            pg.evaluate("f => localStorage.setItem('odisseia-campos', JSON.stringify(f))", fechadas)
+            apoio.tamanho(pg, 390, altura)
+            pg.goto(self.base + "/")
+            pg.wait_for_selector("#nav [data-v=agora]")
+            self.agora(pg, *uma)
+        # fechada neste aparelho: a ficha aberta não lê; abrir a seção, sim
+        recomeca(["Novidades"])
+        ficha(True)
+        pg.wait_for_timeout(500)
+        self.assertEqual((porler(), pg.inner_text("#nav .side-badge")), (2, "1"), "ninguém viu: continua por ler")
+        pg.click(".folha .nov-campo [data-campo]")
+        self.esperar(lambda: porler() == 0, "aberta e à vista: lidas")
+        # lá embaixo, numa tela baixa: só depois de rolar até ela
+        recomeca([], 420)
+        ficha(False)
+        pg.evaluate("document.querySelector('.folha-corpo').scrollTop = 0")
+        self.assertTrue(pg.evaluate("document.querySelector('.folha .nov-lista li').getBoundingClientRect().top > innerHeight"), "a lista fora da tela")
+        pg.wait_for_timeout(500)
+        self.assertEqual(porler(), 2)
+        pg.evaluate("document.querySelector('.folha .nov-lista li').scrollIntoView({ block: 'center' })")
+        self.esperar(lambda: porler() == 0, "rolou até ela: lidas")
+        # pelo Agora: direto na seção, aberta, também no aparelho que a tinha fechado (e continua lembrando)
+        recomeca(["Novidades"], 420)
+        pg.click("#para-ler .tit")
+        pg.wait_for_selector(".folha .nov-campo:not(.fechado) .nov-lista .tag.novo")
+        self.esperar(lambda: porler() == 0, "lidas")
+        self.assertTrue(pg.evaluate("(() => { const r = document.querySelector('.folha .nov-lista li').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()"), "a primeira novidade à vista")
+        self.padrao(pg, "a ficha direto nas Novidades")
+        self.assertEqual(pg.evaluate("localStorage.getItem('odisseia-campos')"), '["Novidades"]')
+        # o toque no título fecha, como em qualquer seção
+        pg.click(".folha .nov-campo [data-campo]")
+        pg.wait_for_selector(".folha .nov-campo.fechado")
+        self.assertEqual(pg.evaluate("localStorage.getItem('odisseia-campos')"), '["Novidades"]')
 
     def test_0_75_o_numero_em_outro_aparelho_e_sem_gravar(self):
         """0.75.0: o que o Beto lê no celular dele (ou o que a conferência sozinha acha) muda o cartão e o número na tela aberta
@@ -580,7 +634,11 @@ class Novidades(unittest.TestCase):
         pg.route(lambda u: u.endswith("/api/novidades"), so_o_visto)
         pg.click(f"#nov-jogos [data-a=abrir][data-id={dois}]")
         pg.wait_for_selector(".folha .nov-lista .tag.novo")
-        self.esperar(lambda: falhas, "o visto pedido")
+        for _ in range(60):  # a rota só anda com a página: o visto sai quando a novidade aparece na tela
+            if falhas:
+                break
+            pg.wait_for_timeout(50)
+        self.assertTrue(falhas, "o visto pedido")
         self.assertTrue(S.nov_ler()["jogos"][dois]["novidades"][0]["nova"])
         # o Buscar de novo e o Apagar (0.67.0) que falham: o erro no aviso de baixo, e a ficha continua
         for bt in (".folha [data-a=nov-buscar]", ".folha [data-a=nov-apagar]"):

@@ -153,7 +153,7 @@ class SemCorte(unittest.TestCase):
                 return pg.click(f"#app [data-a=ir-{tela}]")
 
             pg.click(f"{menu} [data-v=buscar]")
-            ver("Buscar", 5)
+            ver("Mídias", 5)
             pg.click(f"#app [data-a=abrir][data-id={jogo}]")
             ver("a ficha do jogo", 2, ".folha .topo-tit")
             fechar()
