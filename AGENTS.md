@@ -93,7 +93,7 @@ verdade, com a sua chave em Configurações). `ODISSEIA_TMDB` e `ODISSEIA_TMDB_I
    CHANGELOG. Correção = patch (0.1.0 → 0.1.1); novidade = minor (0.1.x → 0.2.0).
 5. `odisseia/CHANGELOG.md`: nova seção no topo, em português, do ponto de vista de quem usa.
 6. `odisseia/DOCS.md` quando muda o comportamento ou aparece algo novo.
-7. Commit em `main` com mensagem em português ("OdisseIA 0.2.0: ..."), `git pull --rebase` e push. O GitHub roda os
+7. Commit em `main` com mensagem em português ("OdisseIA 0.2.0: ..."), `git pull --rebase` e push no ramo `pronto` (`git push origin HEAD:pronto`): o `main` anda sozinho quando a imagem do app está guardada (`PADROES.md`, **Toda mudança**). O GitHub roda os
    testes a cada push (aba Actions).
 
 ## Arquivos iguais em todos os apps
