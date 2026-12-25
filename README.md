@@ -17,6 +17,7 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 - **Adicionar** pelo nome, pelas listas prontas (em alta, mais populares, mais bem avaliados, estreias e coleções) ou escrevendo à mão, com a capa: filmes e séries em português (TMDB), jogos (IGDB); uma série ou uma coleção inteira de uma vez. O **Falar** do alto adiciona pela voz.
 - **Livros** (opcional): pelo nome ou pelo autor no Google Books, pelo código de barras (a câmera ou uma foto) na BrasilAPI, com a capa, a sinopse e o autor; Quero ler, Lendo (com a página e o anel) e Lido.
 - **Situação, episódio, categoria (com cor), quem vê, onde assistir no Brasil** (dados da JustWatch) e **onde jogar**.
+- **Cada um no seu** (opcional): numa série, cada pessoa marca o episódio em que parou.
 - **Categorias** com cor, uma lista para cada tipo ou uma só para tudo (**Categorias únicas**); no computador, também na barra lateral.
 - **Gráficos** e **Relatório da jornada** (com o PDF): o resumo, quantos entraram e quantos foram concluídos por mês, o que está parado, há quanto tempo a lista espera e os jogos sem plataforma, cada um dizendo se está bom ou ruim; os tipos e quem vê; no Relatório, também os gêneros, as plataformas e as categorias.
 - **Mídias** e **Concluídos**, em capas ou em lista, agrupados por categoria ou gênero e na ordem que você escolher, com o Selecionar para marcar como visto, mudar ou apagar vários de uma vez.
@@ -25,6 +26,7 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 - **As lojas de jogos** (opcional): as bibliotecas da Steam (com as horas e as conquistas), da Epic, da GOG, do Xbox, da Amazon Games, da EA e da Ubisoft, juntas em **Biblioteca de jogos**; você escolhe o que vai para Quero jogar ou Jogando. O **Menor preço** (IsThereAnyDeal ou CheapShark) dos jogos que vocês querem, com o aviso de promoção, e o **Grátis na Epic**.
 - **Novidades dos jogos** (opcional, com a IA): a IA procura na internet as atualizações, as temporadas, as expansões e os eventos dos jogos acompanhados, em **Pesquisas da IA** e na ficha do jogo; o que ninguém leu ainda aparece no **Agora**; confere sozinha de tempos em tempos e pode avisar no celular.
 - **Aviso no celular** (opcional) no dia em que sai um episódio, um filme ou um jogo da lista, para cada pessoa só o que é dela.
+- **Na agenda da casa**: com a [CronologIA](https://github.com/diegozapella63/cronologia-ha), o que sai nos próximos 30 dias aparece no calendário.
 - **Pelo CorrerIA**: na Conversa do CorrerIA, no WhatsApp, em outra IA, na Ronda do lazer e nos Gráficos e quadros do CorrerIA (os episódios, os filmes e os jogos que saem hoje).
 - **Sensores no Home Assistant**: Quero ver, as séries em andamento, o próximo episódio, o próximo jogo, o que foi concluído no mês, o que sai hoje e os jogos em promoção.
 - **Dados**: exportar (também em planilha), backup na pasta share, importar, versões anteriores e começar do zero; tema claro e escuro e a cor da casa.

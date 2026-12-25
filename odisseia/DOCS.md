@@ -91,6 +91,7 @@ Cada campo da janela (Situação, Categoria, Quem, Onde assistir, Sinopse…) fe
 - **Visto em** (num jogo, **Jogado em**; num livro, **Lido em**): o dia em que a casa viu, no que já foi concluído. Toque na data para mudar, até hoje. Os Gráficos, o Relatório, o sensor do mês e a ordem dos Concluídos usam esse dia.
 - **Menor preço** (num jogo em Quero jogar, com o Menor preço ligado): o melhor preço de agora, a loja e o desconto, e o menor preço de todos.
 - **Parou em** (séries): a temporada e o último episódio visto. **Vi o T2 E6** marca o seguinte. No último episódio de uma série que acabou, ela vira **Visto** sozinha.
+- **Cada um no seu** (séries, com o **Marcar quem vê** ligado e duas pessoas ou mais em **Quem**): cada pessoa marca onde parou. Vem desligado. Ligado, o **Parou em** ganha uma linha por pessoa, com o episódio de cada uma: toque na pessoa para marcar o dela. No começo, todos ficam onde a casa parou. O **Continuar vendo** e o botão do próximo episódio são os de quem está na tela. Quem não está em **Quem** vê o episódio de quem está mais à frente, o mesmo dos Gráficos, do Relatório e dos sensores. A série vira **Visto** quando todos chegam ao fim. Pela Conversa e pelo CorrerIA, diga de quem é: «o Beto viu o próximo de Mar Alto».
 - **Categoria**: Sem categoria ou uma das categorias da casa do tipo do título, com a bolinha na cor dela. As categorias são criadas em **Mais › Categorias**.
 - **Quem**: quem da casa quer ver ou viu (as pessoas do Home Assistant); **Todos** marca a casa toda. Liga e desliga em **Configurações › Opções › Quem vê** (numa instalação nova, começa desligado).
 - **Onde assistir**: no Brasil, por assinatura, grátis, para alugar ou comprar. Dados da JustWatch, pelo TMDB. Num jogo, **Onde jogar**: as plataformas, pelo IGDB.
@@ -150,6 +151,10 @@ Em **Configurações › Opções › O que sai**, o **Avisar no celular** (desl
 - **Quem recebe**: as pessoas da casa, nos celulares do app Home Assistant ligados a elas em Configurações › Pessoas. Com o **Marcar quem vê** ligado, cada pessoa recebe o que está marcado para ela e o que não tem ninguém marcado.
 - **Testar no meu celular** manda um aviso de exemplo para quem está na tela.
 - Se o Home Assistant não aceitar o aviso, o OdisseIA tenta de novo a cada meia hora, no mesmo dia.
+
+## O que sai na agenda da casa
+
+Com a [CronologIA](https://github.com/diegozapella63/cronologia-ha) 1.228.0 ou mais nova, os episódios, as estreias dos filmes e os lançamentos dos jogos dos próximos 30 dias aparecem na agenda, no dia em que saem, só para ler. Ligue na CronologIA, em **Mais › Configurações › Integrações › OdisseIA**. Aqui não há nada para ligar: o OdisseIA deixa a lista em `share/odisseia/integracao.json`, com os nomes de **Quem** só quando o **Marcar quem vê** está ligado.
 
 ## Novidades dos jogos
 

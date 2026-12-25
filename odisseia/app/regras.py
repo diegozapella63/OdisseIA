@@ -230,9 +230,18 @@ def limpar_titulo(t):
         o["temp"], o["ep"] = _int(t.get("temp"), 0, 999), _int(t.get("ep"), 0, 9999)
         if not o["temp"] or not o["ep"]:
             o["temp"] = o["ep"] = 0
+        if isinstance(t.get("cada"), dict):  # 0.86.0: o Cada um no seu (só com ele ligado): {pessoa: {temp, ep}}
+            o["cada"] = {p: _parada(e) for p, e in list(t["cada"].items())[:24] if isinstance(p, str) and PESSOA_RE.match(p)}
         o["proximo"], o["ultimo"] = _ep(t.get("proximo")), _ep(t.get("ultimo"))
         o["fim"] = t.get("fim") is True
     return o
+
+
+def _parada(e):
+    """{temp, ep} de uma pessoa; faltando um dos dois, nenhum episódio."""
+    e = e if isinstance(e, dict) else {}
+    temp, ep = _int(e.get("temp"), 0, 999), _int(e.get("ep"), 0, 9999)
+    return {"temp": temp, "ep": ep} if temp and ep else {"temp": 0, "ep": 0}
 
 
 def _juntar_categorias(categorias, titulos):
@@ -574,6 +583,10 @@ def escrever(d, c, quem, agora):
         t["temporadas"] = [{"n": i, "episodios": eps} for i in range(1, n + 1)] if n and eps else []
         if t["temp"] > n or t["ep"] > eps:  # menos temporadas ou episódios do que a casa já viu: a casa marca de novo
             t["temp"] = t["ep"] = 0
+        for e in (t.get("cada") or {}).values():
+            if e["temp"] > n or e["ep"] > eps:
+                e.update(temp=0, ep=0)
+        _juntar_cada(t)
     return t, novo
 
 
@@ -586,6 +599,37 @@ def episodios_ate(t, temp, ep):
         elif s["n"] == temp:
             n += min(ep, s["episodios"])
     return n
+
+
+def cada_um(t, d=None):
+    """0.86.0 (a ideia OD-R46): as pessoas de Quem de uma série com o «Cada um no seu» ligado, cada uma com o seu episódio em t["cada"];
+    sem ele, com uma pessoa só ou (com d) sem o Marcar quem vê, []. temp e ep do título são os de quem está mais à frente."""
+    liga = t["tipo"] == "serie" and t.get("cada") is not None and len(t["quem"]) > 1
+    return list(t["quem"]) if liga and (d is None or (d.get("ajustes") or {}).get("quem")) else []
+
+
+def onde_parou(t, pessoa=None):
+    """(temp, ep): o da pessoa, com o «Cada um no seu»; sem ele, ou fora de Quem, o da casa."""
+    e = (t["cada"].get(pessoa) or _parada(None)) if pessoa in cada_um(t) else t
+    return e.get("temp", 0), e.get("ep", 0)
+
+
+def vista(t, pessoa=None):
+    """O título como a pessoa o vê: com o episódio em que ela parou."""
+    temp, ep = onde_parou(t, pessoa)
+    return dict(t, temp=temp, ep=ep)
+
+
+def _juntar_cada(t):
+    if t.get("cada") is not None and t["quem"]:
+        t["temp"], t["ep"] = max((e["temp"], e["ep"]) for e in (t["cada"].get(p) or _parada(None) for p in t["quem"]))
+
+
+def _todos_em(t, temp, ep):
+    """O episódio da casa: com o «Cada um no seu», o de cada pessoa de Quem também."""
+    t["temp"], t["ep"] = temp, ep
+    if t.get("cada") is not None:
+        t["cada"].update({p: {"temp": temp, "ep": ep} for p in t["quem"]})
 
 
 def faltam(t):
@@ -672,6 +716,21 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
             if fora:
                 raise ErroRegra("Pessoa que não está na casa: " + ", ".join(fora) + ".")
         t["quem"] = list(dict.fromkeys(q))[:12]
+        if t.get("cada") is not None and t["quem"]:  # 0.86.0: quem sai e volta segue de onde parou
+            if any(p in t["cada"] for p in t["quem"]):
+                _juntar_cada(t)
+            else:
+                _todos_em(t, t["temp"], t["ep"])
+    if "cada" in campos:  # 0.86.0: o Cada um no seu: todos começam onde a casa parou
+        if t["tipo"] != "serie":
+            raise ErroRegra("O Cada um no seu é só numa série.")
+        if not campos["cada"]:
+            t.pop("cada", None)
+        elif len(t["quem"]) < 2:
+            raise ErroRegra("Marque em Quem pelo menos duas pessoas.")
+        elif t.get("cada") is None:
+            t["cada"] = {}
+            _todos_em(t, t["temp"], t["ep"])
     if "categoria" in campos:
         c = campos["categoria"] or ""
         if c and (not isinstance(c, str) or (categorias is not None and c not in {x["id"] for x in categorias})):
@@ -694,18 +753,26 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
     if "temp" in campos or "ep" in campos:
         if t["tipo"] != "serie":
             raise ErroRegra("Episódio só numa série.")
-        temp, ep = campos.get("temp", t["temp"]), campos.get("ep", t["ep"])
+        de = campos.get("pessoa") or None  # 0.86.0: de quem é o episódio, com o Cada um no seu
+        if de and de not in cada_um(t):
+            raise ErroRegra("Essa pessoa não está em Quem, com o Cada um no seu ligado.")
+        era = onde_parou(t, de)
+        temp, ep = campos.get("temp", era[0]), campos.get("ep", era[1])
         if not isinstance(temp, int) or not isinstance(ep, int) or isinstance(temp, bool) or isinstance(ep, bool):
             raise ErroRegra("A temporada e o episódio são números.")
         if temp == 0 or ep == 0:
-            t["temp"] = t["ep"] = 0
+            temp = ep = 0
         else:
             s = next((s for s in t.get("temporadas") or [] if s["n"] == temp), None)
             if t.get("temporadas") and not s:
                 raise ErroRegra(f"Essa série não tem a temporada {temp}.")
             if s and not 1 <= ep <= s["episodios"]:
                 raise ErroRegra(f"A temporada {temp} tem {s['episodios']} episódios.")
-            t["temp"], t["ep"] = temp, ep
+        if de:
+            t["cada"][de] = {"temp": temp, "ep": ep}
+            _juntar_cada(t)
+        else:
+            _todos_em(t, temp, ep)
     if "paginas" in campos:  # 0.74.0: o total da edição da casa (a fonte diz o de outra); o Atualizar não troca mais
         n = campos["paginas"]
         if t["tipo"] != "livro":
@@ -763,7 +830,7 @@ def mudar(t, campos, pessoas, agora=None, categorias=None):
             if t["tipo"] == "serie" and "temp" not in campos and "ep" not in campos:
                 u = t.get("ultimo") or ({"temp": t["temporadas"][-1]["n"], "ep": t["temporadas"][-1]["episodios"]} if t.get("temporadas") else None)
                 if u:
-                    t["temp"], t["ep"] = u["temp"], u["ep"]
+                    _todos_em(t, u["temp"], u["ep"])
         elif s != "visto":
             t["visto_em"] = None
     if quando:
@@ -792,15 +859,17 @@ def lote(d, itens, pessoas, agora=None):
     return mudados
 
 
-def proximo_ep(t, agora=None):
-    """Marca o episódio seguinte como visto. No último que saiu de uma série que acabou, vira Visto."""
+def proximo_ep(t, agora=None, pessoa=None):
+    """Marca o episódio seguinte como visto (com o «Cada um no seu», o da pessoa). No último que saiu de uma série que acabou, vira
+    Visto, quando todos chegaram lá."""
     if t["tipo"] != "serie":
         raise ErroRegra("Episódio só numa série.")
-    s = seguinte(t)
+    s = seguinte(vista(t, pessoa))
     if not s or not ja_saiu(t, *s, (agora or datetime.now().isoformat())[:10]):
         raise ErroRegra("Você já viu todos os episódios que saíram" + (f" (o próximo sai em {data_br(t['proximo']['data'])})." if t.get("proximo") else "."))
-    mudar(t, {"temp": s[0], "ep": s[1]}, None, agora)
-    if t.get("fim") and not seguinte(t) or t.get("fim") and t.get("ultimo") and (t["temp"], t["ep"]) >= (t["ultimo"]["temp"], t["ultimo"]["ep"]):
+    mudar(t, {"temp": s[0], "ep": s[1], "pessoa": pessoa if pessoa in cada_um(t) else None}, None, agora)
+    u = t.get("ultimo")
+    if t.get("fim") and all(not seguinte(v) or u and (v["temp"], v["ep"]) >= (u["temp"], u["ep"]) for v in (vista(t, p) for p in cada_um(t) or [None])):
         mudar(t, {"situacao": "visto"}, None, agora)
     return t
 

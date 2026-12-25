@@ -306,17 +306,22 @@
     for (const s of t.temporadas) { if (s.n < temp) n += s.episodios; else if (s.n === temp) n += Math.min(e, s.episodios); }
     return n;
   }
-  function faltam(t) {
+  /* 0.86.0 (a ideia OD-R46: «Quando Ana está no episódio 5 e Beto no 3, cada um vê onde parou»): cadaUm: as pessoas de Quem com o Cada um no
+     seu ligado; parou: onde uma delas parou (sem dizer qual, a que está na tela). Sem ele, ou fora de Quem, o da casa: o de quem está mais à frente */
+  const cadaUm = t => t.cada && t.quem.length > 1 && S.e.ajustes.quem ? t.quem : [];
+  const parou = (t, p = S.e.eu) => cadaUm(t).includes(p) ? t.cada[p] || { temp: 0, ep: 0 } : t;
+  function faltam(t, p) {
     if (t.tipo !== 'serie' || !t.ultimo) return null;
-    return Math.max(0, episodiosAte(t, t.ultimo.temp, t.ultimo.ep) - (t.temp ? episodiosAte(t, t.temp, t.ep) : 0));
+    const x = parou(t, p);
+    return Math.max(0, episodiosAte(t, t.ultimo.temp, t.ultimo.ep) - (x.temp ? episodiosAte(t, x.temp, x.ep) : 0));
   }
-  function seguinte(t) {
-    const ts = t.temporadas;  // o servidor sempre manda a lista (regras.py)
+  function seguinte(t, p) {
+    const ts = t.temporadas, x = parou(t, p);  // o servidor sempre manda a lista (regras.py)
     if (!ts.length) return null;
-    if (!t.temp) return [ts[0].n, 1];
-    const i = ts.findIndex(s => s.n === t.temp);
-    if (i >= 0) return t.ep < ts[i].episodios ? [ts[i].n, t.ep + 1] : (ts[i + 1] ? [ts[i + 1].n, 1] : null);
-    const d = ts.find(s => s.n > t.temp);
+    if (!x.temp) return [ts[0].n, 1];
+    const i = ts.findIndex(s => s.n === x.temp);
+    if (i >= 0) return x.ep < ts[i].episodios ? [ts[i].n, x.ep + 1] : (ts[i + 1] ? [ts[i + 1].n, 1] : null);
+    const d = ts.find(s => s.n > x.temp);
     return d ? [d.n, 1] : null;
   }
   const ateEp = (s, e) => s[0] < e.temp || (s[0] === e.temp && s[1] <= e.ep);
@@ -341,7 +346,8 @@
   // 0.29.0 (o PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"):
   // dentro do campo, só «Procurar»; o que ele acha vai no nome para o leitor de tela («Procurar pelo nome do filme…»)
   const procurarPor = tipo => 'Procurar pelo ' + oQue(tipo).charAt(0).toLowerCase() + oQue(tipo).slice(1);
-  const podeProximo = t => { const s = t.tipo === 'serie' && seguinte(t); return s && jaSaiu(t, s) ? s : null; };
+  // com o Cada um no seu, quem não está em Quem não tem o seu episódio para marcar
+  const podeProximo = (t, p = S.e.eu) => { const s = t.tipo === 'serie' && (!cadaUm(t).length || cadaUm(t).includes(p)) && seguinte(t, p); return s && jaSaiu(t, s) ? s : null; };
 
   /* ---------- pedaços da tela */
   const fechadas = () => new Set(lerJSON('odisseia-fechadas', []));
@@ -413,7 +419,7 @@
     return `<span class="pessoas-mini">${v.map(i => `<span class="av" style="${estiloCor(corPessoa(i))}" title="${esc(nomeDe(i))}">${esc(inicial(i))}</span>`).join('')}${r.length ? `<span class="av mais" title="${esc(r.map(nomeDe).join(', '))}">+${r.length}</span>` : ''}</span>`;
   };
 
-  const emAndamento = t => t.tipo === 'serie' && t.situacao === 'quero' && !!t.temp;
+  const emAndamento = t => t.tipo === 'serie' && t.situacao === 'quero' && !!parou(t).temp;
   // 0.50.0 (o dono: «Google Books» e «brasilapi ISBN também»): Lendo é um livro em Quero ler com a página posta
   const lendoLivro = t => t.tipo === 'livro' && t.situacao === 'quero' && !!t.pagina;
   const jogandoJogo = t => t.tipo === 'jogo' && t.situacao === 'quero' && !!t.jogando;  // 0.54.0: Jogando (como o Lendo)
@@ -425,7 +431,7 @@
   function meta(t, semTipo) {
     const p = [];
     if (emAndamento(t)) {
-      p.push(`parou em ${ep(t.temp, t.ep)}`);
+      p.push(`parou em ${ep(parou(t).temp, parou(t).ep)}`);
       const f = faltam(t);
       if (f) p.push(`faltam ${f}`);
     } else if (t.tipo === 'serie') {
@@ -2237,8 +2243,10 @@
   // 0.84.0 (a ideia OD-R41): a data em que viu, jogou ou leu: o botão com ela abre o mês embaixo
   const campoVisto = (tipo, v) => `<div class="campo" data-resumo="${v ? dataBR(v) : 'sem a data'}">${lbl('calendar', sitN(tipo, 'visto') + ' em')}<div class="escolhas"><button type="button" class="escolha" id="visto-data" data-a="visto-data" data-v="${esc(String(v || hojeISO()).slice(0, 10))}" aria-expanded="${!!S.cal}">${ic('calendar', 'ic-s')}${v ? dataBR(v) : 'Escolher a data'}</button></div>${S.cal ? mesG(S.cal) : ''}</div>`;
   const folhaSitTitulo = t => ({ titulo: t.nome, icone: ICONE_TIPO[t.tipo], corpo: campoSituacao(t) });
+  // 0.86.0: de quem é o Parou em da ficha: a pessoa tocada, a que está na tela ou a primeira de Quem
+  const deQuem = t => { const c = cadaUm(t); return [S.folha.p, S.e.eu].find(p => c.includes(p)) || c[0]; };
   function folhaTitulo(t) {
-    const e = S.e, pode = podeProximo(t), lado = comLado();
+    const e = S.e, cada = cadaUm(t), de = deQuem(t), em = parou(t, de), pode = podeProximo(t, de), lado = comLado();
     const jg = t.tipo === 'jogo', lv = t.tipo === 'livro';
     const info = [t.ano, TIPO[t.tipo][0], lv && t.paginas ? plural(t.paginas, 'página', 'páginas') : t.tipo === 'filme' ? duracao(t.duracao) : t.tipo === 'serie' ? (t.temporadas.length ? plural(t.temporadas.length, 'temporada', 'temporadas') : '') : '',
       t.tipo === 'serie' && t.fim ? 'terminou' : '', t.tipo !== 'serie' && t.data && t.data >= hojeISO() ? 'sai ' + saiEm(t.data) : ''].filter(Boolean).join(' · ');
@@ -2254,17 +2262,19 @@
     if (t.situacao === 'visto') C.visto = campoVisto(t.tipo, t.visto_em);
     if (lv && t.situacao === 'quero') C.anda = campoPagina(t);
     if (t.tipo === 'serie' && t.temporadas.length) {
-      const tempSel = S.tempEsc[t.id] != null ? S.tempEsc[t.id] : t.temp;
+      const tempSel = S.tempEsc[t.id] != null ? S.tempEsc[t.id] : em.temp;
       const temp = t.temporadas.find(s => s.n === tempSel);
-      const f = faltam(t);
+      const f = faltam(t, de);
       const linhas = [];
-      if (t.temp) linhas.push(f ? `Faltam ${plural(f, 'episódio', 'episódios')} que já saíram.` : 'Em dia com o que já saiu.');
+      if (em.temp) linhas.push(f ? `Faltam ${plural(f, 'episódio', 'episódios')} que já saíram.` : 'Em dia com o que já saiu.');
       if (t.proximo) linhas.push(`Próximo: ${ep(t.proximo.temp, t.proximo.ep)}, ${dia(t.proximo.data)}.`);
-      C.anda = `<div class="campo">${lbl('play', 'Parou em')}<div class="ep-box"><div class="ep-sel">
+      C.anda = `<div class="campo">${lbl('play', 'Parou em')}<div class="ep-box">${cada.length ? `<div class="escolhas c1">${cada.map(p => { const x = parou(t, p); return pickPessoa('cada-p', { id: p, nome: nomeDe(p) }, p === de, '', ` · ${x.temp ? ep(x.temp, x.ep) : 'nenhum episódio'}`); }).join('')}</div>` : ''}<div class="ep-sel">
         <select class="inp select" id="f-temp" data-ic="tv" aria-label="Temporada"><option value="0"${tempSel ? '' : ' selected'}>Nenhum ainda</option>${t.temporadas.map(s => `<option value="${s.n}"${s.n === tempSel ? ' selected' : ''}>Temporada ${s.n}</option>`).join('')}</select>
-        <select class="inp select" id="f-ep" data-ic="list" aria-label="Episódio"${temp ? '' : ' disabled'}>${temp ? (tempSel !== t.temp ? '<option value="" selected>Episódio…</option>' : '') + Array.from({ length: temp.episodios }, (_, i) => `<option value="${i + 1}"${tempSel === t.temp && t.ep === i + 1 ? ' selected' : ''}>Episódio ${i + 1}</option>`).join('') : '<option>Episódio</option>'}</select></div>
+        <select class="inp select" id="f-ep" data-ic="list" aria-label="Episódio"${temp ? '' : ' disabled'}>${temp ? (tempSel !== em.temp ? '<option value="" selected>Episódio…</option>' : '') + Array.from({ length: temp.episodios }, (_, i) => `<option value="${i + 1}"${tempSel === em.temp && em.ep === i + 1 ? ' selected' : ''}>Episódio ${i + 1}</option>`).join('') : '<option>Episódio</option>'}</select></div>
         ${linhas.length ? `<p class="ep-info">${esc(linhas.join(' '))}</p>` : ''}
-        ${pode ? `<div class="acoes"><button class="btn pri" data-a="proximo" data-id="${t.id}" data-t="${pode[0]}" data-e="${pode[1]}"${espera(t.id)}>${ic('check', 'ic-s')}Vi o ${ep(pode[0], pode[1])}</button></div>` : ''}</div></div>`;
+        ${pode ? `<div class="acoes"><button class="btn pri" data-a="proximo" data-id="${t.id}" data-t="${pode[0]}" data-e="${pode[1]}" data-p="${esc(de || '')}"${espera(t.id)}>${ic('check', 'ic-s')}${de && de !== e.eu ? `${esc(nomeDe(de).split(' ')[0])} viu o` : 'Vi o'} ${ep(pode[0], pode[1])}</button></div>` : ''}
+        ${e.ajustes.quem && t.quem.length > 1 ? `<div class="linha-sw"><div><b>${ic('users', 'ic-s')}Cada um no seu</b><span>Cada pessoa marca onde parou.</span></div>
+          <button class="sw${t.cada ? ' on' : ''}" data-a="cada-um" role="switch" aria-checked="${!!t.cada}" aria-label="Cada um no seu"></button></div>` : ''}</div></div>`;
     }
     if ((t.tipo === 'filme' || jg) && t.colecao) {
       C.col = `<div class="campo" data-resumo="${esc(t.colecao.nome)}">${lbl('layers', 'Coleção')}<div class="acoes"><button class="btn out" data-a="abrir-colecao" data-id="${t.colecao.id}"${jg ? ' data-j="1"' : ''}>${ic('layers', 'ic-s')}${esc(t.colecao.nome)}</button></div></div>`;
@@ -3806,19 +3816,22 @@
     'ir-categorias': () => { if (S.folha) { S.folha = null; S.folhas = []; history.replaceState({ t: S.tela }, ''); } ir('categorias'); },
     plataforma: el => { const t = S.e.titulos.find(x => x.id === S.folha.id), p = el.dataset.v; mudar(t.id, { plataforma: t.plataforma === p ? '' : p }); },
     quem: el => { const t = S.e.titulos.find(x => x.id === S.folha.id), p = el.dataset.v; mudar(t.id, { [t.quem.includes(p) ? 'quem_tira' : 'quem_poe']: [p] }); },
+    'cada-p': el => { S.folha.p = el.dataset.v; delete S.tempEsc[S.folha.id]; render(); },
+    'cada-um': () => { const t = S.e.titulos.find(x => x.id === S.folha.id); delete S.tempEsc[t.id]; mudar(t.id, { cada: !t.cada }); },
     proximo: async el => {
-      const id = el.dataset.id;
+      const id = el.dataset.id, p = el.dataset.p || S.e.eu;
       if (VENDO.has(id)) return;
       VENDO.add(id);
       el.setAttribute('aria-disabled', 'true');
       try {
-        const r = await api.post('titulo', { acao: 'proximo', id, ep: [+el.dataset.t, +el.dataset.e] });
+        const r = await api.post('titulo', { acao: 'proximo', id, ep: [+el.dataset.t, +el.dataset.e], pessoa: p });
         novaRev(r.rev);
         if (saiuConcluido(r)) render();
         else {
           trocar(r.titulo);
           delete S.tempEsc[id];
-          if (r.antes) toast(`${r.titulo.nome}: ${ep(r.titulo.temp, r.titulo.ep)} visto.` + (r.titulo.situacao === 'visto' ? ' A série acabou.' : ''), desfazer(id, r.antes));
+          const x = parou(r.titulo, p);
+          if (r.antes) toast(`${r.titulo.nome}: ${ep(x.temp, x.ep)} visto${x !== r.titulo && p !== S.e.eu ? ` por ${nomeDe(p)}` : ''}.` + (r.titulo.situacao === 'visto' ? ' A série acabou.' : ''), desfazer(id, r.antes));
           render();
         }
       } catch (err) { toast(err.message); }
@@ -4294,14 +4307,14 @@
     }
     if (id === 'f-temp' && t) {
       const n = +ev.target.value;
-      if (!n) { delete S.tempEsc[t.id]; mudar(t.id, { temp: 0, ep: 0 }, x => `${x.nome}: nenhum episódio visto.`).then(foi => { if (!foi) render(); }); return; }
+      if (!n) { delete S.tempEsc[t.id]; mudar(t.id, { temp: 0, ep: 0, pessoa: deQuem(t) }, x => `${x.nome}: nenhum episódio visto.`).then(foi => { if (!foi) render(); }); return; }
       S.tempEsc[t.id] = n;
       render();
     }
     if (id === 'f-ep' && t && ev.target.value) {
-      const temp = S.tempEsc[t.id] != null ? S.tempEsc[t.id] : t.temp;
+      const de = deQuem(t), temp = S.tempEsc[t.id] != null ? S.tempEsc[t.id] : parou(t, de).temp;
       delete S.tempEsc[t.id];
-      mudar(t.id, { temp, ep: +ev.target.value }, x => `${x.nome}: parou em ${ep(x.temp, x.ep)}.`).then(foi => { if (!foi) render(); });  // não gravou: a caixa volta ao que está guardado
+      mudar(t.id, { temp, ep: +ev.target.value, pessoa: de }, x => `${x.nome}: ${de && de !== S.e.eu ? nomeDe(de) + ' ' : ''}parou em ${ep(parou(x, de).temp, parou(x, de).ep)}.`).then(foi => { if (!foi) render(); });  // não gravou: a caixa volta ao que está guardado
     }
     if (id === 'f-notas' && t) salvarNota(t.id);
     if (id === 'nov-hora' || id === 'pre-hora' || id === 'sai-hora') {  // 0.52.0: o Horário das Novidades dos jogos; 0.54.0: o dos preços

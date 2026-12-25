@@ -63,6 +63,7 @@ def _f(nome, titulo, descricao, props=None, obrig=(), grava=False, apaga=False):
 
 _TIT = {"type": "string", "description": "O id do título (t…) ou o nome."}
 _QUEM = {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa (troca a lista); «todos» põe a casa toda."}
+_DE_QUEM = {"type": "string", "description": "Numa série com o Cada um no seu: o nome de quem viu o episódio («todos» vale para a casa toda). Sem ele, quem pede."}
 _CAT = {"type": "string", "description": "O nome de uma categoria da casa (as do tipo do título); vazio tira."}
 _DATA = {"type": "string", "description": "O dia em que viu, jogou ou leu (AAAA-MM-DD, até hoje). Sem a data, ao concluir, vale hoje."}
 _SIT = {"type": "string", "enum": SIT, "description": "quero (Quero ver; num jogo, Quero jogar; num livro, Quero ler) ou visto (num jogo, Jogado; num livro, Lido)."}
@@ -109,7 +110,8 @@ FERRAMENTAS = [
        "a página (num livro: põe em Lendo), o jogando (num jogo: põe em Jogando), onde a casa joga ou assiste (plataforma), quem "
        "vê e as notas de um título.",
        {"titulo": _TIT, "situacao": _SIT, "data": _DATA, "categoria": _CAT,
-        "temporada": {"type": "integer", "minimum": 0}, "episodio": {"type": "integer", "minimum": 0},
+        "temporada": {"type": "integer", "minimum": 0}, "episodio": {"type": "integer", "minimum": 0}, "de_quem": _DE_QUEM,
+        "cada_um": {"type": "boolean", "description": "Numa série com duas pessoas ou mais em quem: true liga o Cada um no seu (cada pessoa marca onde parou); false desliga."},
         "pagina": {"type": "integer", "minimum": 0, "description": "Num livro, a página em que parou (Lendo); 0 volta para Quero ler."},
         "jogando": {"type": "boolean", "description": "Num jogo, true põe em Jogando; false volta para Quero jogar."},
         "acompanhando": {"type": "boolean", "description": "Num jogo, true põe em Acompanhando (zerado, aguardando atualizações/expansões); false tira."},
@@ -128,7 +130,7 @@ FERRAMENTAS = [
        "está na lista. Para pôr, adicionar com tipo livro.",
        {"nome": {"type": "string", "description": "O título, o autor ou o ISBN."}}, ["nome"]),
     _f("proximo_episodio", "Próximo episódio", "Marca como visto o episódio seguinte ao último visto de uma série.",
-       {"titulo": _TIT}, ["titulo"], grava=True),
+       {"titulo": _TIT, "de_quem": _DE_QUEM}, ["titulo"], grava=True),
     # 0.6.0 (o dono: "todas", das que faltavam): as categorias, como em Mais › Categorias
     _f("categoria", "Criar, renomear ou apagar categoria", "As categorias da casa (as de agora estão no resumo): de cada tipo "
        "(diga o tipo) ou, com as Categorias únicas ligadas na casa, uma lista só para todos (sem o tipo): "
@@ -317,6 +319,26 @@ def nomes_de(ids, pessoas):
     return [m.get(i, i.split(".", 1)[-1].replace("_", " ").title()) for i in ids]
 
 
+def _de_quem(t, a, d, pessoas, pessoa):
+    """0.86.0: de quem é o episódio, com o «Cada um no seu»: o dito em de_quem ou quem pede; sem saber, pergunta. Sem ele, None."""
+    cada = [] if a.get("cada_um") is False else R.cada_um(t, d) or (t["quem"] if a.get("cada_um") and len(t["quem"]) > 1 else [])
+    ditos = ids_de([a["de_quem"]], pessoas) if a.get("de_quem") else []
+    if len(ditos) > 1:
+        return None  # todos: o episódio da casa
+    dito = ditos[0] if ditos else pessoa if pessoa in cada else None
+    if dito and dito not in cada:
+        raise ErroFerramenta(f"{nomes_de([dito], pessoas)[0]} não está em Quem de «{t['nome']}», ou o Cada um no seu está desligado.")
+    if cada and not dito:
+        raise ErroFerramenta("Diga de quem é o episódio (de_quem): " + " ou ".join(nomes_de(cada, pessoas)) + ".")
+    return dito
+
+
+def _parou(t, pessoa, nome=""):
+    v = R.vista(t, pessoa)
+    falta = R.faltam(v)
+    return (nome + " " if nome else "") + (f"parou em {R.ep_txt(v['temp'], v['ep'])}" if v["temp"] else "não começou") + (f" (faltam {falta})" if nome and falta else f" · faltam {falta}" if falta else "")
+
+
 def linha(t, pessoas, d=None):
     sem = d is not None and not R.guarda_concluidos(d)  # 0.51.2: sem guardar o que foi concluído, só está na lista
     sit = "lendo" if R.lendo(t) else "jogando" if R.jogando(t) else "acompanhando" if R.acompanhando(t) else "" if sem else R.nome_sit(t['tipo'], t['situacao']).lower()
@@ -328,10 +350,8 @@ def linha(t, pessoas, d=None):
     if R.lendo(t):
         s += " · " + R.pagina_txt(t)
     if t["tipo"] == "serie" and t["temp"]:
-        s += f" · parou em {R.ep_txt(t['temp'], t['ep'])}"
-        f = R.faltam(t)
-        if f:
-            s += f" · faltam {f}"
+        cada = R.cada_um(t, d)
+        s += " · " + (", ".join(_parou(t, p, n) for p, n in zip(cada, nomes_de(cada, pessoas))) if cada else _parou(t, None))
     cat = R.nome_categoria(d, t) if d else ""
     if cat:
         s += f" · {cat}"
@@ -371,8 +391,14 @@ def texto_sugestoes(d, a, pessoas, agora):
             for g in t.get("generos") or []:
                 gosto[g] = gosto.get(g, 0) + 1
 
+    so = next(iter(quem)) if a.get("quem") and len(quem) == 1 and (d.get("ajustes") or {}).get("quem") else None  # 0.86.0: o Cada um no seu, para uma pessoa só
+
+    def vendo_ja(t):
+        v = R.vista(t, so) if t["tipo"] == "serie" else t
+        return R.em_andamento(v) and bool(R.faltam(v))
+
     def nota(t):
-        vendo = R.em_andamento(t) and bool(R.faltam(t)) or R.lendo(t)
+        vendo = vendo_ja(t) or R.lendo(t)
         return (0 if vendo else 1, 0 if (onde(t) or t["tipo"] in ("jogo", "livro")) else 1, -sum(gosto.get(g, 0) for g in t.get("generos") or []), R.sem_acento(t["nome"]))
     ts.sort(key=nota)
     if not ts:
@@ -380,8 +406,8 @@ def texto_sugestoes(d, a, pessoas, agora):
     linhas = [f"{min(quantos, len(ts))} de {len(ts)} {'título' if len(ts) == 1 else 'títulos'} para hoje:"]
     for t in ts[:quantos]:
         porque = []
-        if R.em_andamento(t) and R.faltam(t):
-            porque.append(f"em andamento, parou em {R.ep_txt(t['temp'], t['ep'])}")
+        if vendo_ja(t):
+            porque.append(f"em andamento, parou em {R.ep_txt(*R.onde_parou(t, so))}")
         if R.lendo(t):
             porque.append("lendo, " + R.pagina_txt(t))
         if onde(t):
@@ -595,9 +621,15 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None
                 campos["categoria"] = R.achar_categoria(d, t["tipo"], a["categoria"])
             if "temporada" in a or "episodio" in a:
                 # a revisão: outra temporada sem o episódio ficava com o episódio da temporada de antes (T3 E7 de quem viu T2 E7)
-                if t["tipo"] == "serie" and "episodio" not in a and a["temporada"] and a["temporada"] != t.get("temp"):
+                de = _de_quem(t, a, d, pessoas, pessoa)
+                era = R.onde_parou(t, de)
+                if t["tipo"] == "serie" and "episodio" not in a and a["temporada"] and a["temporada"] != era[0]:
                     raise ErroFerramenta(f"Diga também o episódio da temporada {a['temporada']} (o último visto).")
-                campos["temp"], campos["ep"] = a.get("temporada", t.get("temp", 0)), a.get("episodio", t.get("ep", 0))
+                campos.update(temp=a.get("temporada", era[0]), ep=a.get("episodio", era[1]), pessoa=de)
+            if "cada_um" in a:
+                if not d["ajustes"]["quem"]:
+                    raise ErroFerramenta("O Marcar quem vê está desligado no OdisseIA (Mais › Configurações › Opções).")
+                campos["cada"] = a["cada_um"]
             if "quem" in a:
                 campos["quem"] = ids_de(a["quem"], pessoas)
             if not campos:
@@ -624,9 +656,11 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None
         if nome == "lendo":
             return texto_lendo(d, pessoas), False
         if nome == "proximo_episodio":
-            R.proximo_ep(t, agora)
+            de = _de_quem(t, a, d, pessoas, pessoa)
+            R.proximo_ep(t, agora, de)
             fim = " A série acabou: ficou como Visto." if R.guarda_concluidos(d) else " A série acabou e sai da lista."  # 0.51.2
-            return f"Feito: {t['nome']} {R.ep_txt(t['temp'], t['ep'])} visto." + (fim if t["situacao"] == "visto" else ""), True
+            por = f" por {nomes_de([de], pessoas)[0]}" if de else ""
+            return f"Feito: {t['nome']} {R.ep_txt(*R.onde_parou(t, de))} visto{por}." + (fim if t["situacao"] == "visto" else ""), True
         if nome == "categoria":
             unicas = d["ajustes"].get("cat_unicas") is True
             tipo, acao = a.get("tipo") or (R.tipos_ligados(d)[0] if unicas else None), a["acao"]

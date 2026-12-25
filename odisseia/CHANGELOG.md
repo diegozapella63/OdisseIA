@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.86.0
+
+- **Cada um no seu**: quando duas pessoas veem a mesma série em ritmos diferentes, cada uma marca onde parou. Ligue na janela da série, embaixo do **Parou em**, com o **Marcar quem vê** ligado. O **Continuar vendo** mostra o episódio de quem está na tela.
+- **Na agenda da casa**: com a CronologIA 1.228.0, os episódios, as estreias dos filmes e os lançamentos dos jogos aparecem na agenda, no dia em que saem. Ligue lá, em **Mais › Configurações › Integrações › OdisseIA**.
+- **Conversa e CorrerIA**: diga de quem é o episódio: «o Beto viu o próximo de Mar Alto».
+
 ## 0.85.0
 
 - **Vão sair**: o filme que ainda vai estrear aparece no **Agora**, com o dia da estreia no Brasil, junto dos jogos. Antes, a data só aparecia na busca. O ingresso do alto conta os episódios, os filmes e os jogos do dia.

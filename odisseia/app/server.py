@@ -320,7 +320,7 @@ def prog_posicoes(d):
     out = {}
     for t in d.get("titulos") or []:
         if t.get("tipo") == "serie":
-            out[t["id"]] = (t.get("situacao"), (int(t.get("temp") or 0), int(t.get("ep") or 0)))
+            out[t["id"]] = (t.get("situacao"), (int(t.get("temp") or 0), int(t.get("ep") or 0)), *([sorted(t.get("quem") or [])] if t.get("cada") is not None else []))
         elif t.get("tipo") == "livro":
             out[t["id"]] = (t.get("situacao"), int(t.get("pagina") or 0))
     return out
@@ -336,6 +336,8 @@ def prog_andou(antes, d):
         if not a:
             continue
         if t["tipo"] == "serie":
+            if len(a) > 2 and a[2] != sorted(t["quem"]):
+                continue  # 0.86.0: com o Cada um no seu, quem entra ou sai de Quem muda o episódio da casa, e ninguém viu nada
             n = R.eps_entre(t.get("temporadas"), a[1], (t["temp"], t["ep"]))
             if n and (t["situacao"] == "quero" or (a[0] == "quero" and n == 1)):
                 out["ep"][t["id"]] = n
@@ -1284,9 +1286,10 @@ def mudar_titulo(corpo):
             R.mudar(t, corpo.get("campos"), {p["id"] for p in pessoas()} | set(t["quem"]), agora_iso(), d["categorias"][t["tipo"]])
         elif acao == "proximo":
             # 0.74.0: a tela diz qual episódio o botão mostrava: o segundo toque de um toque duplo não anda mais um
-            if isinstance(corpo.get("ep"), list) and corpo["ep"] != list(R.seguinte(t) or ()):
+            pessoa = corpo.get("pessoa") if isinstance(corpo.get("pessoa"), str) else None  # 0.86.0: de quem, com o Cada um no seu
+            if isinstance(corpo.get("ep"), list) and corpo["ep"] != list(R.seguinte(R.vista(t, pessoa)) or ()):
                 return {"titulo": t, "rev": d["rev"], "concluidos": [], "antes": None}
-            R.proximo_ep(t, agora_iso())
+            R.proximo_ep(t, agora_iso(), pessoa)
         elif acao == "desfazer":  # 0.74.0: a situação, o episódio, a página e a data como estavam
             desfazer_andamento(t, corpo.get("antes"))
         elif acao == "apagar":
@@ -1301,7 +1304,7 @@ def mudar_titulo(corpo):
 
 
 # 0.74.0: onde a casa está num título: o que o Desfazer da Situação e do «Vi o episódio» põe de volta
-ANDAMENTO = ("situacao", "visto_em", "temp", "ep", "pagina", "paginas_mes", "jogando", "acompanhando")
+ANDAMENTO = ("situacao", "visto_em", "temp", "ep", "cada", "pagina", "paginas_mes", "jogando", "acompanhando")
 
 
 def andamento_de(t):
@@ -1309,10 +1312,12 @@ def andamento_de(t):
 
 
 def desfazer_andamento(t, volta):
-    novo = R.limpar_titulo(dict(t, **{k: volta[k] for k in ANDAMENTO if k in volta})) if isinstance(volta, dict) else None
+    antes = {k: v for k, v in t.items() if k != "cada"}  # 0.86.0: o que não tinha o Cada um no seu volta sem ele
+    novo = R.limpar_titulo(dict(antes, **{k: volta[k] for k in ANDAMENTO if k in volta})) if isinstance(volta, dict) else None
     if not novo:
         raise ValueError("Mande o que desfazer.")
     prog_desfazer(novo, t)
+    t.pop("cada", None)
     t.update(novo, atualizado=agora_iso())
 
 
@@ -1518,8 +1523,43 @@ def sensores_depois(d):
         threading.Thread(target=publicar_sensores, daemon=True).start()
 
 
+# ---------------------------------------------------------------- 0.86.0 (a ideia OD-R44, aprovada pelo dono): o que sai, na agenda da casa
+INTEGRACAO_ARQ = os.path.join(SHARE_DIR, "integracao.json")
+AGENDA_DIAS = 30
+_agenda = {"corpo": None}
+
+
+def agenda_corpo(d, hoje):
+    """O que sai de hoje até 30 dias à frente, como a CronologIA lê (lib/odisseia.js). quem: os nomes, com o Marcar quem vê."""
+    nomes = {p["id"]: p["nome"] for p in pessoas()} if d["ajustes"]["quem"] else {}
+    ate = (datetime.fromisoformat(hoje) + timedelta(days=AGENDA_DIAS)).date().isoformat()
+    saem = []
+    for dia, t in R.saem(d, hoje, ate):
+        e = R.episodio_de(t, hoje) if t["tipo"] == "serie" else None
+        saem.append({"id": t["id"], "tipo": t["tipo"], "titulo": t["nome"], "episodio": R.ep_txt(e["temp"], e["ep"]) if e else "", "dia": dia,
+                     "quem": [nomes[p] for p in t["quem"] if p in nomes]})
+    painel = avisos.endereco_app()
+    return {"app": "odisseia", "nome": "OdisseIA", "versao": VERSAO, "painel": painel + "/" if painel else None, "saem": saem}
+
+
+def publicar_agenda():
+    """Grava share/odisseia/integracao.json (600) quando algo mudou. É a CronologIA que liga e lê, de minuto em minuto."""
+    d = ler()
+    if isinstance(d, _NaoAbriu):
+        return
+    corpo = agenda_corpo(d, agora_iso()[:10])
+    if corpo == _agenda["corpo"] and os.path.exists(INTEGRACAO_ARQ):
+        return
+    _gravar(INTEGRACAO_ARQ, json.dumps(dict(corpo, gravado_em=datetime.now().astimezone().isoformat(timespec="seconds")), ensure_ascii=False, indent=1), 0o600)
+    _agenda["corpo"] = corpo
+
+
 def laco_sensores():
     while True:
+        try:
+            publicar_agenda()  # 0.86.0: logo ao abrir, e de minuto em minuto
+        except Exception as e:  # noqa: BLE001 (o laço nunca para)
+            log("Agenda da casa:", e)
         time.sleep(60)
         try:
             rodada_sensores()

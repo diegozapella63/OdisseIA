@@ -220,6 +220,7 @@ ul.zips b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .escolhas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .escolhas.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.escolhas.c1 { grid-template-columns: minmax(0, 1fr); }  /* 0.86.0: o Cada um no seu: uma linha por pessoa */
 /* 0.75.0 (o PADROES.md: "a grade estica até a borda do campo, sem vão no fim da linha"): a que sobra sozinha ocupa a linha
    toda. No Conferir a cada (.cada), quem fica na linha toda é a primeira, o Só quando eu pedir, de nome comprido; e as sete
    das Novidades (.c4), com lugar, são quatro por linha, com a largura da última linha dividida entre as que sobraram */
