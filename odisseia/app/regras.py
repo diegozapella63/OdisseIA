@@ -753,7 +753,7 @@ def data_br(iso):
 
 
 IA_CENTRAL_RE = re.compile(r"^(?:ai_task\.[a-z0-9_]{1,80}|correria\.(?:claude|gemini))?$")  # 0.59.0: conversar e ler fotos; 0.64.0: e pesquisar
-STT_RE = re.compile(r"^(?:stt\.[a-z0-9_]{1,80})?$")
+STT_RE = re.compile(r"^(?:stt\.[a-z0-9_]{1,80}|correria\.gemini)?$")
 CADA_MAX = 365  # 0.75.0: o Conferir a cada (das Novidades dos jogos e do Menor preço), em dias
 NOV_HORA_RE = re.compile(r"^(?:[01]\d|2[0-3]):(?:00|30)$")
 PESSOA_RE = re.compile(r"^person\.[a-z0-9_]{1,80}$")

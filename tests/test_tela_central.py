@@ -7,7 +7,7 @@ import unittest
 
 from tests import apoio, test_tela as T
 from tests.apoio import S
-from tests.test_central_ia import SAIU, USO, CorreriaFalso, central
+from tests.test_central_ia import SAIU, USO, CorreriaFalso, central, com_fala
 
 # o texto da opção escolhida cabe na caixa fechada (sem a seta): a largura do texto na fonte da caixa
 CABE = """(sel) => { const s = document.querySelector(sel), c = getComputedStyle(s), o = s.options[s.selectedIndex];
@@ -99,6 +99,22 @@ class TelaCentral(unittest.TestCase):
             pg.wait_for_timeout(100)
         self.assertEqual(S.ler()["ajustes"]["ia_pesquisa"], "correria.gemini", "a de pesquisar pelo CorrerIA, guardada")
         self.padrao(pg, "pesquisar pelo CorrerIA")
+
+    def test_falar_pelo_gemini(self):
+        """0.82.0: o Gemini do CorrerIA na Fala para texto; escolhido, a tela diz para onde o áudio vai."""
+        com_fala(S.CENTRAL_ARQ)
+        pg = self.abrir(320, "light")
+        self.assertNotIn("Gemini pelo CorrerIA", self.opcoes(pg, "#fala-motor"), "sem o Usar com o CorrerIA")
+        pg.click("#correria [data-a=aj][data-k=correria]")
+        pg.wait_for_selector("#fala-motor option[value='correria.gemini']", state="attached")
+        self.assertEqual(self.opcoes(pg, "#fala-motor")[-1], "Gemini pelo CorrerIA")
+        self.assertEqual(pg.locator("#falar .campo .ajuda").count(), 0)
+        pg.select_option("#fala-motor", "correria.gemini")
+        pg.wait_for_selector("#falar .campo .ajuda")
+        self.assertEqual(pg.inner_text("#falar .campo .ajuda"), "O áudio vai para o Google. No nível grátis, o Google usa o áudio para melhorar os produtos dele.")
+        self.assertEqual(pg.inner_text("#falar .status"), "Pronto para ouvir · Transcreve com Gemini pelo CorrerIA.")
+        self.assertEqual(S.ler()["ajustes"]["fala"], "correria.gemini")
+        self.padrao(pg, "Falar pelo Gemini, 320 px")
 
     def test_a_de_fotos_que_saiu_e_o_uso_da_ia(self):
         central(S.CENTRAL_ARQ, self.cr.url, ia=("correria.claude",))

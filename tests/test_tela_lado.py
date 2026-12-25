@@ -94,8 +94,8 @@ class Lado(unittest.TestCase):
         self.assertTrue(pg.is_visible("#b-texto ~ kbd"))
         pg.click("#lado .side-link:has-text('Mais')")
         pg.click("#app >> text=Configurações")
-        pg.wait_for_selector("#bq-config")
-        pg.evaluate("document.activeElement.blur()")  # a tela abre com o cursor no Procurar
+        pg.wait_for_selector("#bq-config:focus")  # a tela abre com o cursor no Procurar
+        pg.evaluate("document.activeElement.blur()")
         pg.keyboard.press("/")
         self.assertEqual(pg.evaluate(foco), ["bq-config", ""])
         pg.set_viewport_size({"width": 390, "height": 800})

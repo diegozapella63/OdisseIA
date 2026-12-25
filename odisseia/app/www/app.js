@@ -3351,6 +3351,9 @@
       ${!S.mem ? FALTA.has('memoria') ? faltaHtml('memoria') : '<p class="lead mem-vazio">Carregando…</p>' : lista.length ? `<ul class="mem-lista">${lista.map(x => `<li><span><b>${esc(x.texto)}</b><small>${esc(quando(x))}</small></span>
         <button class="icbtn" data-a="mem-del" data-v="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic('trash')}</button></li>`).join('')}</ul>` : ''}`);
   }
+  // 0.82.0 (o dono, com a lista de ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): o Gemini do CorrerIA na Fala para
+  // texto; a tela diz para onde o áudio vai
+  const FALA_GOOGLE = 'O áudio vai para o Google. No nível grátis, o Google usa o áudio para melhorar os produtos dele.';
   function cardFalar() {
     // 0.9.0 (o dono: "cadê a opção para alterar o falar igual os outros apps?"): a Fala para texto, Automático ou um motor
     const f = (S.ia && S.ia.fala) || null, escolha = S.e.ajustes.fala || '', ops = (f && f.opcoes) || [];
@@ -3361,7 +3364,7 @@
     return card('falar', 'mic', 'Falar', `<p class="lead">Quem transforma a sua fala em texto, na Conversa.</p>
       <p class="status ${st[0]}"><span><b>${st[1]}</b>${st[2] ? ` · ${st[2]}` : ''}</span></p>
       ${ops.length ? `<div class="campo">${lbl('mic', 'Fala para texto', 'fala-motor')}<select id="fala-motor" class="inp select" data-aj-sel="fala" aria-label="Fala para texto">
-        <option value="">Automático${auto}</option>${ops.map(o => `<option value="${esc(o.id)}"${o.id === escolha ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>` : ''}
+        <option value="">Automático${auto}</option>${ops.map(o => `<option value="${esc(o.id)}"${o.id === escolha ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>${escolha === 'correria.gemini' && !f.escolha_sumiu ? `<p class="ajuda">${FALA_GOOGLE}</p>` : ''}</div>` : ''}
       <div class="acoes"><button class="btn out" data-a="ia-verificar">${ic('refresh', 'ic-s')}Verificar de novo</button></div>
       ${f && !f.pronta && !f.fora ? `<div class="passos-box"><b>Como configurar</b><ol class="passos">
         <li>Com o ${site('https://www.nabucasa.com/', 'Home Assistant Cloud')}, a fala para texto já vem pronta.</li>
@@ -3370,7 +3373,7 @@
   }
   // 0.68.1 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"; "precisa indicar corretamente em todos os
   // cenários e apps com uso de IA"): cada tipo que o servidor grava (o tipo do ia_chamar) com o nome do que é e de onde vem
-  const USO_TIPO = { conversa: 'Conversa por chat', foto: 'Conversa por chat com foto', pesquisa: 'Conversa por chat e pesquisa na internet', novidades: 'Novidades dos jogos', mensagem: 'Títulos da mensagem colada', foto_titulos: 'Títulos da foto' };
+  const USO_TIPO = { conversa: 'Conversa por chat', foto: 'Conversa por chat com foto', pesquisa: 'Conversa por chat e pesquisa na internet', novidades: 'Novidades dos jogos', mensagem: 'Títulos da mensagem colada', foto_titulos: 'Títulos da foto', voz: 'Passar a fala para texto' };
   const USO_RES = { ok: '', cota: 'Recusado pelo limite', formato: 'Resposta que não deu para ler', erro: 'Com erro' };  // 0.60.0: «cota» vira «limite»
   const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   // 0.60.0 (o dono: "organizar isso aqui, olha a zona"): o custo dos pedidos pelo CorrerIA em três quadros, como os de
