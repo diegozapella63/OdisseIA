@@ -103,7 +103,7 @@ class Ingresso(unittest.TestCase):
         self.casa()
         for largura in (390, 1280):
             pg = self.abrir(largura=largura)
-            self.assertEqual(pg.locator("#vazia").count(), 1, "o convite de sempre")
+            self.assertEqual(pg.locator("#comeco").count(), 1, "o Vamos começar")
             self.assertEqual(pg.locator(".ingresso").count(), 0, "sem ingresso vazio")
 
     LUGAR = """() => { const r = s => { const x = document.querySelector(s); return x && x.getBoundingClientRect(); }, ing = r('.ingresso');

@@ -16,6 +16,7 @@
     'sliders-horizontal': '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
     'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
     archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+    flag: '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>',
     'archive-restore': '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
     gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
@@ -656,6 +657,19 @@
   // e quando o app voltou sozinho à última versão boa, até alguém tocar em Entendi
   const cardVoltou = () => S.e.voltou ? card('voltou', 'alert', 'Os dados não abriram', `<p class="lead">O arquivo dos dados estragou. Voltei à versão de ${esc(dataHora(S.e.voltou))}. O que mudou depois dela se perdeu.</p>
       <div class="acoes${administra() ? ' dois' : ''}"><button class="btn out" data-a="entendi">${ic('check', 'ic-s')}Entendi</button>${administra() ? `<button class="btn out" data-a="ver-zips" data-v="versoes">${ic('archive-restore', 'ic-s')}Ver versões</button>` : ''}</div>`) : '';
+  // 0.80.0 (o começo igual nos 8 apps): a casa nova. Uma frase, o passo certo (as contas, que sem elas nada é achado; depois, o
+  // primeiro título) e até três opções embaixo
+  function comeco(faltaTV, faltaJG) {
+    const l = ligados(), quer = [l.some(ehTV) && 'ver', l.includes('jogo') && 'jogar', l.includes('livro') && 'ler'].filter(Boolean);
+    const casa = quer.length > 1 ? `${quer.slice(0, -1).join(', ')} ou ${quer[quer.length - 1]}` : quer[0] || 'ver';
+    const frase = faltaTV && faltaJG ? 'Conecte as contas grátis do TMDB e da Twitch para o app achar os filmes, as séries e os jogos.'
+      : faltaTV ? 'Ponha a chave grátis do TMDB para o app achar os filmes e as séries.'
+        : faltaJG ? 'Conecte a conta grátis da Twitch para o app achar os jogos.' : `Adicione o que a casa quer ${casa}.`;
+    const contas = `<button class="btn pri" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}${faltaTV && faltaJG ? 'Conectar as contas' : faltaTV ? 'Pôr a chave' : 'Conectar a conta'}</button>`;
+    const add = classe => `<button class="btn ${classe}" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button>`;
+    return semFechar(() => card('comeco', 'flag', 'Vamos começar', `<p class="lead">${frase}</p>
+      <div class="comeco-acts">${faltaTV || faltaJG ? contas + add('out') : add('nova')}${l.includes('livro') ? '' : `<button class="btn out" data-a="aj-tipo" data-k="livro">${ic('book-open', 'ic-s')}Ligar os livros</button>`}${administra() ? `<button class="btn out" data-a="ir-config" data-v="dados">${ic('subir', 'ic-s')}Importar backup</button>` : ''}</div>`));
+  }
   function telaAgora() {
     const e = S.e, ts = e.titulos;
     let h = topo('Agora');
@@ -664,16 +678,13 @@
     const ing = ingresso(), lado = comLado();
     h += cardVoltou() + (lado ? '' : ing);
     const l = ligados(), faltaTV = !e.tmdb.chave && l.some(ehTV), faltaJG = !e.igdb.chave && l.includes('jogo');
+    if (!ts.length) return h + comeco(faltaTV, faltaJG);
     if (faltaTV || faltaJG) {
       const txt = faltaTV && faltaJG ? `Para procurar filmes e séries, crie a chave grátis no ${site('https://www.themoviedb.org/settings/api', 'TMDB')}. Para os jogos, crie um app grátis no ${site('https://dev.twitch.tv/console', 'Twitch Developers')}. Depois, cole tudo em Configurações.`
         : faltaTV ? `Para procurar os filmes e as séries, crie a sua chave grátis no ${site('https://www.themoviedb.org/settings/api', 'TMDB')} e cole em Configurações.`
           : `Para procurar os jogos, crie um app grátis no ${site('https://dev.twitch.tv/console', 'Twitch Developers')}. Cole o Client ID e o Client Secret em Configurações.`;
       h += card('comeco', 'key', 'Comece aqui', `<p class="lead">${txt}</p><p class="lead">Os livros não pedem conta.</p>
         <div class="acoes${l.includes('livro') ? '' : ' dois'}">${l.includes('livro') ? '' : `<button class="btn out" data-a="aj-tipo" data-k="livro">${ic('book-open', 'ic-s')}Ligar os livros</button>`}<button class="btn pri" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}${faltaTV && faltaJG ? 'Conectar as contas' : faltaTV ? 'Pôr a chave' : 'Conectar a conta'}</button></div>`);
-    }
-    if (!ts.length) {
-      return h + card('vazia', 'film', 'A lista está vazia', `<p class="lead">Ponha o que a casa quer ver e o que já viu.</p>
-        <div class="acoes"><button class="btn nova" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button></div>`);
     }
     // 0.30.0 (o InventarIA: "opção para abrir e retrair tudo aqui"; o PADROES.md, nos cartões do Agora já com um): o Abrir tudo
     // e o Fechar tudo dos cartões, sem busca: no fim da linha fina, à direita, antes deles
@@ -755,7 +766,7 @@
     const ts = filtrados();
     let h = topo('Mídias');  // 0.78.0 (o dono: "BUscar renomear para Midias")
     if (e.nao_abriu) return h + cardNaoAbriu();
-    h += `<section class="sbar"><div class="busca-linha"><label class="busca">${ic('search')}<input id="b-texto" type="search" placeholder="Procurar" aria-label="${procurarPor()}" value="${esc(b.texto)}" enterkeyhint="search" autocomplete="off">${b.texto ? `<button class="limpar" data-a="b-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>${DOBRAR_GRUPOS}</div>
+    h += `<section class="sbar"><div class="busca-linha"><label class="busca">${ic('search')}<input id="b-texto" type="search" placeholder="Procurar" aria-label="${procurarPor()}" value="${esc(b.texto)}" enterkeyhint="search" autocomplete="off"><kbd aria-hidden="true">/</kbd>${b.texto ? `<button class="limpar" data-a="b-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>${DOBRAR_GRUPOS}</div>
       <div class="alto-card"><button class="filtros-h" tabindex="-1" data-a="filtros" aria-expanded="${aberto}">${ic('sliders', 'ic-s')}<span>Filtros${aberto ? '' : filtrosResumo(grupos)}</span>${ic('chev', 'ic-s seta')}</button>
       <div class="sfiltros-chips"${aberto ? '' : ' hidden'}>${grupos.map(g => g.html).join('')}</div>${ts.length ? altoLinhas() : ''}</div></section>`;
     if (ts.length) return h + listaSel(ts, { mais1: true, sits: true, comSit: true, id: 'resultado' });
@@ -781,7 +792,8 @@
     const ts = todos.filter(t => (!f || (f === 'sem' ? !catDe(t) : t.categoria === f)) && (!alvo || nomeTem(t, alvo)))
       .sort((a, b) => String(b.visto_em || '').localeCompare(String(a.visto_em || '')) || a.nome.localeCompare(b.nome, 'pt-BR'));
     let h = topo('Concluídos') + (abas.length < 2 ? '' : barraAbas(abas.map(([k, n, i]) => `<button role="tab" aria-selected="${aba === k}" class="${aba === k ? 'on' : ''}" data-a="hist" data-v="${k}">${ic(i, 'ic-s')}${n}</button>`).join('')));
-    if (!todos.length) return h + card('nada-visto', icone, vazio, `<p class="lead">O que a casa ${aba === 'jogo' ? 'jogou' : aba === 'livro' ? 'leu' : 'viu'} aparece aqui.</p>`, 'nada-visto');
+    if (!todos.length) return h + card('nada-visto', icone, vazio, `<p class="lead">O que a casa ${aba === 'jogo' ? 'jogou' : aba === 'livro' ? 'leu' : 'viu'} aparece aqui.</p>
+      <div class="acoes"><button class="btn nova" data-a="adicionar">${ic('plus', 'ic-s')}Adicionar</button></div>`, 'nada-visto');
     // 0.12.0 (PADROES.md, "O alto das listas"): a categoria dentro do Filtros, que fecha (o aparelho lembra; fechado, a escolhida
     // ao lado), e o Agrupar por logo embaixo. 0.50.0 (o dono: "padroniza os botões"): a categoria numa caixa, como no Buscar e
     // nos Filtros dos outros apps (sem as pílulas com a bolinha). 0.74.0: o Procurar no alto, como em toda lista
@@ -789,7 +801,7 @@
     const opsCat = [['', 'Todas', mini('layers')]].concat(cats.map(c => [c.id, c.nome, '', c.cor])).concat(cats.length && semCat ? [['sem', 'Sem categoria', mini('x')]] : []).concat(cats.length ? [] : [['__criar', 'Criar categorias…', mini('plus')]]);
     const ativoCat = f === 'sem' ? 'Sem categoria' : ((cats.find(c => c.id === f) || {}).nome || '');
     const grCat = [{ html: filtroGrupo('vcat', 'tag', 'Categoria', opsCat, f), ativo: ativoCat, todos: 'Todas as categorias' }];
-    h += `<section class="sbar"><div class="busca-linha"><label class="busca">${ic('search')}<input id="v-texto" type="search" placeholder="Procurar" aria-label="${procurarPor(aba)}" value="${esc(S.vtexto)}" enterkeyhint="search" autocomplete="off">${S.vtexto ? `<button class="limpar" data-a="v-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>${DOBRAR_GRUPOS}</div>
+    h += `<section class="sbar"><div class="busca-linha"><label class="busca">${ic('search')}<input id="v-texto" type="search" placeholder="Procurar" aria-label="${procurarPor(aba)}" value="${esc(S.vtexto)}" enterkeyhint="search" autocomplete="off"><kbd aria-hidden="true">/</kbd>${S.vtexto ? `<button class="limpar" data-a="v-limpar" aria-label="Limpar">${ic('x', 'ic-s')}</button>` : ''}</label>${DOBRAR_GRUPOS}</div>
       <div class="alto-card"><button class="filtros-h" id="vistos-filtros" tabindex="-1" data-a="vistos-filtros" aria-expanded="${!vf}">${ic('sliders', 'ic-s')}<span>Filtros${vf ? filtrosResumo(grCat) : ''}</span>${ic('chev', 'ic-s seta')}</button>
       <div class="sfiltros-chips"${vf ? ' hidden' : ''}>${grCat[0].html}</div>${ts.length ? altoLinhas() : ''}</div></section>`;
     if (ts.length) return h + listaSel(ts, { unidade: UNIDADE[aba], nome: nomeAba, icone, id: 'vistos', comData: true, semTipo: true });
@@ -1808,7 +1820,7 @@
   // 0.74.0: sem achar nada, a mesma frase em toda busca, com o Limpar ao lado
   const campoBusca = (k, ph, lado = '') => {
     const campo = `<div class="busca-rapida"><span class="br-ic" aria-hidden="true">${ic('search', 'ic-s')}</span>
-      <input id="bq-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-bq-campo="${k}" placeholder="Procurar" aria-label="${ph}" value="${esc(bq(k))}">
+      <input id="bq-${k}" class="inp" type="search" autocomplete="off" enterkeyhint="search" data-bq-campo="${k}" placeholder="Procurar" aria-label="${ph}" value="${esc(bq(k))}">${k === 'mem' ? '' : '<kbd aria-hidden="true">/</kbd>'}
       <button type="button" class="busca-x" data-a="bq-limpar" data-v="${k}" aria-label="Limpar a busca"${bq(k) ? '' : ' hidden'}>${ic('x', 'ic-s')}</button></div>`;
     return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
     <div class="bq-vazio" data-bq-vazio="${k}" hidden><p class="lead">Nada com esse nome. Tente outra palavra.</p><button type="button" class="btn out" data-a="bq-limpar" data-v="${k}">${ic('x', 'ic-s')}Limpar</button></div>`;
@@ -4217,6 +4229,16 @@
   // 0.60.0 (o dono: "se eu aperto f3 ele abre o conversa, mas quando aperto f3 de novo ele não fecha a conversa, ajustar,
   // para todos os apps"): o teclas.js (igual em todos os apps) abre pelo Conversar e, com uma janela aberta, deixa a tecla
   // passar; aqui, com a Conversa por cima, o F3 fecha pelo mesmo caminho do X dela (o guardaFechar)
+  /* 0.80.0 (o dono, com a lista de ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): a tecla «/» leva ao Procurar da tela, como no ResolvIA; sem ele, ao das Mídias. Não vale com uma janela
+     aberta nem enquanto se escreve. */
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented || S.folha || S.sair || (window.__selectSheet && window.__selectSheet.isOpen())) return;
+    if (ev.target.closest && ev.target.closest('input, textarea, select, [contenteditable]')) return;
+    ev.preventDefault();
+    const campo = () => [...document.querySelectorAll('#app input[type=search]')].find(i => i.offsetWidth);
+    if (!campo()) ir('buscar');
+    const c = campo(); if (c) { c.focus(); c.select(); }
+  });
   document.addEventListener('keydown', ev => {
     if (ev.key !== 'F3' || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey || ev.repeat || ev.defaultPrevented) return;
     if (!(S.folha && S.folha.tipo === 'conversa') || S.sair || (window.__selectSheet && window.__selectSheet.isOpen())) return;

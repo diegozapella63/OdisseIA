@@ -1004,7 +1004,7 @@ class Mais(unittest.TestCase):
     def test_a_lista_confere_a_revisao(self):
         """A cada 20 s a tela confere a revisão: o que mudou em outro aparelho (ou pelo CorrerIA) aparece sozinho."""
         pg = self.abrir(antes=lambda p: p.clock.install())
-        self.assertIn("A lista está vazia", pg.inner_text("#app"))
+        self.assertIn("Vamos começar", pg.inner_text("#app"))
         S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.beto")
         pg.clock.fast_forward("00:21")
         pg.wait_for_function("() => document.querySelector('#app').innerText.includes('Farol Distante')")
@@ -1810,7 +1810,7 @@ class Mais(unittest.TestCase):
         d["ajustes"]["tipos"] = {"filme": True, "serie": True, "jogo": True, "livro": False}
         S.salvar(d)
         pg = self.abrir(antes=antes)
-        self.assertIn("crie a sua chave grátis no TMDB", pg.inner_text("#comeco"))
+        self.assertIn("Ponha a chave grátis do TMDB", pg.inner_text("#comeco"))
         self.assertIn("Pôr a chave", pg.inner_text("#comeco"))
         apoio.pedir(self.base, "POST", "/api/tmdb", {"chave": apoio.CHAVE})
         apoio.pedir(self.base, "POST", "/api/igdb", {})

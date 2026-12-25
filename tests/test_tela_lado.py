@@ -77,6 +77,31 @@ class Lado(unittest.TestCase):
         self.assertFalse(pg.locator("#lado").is_visible())
         self.assertEqual(self.erros, [])
 
+    def test_a_tecla_barra(self):
+        """0.80.0 (o dono, com a lista de ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): a tecla «/» leva ao Procurar da
+        tela; sem ele, ao das Mídias. Com a dica no campo vazio, só no computador."""
+        self.casa({"filme": [("Domingo", "ouro", 1)]})
+        pg = self.abrir(largura=1280)
+        foco = "() => [document.activeElement.id, document.activeElement.value]"
+        pg.keyboard.press("/")  # do Agora
+        pg.wait_for_selector("#b-texto")
+        self.assertEqual(pg.evaluate(foco), ["b-texto", ""])
+        self.assertFalse(pg.is_visible("#b-texto ~ kbd"))  # com o cursor, sem a dica
+        pg.keyboard.type("a/b")  # escrevendo, a barra é uma letra
+        self.assertEqual(pg.evaluate(foco), ["b-texto", "a/b"])
+        pg.fill("#b-texto", "")
+        pg.evaluate("document.activeElement.blur()")
+        self.assertTrue(pg.is_visible("#b-texto ~ kbd"))
+        pg.click("#lado .side-link:has-text('Mais')")
+        pg.click("#app >> text=Configurações")
+        pg.wait_for_selector("#bq-config")
+        pg.evaluate("document.activeElement.blur()")  # a tela abre com o cursor no Procurar
+        pg.keyboard.press("/")
+        self.assertEqual(pg.evaluate(foco), ["bq-config", ""])
+        pg.set_viewport_size({"width": 390, "height": 800})
+        pg.evaluate("document.activeElement.blur()")
+        self.assertFalse(pg.is_visible("#bq-config ~ kbd"))
+
     def test_a_lista_por_tipo_e_o_toque(self):
         """Um grupo por tipo que tem categoria, na ordem da tela Categorias; o número é o da lista que o toque abre."""
         ids = self.casa({"filme": [("Para ver a dois", "rosa", 3), ("Domingo", "ouro", 0)], "jogo": [("No sofá", "verde", 1)]})

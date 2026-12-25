@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.80.0
+
+- **Vamos começar**: na casa nova, o Agora mostra um cartão só, igual nos 8 apps: conectar as contas ou adicionar o primeiro título, ligar os livros e importar um backup. Ele some com o primeiro título.
+- **Concluídos** sem nada agora tem o **Adicionar**.
+- **Tecla /**: no computador, leva o cursor ao **Procurar** da tela; numa tela sem ele, abre as **Mídias**. A dica aparece no campo.
+
 ## 0.79.0
 
 - **Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.

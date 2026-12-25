@@ -51,7 +51,7 @@ class TestTela(unittest.TestCase):
 
     def test_adicionar_marcar_e_voltar(self):
         pg = self.abrir()
-        self.assertIn("A lista está vazia", pg.inner_text("#app"))
+        self.assertIn("Vamos começar", pg.inner_text("#app"))
         self.padrao(pg, "Agora vazio")
         pg.click("#nav .add")
         pg.wait_for_selector(".cartazes .cz")
@@ -539,7 +539,7 @@ class TestTela(unittest.TestCase):
     def test_jogos(self):
         """0.4.0: os jogos pelo IGDB: a conta em Integrações, as listas, Já joguei, a coleção inteira e Onde jogar."""
         pg = self.abrir()
-        self.assertIn("Twitch Developers", pg.inner_text("#comeco"), "sem a conta do IGDB, o Comece aqui diz como")
+        self.assertIn("Conecte a conta grátis da Twitch", pg.inner_text("#comeco"), "sem a conta do IGDB, o Vamos começar diz o passo")
         pg.click("#comeco [data-a=ir-config]")
         pg.fill("#f-igdb-id", apoio.IGDB_ID)
         pg.fill("#f-igdb-segredo", apoio.IGDB_SEGREDO)
@@ -662,7 +662,7 @@ class TestTela(unittest.TestCase):
         pg.add_init_script("delete window.BarcodeDetector; window.BarcodeDetector = undefined; delete window.BarcodeDetector;")
         pg.goto(self.base + "/")
         pg.wait_for_selector("#app .card")
-        self.assertEqual(pg.locator("#comeco").count(), 0, "só os livros: não falta conta nenhuma")
+        self.assertEqual(pg.locator("#comeco [data-v=integracoes]").count(), 0, "só os livros: não falta conta nenhuma")
         pg.click("#nav .add")
         pg.wait_for_selector("[data-a=add-codigo]")
         self.assertEqual(pg.locator("[data-a=add-tipo]").count(), 0)
@@ -863,7 +863,7 @@ class TestTela(unittest.TestCase):
     def test_sem_chave_e_computador(self):
         S.guardar_chave("")
         pg = self.abrir(1280)
-        self.assertIn("Comece aqui", pg.inner_text("#app"))
+        self.assertIn("Vamos começar", pg.inner_text("#app"))
         self.assertTrue(pg.is_visible("#lado"))
         self.assertFalse(pg.is_visible("#nav"))
         # 0.24.0: no computador, o Adicionar fica no alto, à direita, em laranja (saiu da barra lateral)
@@ -878,6 +878,30 @@ class TestTela(unittest.TestCase):
         pg.wait_for_selector("#tmdb .status:not(.erro)")
         self.assertEqual(S.chave_tmdb(), apoio.CHAVE)
         self.assertEqual(self.erros, [])
+
+    def test_vamos_comecar(self):
+        """0.80.0 (o começo igual nos 8 apps): a casa nova tem um cartão só: uma frase, o passo certo e até três opções, com os
+        botões iguais, um por linha no celular; sem as contas, o passo é elas; com as contas, o Adicionar; e some com o
+        primeiro título."""
+        MEDE = """() => { const c = document.querySelector('#comeco'), bs = [...c.querySelectorAll('.comeco-acts > .btn')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(r.left), Math.round(r.width), Math.round(r.height)]; });
+        return { titulo: c.querySelector('h2').textContent.trim(), dobra: c.classList.contains('dobra') || !!c.querySelector('[data-dobra]'), frases: c.querySelectorAll('p').length, bs, sobra: document.documentElement.scrollWidth - innerWidth }; }"""
+        S.guardar_chave("")
+        for w in (320, 390, 1280):
+            with self.subTest(largura=w):
+                pg = self.abrir(w)
+                v = pg.evaluate(MEDE)
+                self.assertEqual((v["titulo"], v["dobra"], v["frases"], v["sobra"]), ("Vamos começar", False, 1, 0))
+                self.assertEqual([b[0] for b in v["bs"]], ["Conectar as contas", "Adicionar", "Ligar os livros", "Importar backup"])
+                self.assertEqual(({b[3] for b in v["bs"]}, len({b[2] for b in v["bs"]})), ({50}, 1), v)
+                self.assertEqual(len({b[1] for b in v["bs"]}), 1 if w < 1000 else 4, v)
+        S.guardar_chave(apoio.CHAVE)
+        apoio.pedir(self.base, "POST", "/api/igdb", {"cliente": apoio.IGDB_ID, "segredo": apoio.IGDB_SEGREDO})
+        pg = self.abrir()
+        self.assertEqual([pg.inner_text("#comeco p").strip(), pg.inner_text("#comeco .btn.nova").strip()], ["Adicione o que a casa quer ver ou jogar.", "Adicionar"])
+        pg.click('#comeco [data-v=dados]')
+        pg.wait_for_selector("#importar", state="visible")
+        S.adicionar({"tipo": "filme", "tmdb": 103, "situacao": "quero"}, "person.beto")
+        self.assertEqual(self.abrir().locator("#comeco").count(), 0, "com o primeiro título, some")
 
     def test_o_adicionar_do_alto_diz_sempre_adicionar(self):
         """0.60.0 (o dono: "na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve
