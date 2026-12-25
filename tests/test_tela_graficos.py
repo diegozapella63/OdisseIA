@@ -119,6 +119,40 @@ class Graficos(unittest.TestCase):
         pg.mouse.move(x, b["y"] + 2, steps=8)
         pg.mouse.up()
 
+    def test_0_87_1_perto_da_borda_a_janela_rola(self):
+        """A última linha vai ao alto num gesto só: com o dedo parado perto do título, a janela rola; e a linha que já está na borda não rola nada."""
+        self.casa()
+        pg = self.abrir()
+        pg.set_viewport_size({"width": 390, "height": 560})
+        pg.click("#nav [data-v=mais]")
+        pg.click("[data-a=ir-graficos]")
+        pg.click("#app .ordem-fim")
+        pg.wait_for_selector("#janela .ord-lista")
+        pg.wait_for_function("() => !document.querySelector('#janela .folha').getAnimations({ subtree: true }).filter(a => a.animationName !== 'pe-linha').length")
+        ids = lambda: pg.evaluate("[...document.querySelectorAll('#janela .ord-linha')].map(l => l.dataset.cartao)")  # noqa: E731
+        topo = lambda: pg.evaluate("Math.round(document.querySelector('#janela .folha-corpo').scrollTop)")  # noqa: E731
+        fundo = pg.evaluate("(() => { const c = document.querySelector('#janela .folha-corpo'); c.scrollTop = 9999; return Math.round(c.scrollTop); })()")
+        self.assertGreater(fundo, 60, "a lista é maior que a janela")
+        sempre, titulo = ids(), pg.locator("#janela .folha-cab").bounding_box()
+        g = pg.locator("#janela .ord-linha .grip").last.bounding_box()
+        x, y = g["x"] + g["width"] / 2, g["y"] + g["height"] / 2
+        pg.mouse.move(x, y)
+        pg.mouse.down()
+        pg.wait_for_timeout(200)
+        self.assertEqual(topo(), fundo, "pegar a de baixo não rola")
+        pg.mouse.move(x, titulo["y"] + titulo["height"] + 4, steps=6)
+        pg.wait_for_function("() => document.querySelector('#janela .folha-corpo').scrollTop === 0")
+        # e até o fim de novo, sem a janela crescer
+        pg.mouse.move(x, 540, steps=6)
+        pg.wait_for_function("f => Math.round(document.querySelector('#janela .folha-corpo').scrollTop) >= f", arg=fundo)
+        pg.wait_for_timeout(200)
+        self.assertEqual(topo(), fundo)
+        pg.mouse.move(x, titulo["y"] + titulo["height"] + 4, steps=6)
+        pg.wait_for_function("() => document.querySelector('#janela .folha-corpo').scrollTop === 0")
+        pg.mouse.up()
+        pg.wait_for_function("u => document.querySelector('#janela .ord-linha').dataset.cartao === u", arg=sempre[-1])
+        self.assertEqual(ids(), [sempre[-1], *sempre[:-1]])
+
     def test_0_61_a_ordem_dos_cartoes(self):
         """0.61.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num
         botão ordem dos cards»; «No resolvia também opção de inativar um card»; «E em todos os apps onde fizemos a ordem dos
@@ -225,6 +259,21 @@ class Graficos(unittest.TestCase):
         pg.click("#lado [data-v=graficos]")
         pg.wait_for_selector("#g-fila")
         self.assertEqual(cards()[:3], ["g-resumo", "g-fila", "g-idade"])
+        # 0.87.1: com o Mostrar itens desligado, arrastar outro cartão não leva os Filmes para o fim: continuam depois do mesmo cartão
+        antes = S.ler()["ajustes"]["relatorio_ordem"]
+        i = antes.index("itens_filme")
+        pg.click("#lado [data-v=relatorio]")
+        pg.wait_for_selector("#r-filme")
+        pg.click("[data-a=rel-itens]")
+        pg.wait_for_selector("#r-filme", state="detached")
+        pg.click("#app .ordem-fim")
+        pg.wait_for_selector("#janela .ord-lista")
+        self.arrastar(pg, "#janela .ord-linha[data-cartao=resumo] .grip", "#janela .ord-linha[data-cartao=idade]")
+        pg.wait_for_function("() => document.querySelector('#app .card[id^=g-]').id === 'g-resumo'")
+        depois = S.ler()["ajustes"]["relatorio_ordem"]
+        self.assertEqual((depois[:2], depois[depois.index("itens_filme") - 1], sorted(depois)), (["resumo", "idade"], antes[i - 1], sorted(antes)))
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector("#janela .folha", state="detached")
         # todos escondidos: a frase, o Baixar PDF apagado e o botão para mostrar de novo
         S.mudar_ajustes({"relatorio_ocultos": [c[2:] if c[0] == "g" else "itens_" + c[2:] for c in [*tela, "g-fila"]]})
         pg.reload()

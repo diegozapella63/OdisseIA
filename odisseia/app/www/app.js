@@ -1102,30 +1102,36 @@
   async function salvarGr(corpo) {
     try { S.e.ajustes = (await api.post('ajustes', corpo)).ajustes; render(); } catch (err) { toast(err.message); }
   }
-  // o cartão solto no lugar de outro; os guardados que a aba não tem agora (outro filtro) ficam no fim da lista
+  // o cartão solto no lugar de outro; os guardados que a aba não tem agora (outro filtro, o Mostrar itens desligado) continuam
+  // depois do mesmo cartão de antes (0.87.1: iam para o fim da ordem)
   function soltarCartao(id, para) {
     const onde = (S.folha && S.folha.onde) || 'graficos', chave = ORDEM[onde].ordem;
     const ids = cartoesDe(onde).map(r => r.id), i = ids.indexOf(id), j = ids.indexOf(para);
     if (i < 0 || j < 0 || i === j) return;
     ids.splice(i, 1);
     ids.splice(j, 0, id);
-    const resto = (S.e.ajustes[chave] || []).filter(x => !ids.includes(x));
-    salvarGr({ [chave]: !resto.length && ids.join() === cartoesDe(onde, true).map(r => r.id).join() ? [] : ids.concat(resto) });
+    const salvo = S.e.ajustes[chave] || [], resto = salvo.filter(x => !ids.includes(x));
+    const igual = !resto.length && ids.join() === cartoesDe(onde, true).map(r => r.id).join();
+    resto.forEach(x => ids.splice(ids.indexOf(salvo[salvo.indexOf(x) - 1]) + 1, 0, x));
+    salvarGr({ [chave]: igual ? [] : ids });
   }
   /* O PADROES.md, «Mudar a ordem é arrastar e soltar»: a alça (o .grip com o data-arrasta) leva a linha, as outras abrem
-     espaço e o soltar grava a ordem nova. Pelo ponteiro (o dedo e o mouse), como o _cardDragStart do ResolvIA. */
+     espaço e o soltar grava a ordem nova. Pelo ponteiro (o dedo e o mouse), como o _cardDragStart do ResolvIA. 0.87.1: perto
+     da borda, a janela rola sozinha (com as listas do Relatório na ordem, a última linha não chegava ao alto num gesto só). */
   function arrastarLinha(ev, grip) {
     const linha = grip.closest('[data-cartao]');
     if (!linha || ev.button > 0) return;
     const linhas = [...linha.parentElement.children].filter(x => x.hasAttribute('data-cartao')), de = linhas.indexOf(linha);
     if (linhas.length < 2) return;
     ev.preventDefault();
-    const rects = linhas.map(r => r.getBoundingClientRect()), meios = rects.map(r => r.top + r.height / 2), st = { y: ev.clientY, alvo: de };
+    const sc = linha.closest('.folha-corpo'), pe = sc.querySelector(':scope > .folha-pe'), sc0 = sc.scrollTop;
+    const fundo = sc.scrollHeight - sc.clientHeight;  // medido antes: a linha que passa do pé faria a janela crescer
+    const rects = linhas.map(r => r.getBoundingClientRect()), meios = rects.map(r => r.top + r.height / 2), st = { y: ev.clientY, ly: ev.clientY, alvo: de, raf: 0 };
     try { grip.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura */ }
     linha.classList.add('arrastando');
     linhas.forEach((r, i) => i !== de && r.classList.add('abrindo'));
-    const mover = e => {
-      const dy = e.clientY - st.y;
+    const pos = () => {
+      const dy = st.ly - st.y + sc.scrollTop - sc0;
       linha.style.transform = `translateY(${dy}px)`;
       let t = 0;
       for (let i = 0; i < linhas.length; i++) if (i !== de && meios[i] < meios[de] + dy) t++;
@@ -1133,10 +1139,21 @@
       linhas.forEach((r, i) => {
         if (i === de) return;
         const vai = de < t && i > de && i <= t ? -1 : t < de && i >= t && i < de ? 1 : 0;
-        r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : '';
+        r.style.transform = vai ? `translateY(${vai * rects[de].height}px)` : '';  // o espaço é o da linha levada
       });
     };
+    // a borda é a do título, em cima, e a dos botões presos, embaixo; só para o lado em que a linha foi
+    const rolar = () => {
+      const c = sc.getBoundingClientRect(), cima = c.top + 48, baixo = Math.min(c.bottom, pe.getBoundingClientRect().top) - 48;
+      const falta = st.ly < Math.min(st.y, cima) ? st.ly - cima : st.ly > Math.max(st.y, baixo) ? st.ly - baixo : 0;
+      const para = Math.max(0, Math.min(fundo, sc.scrollTop + Math.sign(falta) * Math.min(10, Math.ceil(Math.abs(falta) / 6))));
+      if (falta && para !== sc.scrollTop) { sc.scrollTop = para; pos(); }
+      st.raf = requestAnimationFrame(rolar);
+    };
+    st.raf = requestAnimationFrame(rolar);
+    const mover = e => { st.ly = e.clientY; pos(); };
     const fim = () => {
+      cancelAnimationFrame(st.raf);
       grip.removeEventListener('pointermove', mover); grip.removeEventListener('pointerup', fim); grip.removeEventListener('pointercancel', fim);
       linhas.forEach(r => { r.style.transform = ''; r.classList.remove('arrastando', 'abrindo'); });
       if (st.alvo !== de) soltarCartao(linha.dataset.cartao, linhas[st.alvo].dataset.cartao);

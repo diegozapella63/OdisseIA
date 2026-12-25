@@ -50,7 +50,8 @@ class Versao(unittest.TestCase):
                 self.assertNotIn("**", pg.inner_text("#versao"))
                 self.assertEqual(pg.evaluate(MEDIDAS), {"linha": 12, "fim": 11, "alto": 40}, "com os 10 px de folga da linha, os 20 px de sempre no fim do cartão")
                 # a linha abre e fecha as de antes, sem sair do lugar nem perder o foco
-                pg.locator("#versoes-l").scroll_into_view_if_needed()
+                # no meio da tela: conforme o tamanho da versão, a linha parava atrás da barra de baixo, e o toque do teste rolava a tela
+                pg.evaluate("document.querySelector('#versoes-l').scrollIntoView({ block: 'center' })")
                 alto = pg.evaluate("document.querySelector('#versoes-l').getBoundingClientRect().top")
                 self.assertEqual((pg.get_attribute("#versoes-l", "aria-expanded"), pg.inner_text("#versoes-l").strip()), ("false", "Versões anteriores"))
                 pg.click("#versoes-l")

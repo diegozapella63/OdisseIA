@@ -1,5 +1,5 @@
 name: OdisseIA
-version: "0.87.0"
+version: "0.87.1"
 image: ghcr.io/diegozapella63/odisseia
 slug: odisseia
 description: Os filmes, as séries, os jogos e os livros da casa, com o que cada um quer ver ou já viu, o próximo episódio e onde assistir no Brasil.

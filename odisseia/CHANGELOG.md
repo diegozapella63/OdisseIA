@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.87.1
+
+- **Ordem dos cartões**: ao arrastar um cartão até a borda, a janela rola sozinha: a última linha chega ao alto num gesto só. No Relatório, com o **Mostrar itens** desligado, as listas guardam o lugar na ordem.
+
 ## 0.87.0
 
 - **Salvar sempre à vista**: numa janela comprida, o **Salvar**, o **Adicionar** e o **Apagar** ficam presos no fim da janela e não somem ao rolar.
