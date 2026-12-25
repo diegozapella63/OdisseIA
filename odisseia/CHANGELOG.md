@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.87.2
+
+- **Letras**: no tema claro, o verde, o amarelo e o vermelho dos avisos ficaram mais fáceis de ler, como no limite de cada
+  integração e no preço dos jogos.
+
 ## 0.87.1
 
 - **Ordem dos cartões**: ao arrastar um cartão até a borda, a janela rola sozinha: a última linha chega ao alto num gesto só. No Relatório, com o **Mostrar itens** desligado, as listas guardam o lugar na ordem.
