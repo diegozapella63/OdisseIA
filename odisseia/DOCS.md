@@ -272,3 +272,7 @@ Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Ond
 **Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações (e das Categorias, das Pesquisas da IA e da Biblioteca de jogos), à direita, um toque fecha todos os cartões abertos, de todas as abas (**Fechar tudo**), ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nas janelas com dois campos que fecham ou mais, o mesmo fica logo abaixo do título, à direita.
 
 **Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela, ou aquela categoria, numa aba nova do navegador, dentro do Home Assistant.
+
+## Segurança
+
+O Home Assistant só deixa o OdisseIA abrir as pastas dele (`/data`, `share/odisseia` e `media/odisseia`), a Memória da IA (`share/familia`) e os avisos que os outros apps deixam em `share`. Nenhum outro programa roda dentro do app.

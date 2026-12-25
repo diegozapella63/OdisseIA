@@ -24,7 +24,7 @@
   --nav: color-mix(in srgb, var(--bg) 92%, transparent);
   --text: #eef2f6; --text-2: #b6bfcb; --muted: #8a94a2;
   --terc: #F5B14C; --danger: #FF7A6B; --on-danger: #1a0806; --good: #4CD3A5;
-  --accent-text: var(--accent);
+  --accent-text: var(--accent-claro, var(--accent));
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
   --shadow: 0 -8px 40px rgba(0, 0, 0, .45);
 }
@@ -890,7 +890,7 @@ code { font-size: 14px; background: var(--card-2); padding: 1px 6px; border-radi
 .mh-row > .top-acts { display: contents; }
 .eyebrow .ola { white-space: nowrap; }
 @media (min-width: 1000px) { .eyebrow .brand, .eyebrow .sep { display: none; } }
-.chat-top, .mic-top { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px 0; padding: 0; border: 0; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); cursor: pointer; }
+.chat-top, .mic-top { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px 0; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent-text); cursor: pointer; }  /* 0.83.0: 15% (com 18%, o vermelho no claro ficava em 4,4 de contraste) */
 .chat-top .ic, .mic-top .ic { width: 22px; height: 22px; }
 .chat-top:active, .mic-top:active { transform: scale(.94); }
 @media (min-width: 700px) { .chat-top, .mic-top { margin: 0; } }
@@ -1412,4 +1412,14 @@ a.tit { color: inherit; text-decoration: none; }
 @media (min-width: 1000px) {
   .comeco-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .comeco-acts:not(.sc-linha) > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+}
+
+/* 40 px para o dedo (o tests/regua.py confere): a área do toque cresce em volta do que é pequeno, sem mudar o desenho */
+@media (max-width: 999.98px), (pointer: coarse) {
+  :where(.brand.ir-inicio, .dobrar-tudo, .sw, .btn.fino, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary) { position: relative; }
+  :where(.brand.ir-inicio, .dobrar-tudo, .sw, .btn.fino, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary)::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
+  :where(.card > .rot[role="button"], .gcard > .rot[role="button"]) { position: relative; z-index: 0; } /* têm botões dentro: a área fica atrás deles */
+  :where(.card > .rot[role="button"], .gcard > .rot[role="button"])::before { content: ""; position: absolute; inset: -1px 0; z-index: -1; }
+  .campo > .dobra-campo { padding-block: 11px; margin-block: -11px -4px; }
+  .gcard > .rot[role="button"]::before { inset: -2px 0; }
 }

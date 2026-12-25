@@ -30,7 +30,7 @@ COR_PESSOA = ["azul", "rosa", "verde", "laranja", "lilas", "turquesa", "ouro", "
 UNIDADE = {"serie": ["série", "séries"], "filme": ["filme", "filmes"], "jogo": ["jogo", "jogos"], "livro": ["livro", "livros"]}
 ORDEM = list(R.TIPOS)  # a ordem dos tipos da tela (0.74.0: filmes, séries, jogos e livros, a mesma em todas)
 # a cor de cada categoria no PDF: a da paleta da família que se lê no branco (o ink do PALETA do app.js)
-CORES = {"vermelho": "#C42A1F", "coral": "#C2410C", "laranja": "#B45309", "ouro": "#8A6100", "verde": "#3F7A17", "menta": "#0E7A57",
+CORES = {"vermelho": "#C42A1F", "coral": "#B23909", "laranja": "#A34A07", "ouro": "#8A6100", "verde": "#3F7A17", "menta": "#0E7A57",
          "turquesa": "#0B7285", "azul": "#0B67A8", "indigo": "#3D4BC2", "lilas": "#6D3FD6", "rosa": "#BE185D", "grafite": "#4E5560"}
 
 
