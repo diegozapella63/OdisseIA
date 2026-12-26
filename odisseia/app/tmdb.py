@@ -181,6 +181,8 @@ class TMDB:
             req = urllib.request.Request(f"{self.img}/{tamanho}{caminho}", headers={"User-Agent": "OdisseIA (Home Assistant)"})
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 dado = r.read(MAX_IMG + 1)
+                if r.length:  # 0.87.5: chegou pela metade (com um limite, o read não reclama)
+                    return None
         except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             return None
         if len(dado) > MAX_IMG or not (dado[:3] == b"\xff\xd8\xff" or dado[:8] == b"\x89PNG\r\n\x1a\n"):

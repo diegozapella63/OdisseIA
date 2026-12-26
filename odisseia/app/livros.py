@@ -210,6 +210,8 @@ def _jpeg(url, timeout):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=timeout) as r:
             dado = r.read(MAX_IMG + 1)
+            if r.length:  # 0.87.5: chegou pela metade (com um limite, o read não reclama)
+                return None
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         return None
     return dado if 100 < len(dado) <= MAX_IMG and dado[:2] == b"\xff\xd8" else None

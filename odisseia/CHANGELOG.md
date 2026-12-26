@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.87.5
+
+- **Capas**: quando a internet cai no meio, a metade da capa não fica mais guardada. O app baixa de novo na próxima vez.
+
 ## 0.87.4
 
 - **Livros, lojas e IA**: quando a internet cai no meio de uma resposta, a tela diz quem não respondeu. Antes, aparecia só um

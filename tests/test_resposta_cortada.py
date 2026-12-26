@@ -12,7 +12,7 @@ L, LJ, G, T = S.L, S.LJ, S.G, S.T
 
 
 class Corta(BaseHTTPRequestHandler):
-    """Diz que manda 5000 bytes, manda 10 e fecha."""
+    """Diz que manda 5000 bytes, manda 10 (numa capa, 403) e fecha."""
 
     def log_message(self, *a):
         pass
@@ -23,7 +23,7 @@ class Corta(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", "5000")
         self.end_headers()
-        self.wfile.write(b'{"data": [')
+        self.wfile.write(b"\xff\xd8\xff" + b"0" * 400 if self.path.endswith(".jpg") else b'{"data": [')
 
     do_GET = do_POST = do_DELETE = _corta
 
@@ -46,7 +46,12 @@ class RespostaCortada(unittest.TestCase):
             with self.assertRaises(L.ErroLivros) as e:
                 quem.buscar("As Aventuras da Ana")
             self.assertEqual(str(e.exception), frase)
+
+    def test_a_capa_pela_metade(self):
+        """0.87.5: com um limite, o read devolve o que veio e não reclama: a metade de cima da capa ficava guardada para sempre."""
         self.assertIsNone(L._jpeg(self.url + "/capa.jpg", 5))
+        self.assertIsNone(G.IGDB("id", "segredo", img=self.url).imagem("co1torre"))
+        self.assertIsNone(T.TMDB("chave", img=self.url).imagem("/viagem.jpg"))
 
     def test_as_lojas(self):
         with self.assertRaises(LJ.ErroLoja) as e:
