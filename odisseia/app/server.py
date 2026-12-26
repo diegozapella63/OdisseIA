@@ -8,6 +8,7 @@ títulos são as do regras.py e as ferramentas do CorrerIA, as do ferramentas.py
 import base64
 import gzip
 import hmac
+import http.client
 import io
 import json
 import os
@@ -697,7 +698,7 @@ def pessoas():
         v = sorted(({"id": s["entity_id"], "nome": (s.get("attributes") or {}).get("friendly_name") or s["entity_id"][7:],
                      "usuario": str((s.get("attributes") or {}).get("user_id") or ""), "em_casa": s.get("state") == "home"}
                     for s in ha_get("/states", PESSOAS_ESPERA) if str(s.get("entity_id", "")).startswith("person.")), key=lambda p: R.sem_acento(p["nome"]))
-    except (urllib.error.URLError, OSError, ValueError, TypeError, KeyError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, TypeError, KeyError) as e:
         log("Pessoas do Home Assistant:", e)
         _pessoas["falhou"] = time.time()
         return _pessoas["v"] or []
@@ -1494,7 +1495,7 @@ def rodada_sensores(agora=None):
                 ha_get("/states/" + sorted(_sensores["pub"])[0])
             except urllib.error.HTTPError as e:
                 forcar = e.code == 404
-            except (urllib.error.URLError, OSError, ValueError):
+            except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
                 pass  # fora do ar: a volta seguinte vê
     publicar_sensores(forcar)
 
@@ -1506,7 +1507,7 @@ def _apagar_estado(ent):
     req = urllib.request.Request(HA_API + "/states/" + ent, method="DELETE", headers={"Authorization": f"Bearer {TOKEN}"})
     try:
         urllib.request.urlopen(req, timeout=10).read()
-    except (urllib.error.URLError, OSError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError):
         pass  # já não existia, ou o Home Assistant está fora
 
 
@@ -1935,8 +1936,10 @@ def tela():
 
 
 def notar_ingress(headers):
-    """0.31.0: um pedido da tela pelo ingress: o endereço dela no navegador (X-Ingress-Path), guardado e dito ao CorrerIA."""
-    p = str(headers.get("X-Ingress-Path") or "").rstrip("/")
+    """0.31.0: um pedido da tela pelo ingress: o endereço dela no navegador (X-Ingress-Path), guardado e dito ao CorrerIA.
+    0.87.4: o Home Assistant 2027.12 manda só o X-Forwarded-Prefix, com o mesmo endereço. Com os dois, vale o X-Ingress-Path: um
+    Home Assistant mais velho deixa passar o outro como o navegador mandou."""
+    p = str(headers.get("X-Ingress-Path") or headers.get("X-Forwarded-Prefix") or "").rstrip("/")
     if not INGRESS_RE.match(p) or p == tela():
         return
     TELA["v"] = p
@@ -2322,7 +2325,7 @@ def ha_post(caminho, corpo, timeout=180):
             return json.loads(r.read() or b"null")
     except urllib.error.HTTPError as e:
         raise ErroHA(f"O Home Assistant respondeu {e.code}: {e.read().decode('utf-8', 'replace')[:400]}") from None
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
         raise ErroHA(f"Não consegui falar com o Home Assistant ({e}).") from None
 
 
@@ -2478,7 +2481,7 @@ def ia_info(novo=False):
         FALA.cache.clear()
     try:
         ents, motivo = ia_entidades(d), ""
-    except (urllib.error.URLError, OSError, ValueError, TypeError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, TypeError) as e:
         log(f"IA: não consegui falar com o Home Assistant ({e}).")  # 0.60.0: o erro técnico no registro; a tela diz o que fazer
         ents, motivo = ia_centrais(d), "Não consegui falar com o Home Assistant. Toque em Verificar de novo."
     ha, ids = [e for e in ents if not e.get("central")], {e["id"] for e in ents}

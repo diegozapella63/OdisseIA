@@ -65,7 +65,7 @@ class TMDB:
             raise ErroTMDB(f"O TMDB respondeu com erro ({e.code}).")
         except (http.client.HTTPException, ValueError):  # 0.74.0: a resposta que veio pela metade ou não é JSON
             raise ErroTMDB(TORTA)
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError):
             raise ErroTMDB("Não consegui falar com o TMDB agora. Confira a internet do Home Assistant.")
         if not isinstance(j, dict):
             raise ErroTMDB(TORTA)
@@ -181,7 +181,7 @@ class TMDB:
             req = urllib.request.Request(f"{self.img}/{tamanho}{caminho}", headers={"User-Agent": "OdisseIA (Home Assistant)"})
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 dado = r.read(MAX_IMG + 1)
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             return None
         if len(dado) > MAX_IMG or not (dado[:3] == b"\xff\xd8\xff" or dado[:8] == b"\x89PNG\r\n\x1a\n"):
             return None

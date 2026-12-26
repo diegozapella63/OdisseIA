@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.87.4
+
+- **Livros, lojas e IA**: quando a internet cai no meio de uma resposta, a tela diz quem não respondeu. Antes, aparecia só um
+  erro geral.
+
 ## 0.87.3
 
 - **Gráficos** e **Relatório**: o gráfico sem dados diz só quando aparece.

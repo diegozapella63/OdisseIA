@@ -221,6 +221,21 @@ class TestModulo(unittest.TestCase):
         central(self.arq, f"http://127.0.0.1:{apoio.porta_livre()}", f"http://127.0.0.1:{apoio.porta_livre()}")
         self.assertEqual(self.erro(self.cr.responder), ("central_fora", C.FORA), "ninguém atende")
 
+    def test_a_resposta_cortada_nao_pede_de_novo(self):
+        """A resposta que se corta no meio: o CorrerIA já gerou, e pelo outro endereço a casa pagava duas vezes. O erro cortado vale
+        pelo código."""
+        cortado = CorreriaFalso(lambda c: (200, b'{"data": {', {"Content-Length": "5000"}))
+        self.addCleanup(cortado.fechar)
+        central(self.arq, cortado.url, self.cr.url)
+        with self.assertRaises(C.Erro) as e:
+            self.gerar()
+        self.assertEqual((e.exception.codigo, str(e.exception)), ("central_fora", "A IA pelo CorrerIA não respondeu. Tente de novo."))
+        self.assertEqual((len(cortado.pedidos), len(self.cr.pedidos)), (1, 0))
+        cortado.responder = lambda c: (403, b'{"erro": "a cha', {"Content-Length": "5000"})
+        with self.assertRaises(C.Erro) as e:
+            self.gerar()
+        self.assertEqual(e.exception.codigo, "central_negou")
+
     def test_cada_erro_e_a_que_saiu(self):
         self.assertEqual(self.erro(self.cr.responder), ("gone", SAIU), "sem o arquivo")
         central(self.arq, self.cr.url)

@@ -6,6 +6,7 @@ A Open Library pede que os apps se identifiquem no User-Agent e não passem de u
 desenvolvedores dela): o app se identifica pelo nome e pelo repositório, e os pedidos saem um de cada vez, com um
 intervalo. Uma obra é a OL<número>W: o número é o que o app guarda (ol). Nada aqui grava: o server.py guarda o que vier."""
 import html
+import http.client
 import json
 import re
 import threading
@@ -116,7 +117,7 @@ class Livros:
                 if e.code in (403, 429):
                     raise ErroLivros("A Open Library pediu para esperar um pouco: tente de novo daqui a um minuto.") from None
                 raise ErroLivros(f"A Open Library respondeu com erro ({e.code}).") from None
-            except (urllib.error.URLError, OSError, ValueError):
+            except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
                 raise ErroLivros("Sem resposta da Open Library: confira a internet.") from None
             finally:
                 _ULTIMO[0] = time.time()
@@ -209,7 +210,7 @@ def _jpeg(url, timeout):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=timeout) as r:
             dado = r.read(MAX_IMG + 1)
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         return None
     return dado if 100 < len(dado) <= MAX_IMG and dado[:2] == b"\xff\xd8" else None
 
@@ -238,7 +239,7 @@ class GoogleBooks:
             if e.code in (400, 401, 403) and self.chave:
                 raise ErroLivros("O Google Books recusou a chave: confira em Configurações › Integrações.") from None
             raise ErroLivros(f"O Google Books respondeu com erro ({e.code}).") from None
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             raise ErroLivros("Sem resposta do Google Books: confira a internet.") from None
 
     def buscar(self, q, limite=20):
@@ -294,6 +295,6 @@ class BrasilAPI:
             if e.code in (400, 404):
                 return None
             raise ErroLivros(f"A BrasilAPI respondeu com erro ({e.code}).") from None
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             raise ErroLivros("Sem resposta da BrasilAPI: confira a internet.") from None
         return do_isbn(d, isbn)

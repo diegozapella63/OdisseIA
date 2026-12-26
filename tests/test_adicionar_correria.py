@@ -51,6 +51,12 @@ class TestAdicionarCorrerIA(unittest.TestCase):
         # o endereço muda (o app instalado de novo): grava de novo
         self.tela("/api/hassio_ingress/OutroToken99")
         self.assertEqual(self.correria()["tela"], "/api/hassio_ingress/OutroToken99")
+        # 0.87.4: o cabeçalho novo do Home Assistant vale quando o de sempre não vem
+        pedir(self.base, "GET", "/api/rev", cab={"X-Ingress-Path": "/api/hassio_ingress/OutroToken99", "X-Forwarded-Prefix": "/api/hassio_ingress/DoNavegador1"})
+        self.assertEqual(self.correria()["tela"], "/api/hassio_ingress/OutroToken99", "com os dois, o de sempre")
+        pedir(self.base, "GET", "/api/rev", cab={"X-Forwarded-Prefix": "/api/hassio_ingress/SoONovo12345"})
+        self.assertEqual(self.correria()["tela"], "/api/hassio_ingress/SoONovo12345")
+        self.tela("/api/hassio_ingress/OutroToken99")
         # o CorrerIA chega pela rede dos apps, não pelo ingress: o pedido dele não muda a tela
         st, _ = pedir(self.base, "GET", "/api/integracao/ferramentas", cab={"Authorization": "Bearer " + S.CORRERIA.chave(), "X-Ingress-Path": "/api/hassio_ingress/DaRede12345"})
         self.assertEqual(st, 200)

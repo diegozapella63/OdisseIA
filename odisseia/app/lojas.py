@@ -10,6 +10,7 @@ loja e cola de volta o código ou o endereço final; daqui só sai a sessão (a 
 Todo pedido passa por PEDIR (os testes trocam por uma loja de mentira). Só biblioteca padrão."""
 import base64
 import hashlib
+import http.client
 import json
 import re
 import secrets
@@ -67,7 +68,7 @@ def pedir(loja, metodo, url, cab=None, corpo=None, sessao_em=(401, 403), bruto=F
         corpo = corpo.encode("utf-8")
     try:
         st, b = PEDIR(metodo, url, cab, corpo, TEMPO)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError):
         raise ErroLoja(f"{ARTIGO.get(loja, 'A loja')} não respondeu. Tente mais tarde.", "rede") from None
     if st in sessao_em:
         raise sessao(loja)

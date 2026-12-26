@@ -108,7 +108,7 @@ class IGDB:
             raise ErroIGDB(f"O IGDB respondeu com erro ({e.code}).")
         except (http.client.HTTPException, ValueError):  # 0.74.0: a resposta que veio pela metade ou não é JSON
             raise ErroIGDB(TORTA)
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError):
             raise ErroIGDB("Não consegui falar com o IGDB agora. Confira a internet do Home Assistant.")
         if not isinstance(j, list):
             raise ErroIGDB(TORTA)
@@ -246,7 +246,7 @@ class IGDB:
             req = urllib.request.Request(f"{self.img}/{tamanho}/{capa}.jpg", headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 dado = r.read(MAX_IMG + 1)
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             return None
         if len(dado) > MAX_IMG or dado[:3] != b"\xff\xd8\xff":
             return None
