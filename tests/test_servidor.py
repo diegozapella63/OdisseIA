@@ -1092,7 +1092,7 @@ class TestNovidades018(unittest.TestCase):
         S.APAGADOS.update(em=0.0, titulos=[])  # o de outro teste não conta
         self.chave()
         t = self.add("serie", 202)
-        self.assertTrue(self.usa("atualizar_titulo", {"titulo": t["nome"]}).startswith(f"Atualizado: {t['nome']}."))
+        self.assertRegex(self.usa("atualizar_titulo", {"titulo": t["nome"]}), rf"^Atualizado: {t['nome']}\. Próximo episódio: T\d+E\d+ em 27/11/2026\.$")
         with self.assertRaisesRegex(S.ferramentas.ErroFerramenta, "Nenhum título com «Nada assim»"):
             self.usa("atualizar_titulo", {"titulo": "Nada assim"})
         self.usa("marcar", {"titulo": t["id"], "temporada": 1, "episodio": 2})

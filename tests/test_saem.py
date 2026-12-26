@@ -93,6 +93,12 @@ class Estreia(Base):
         self.assertNotIn(S.SENSOR_SAI_HOJE, S.sensores_fora(so), "só com os filmes, o sensor continua")
         self.assertEqual(S.estados_sensores(so, HD)[S.SENSOR_SAI_HOJE]["state"], 1)
 
+    def test_o_agora_manda_mais_de_oito(self):
+        """0.87.6: eram 8, e um quadro do CorrerIA dizia que não havia nada do que ficou de fora."""
+        d = self.casa(*[tit(k, "filme", f"Filme {k}", data=HOJE) for k in range(1, 46)])
+        r = json.loads(F.chamar("agora", {}, d, [], None, None, HOJE + "T20:00:00")[0])
+        self.assertEqual((len(r["linhas"]), r["total"]), (40, 45))
+
     def test_sugerir_com_o_tempo(self):
         d = self.casa(tit(1, "filme", "Curto", duracao=80), tit(2, "filme", "Comprido", duracao=190), tit(3, "filme", "Sem saber"), tit(4, "filme", "Vai Estrear", duracao=80, data="2026-12-10"),
                       serie(5, "Meia Hora", ultimo="2026-11-01"), tit(6, "jogo", "Ilha Azul"))

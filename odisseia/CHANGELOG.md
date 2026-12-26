@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.87.6
+
+- **CorrerIA**: os quadros recebem tudo o que há para agora, e não só as 8 primeiras linhas.
+- **Conversa**: ao atualizar um título, a data do próximo episódio aparece como 27/12/2026.
+
 ## 0.87.5
 
 - **Capas**: quando a internet cai no meio, a metade da capa não fica mais guardada. O app baixa de novo na próxima vez.

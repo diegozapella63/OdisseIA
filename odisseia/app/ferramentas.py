@@ -486,7 +486,7 @@ def resumo(d, pessoas, hoje=None):
     return "\n".join(out)
 
 
-AGORA_MAX = 8  # 0.19.0: as linhas do agora
+AGORA_MAX = 40  # 0.19.0: as linhas do agora (0.87.6: eram 8, e um quadro do CorrerIA dizia que não havia nada do que ficou de fora)
 AGORA_DIAS = 7
 
 

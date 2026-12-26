@@ -2051,7 +2051,7 @@ def ferramenta_do_servidor(nome, args):
         except (*ERROS, ValueError) as e:
             raise ferramentas.ErroFerramenta(str(e)) from e
         prox = t.get("proximo") or {}
-        return f"Atualizado: {t['nome']}." + (f" Próximo episódio: T{prox.get('temp')}E{prox.get('ep')} em {prox.get('data')}." if prox.get("data") else "")
+        return f"Atualizado: {t['nome']}." + (f" Próximo episódio: T{prox.get('temp')}E{prox.get('ep')} em {R.data_br(prox['data'])}." if prox.get("data") else "")
     if nome == "desfazer_apagar":
         if not APAGADOS["titulos"] or time.time() - APAGADOS["em"] > APAGADOS_SEG:
             raise ferramentas.ErroFerramenta("Não há títulos apagados pela conversa nos últimos 30 minutos para trazer de volta.")
