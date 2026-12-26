@@ -55,6 +55,7 @@ def janelas(base, ids):
     ordem = lambda *ir: (*ir, "#app .ordem-fim")  # noqa: E731
     mais = lambda v: (MAIS, f"#app [data-a=ir-{v}], #lado [data-v={v}]")  # noqa: E731
     cats = (MAIS, "#app [data-tela=categorias]")
+    dados = (MAIS, "#app [data-a=ir-config]", "#app [data-a=aba][data-v=dados]")
     return [(nome, abrir_janela(base, *toques)) for nome, toques in (
         ("Ficha do filme", ficha("filme")), ("Ficha da série", ficha("serie")), ("Ficha do jogo", ficha("jogo")), ("Ficha do livro", ficha("livro")),
         ("Ficha escrita à mão", ficha("mao")), ("Ficha, Apagar", (*ficha("filme"), ".folha-pe [data-a=conf]")),
@@ -65,6 +66,7 @@ def janelas(base, ids):
         ("Alterar, com a data", (MIDIAS, "#app [data-a=sel-comecar]", f"#app [data-a=sel-marcar][data-id={ids['filme']}]", "#app [data-a=sel-alterar]", ".folha [data-a=lote-sit][data-v=visto]", ".folha #visto-data")),
         ("O que ver hoje", ("#app [data-a=sorteio]",)), ("Coleção de filmes", (*ficha("filme"), ".folha [data-a=abrir-colecao]")), ("Coleção de jogos", (*ficha("jogo"), ".folha [data-a=abrir-colecao]")),
         ("Colar mensagem", (MAIS1, ".folha [data-a=add-colar]")), ("Falar", ("#app .mic-top",)),
+        ("Importar da Netflix", (*dados, "#assistidos [data-v=netflix]")), ("Importar do Prime Video", (*dados, "#assistidos [data-v=prime]")),
         ("Ordem do Agora", ordem()), ("Ordem dos Gráficos", ordem(*mais("graficos"))), ("Ordem do Relatório", ordem(*mais("relatorio"))))]
 
 

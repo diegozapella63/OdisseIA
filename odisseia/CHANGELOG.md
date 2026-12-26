@@ -1,5 +1,14 @@
 # Mudanças
 
+## 0.90.0
+
+- **Importar o que já vi** (em Mais › Configurações › Dados): traz o histórico da Netflix, do Prime Video ou uma lista de
+  qualquer serviço, com o dia de cada título. Os filmes entram em Concluídos. As séries entram inteiras ou no episódio em
+  que a casa parou.
+- **Você confere antes**: a janela mostra os títulos certos, os que têm mais de um com o mesmo nome e os que não achou.
+- **O que já está na lista** não repete: ganha só o dia e o episódio. As notas e a categoria ficam.
+- **Desfazer** tira a importação inteira.
+
 ## 0.89.0
 
 - **Idade indicada**: a etiqueta da classificação do Brasil (L, 6, 10, 12, 14, 16 ou 18) na capa e na ficha de cada filme e

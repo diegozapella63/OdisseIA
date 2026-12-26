@@ -37,6 +37,14 @@ class ErroTMDB(Exception):
     """Um erro para mostrar na tela, já em português."""
 
 
+class NaoAchou(ErroTMDB):
+    """O TMDB não tem esse título (ou essa temporada)."""
+
+
+class Espera(ErroTMDB):
+    """O TMDB pediu um tempo (429)."""
+
+
 class TMDB:
     def __init__(self, chave, api=API, img=IMG, timeout=12):
         self.chave = str(chave or "").strip()
@@ -61,9 +69,9 @@ class TMDB:
             if e.code == 401:
                 raise ErroTMDB("O TMDB não aceitou a chave. Confira a chave em Mais › Configurações › Integrações.")
             if e.code == 404:
-                raise ErroTMDB("O TMDB não achou esse título.")
+                raise NaoAchou("O TMDB não achou esse título.")
             if e.code == 429:
-                raise ErroTMDB("O TMDB pediu um tempo: foram muitos pedidos. Tente de novo daqui a pouco.")
+                raise Espera("O TMDB pediu um tempo: foram muitos pedidos. Tente de novo daqui a pouco.")
             raise ErroTMDB(f"O TMDB respondeu com erro ({e.code}).")
         except (http.client.HTTPException, ValueError):  # 0.74.0: a resposta que veio pela metade ou não é JSON
             raise ErroTMDB(TORTA)
@@ -105,6 +113,23 @@ class TMDB:
             except ErroTMDB:  # a busca das coleções é a mais: sem ela, os filmes e as séries
                 cols = []
         return cols + out[:20]
+
+    def procurar(self, nome, tipo=""):
+        """0.90.0: um nome do Importar o que já vi: os resultados com os votos (o mais conhecido entre dois iguais), sem as coleções."""
+        rota = {"filme": "/search/movie", "serie": "/search/tv"}.get(tipo, "/search/multi")
+        r = self._pedir(rota, {"query": nome, "language": IDIOMA, "include_adult": "false", "page": 1})
+        out = []
+        for x in r.get("results") or []:
+            mt = tipo or ({"movie": "filme", "tv": "serie"}.get(x.get("media_type")) if isinstance(x, dict) else None)
+            if mt and isinstance(x, dict) and isinstance(x.get("id"), int):
+                v = x.get("vote_count")
+                out.append(dict(resumo(x, mt), votos=v if isinstance(v, (int, float)) else 0))
+        return out
+
+    def temporada(self, n, s):
+        """0.90.0: os episódios de uma temporada: [(número, nome)]."""
+        r = self._pedir(f"/tv/{int(n)}/season/{int(s)}", {"language": IDIOMA})
+        return [(e["episode_number"], _txt(e.get("name"), 160)) for e in r.get("episodes") or [] if isinstance(e, dict) and isinstance(e.get("episode_number"), int)]
 
     def lista(self, nome, tipo="", pagina=1):
         """Uma lista pronta do TMDB: (resultados, tem_mais). Sem tipo, Em alta mistura os dois; Mais populares e Mais bem

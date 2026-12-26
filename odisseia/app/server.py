@@ -34,6 +34,7 @@ from urllib.parse import parse_qs, urlparse
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import administra  # noqa: E402
+import assistidos as AS  # noqa: E402
 import avisos  # noqa: E402
 import ws_ha  # noqa: E402
 import biblioteca as BIB  # noqa: E402
@@ -288,18 +289,21 @@ VERSAO_A_CADA = 600
 MAX_VERSOES = 3
 _versao_auto = {"em": 0.0}
 MOTIVOS = {"automatica": "automática", "do dia": "automática", "antes de comecar do zero": "antes de começar do zero",
-           "antes de apagar tudo": "antes de começar do zero"}
+           "antes de apagar tudo": "antes de começar do zero", "antes de trazer o que ja vi": "antes de importar o que já vi",
+           "antes de desfazer o que ja vi": "antes de desfazer a importação"}
 
 
-def salvar(d, motivo=""):
-    """Grava com a revisão nova. A cada 10 minutos de uso, a versão de antes vai para as Versões anteriores."""
+def salvar(d, andou=True):
+    """Grava com a revisão nova. A cada 10 minutos de uso, a versão de antes vai para as Versões anteriores. andou=False: o que mudou não foi
+    visto hoje (0.90.0: o Importar o que já vi põe cada episódio no dia dele)."""
     if isinstance(d, _NaoAbriu) and os.path.exists(DADOS_ARQ):
         raise ErroDados(NAO_ABRIU)
     d["rev"] = d.get("rev", 0) + 1
     if os.path.exists(DADOS_ARQ) and time.time() - _versao_auto["em"] >= VERSAO_A_CADA:
         _versao_auto["em"] = time.time()
         guardar_versao("automatica")
-    prog_registrar(d)  # 0.53.0: o que andou vai para o log do andamento (antes de gravar: a lista de antes ainda está no disco)
+    if andou:
+        prog_registrar(d)  # 0.53.0: o que andou vai para o log do andamento (antes de gravar: a lista de antes ainda está no disco)
     _gravar(DADOS_ARQ, json.dumps(d, ensure_ascii=False, indent=1))
     sensores_depois(d)
     return d
@@ -390,6 +394,24 @@ def prog_desfazer(era, t):
                     del dia[k][tid]
         if andou["ep"] or andou["pg"]:
             _gravar(PROG_ARQ, json.dumps(p, ensure_ascii=False, separators=(",", ":")), 0o600)
+    except Exception as e:  # noqa: BLE001 (o log do andamento nunca segura a lista)
+        log("Andamento:", type(e).__name__, e)
+
+
+def prog_somar(dias, sinal):
+    """0.90.0: os episódios de uma importação ({dia: {id: quantos}}) entram no andamento (sinal 1), cada um no dia em que foi visto, ou saem
+    dele, no Desfazer (sinal -1)."""
+    try:
+        p, corte = prog_ler(), (datetime.fromisoformat(agora_iso()[:10]) - timedelta(days=PROG_DIAS)).date().isoformat()
+        for dia, xs in dias.items():
+            if dia <= corte:
+                continue
+            soma = p["dias"].setdefault(dia, {}).setdefault("ep", {})
+            for tid, n in xs.items():
+                soma[tid] = soma.get(tid, 0) + sinal * n
+                if soma[tid] <= 0:
+                    del soma[tid]
+        _gravar(PROG_ARQ, json.dumps(p, ensure_ascii=False, separators=(",", ":")), 0o600)
     except Exception as e:  # noqa: BLE001 (o log do andamento nunca segura a lista)
         log("Andamento:", type(e).__name__, e)
 
@@ -1804,6 +1826,7 @@ def trocar_tudo(novos, capas, motivo):
         except OSError:
             pass
         salvar(novos)
+        esquecer_importacao()
         APAGADOS.update(em=0.0, titulos=[])  # a revisão: os apagados pela conversa eram dos dados de antes
     if any(map(sem_capa_no_disco, novos["titulos"])):
         buscar_capas_ja()
@@ -1841,9 +1864,186 @@ def zerar():
         capas_para_o_lixo(d["titulos"], {"titulos": []})  # 0.74.0: ficam um dia: restaurar a versão traz as capas junto
         d["titulos"] = []
         salvar(d)
+        esquecer_importacao()
     nova_conversa()
     APAGADOS.update(em=0.0, titulos=[])
     return d
+
+
+# ---------------------------------------------------------------- 0.90.0: Importar o que já vi (o histórico dos streamings)
+IMPORTOU_ARQ = os.path.join(DATA_DIR, "importou.json")  # o que o Desfazer da última importação precisa
+PROCURA = {"p": None}  # a procura de agora (uma por vez, só na memória)
+PROCURA_TRAVA = threading.Lock()
+PROCURA_VALE = 24 * 3600  # sem ninguém olhar, um dia
+
+
+def importou():
+    try:
+        with open(IMPORTOU_ARQ, encoding="utf-8") as f:
+            r = json.load(f)
+        return r if isinstance(r, dict) and all(isinstance(r.get(k), t) for k, t in (("novos", list), ("mudados", list), ("dias", dict))) else None
+    except (OSError, ValueError):
+        return None
+
+
+def esquecer_importacao():
+    """A lista virou outra (o Importar, o Restaurar, o Começar do zero): o Desfazer de antes não serve mais."""
+    try:
+        os.remove(IMPORTOU_ARQ)
+    except OSError:
+        pass
+
+
+def procura():
+    p = PROCURA["p"]
+    if p and p.estado != "gravando" and time.time() - p.mexeu > PROCURA_VALE:
+        p.parar()
+        p = PROCURA["p"] = None
+    return p
+
+
+def assistidos_tela():
+    """O que o cartão e a janela mostram: a procura de agora e a última importação (para o Desfazer)."""
+    p, r = procura(), importou()
+    return {"procura": p.resumo() if p else None, "ultima": {k: r.get(k) for k in ("id", "em", "fonte", "quem")} | {"novos": len(r["novos"]), "mudados": len(r["mudados"])} if r else None}
+
+
+def assistidos(corpo):
+    acao = corpo.get("acao")
+    if acao == "ler":
+        return assistidos_ler(corpo)
+    if acao == "desfazer":
+        return assistidos_desfazer(corpo)
+    p = procura()
+    if not p or corpo.get("id") != p.id:
+        raise ValueError("Essa importação não está mais aberta. Escolha o arquivo de novo.")
+    if acao == "parar":
+        p.parar()
+    elif acao == "continuar":
+        p.comecar()
+    elif acao == "cancelar":
+        with PROCURA_TRAVA:
+            if p.estado == "gravando":
+                raise ValueError("Já estou guardando. Dá para desfazer no fim.")
+            p.parar()
+            PROCURA["p"] = None
+    elif acao == "gravar":
+        assistidos_gravar(p, corpo.get("escolhas"), corpo.get("certos") is not False)
+    else:
+        raise ValueError("Ação desconhecida.")
+    return assistidos_tela()
+
+
+def assistidos_ler(corpo):
+    """O arquivo (ou o texto colado) → a procura começa, ou {pergunta} quando o dia e o mês se confundem."""
+    d = ler()
+    tipos = [k for k in R.tipos_ligados(d) if k in ("filme", "serie")]
+    fonte, quem = corpo.get("fonte"), corpo.get("quem") or []
+    if fonte not in AS.FONTES:
+        raise ValueError("Escolha de onde vem o histórico.")
+    if not tipos or not R.guarda_concluidos(d):
+        raise ValueError(SEM_HISTORICO if tipos else "Ligue Filmes ou Séries em Opções › O que controlar.")
+    if not chave_tmdb():
+        raise ValueError("Falta a chave do TMDB. Cole a chave em Mais › Configurações › Integrações.")
+    if not isinstance(quem, list) or any(p not in [x["id"] for x in pessoas()] for p in quem):
+        raise ValueError("Escolha as pessoas da casa.")
+    quem = list(dict.fromkeys(quem)) if d["ajustes"]["quem"] else []
+    if isinstance(corpo.get("texto"), str):
+        dado = corpo["texto"].encode("utf-8")
+    else:
+        try:
+            dado = base64.b64decode(str(corpo.get("arquivo") or ""), validate=True)
+        except ValueError as e:
+            raise ValueError("Não consegui ler o arquivo.") from e
+    if len(dado) > AS.MAX_ARQUIVO:
+        raise ValueError("O arquivo é grande demais. Mande só a planilha do histórico.")
+    r = AS.ler(dado, corpo.get("ordem"), R.dia_de(agora_iso()))
+    if "pergunta" in r:
+        return r
+    nova = AS.Procura(r["itens"], fonte, quem, tipos, AS.indice(d), lambda *a: tmdb_fez(cliente().procurar, *a), lambda *a: tmdb_fez(cliente().temporada, *a), detalhes)
+    if not nova.itens:
+        raise ValueError("Neste arquivo só há " + ("séries" if tipos == ["filme"] else "filmes") + ", e o tipo está desligado em Opções › O que controlar.")
+    with PROCURA_TRAVA:
+        p = procura()
+        if p and p.estado in ("procurando", "gravando"):
+            raise ValueError("Já há um histórico sendo lido. Espere terminar ou cancele.")
+        PROCURA["p"] = nova
+    nova.comecar()
+    return assistidos_tela()
+
+
+def assistidos_gravar(p, escolhas, certos):
+    """Grava o que a pessoa conferiu, no fundo: os detalhes que faltam (três pedidos por vez) e, no fim, a lista de uma vez só."""
+    xs = p.escolhidos(escolhas if isinstance(escolhas, dict) else {}, certos)
+    if not xs:
+        raise ValueError("Marque pelo menos um título.")
+    with PROCURA_TRAVA:
+        if p.estado not in ("pronto", "parado"):
+            raise ValueError("Espere a procura terminar ou toque em Parar.")
+        p.antes, p.estado, p.erro, p.gravados, p.gravar_n = p.estado, "gravando", "", 0, len(xs)
+    threading.Thread(target=gravar_procura, args=(p, xs), daemon=True).start()
+
+
+def gravar_procura(p, xs):
+    try:
+        tem = AS.indice(ler())
+
+        def um(x):
+            try:
+                return p.preparar(*x, tem)
+            except T.NaoAchou:  # saiu do TMDB
+                return None
+            finally:
+                p.gravados += 1
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            prontos = [x for x in ex.map(um, xs) if x]
+        with TRAVA:
+            d = ler()
+            reg = AS.por(d, prontos, p.quem, agora_iso())
+            if not reg["novos"] and not reg["mudados"]:
+                raise ValueError("Nada para importar: estes títulos já estão na lista ou saíram do TMDB.")
+            guardar_versao("antes de trazer o que ja vi")
+            salvar(d, andou=False)
+            prog_somar(reg["dias"], 1)
+            _gravar(IMPORTOU_ARQ, json.dumps(dict(reg, id=p.id, em=agora_iso(), fonte=p.fonte, quem=p.quem), ensure_ascii=False), 0o600)
+        PROCURA["p"] = None
+    except Exception as e:  # noqa: BLE001 (a tela diz o que houve, e nada foi gravado)
+        if not isinstance(e, (ValueError, *ERROS)):
+            log("Importar o que já vi:", type(e).__name__, e)
+        p.erro = str(e) if isinstance(e, (ValueError, *ERROS)) else "Não consegui guardar. Tente de novo."
+        p.estado = p.antes
+        return
+    trazer_capas(reg["novos"])
+
+
+def trazer_capas(ids, de_cada=40):
+    """As capas do que entrou, três por vez; de 40 em 40, a tela se atualiza. A que faltar fica para o laço das capas."""
+    for i in range(0, len(ids), de_cada):
+        quais = set(ids[i:i + de_cada])
+        ts = [(t["id"], t["tipo"], t["capa_tmdb"]) for t in ler()["titulos"] if t["id"] in quais and sem_capa_no_disco(t)]
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            capas = dict(zip([t[0] for t in ts], ex.map(lambda t: baixar_capa(t[1], t[2]), ts)))
+        with TRAVA:
+            d = ler()
+            for t in d["titulos"]:
+                gravar_capa(t, capas.get(t["id"]))
+            if any(capas.values()):
+                salvar(d)
+
+
+def assistidos_desfazer(corpo):
+    with TRAVA:
+        r = importou()
+        if not r or corpo.get("id") != r.get("id"):
+            raise ValueError("Essa importação já foi desfeita.")
+        d = ler()
+        guardar_versao("antes de desfazer o que ja vi")
+        saem, voltaram, ficaram = AS.tirar(d, r)
+        capas_para_o_lixo(saem, d)
+        salvar(d, andou=False)
+        prog_somar(r["dias"], -1)
+        esquecer_importacao()
+    return dict(assistidos_tela(), sairam=len(saem), voltaram=voltaram, ficaram=ficaram)
 
 
 # ---------------------------------------------------------------- CorrerIA (o WhatsApp e qualquer IA com MCP)
@@ -4008,6 +4208,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, {"colecao": colecao(n, "jogo" if (q.get("tipo") or [""])[0] == "jogo" else "filme")})
             if c == "/api/dados":
                 return self.enviar(200, {"backups": backups(), "versoes": versoes(), "sem_espaco": sem_espaco()})
+            if c == "/api/assistidos":  # 0.90.0
+                if "grupo" not in q:
+                    return self.enviar(200, assistidos_tela())
+                p, de = procura(), (q.get("de") or ["0"])[0]
+                if not p or q["grupo"][0] not in AS.GRUPOS or not re.match(r"^\d{1,5}$", de):
+                    return self.enviar(404, {"erro": "Essa importação não está mais aberta. Escolha o arquivo de novo."})
+                return self.enviar(200, p.pagina(q["grupo"][0], int(de)))
             if c == "/api/dados/planilha":
                 return self.enviar(200, exportar_planilha(), planilha.TIPO, {"Content-Disposition": f'attachment; filename="odisseia-lista-{agora_iso()[:10]}.xlsx"'})
             if c == "/api/dados/exportar":
@@ -4106,6 +4313,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.enviar(200, conversar_uma_vez(self.corpo_json(MAX_FOTO * 3), self.usuario()))
             if c == "/api/ia/ler":  # 0.72.0: o Colar mensagem e o Ler com IA do Adicionar
                 return self.enviar(200, ler_titulos(self.corpo_json(MAX_FOTO * 3)))
+            if c == "/api/assistidos":  # 0.90.0: o arquivo do histórico; e as escolhas de até 3.000 títulos
+                return self.enviar(200, assistidos(self.corpo_json(AS.MAX_ARQUIVO * 4 // 3 + 10000)))
             if c == "/api/dados/importar":
                 corpo = self.corpo_json(MAX_IMPORTAR)
                 try:

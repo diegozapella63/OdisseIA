@@ -174,6 +174,7 @@
     novas: {}, novLidas: new Set(),  // 0.75.0: as novidades por ler de cada jogo e as da ficha que acabou de abrir
     bib: null, bibErro: '', bibPedindo: false, bibLoja: '', bibMovendo: false, pre: null, prePedindo: false, lojaTimer: 0, trocarITAD: false,  // 0.54.0
     cada: {},  // 0.75.0: o Outro aberto do Conferir a cada (nov_cada, pre_cada), com o que a pessoa escreveu
+    ass: { r: null, id: '', fonte: 'netflix', texto: '', quem: [], lendo: false, erro: '', aba: '', g: {}, certos: true, marcas: {}, timer: 0, pedindo: false },  // 0.90.0: Importar o que já vi
     ia: null, conv: null, ch: { texto: '', anexos: [], enviando: false, fala: '', rolar: false, rapidas: false, editando: null }, mem: null, uso: null,
   };
   // 0.74.0: sem rede, o navegador responde em inglês («Failed to fetch»); a frase da família, num lugar só. 0.75.2: o app
@@ -1905,6 +1906,139 @@
     return { titulo: backup ? 'Backups' : 'Versões anteriores', icone: backup ? 'archive' : 'archive-restore', corpo };
   }
   // 0.74.0: com os dados sem abrir, o Exportar e o Criar backup guardariam uma casa vazia: ficam apagados, com o motivo em cima
+  /* 0.90.0 (a ideia OD-N02, aprovada pelo dono: «Trazer o que a casa viu»; "mas tem também com as outras plataformas? prime,
+     etc...?"): Dados › Importar o que já vi. A janela tem os passos de cada serviço, a procura (no servidor, com a janela aberta ou
+     não) e a conferência: Certos (marcados), Dúvidas (a pessoa escolhe) e Não achei. Nada entra antes de ela tocar em Importar */
+  const EXPORTADOR = 'https://github.com/caret-collective/watch-history-exporter-for-amazon-prime-video';
+  const FONTES_ASS = { netflix: ['Netflix', 'Importar da Netflix'], prime: ['Prime Video', 'Importar do Prime Video'], outro: ['Outro', 'Importar uma lista'] };
+  const podeAss = () => guarda() && ligados().some(ehTV);
+  const mil = n => n.toLocaleString('pt-BR');
+  const titulosN = n => `${mil(n)} ${n === 1 ? 'título' : 'títulos'}`;
+  const procuraAss = () => S.ass.r && S.ass.r.procura;
+  const andaAss = p => !!p && (p.estado === 'procurando' || p.estado === 'gravando');
+  function pedirAss() {
+    const A = S.ass;
+    if (A.r || A.pedindo) return;
+    A.pedindo = true;
+    api.get('assistidos').then(porAss).catch(() => { A.r = { procura: null, ultima: null }; }).finally(() => { A.pedindo = false; render(); });
+  }
+  /** O que o servidor disse. Uma procura nova começa com os certos marcados; a que gravou fecha a janela e diz quantos entraram. */
+  function porAss(r) {
+    const A = S.ass, p = r.procura, era = procuraAss();
+    A.r = r;
+    if (p && p.id !== A.id) Object.assign(A, { id: p.id, aba: '', g: {}, certos: true, marcas: {}, erro: '', texto: '' });
+    if (!p || (era && era.estado !== p.estado) || !era) A.g = {};
+    if (era && !p && r.ultima && r.ultima.id === era.id) {
+      toast(`${feitosAss(r.ultima)}.`);
+      S.dados = null;  // as Versões anteriores ganharam a de antes
+      if (S.folha && S.folha.tipo === 'assistidos') fecharFolha();
+      carregar().catch(() => {});
+    }
+    clearTimeout(A.timer);
+    if (andaAss(p)) A.timer = setTimeout(olharAss, 1500);
+  }
+  const olharAss = () => api.get('assistidos').then(porAss).then(render).catch(() => { S.ass.timer = setTimeout(olharAss, 5000); });
+  const feitosAss = u => [u.novos ? `${titulosN(u.novos)} ${u.novos === 1 ? 'entrou' : 'entraram'}` : '', u.mudados ? `${titulosN(u.mudados)} da lista ${u.mudados === 1 ? 'mudou' : 'mudaram'}` : ''].filter(Boolean).join(' e ') || 'Nada mudou';
+  const andamentoAss = p => p.estado === 'gravando' ? `Guardando… ${mil(p.gravados)} de ${mil(p.gravar)}` : `Procurando… ${mil(p.feitos)} de ${mil(p.total)}`;
+  const statusAss = p => andaAss(p) ? `<p class="status manual" role="status">${andamentoAss(p)}</p>` : p.erro ? `<p class="status erro" role="status">${esc(p.erro)}</p>`
+    : p.estado === 'parado' ? `<p class="status manual">Parei em ${mil(p.feitos)} de ${mil(p.total)}.</p>` : `<p class="status">${titulosN(p.certo + p.duvida)} para conferir.</p>`;
+  function cardAssistidos() {
+    if (!podeAss()) return '';
+    pedirAss();
+    const p = procuraAss(), u = S.ass.r && S.ass.r.ultima;
+    const corpo = !S.e.tmdb.chave ? `<p class="lead">Falta a chave do TMDB.</p><div class="acoes"><button class="btn out" data-a="ir-config" data-v="integracoes">${ic('key', 'ic-s')}Pôr a chave</button></div>`
+      : p ? `${statusAss(p)}<div class="acoes"><button class="btn pri" data-a="ass-abrir" data-v="${esc(p.fonte)}">${ic(andaAss(p) ? 'search' : 'visto', 'ic-s')}${andaAss(p) ? 'Ver o andamento' : 'Conferir'}</button></div>`
+        : `<div class="escolhas">${Object.entries(FONTES_ASS).map(([k, [n]]) => `<button class="escolha" data-a="ass-abrir" data-v="${k}">${ic(k === 'outro' ? 'list' : 'tv', 'ic-s')}${n}</button>`).join('')}</div>`;
+    return card('assistidos', 'visto', 'Importar o que já vi', `<p class="lead">Traz o que a casa viu nos streamings, com o dia de cada título.</p>${corpo}
+      ${u && !p ? `<div class="ass-ultima">${S.conf === 'ass-desfazer' ? confirma(`Desfazer a importação? ${u.novos ? `${titulosN(u.novos)} ${u.novos === 1 ? 'sai' : 'saem'} da lista.` : 'O que mudou volta ao que era.'}`, 'ass-desfazer', 'back', 'Desfazer')
+    : `<p class="lead">${FONTES_ASS[u.fonte][0]}, ${dataBR(u.em)}: ${feitosAss(u)}.</p><div class="acoes"><button class="btn out" data-a="conf" data-v="ass-desfazer">${ic('back', 'ic-s')}Desfazer</button></div>`}</div>` : ''}`);
+  }
+  function folhaAssistidos() {
+    pedirAss();
+    const A = S.ass, p = procuraAss(), titulo = FONTES_ASS[p ? p.fonte : A.fonte][1], j = (corpo, pe) => ({ titulo, icone: 'visto', corpo, pe });
+    if (!p) return A.pergunta ? j(perguntaAss(A.pergunta)) : j(passosAss(), pePassosAss());
+    if (andaAss(p)) {
+      const [n, t] = p.estado === 'gravando' ? [p.gravados, p.gravar] : [p.feitos, p.total];
+      return j(`${statusAss(p)}<div class="rel-track" role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="${t}" aria-valuenow="${n}"><i class="rel-fill" style="width:${t ? Math.round(n / t * 100) : 0}%"></i></div>
+        <p class="nota">A janela pode ficar fechada.</p>`, p.estado === 'gravando' ? '' : `<button class="btn out" data-a="ass-ir" data-v="parar">${ic('x', 'ic-s')}Parar</button>`);
+    }
+    return j(conferirAss(p), peConferirAss(p));
+  }
+  function passosAss() {
+    const A = S.ass, f = A.fonte, caixa = (t, ls) => `<div class="passos-box"><b>${t}</b><ol class="passos">${ls.map(l => `<li>${l}</li>`).join('')}</ol></div>`;
+    const colar = (nome, ph, nota = '') => `<div class="campo">${lbl('texto', nome, 'ass-texto')}<textarea class="inp" id="ass-texto" rows="5" placeholder="${ph}">${esc(A.texto)}</textarea>${nota}</div>`;
+    return (A.lendo ? '<p class="status manual" role="status">Lendo o histórico…</p>' : A.erro ? `<p class="status erro" role="status">${esc(A.erro)}</p>` : '')
+      + (f === 'netflix' ? caixa('Como baixar o arquivo', [`Abra o ${site('https://www.netflix.com/settings/viewed', 'Histórico de títulos assistidos')} no perfil certo.`, 'No fim da página, toque em Baixar tudo.', 'Escolha aqui o arquivo que baixou.'])
+        : f === 'prime' ? caixa('Na hora, pelo computador', [`Abra o ${site(EXPORTADOR, 'exportador no GitHub')} e siga os passos de lá. É da comunidade, não da Amazon.`, 'Escolha aqui o arquivo que baixou.'])
+          + caixa('Pela Amazon, de 1 a 3 dias', ['Na conta da Amazon, abra Dados e privacidade › Solicitar meus dados.', 'Peça os do Prime Video e espere o aviso.', 'Escolha aqui o .zip que baixou.'])
+          : '<p class="lead">Uma planilha CSV ou uma lista colada, com um título por linha. O dia é opcional.</p>')
+      + (S.e.ajustes.quem && S.e.pessoas.length ? `<div class="campo">${lbl('users', 'De quem é o histórico')}<div class="escolhas" role="group" aria-label="De quem é o histórico">${S.e.pessoas.map(x => pickPessoa('ass-quem', x, A.quem.includes(x.id), ` aria-pressed="${A.quem.includes(x.id)}"`)).join('')}</div></div>` : '')
+      + (f === 'netflix' ? '' : f === 'prime' ? colar('Colar o histórico', 'Cole aqui', `<p class="nota">Copie a página ${site('https://www.primevideo.com/settings/watch-history', 'Histórico de exibição')} inteira.</p>`) : colar('Colar a lista', '25/12/2026 Cidade Azul&#10;Vale Cinza T1E5'));
+  }
+  const pePassosAss = () => {
+    const A = S.ass, dis = A.lendo ? ' disabled' : '', so = A.fonte === 'netflix';
+    return `<button class="btn ${so ? 'pri' : 'out'}" data-a="ass-arquivo"${dis}>${ic('subir', 'ic-s')}Escolher arquivo</button>${so ? '' : `<button class="btn pri" data-a="ass-ler"${dis}>${ic('search', 'ic-s')}Ler o que colei</button>`}`;
+  };
+  const perguntaAss = q => `<p class="lead">No arquivo, «${esc(q.nome)}» foi visto em <b>${esc(q.texto)}</b>. Que dia é esse?</p>
+    <div class="escolhas">${['dma', 'mda'].map(o => `<button class="escolha" data-a="ass-ordem" data-v="${o}">${ic('calendar', 'ic-s')}${new Date(q[o] + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}</button>`).join('')}</div>`;
+
+  // a conferência
+  const ABAS_ASS = [['certo', 'Certos', 'check'], ['duvida', 'Dúvidas', 'info'], ['nada', 'Não achei', 'search']];
+  const abaAss = p => S.ass.aba && p[S.ass.aba] ? S.ass.aba : (ABAS_ASS.find(([k]) => p[k]) || ['certo'])[0];
+  /** O que está marcado: a opção do título (0, a primeira) ou -1. Nas Dúvidas, nenhuma até a pessoa escolher. */
+  const marcaAss = (k, g) => S.ass.marcas[k] != null ? S.ass.marcas[k] : g === 'certo' && S.ass.certos ? 0 : -1;
+  function contaAss(p) {
+    const A = S.ass, vs = Object.values(A.marcas), sim = vs.filter(v => v >= 0).length;
+    return A.certos ? p.certo + sim - vs.filter(v => v < 0).length : sim;  // marcar de novo apaga a marca: só fica o que difere
+  }
+  function pedirGrupoAss(k) {
+    const g = S.ass.g[k] || (S.ass.g[k] = { itens: [], total: null, pedindo: false, erro: '' });
+    if (g.pedindo) return;
+    Object.assign(g, { pedindo: true, erro: '' });
+    api.get(`assistidos?grupo=${k}&de=${g.itens.length}`).then(r => { g.itens = g.itens.concat(r.itens); g.total = r.total; }).catch(err => { g.erro = err.message; }).finally(() => { g.pedindo = false; render(); });
+  }
+  const capaAss = o => o.capa ? `<img class="capa" src="api/img/w92${esc(o.capa)}" data-ic="${TIPO[o.tipo][1]}" alt="" width="46" height="69" loading="lazy" decoding="async">` : `<span class="capa">${ic(TIPO[o.tipo][1])}</span>`;
+  const linhaAss = (acao, on, o, linhas) => `<li class="linha-tit"><button class="tit" ${acao} aria-pressed="${on}"><span class="marca${on ? ' on' : ''}">${ic('check', 'ic-s')}</span>${capaAss(o)}<span class="t-txt"><b>${esc(o.nome)}</b>${linhas.filter(Boolean).join('')}</span></button></li>`;
+  const p1 = (...xs) => `<small>${esc(xs.filter(Boolean).join(' · '))}</small>`;
+  function ganhaAss(x) {
+    const onde = x.ops[0].tipo !== 'serie' || !x.parou ? '' : x.parou[2] ? 'Série inteira' : x.parou[0] ? `Parou em ${ep(x.parou[0], x.parou[1])}` : '';
+    const ja = { dia: 'Na lista: ganha o dia', quem: 'Na lista: ganha quem viu', visto: 'Na lista: passa a Visto', ep: `Na lista: ${onde.toLowerCase().replace(/^parou em t/, 'parou em T')}` }[x.muda];
+    return ja ? `<small class="dest">${ja}</small>` : onde ? p1(onde) : '';
+  }
+  function conferirAss(p) {
+    const A = S.ass, k = abaAss(p), g = A.g[k];
+    if (!g && p[k]) setTimeout(() => pedirGrupoAss(k));
+    const dia = x => x.dia ? dataBR(x.dia) : 'sem o dia', achado = o => [TIPO[o.tipo][0], o.ano];
+    const linhas = !g ? '' : k === 'certo' ? `<ul class="titulos">${g.itens.map(x => { const o = x.ops[0]; return linhaAss(`data-a="ass-marcar" data-k="${x.k}"`, marcaAss(x.k, k) >= 0, o, [p1(...achado(o), dia(x)), ganhaAss(x)]); }).join('')}</ul>`
+      : k === 'duvida' ? g.itens.map(x => `<div class="ass-duvida"><p class="lead"><b>${esc(x.nome)}</b> · ${dia(x)}</p><ul class="titulos">${x.ops.map((o, i) => linhaAss(`data-a="ass-opcao" data-k="${x.k}" data-i="${i}"`, marcaAss(x.k, k) === i, o, [p1(...achado(o), o.original !== o.nome ? o.original : '')])).join('')}</ul></div>`).join('')
+        : `<ul class="mem-lista">${g.itens.map(x => `<li><span><b>${esc(x.nome)}</b><small>${dia(x)}</small></span></li>`).join('')}</ul>`;
+    const fica = [p.iguais ? `${titulosN(p.iguais)} já ${p.iguais === 1 ? 'está' : 'estão'} na lista, sem nada a mudar.` : '',
+      p.fora ? `${titulosN(p.fora)} ${p.fora === 1 ? 'ficou' : 'ficaram'} de fora: o tipo está desligado em Opções.` : '', p.passou ? `O arquivo é grande: li os ${mil(p.total)} títulos vistos por último.` : ''].filter(Boolean);
+    const abas = ABAS_ASS.filter(([a]) => p[a]);
+    return `${p.erro || p.estado === 'parado' ? statusAss(p) : ''}${p.estado === 'parado' ? `<div class="acoes"><button class="btn out" data-a="ass-ir" data-v="continuar">${ic('play', 'ic-s')}Continuar a procura</button></div>` : ''}
+      ${fica.length ? `<p class="lead">${fica.join(' ')}</p>` : ''}
+      ${abas.length > 1 ? barraAbas(abas.map(([a, n, i]) => `<button role="tab" aria-selected="${a === k}" class="${a === k ? 'on' : ''}" data-a="ass-aba" data-v="${a}">${ic(i, 'ic-s')}${n} ${mil(p[a])}</button>`).join(''), 'cfg ass-abas', 'O que achei') : ''}
+      ${!p[k] ? (p.iguais ? '' : '<p class="vazio">Nenhum título para importar.</p>') : k === 'certo' ? `<div class="acoes ass-todos"><button class="btn out" data-a="ass-todos">${ic(A.certos ? 'x' : 'check', 'ic-s')}${A.certos ? 'Desmarcar todos' : 'Marcar todos'}</button></div>`
+    : `<p class="lead ass-frase">${k === 'duvida' ? 'Marque o título certo. Os que ficarem sem marca não entram.' : 'O TMDB não tem estes nomes. Procure no Adicionar com outro nome.'}</p>`}
+      ${linhas}${g && g.erro ? deNovo(g.erro, 'ass-mais', k) : g && g.total > g.itens.length ? `<div class="acoes ver-todos"><button class="btn out" data-a="ass-mais" data-v="${k}"${g.pedindo ? ' disabled' : ''}>${ic('chev', 'ic-s abaixo')}Ver mais (${mil(g.total - g.itens.length)})</button></div>` : p[k] && (!g || g.total == null) ? SKEL : ''}`;
+  }
+  function peConferirAss(p) {
+    const n = contaAss(p);
+    return S.conf === 'ass-cancelar' ? `<p class="conf">Descartar o que achei neste histórico?</p><button class="btn out" data-a="conf-nao">${ic('x', 'ic-s')}Cancelar</button><button class="btn perigo" data-a="ass-ir" data-v="cancelar">${ic('trash', 'ic-s')}Descartar</button>`
+      : `<button class="btn perigo so-ic" data-a="conf" data-v="ass-cancelar" aria-label="Descartar" title="Descartar">${ic('trash', 'ic-s')}</button><button class="btn pri" data-a="ass-gravar"${n ? '' : ' disabled'}>${ic('check', 'ic-s')}Importar ${titulosN(n)}</button>`;
+  }
+  async function lerAss(corpo) {
+    const A = S.ass;
+    Object.assign(A, { lendo: true, erro: '', pergunta: null });
+    render();
+    try {
+      const r = await api.post('assistidos', Object.assign({ acao: 'ler', fonte: A.fonte, quem: A.quem }, corpo));
+      if (r.pergunta) A.pergunta = Object.assign(r.pergunta, { corpo });
+      else porAss(r);
+    } catch (err) { A.erro = err.message; }
+    A.lendo = false;
+    render();
+  }
   function abaDados() {
     pedirDados();
     const ruim = S.e.nao_abriu, zip = ic('baixar', 'ic-s') + 'Baixar ZIP', dono = administra();
@@ -1919,6 +2053,7 @@
         ${S.dados.sem_espaco && S.e.ajustes.backup_auto ? '<p class="status erro" role="status">O backup sozinho está parado: há menos de 2&nbsp;GB livres no Home Assistant. Libere espaço.</p>' : ''}
         <div class="linha-sw"><div><b>${ic('calendar-clock', 'ic-s')}Criar backup sozinho</b><span>Um por semana. Ficam os 10 últimos.</span></div>
           <button class="sw${S.e.ajustes.backup_auto ? ' on' : ''}" data-a="aj" data-k="backup_auto" role="switch" aria-checked="${S.e.ajustes.backup_auto}" aria-label="Criar backup sozinho"${ruim ? ' disabled' : ''}></button></div>`)
+      + cardAssistidos()
       + (dono ? card('importar', 'subir', 'Importar', `<p class="lead">O arquivo de um Exportar ou de um backup. Troca tudo o que há agora.</p>
         ${S.importar ? confirma(`Trocar tudo pelo arquivo ${S.importar.nome}?`, 'importar', 'subir', 'Importar') : `<div class="acoes"><button class="btn out" data-a="escolher">${ic('subir', 'ic-s')}Escolher arquivo</button></div>`}`)
       + card('versoes', 'archive-restore', 'Versões anteriores', `<p class="lead">O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.</p>
@@ -2461,7 +2596,7 @@
     const doTit = f && ['titulo', 'cat-titulo', 'sit-titulo'].includes(f.tipo), t = doTit ? S.e.titulos.find(x => x.id === f.id) : null;
     const j = !f || (doTit && !t) || (f.tipo === 'conversa' && !iaOn()) || (f.tipo === 'falar' && !S.add) ? null : f.tipo === 'conversa' ? folhaConversa() : f.tipo === 'falar' ? folhaFalar() : f.tipo === 'adicionar' ? folhaAdicionar() : f.tipo === 'colar' && S.add ? folhaColar() : f.tipo === 'colecao' ? folhaColecao(f)
       : f.tipo === 'gr-ordem' ? folhaOrdem(f) : f.tipo === 'categoria' ? folhaCategoria(f) : f.tipo === 'bib' ? folhaBib(f) : f.tipo === 'lote' ? folhaLote() : f.tipo === 'mao' ? folhaMao(f) : f.tipo === 'sorteio' ? folhaSorteio() : f.tipo === 'sit-titulo' ? folhaSitTitulo(t) : f.tipo === 'cat-titulo' ? folhaCatTitulo(t)
-        : f.tipo === 'backups' || f.tipo === 'versoes' ? folhaZips(f) : folhaTitulo(t);
+        : f.tipo === 'backups' || f.tipo === 'versoes' ? folhaZips(f) : f.tipo === 'assistidos' ? folhaAssistidos() : folhaTitulo(t);
     if (!j) {
       if (el.hasChildNodes()) el.replaceChildren();
       document.body.classList.remove('com-folha');
@@ -4276,6 +4411,41 @@
     importar: async () => {
       try { await api.post('dados/importar', { arquivo: S.importar.b64 }); S.importar = null; S.dados = null; toast('Importado.'); await carregar(); } catch (err) { toast(err.message); }
     },
+    // 0.90.0: Importar o que já vi
+    'ass-abrir': el => {
+      const p = procuraAss();
+      Object.assign(S.ass, { fonte: el.dataset.v, erro: '', pergunta: null }, p || S.ass.fonte === el.dataset.v ? {} : { texto: '' }, p ? {} : { quem: S.e.ajustes.quem && S.e.eu ? [S.e.eu] : [] });
+      abrirFolha({ tipo: 'assistidos' });
+    },
+    'ass-quem': el => { const q = S.ass.quem, v = el.dataset.v; S.ass.quem = q.includes(v) ? q.filter(x => x !== v) : [...q, v]; render(); },
+    'ass-arquivo': () => escolherArquivo($('#ass-arquivo')),
+    'ass-ler': () => { if (!S.ass.texto.trim()) { recusar($('#ass-texto')); return toast('Cole o histórico ou escolha o arquivo.'); } return lerAss({ texto: S.ass.texto }); },
+    'ass-ordem': el => lerAss(Object.assign({}, S.ass.pergunta.corpo, { ordem: el.dataset.v })),
+    'ass-ir': async el => {
+      S.conf = '';
+      try { porAss(await api.post('assistidos', { acao: el.dataset.v, id: S.ass.id })); } catch (err) { toast(err.message); }
+      render();
+    },
+    'ass-aba': el => { S.ass.aba = el.dataset.v; render(); },
+    'ass-mais': el => { pedirGrupoAss(el.dataset.v); render(); },
+    'ass-marcar': el => { const k = el.dataset.k, M = S.ass.marcas; if (M[k] != null) delete M[k]; else M[k] = S.ass.certos ? -1 : 0; render(); },
+    'ass-opcao': el => { const k = el.dataset.k, i = +el.dataset.i, M = S.ass.marcas; if (M[k] === i) delete M[k]; else M[k] = i; render(); },
+    // as marcas das Dúvidas ficam: o botão é dos Certos
+    'ass-todos': () => { const A = S.ass, d = new Set(((A.g.duvida || {}).itens || []).map(x => String(x.k))); A.certos = !A.certos; A.marcas = Object.fromEntries(Object.entries(A.marcas).filter(([k]) => d.has(k))); render(); },
+    'ass-gravar': async () => {
+      try { porAss(await api.post('assistidos', { acao: 'gravar', id: S.ass.id, certos: S.ass.certos, escolhas: S.ass.marcas })); } catch (err) { toast(err.message); }
+      render();
+    },
+    'ass-desfazer': async () => {
+      S.conf = '';
+      try {
+        const r = await api.post('assistidos', { acao: 'desfazer', id: S.ass.r.ultima.id });
+        porAss(r);
+        toast(`Importação desfeita.${r.ficaram ? ` ${titulosN(r.ficaram)} que a casa mudou depois ${r.ficaram === 1 ? 'ficou como está' : 'ficaram como estão'}.` : ''}`);
+        await carregar();
+      } catch (err) { toast(err.message); }
+      render();
+    },
     zerar: async () => { try { await api.post('dados/zerar', { confirmar: true }); S.conf = ''; S.dados = null; S.conv = null; toast('Tudo apagado. Uma cópia ficou em Versões anteriores.'); await carregar(); } catch (err) { toast(err.message); } },
   };
   // 0.60.0: os Últimos pedidos abertos continuam abertos quando a tela se desenha de novo (como o S.usoAberto do CorrerIA)
@@ -4366,6 +4536,7 @@
     if (id === 'f-notas') { const t = S.folha && S.e.titulos.find(x => x.id === S.folha.id); if (t) escreverNota(t, ev.target.value); }
     if (id === 'add-q') { S.add.q = ev.target.value; buscarTMDB(); }
     if (id === 'add-colar-txt' && S.add) S.add.colar = ev.target.value;
+    if (id === 'ass-texto') S.ass.texto = ev.target.value;
     if (id === 'cat-nome' && S.catf) S.catf.nome = ev.target.value;
     if (ev.target.dataset.mao && S.mao) S.mao[ev.target.dataset.mao] = ev.target.value;
     if (id === 'perg-nova' && S.ch.editando) S.ch.editando.rascunho = ev.target.value;
@@ -4429,6 +4600,13 @@
       }).catch(err => toast(err.message));
     }
     if (id === 'conv-foto-arquivo' && ev.target.files[0]) { lerFotos(Array.from(ev.target.files)); ev.target.value = ''; }
+    if (id === 'ass-arquivo' && ev.target.files[0]) {
+      const r = new FileReader();
+      r.onload = () => lerAss({ arquivo: String(r.result).split(',')[1] || '' });
+      r.onerror = () => toast('Não consegui ler o arquivo.');
+      r.readAsDataURL(ev.target.files[0]);
+      ev.target.value = '';
+    }
     if (id === 'dados-arquivo' && ev.target.files[0]) {
       const f = ev.target.files[0], r = new FileReader();
       r.onload = () => { S.importar = { nome: f.name, b64: String(r.result).split(',')[1] || '' }; render(); };

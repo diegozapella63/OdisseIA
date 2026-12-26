@@ -71,6 +71,9 @@ SERIES = {
 }
 
 
+# 0.90.0: os episódios de cada temporada, na página dela
+EPISODIOS = {(202, 1): ["A Partida", "À Deriva", "O Sinal"], (202, 2): ["O Retorno", "A Volta", "O Farol", "Terra à Vista"]}
+
 COLECOES = {
     301: {"id": 301, "name": "Coleção A Grande Viagem", "original_name": "The Long Trip Collection", "overview": "Os três filmes da família na estrada.",
           "poster_path": "/viagem.jpg", "parts": [{"id": 106, "title": "A Grande Viagem 3", "release_date": "2027-06-01"},
@@ -263,6 +266,8 @@ class TMDBFalso:
                     return self.resp(200, FILMES[int(m[3])])
                 if len(m) == 4 and m[2] == "tv" and int(m[3]) in SERIES:
                     return self.resp(200, SERIES[int(m[3])])
+                if len(m) == 6 and m[4] == "season" and (int(m[3]), int(m[5])) in EPISODIOS:
+                    return self.resp(200, {"episodes": [{"episode_number": i, "name": n} for i, n in enumerate(EPISODIOS[int(m[3]), int(m[5])], 1)]})
                 return self.resp(404, {"success": False})
 
             def do_POST(self):

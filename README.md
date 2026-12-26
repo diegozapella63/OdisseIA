@@ -31,6 +31,7 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 - **Na agenda da casa**: com a [CronologIA](https://github.com/diegozapella63/cronologia-ha), o que sai nos próximos 30 dias aparece no calendário.
 - **Pelo CorrerIA**: na Conversa do CorrerIA, no WhatsApp, em outra IA, na Ronda do lazer e nos Gráficos e quadros do CorrerIA (os episódios, os filmes e os jogos que saem hoje).
 - **Sensores no Home Assistant**: Quero ver, as séries em andamento, o próximo episódio, o próximo jogo, o que foi concluído no mês, o que sai hoje e os jogos em promoção.
+- **Importar o que já vi**: o histórico da Netflix, do Prime Video ou uma lista de qualquer serviço, com o dia de cada título.
 - **Dados**: exportar (também em planilha), backup na pasta share (sozinho, toda semana), importar, versões anteriores e começar do zero; tema claro e escuro e a cor da casa.
 
 ## Instalação

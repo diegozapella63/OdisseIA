@@ -239,7 +239,7 @@ def fila(base, meses, corta=None, vazio=AINDA_FILA):
     for t in base:
         c = str(t.get("criado") or "")[:10]
         v = str(t.get("visto_em") or "") if t["situacao"] == "visto" else ""
-        if v and v == c:
+        if t["situacao"] == "visto" and (not v or v == c):  # 0.90.0: sem o dia (a lista colada no Importar o que já vi) também não passou
             continue
         if c[:7] in ent and _cabe(c, corta):
             ent[c[:7]] += 1
