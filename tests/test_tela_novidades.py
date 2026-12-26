@@ -211,6 +211,8 @@ class Novidades(unittest.TestCase):
                 pg.click("#para-ler .tit")
                 pg.wait_for_selector(".folha .nov-lista .tag.novo")
                 self.agora(pg, [], "", None)
+                # antes de o guardar() da outra largura escrever por cima: a marcação que estava a caminho apagava as dele
+                self.esperar(lambda: not S.NV.novas(S.nov_ler()["jogos"][ilha]), "a última lida no servidor")
                 pg.keyboard.press("Escape")
                 self.agora(pg, [], "", None)
                 self.assertEqual(pg.locator("#para-ler").count(), 0)
