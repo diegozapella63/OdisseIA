@@ -29,6 +29,8 @@ TORTA = "O TMDB não respondeu direito. Tente de novo daqui a pouco."
 
 
 DATA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+IDADES = ("L", "6", "10", "12", "14", "16", "18")  # 0.89.0: as da classificação indicativa do Brasil
+IDADE_RE = re.compile(r"^A?(L|LIVRE|6|10|12|14|16|18)(?: ANOS)?$")
 
 
 class ErroTMDB(Exception):
@@ -168,7 +170,7 @@ class TMDB:
         except (TypeError, ValueError):
             raise ErroTMDB("Esse título não tem o número do TMDB.")
         rota = f"/movie/{n}" if tipo == "filme" else f"/tv/{n}"
-        x = self._pedir(rota, {"language": IDIOMA, "append_to_response": "watch/providers" + (",release_dates" if tipo == "filme" else "")})
+        x = self._pedir(rota, {"language": IDIOMA, "append_to_response": "watch/providers," + ("release_dates" if tipo == "filme" else "content_ratings")})
         if x.get("id") != n:  # 0.74.0: a resposta vazia (ou a de outro título) apagava onde assistir e o próximo episódio
             raise ErroTMDB(TORTA)
         return detalhes(x, tipo)
@@ -244,12 +246,36 @@ def _ep(e):
 CINEMA, EM_CASA = (2, 3), (4, 6)  # os tipos de estreia do TMDB: nos cinemas; no streaming e na TV
 
 
+def _paises(x, campo):
+    """Os do Brasil numa resposta por país (o release_dates do filme, o content_ratings da série)."""
+    r = x.get(campo)
+    ps = r.get("results") if isinstance(r, dict) else None
+    return [p for p in ps if isinstance(p, dict) and p.get("iso_3166_1") == PAIS] if isinstance(ps, list) else []
+
+
+def _do_brasil(x):
+    """As estreias do filme no Brasil, cada uma com a data e a idade indicada."""
+    return [e for p in _paises(x, "release_dates") for e in (p.get("release_dates") or []) if isinstance(e, dict)]
+
+
+def idade(x, tipo):
+    """0.89.0 (a ideia OD-N01): a idade indicada no Brasil (L, 6, 10, 12, 14, 16 ou 18), da mesma resposta dos detalhes. Com mais de uma (o
+    cinema e o streaming às vezes diferem), a maior. "": ninguém disse."""
+    notas = [e.get("certification") for e in _do_brasil(x)] if tipo == "filme" else [p.get("rating") for p in _paises(x, "content_ratings")]
+    achou = [i for i in (idade_br(n) for n in notas) if i]
+    return max(achou, key=IDADES.index) if achou else ""
+
+
+def idade_br(v):
+    """A idade como o Brasil escreve: «14», «A14» (a que a emissora deu) e «Livre» viram 14, 14 e L."""
+    m = IDADE_RE.match(str(v or "").strip().upper())
+    return m[1][0] if m and m[1].startswith("L") else m[1] if m else ""
+
+
 def estreia(x):
     """0.85.0 (a ideia OD-R42): o dia em que o filme estreia no Brasil: nos cinemas; sem cinema, no streaming ou na TV. Sem a
     data daqui, a principal do TMDB. "": ninguém sabe."""
-    r = x.get("release_dates")
-    paises = r.get("results") if isinstance(r, dict) else None
-    daqui = [e for p in paises if isinstance(p, dict) and p.get("iso_3166_1") == PAIS for e in (p.get("release_dates") or []) if isinstance(e, dict)] if isinstance(paises, list) else []
+    daqui = _do_brasil(x)
     for tipos in (CINEMA, EM_CASA):
         datas = sorted(d for e in daqui if e.get("type") in tipos for d in [str(e.get("release_date") or "")[:10]] if DATA_RE.match(d))
         if datas:
@@ -262,6 +288,7 @@ def detalhes(x, tipo):
     d = resumo(x, tipo)
     d["generos"] = [_txt(g.get("name"), 40) for g in x.get("genres") or [] if isinstance(g, dict) and g.get("name")][:6]
     d["onde"] = onde(x)
+    d["idade"] = idade(x, tipo)
     if tipo == "filme":
         d["data"] = estreia(x)
         try:

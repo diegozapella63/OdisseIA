@@ -42,7 +42,11 @@ ONDE = {"results": {"BR": {"link": "https://www.themoviedb.org/movie/101/watch?l
 FILMES = {
     101: {"id": 101, "title": "A Grande Viagem", "original_title": "The Long Trip", "release_date": "2019-05-10", "runtime": 132,
           "genres": [{"name": "Aventura"}, {"name": "Drama"}], "overview": "Uma família cruza o país num ônibus velho.",
-          "poster_path": "/viagem.jpg", "status": "Released", "watch/providers": ONDE, "belongs_to_collection": {"id": 301, "name": "Coleção A Grande Viagem", "poster_path": "/viagem.jpg"}},
+          "poster_path": "/viagem.jpg", "status": "Released", "watch/providers": ONDE,
+          # 0.89.0: a idade indicada, a mais alta das do Brasil
+          "release_dates": {"results": [{"iso_3166_1": "US", "release_dates": [{"certification": "R", "type": 3, "release_date": "2019-05-01T00:00:00.000Z"}]},
+                                        {"iso_3166_1": "BR", "release_dates": [{"certification": "10", "type": 3, "release_date": "2019-05-10T00:00:00.000Z"}, {"certification": "12", "type": 4, "release_date": "2019-09-10T00:00:00.000Z"}]}]},
+          "belongs_to_collection": {"id": 301, "name": "Coleção A Grande Viagem", "poster_path": "/viagem.jpg"}},
     105: {"id": 105, "title": "A Grande Viagem 2", "original_title": "The Long Trip 2", "release_date": "2022-07-01", "runtime": 120, "genres": [],
           "overview": "A família volta para a estrada.", "poster_path": "/viagem.jpg", "watch/providers": {"results": {}},
           "belongs_to_collection": {"id": 301, "name": "Coleção A Grande Viagem", "poster_path": "/viagem.jpg"}},
@@ -57,7 +61,8 @@ SERIES = {
           "seasons": [{"season_number": 0, "episode_count": 2}, {"season_number": 1, "episode_count": 3}, {"season_number": 2, "episode_count": 4}],
           "last_episode_to_air": {"air_date": "2026-11-20", "season_number": 2, "episode_number": 2, "name": "A Volta"},
           "next_episode_to_air": {"air_date": "2026-11-27", "season_number": 2, "episode_number": 3, "name": "O Farol"},
-          "watch/providers": {"results": {"BR": {"flatrate": [{"provider_name": "Cine Lumen"}]}}}},
+          "watch/providers": {"results": {"BR": {"flatrate": [{"provider_name": "Cine Lumen"}]}}},
+          "content_ratings": {"results": [{"iso_3166_1": "US", "rating": "TV-MA"}, {"iso_3166_1": "BR", "rating": "A14"}]}},
     204: {"id": 204, "name": "Casa no Morro", "original_name": "Casa no Morro", "first_air_date": "2018-03-01", "status": "Ended",
           "genres": [{"name": "Comédia"}], "overview": "Três irmãos dividem uma casa.", "poster_path": None,
           "seasons": [{"season_number": 1, "episode_count": 2}],

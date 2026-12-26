@@ -1343,6 +1343,11 @@ def precisa_atualizar(t, agora):
     return idade > timedelta(days=30 if t["tipo"] == "livro" else 7)  # um livro quase não muda: de mês em mês
 
 
+def falta_idade(t):
+    """0.89.0: o título de antes da idade indicada: entra na volta, depois dos que já iam ser atualizados."""
+    return t["tipo"] in ("filme", "serie") and bool(R.ref(t)) and t.get("idade") is None
+
+
 def uma_volta(agora=None):
     """Uma passada do laço: até 30 títulos com os detalhes velhos. Uma fonte sem a conta (ou sem internet) para ali."""
     agora = agora or datetime.now()
@@ -1350,7 +1355,8 @@ def uma_volta(agora=None):
     parou = set()
     # 0.51.0 (a revisão: «Sim, todos»): só os títulos à vista (os tipos ligados e, sem guardar o que foi concluído, os não
     # concluídos): um tipo desligado não pede nada ao TMDB, ao IGDB ou à Open Library
-    fila = [(t["id"], R.fonte(t["tipo"])) for t in R.visiveis(ler()) if tem[R.fonte(t["tipo"])] and precisa_atualizar(t, agora)][:30]
+    ts = [(t, precisa_atualizar(t, agora)) for t in R.visiveis(ler()) if tem[R.fonte(t["tipo"])]]
+    fila = [(t["id"], R.fonte(t["tipo"])) for t in [t for t, velho in ts if velho] + [t for t, velho in ts if not velho and falta_idade(t)]][:30]
     for tid, f in fila:
         if f in parou:
             continue

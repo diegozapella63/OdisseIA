@@ -18,6 +18,7 @@ SIT_LIVRO = {"quero": "Quero ler", "visto": "Lido"}
 MAX_CATEGORIAS = 40
 CAT_RE = re.compile(r"^c[0-9a-f]{6}$")
 TIPOS = {"filme": "Filme", "serie": "Série", "jogo": "Jogo", "livro": "Livro"}
+IDADES = ("L", "6", "10", "12", "14", "16", "18")  # 0.89.0: a idade indicada no Brasil, da livre para a de 18
 PLURAIS = {"filme": "filmes", "serie": "séries", "jogo": "jogos", "livro": "livros"}
 TIPOS_NOVOS = ("livro",)  # um tipo que chegou depois começa desligado (Opções › O que controlar)
 FONTES = {"filme": "tmdb", "serie": "tmdb", "jogo": "igdb", "livro": "ol"}
@@ -155,6 +156,16 @@ def nos_da_casa(t, casa):
     return [n for n in opcoes_onde(t) if n in casa] if t["tipo"] in ("filme", "serie") else []
 
 
+def idade_txt(i):
+    return "Livre" if i == "L" else f"{i} anos" if i else ""
+
+
+def cabe_na_idade(t, ate):
+    """0.89.0: o título serve até essa idade? Sem a idade indicada (e no jogo e no livro, que não têm), não."""
+    i = t.get("idade")
+    return i in IDADES and IDADES.index(i) <= IDADES.index(ate)
+
+
 def opcoes_onde(t):
     """0.50.0: onde a casa pode jogar ou assistir: as plataformas do jogo; os serviços (assinatura e grátis) do filme e da série."""
     if t["tipo"] == "jogo":
@@ -198,6 +209,8 @@ def limpar_titulo(t):
          "tmdb_em": str(t.get("tmdb_em") or "")[:25]}
     w = t.get("onde") if isinstance(t.get("onde"), dict) else {}
     o["onde"] = {k: (assinaturas_pt if k == "assinatura" else plataformas_pt)(_nomes(w.get(k))) for k in ("assinatura", "gratis", "alugar", "comprar")}
+    if o["tipo"] in ("filme", "serie"):  # 0.89.0: None, falta perguntar ao TMDB; "", ele não diz a do Brasil
+        o["idade"] = t.get("idade") if t.get("idade") in IDADES + ("",) else None
     o["plataforma"] = nome_plataforma(_txt(t.get("plataforma"), 60)) if o["tipo"] != "livro" else ""  # 0.50.0: onde a casa joga ou assiste
     if o["tipo"] in ("filme", "serie") and ST.nome_servico(o["plataforma"]) in o["onde"]["assinatura"]:
         o["plataforma"] = ST.nome_servico(o["plataforma"])
@@ -530,6 +543,7 @@ def aplicar_detalhes(t, det, agora):
         t["igdb_em"] = agora
         return t
     t["capa_tmdb"] = det.get("capa") or t.get("capa_tmdb", "")
+    t["idade"] = det["idade"] if det.get("idade") in IDADES + ("",) else t.get("idade")  # 0.89.0
     if t["tipo"] == "filme":
         t["duracao"] = det.get("duracao") or t.get("duracao")
         t["colecao"] = det.get("colecao") if "colecao" in det else t.get("colecao")

@@ -68,6 +68,7 @@ _DE_QUEM = {"type": "string", "description": "Numa série com o Cada um no seu: 
 _CAT = {"type": "string", "description": "O nome de uma categoria da casa (as do tipo do título); vazio tira."}
 _DATA = {"type": "string", "description": "O dia em que viu, jogou ou leu (AAAA-MM-DD, até hoje). Sem a data, ao concluir, vale hoje."}
 _SIT = {"type": "string", "enum": SIT, "description": "quero (Quero ver; num jogo, Quero jogar; num livro, Quero ler) ou visto (num jogo, Jogado; num livro, Lido)."}
+_IDADE = {"type": "string", "enum": list(R.IDADES), "description": "Só os filmes e as séries com a idade indicada no Brasil até essa (L: só os livres). Quem não tem a idade fica de fora."}
 FERRAMENTAS = [
     _f("resumo", "Resumo", "Quantos títulos há em cada situação, as séries em andamento (com o episódio e quantos faltam), "
        "os episódios que vão sair nos próximos 14 dias, os filmes e os jogos da lista que saem nos próximos 30 dias e as categorias da casa."),
@@ -82,8 +83,9 @@ FERRAMENTAS = [
         "onde": {"type": "string", "description": "O nome de um serviço (parte do nome vale: netflix, prime)."},
         "da_para_ver_agora": {"type": "boolean", "description": "true: só os filmes e as séries que estão num dos streamings que a casa assina (os marcados nas Opções)."},
         "por_servico": {"type": "boolean", "description": "true: quantos títulos de cada assinatura, no lugar da lista."},
+        "idade_ate": _IDADE,
         "limite": {"type": "integer", "minimum": 1, "maximum": 50}}),
-    _f("ver", "Ver um título", "Tudo de um título: a sinopse, os gêneros, as temporadas, o episódio, a categoria, as notas, "
+    _f("ver", "Ver um título", "Tudo de um título: a sinopse, os gêneros, a idade indicada, as temporadas, o episódio, a categoria, as notas, "
        "onde assistir no Brasil e, num jogo, as plataformas.", {"titulo": _TIT}, ["titulo"]),
     _f("lista_pronta", "Lista pronta", "Uma lista pronta (filmes e séries do TMDB, jogos do IGDB): em alta, mais populares "
        "(num jogo, os mais jogados), mais bem avaliados, coleções ou estreias (os filmes nos cinemas do Brasil, as séries "
@@ -104,10 +106,11 @@ FERRAMENTAS = [
     _f("sugerir", "O que ver hoje", "Sugere o que ver ou jogar da lista da casa, sem pesquisar nada: primeiro as séries em andamento "
        "com episódio para ver, depois o que está em Quero ver numa assinatura ou de graça e combina com os gêneros que a casa "
        "mais viu. Com os streamings da casa marcados nas Opções, os filmes e as séries são só os que estão neles. Dá para filtrar pelo tipo, por "
-       "quem, por um serviço e pelo tempo que há.",
+       "quem, por um serviço, pelo tempo que há e pela idade indicada (com criança na sala).",
        {"tipo": {"type": "string", "enum": TIPOS}, "quem": _QUEM,
         "servico": {"type": "string", "description": "Só o que está nesse serviço (o nome ou parte dele)."},
         "minutos": {"type": "integer", "minimum": 10, "maximum": 600, "description": "Só o que cabe nesse tempo: o filme inteiro ou um episódio da série."},
+        "idade_ate": _IDADE,
         "quantos": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Padrão: 5."}}),
     _f("marcar", "Marcar", "Muda a situação (quero ou visto), a categoria, o episódio (temporada e episodio, numa série), "
        "a página (num livro: põe em Lendo), o jogando (num jogo: põe em Jogando), onde a casa joga ou assiste (plataforma), quem "
@@ -397,6 +400,8 @@ def texto_sugestoes(d, a, pessoas, agora):
     ts = [t for t in ts if t["tipo"] == "serie" or R.sai_em(t, hoje) <= hoje]  # o jogo e (0.85.0) o filme que ainda não saíram
     if a.get("minutos"):  # 0.85.0 (a ideia OD-R03): só filme e série têm quanto dura
         ts = [t for t in ts if t["tipo"] in ("filme", "serie") and R.cabe(t, int(a["minutos"]))]
+    if a.get("idade_ate"):  # 0.89.0
+        ts = [t for t in ts if R.cabe_na_idade(t, a["idade_ate"])]
     if a.get("quem"):
         quem = set(ids_de(a["quem"], pessoas))
         ts = [t for t in ts if not t["quem"] or quem & set(t["quem"])]
@@ -442,7 +447,7 @@ def texto_sugestoes(d, a, pessoas, agora):
         comuns = [g for g in t.get("generos") or [] if gosto.get(g)]
         if comuns:
             porque.append("a casa já viu bastante " + ", ".join(comuns[:2]).lower())
-        linhas.append(f"- {t['id']} | {t['nome']}" + (f" ({t['ano']})" if t["ano"] else "") + f" · {R.TIPOS[t['tipo']].lower()}" + (": " + "; ".join(porque) if porque else ""))
+        linhas.append(f"- {t['id']} | {t['nome']}" + (f" ({t['ano']})" if t["ano"] else "") + f" · {R.TIPOS[t['tipo']].lower()}" + (" · " + R.idade_txt(t["idade"]).lower() if t.get("idade") else "") + (": " + "; ".join(porque) if porque else ""))
     return "\n".join(linhas)
 
 
@@ -577,6 +582,8 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None
                 if not casa_de(d):
                     raise ErroFerramenta("Nenhum streaming da casa marcado: marque em Configurações › Opções ou com odisseia_mudar_opcoes (marcar_streamings).")
                 ts = [t for t in ts if R.nos_da_casa(t, casa_de(d))]
+            if a.get("idade_ate"):  # 0.89.0
+                ts = [t for t in ts if R.cabe_na_idade(t, a["idade_ate"])]
             if a.get("por_servico") is True:
                 return texto_servicos(ts, a), False
             ts = sorted(ts, key=lambda t: t["atualizado"], reverse=True)
@@ -585,7 +592,7 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None
                 return "Nenhum título com esses filtros.", False
             com_onde = bool(a.get("onde") or a.get("da_para_ver_agora"))
             return "\n".join([f"{len(ts)} títulos" + (f" (os {lim} mais recentes)" if len(ts) > lim else "") + ":"]
-                              + ["- " + linha(t, pessoas, d) + (" · " + _onde(t) if com_onde else "") for t in ts[:lim]]), False
+                              + ["- " + linha(t, pessoas, d) + (" · " + R.idade_txt(t["idade"]).lower() if a.get("idade_ate") else "") + (" · " + _onde(t) if com_onde else "") for t in ts[:lim]]), False
         t = R.achar(d, a.get("titulo")) if "titulo" in a else None
         if nome == "ver":
             out = [linha(t, pessoas, d)]
@@ -593,6 +600,8 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None
                 out.append("Gêneros: " + ", ".join(t["generos"]) + ".")
             if t["tipo"] == "filme" and t.get("duracao"):
                 out.append(f"Duração: {t['duracao']} min.")
+            if t["tipo"] in ("filme", "serie") and t.get("idade") is not None:  # 0.89.0
+                out.append("Idade indicada no Brasil: " + (R.idade_txt(t["idade"]).lower() or "sem") + ".")
             if t["tipo"] == "livro":
                 if t.get("autores"):
                     out.append(("Autores: " if len(t["autores"]) > 1 else "Autor: ") + ", ".join(t["autores"]) + ".")

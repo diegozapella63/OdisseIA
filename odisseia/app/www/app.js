@@ -40,6 +40,7 @@
     star: '<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
+    baby: '<path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5"/><path d="M15 12h.01"/><path d="M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1"/><path d="M9 12h.01"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
@@ -165,7 +166,7 @@
   }
   const S = {
     e: null, tela: 'agora', aba: guardada('odisseia-aba') || 'integracoes', tema: guardada('odisseia-tema') || 'auto',
-    folha: null, folhas: [], col: null, hist: guardada('odisseia-vistos') || 'filme', vcat: lerJSON('odisseia-vistos-cat', {}), sel: null, lote: null, catf: null, busca: Object.assign({ texto: '', tipo: '', situacao: '', quem: '', categoria: '', agora: '' }, lerJSON('odisseia-busca', {})),
+    folha: null, folhas: [], col: null, hist: guardada('odisseia-vistos') || 'filme', vcat: lerJSON('odisseia-vistos-cat', {}), sel: null, lote: null, catf: null, busca: Object.assign({ texto: '', tipo: '', situacao: '', quem: '', categoria: '', agora: '', ate: '' }, lerJSON('odisseia-busca', {})),
     vtexto: '', abertos: new Set(),  // 0.74.0: o Procurar dos Concluídos e os cartões abertos no Ver mais
     add: { q: '', tipo: '', res: null, erro: '', buscando: false, lista: 'alta', listas: {} }, aband: false, tempEsc: {}, conf: '', dados: null, trocarChave: false,
     gr: Object.assign(G_PER0(), { cal: null, tipo: '', dados: null, qs: '', rev: -1, lendo: false, erro: '' }),  // 0.49.0: os Gráficos e o Relatório; cal: o mês aberto do De ou do Até
@@ -387,7 +388,16 @@
   const topo = (titulo, volta) => `<header class="cab-tela">${barraTopo()}${volta ? `<button class="voltar" data-a="voltar">${ic('back', 'ic-s')}${volta}</button>` : ''}<h1><span class="rot-ic tela-ic" aria-hidden="true">${ic(ICONE_TELA[titulo])}</span>${titulo}</h1></header>`;
   // 0.84.0: a capa de um título escrito à mão troca sem mudar de nome: a hora da mudança no endereço
   const capaUrl = t => `api/capa/${esc(t.capa)}${ref(t) ? '' : '?v=' + encodeURIComponent(t.atualizado)}`;
-  const capa = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="${capaUrl(t)}" data-ic="${TIPO[t.tipo][1]}" alt="" width="${g ? 108 : 46}" height="${g ? 162 : 69}" ${g ? 'decoding="async" fetchpriority="high"' : 'loading="lazy" decoding="async"'}>` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
+  /* 0.89.0 (a ideia OD-N01): a idade indicada no Brasil, por cima da capa e no alto da ficha. t.idade: '' é o TMDB sem a do Brasil, null é o
+     título de antes, que ganha a dele na próxima atualização */
+  const IDADES = ['L', '6', '10', '12', '14', '16', '18'], idadeTxt = i => i === 'L' ? 'Livre' : i + ' anos';
+  const selo = t => t.idade ? `<span class="idade" data-idade="${t.idade}" role="img" aria-label="Idade indicada: ${idadeTxt(t.idade).toLowerCase()}">${t.idade}</span>` : '';
+  const ateIdade = (t, ate) => IDADES.includes(t.idade) && IDADES.indexOf(t.idade) <= IDADES.indexOf(ate);
+  // as escolhas do Até, só as com algum filme ou série para mostrar
+  const temIdade = () => S.e.titulos.some(t => t.idade);
+  const opsIdade = () => IDADES.map(i => [i, i === 'L' ? 'Livre' : 'Até ' + i, `<span class="dot" data-idade="${i}"></span>`]);
+  const capa = (t, g) => !g && t.idade ? `<span class="capa-i">${capaSo(t)}${selo(t)}</span>` : capaSo(t, g);
+  const capaSo = (t, g) => t.capa ? `<img class="capa${g ? ' g' : ''}" src="${capaUrl(t)}" data-ic="${TIPO[t.tipo][1]}" alt="" width="${g ? 108 : 46}" height="${g ? 162 : 69}" ${g ? 'decoding="async" fetchpriority="high"' : 'loading="lazy" decoding="async"'}>` : `<span class="capa${g ? ' g' : ''}">${ic(TIPO[t.tipo][1])}</span>`;
   // 0.74.0: a capa que não abre (depois de restaurar uma versão, até ela chegar de novo) vira o ícone do tipo
   document.addEventListener('error', ev => {
     const im = ev.target;
@@ -510,7 +520,7 @@
     const bt = s ? `<button class="cz-bt cz-ep" data-a="proximo" data-id="${t.id}" data-t="${s[0]}" data-e="${s[1]}"${espera(t.id)} aria-label="Vi o ${ep(s[0], s[1])} de ${esc(t.nome)}">${ic('check', 'ic-s')}${ep(s[0], s[1])}</button>` : !sel && o.sits ? sitToque(t, true) : '';
     return `<li class="cz${fora ? ' fora' : ''}"><div class="cz-quadro"><button class="cz-capa" data-a="${sel ? 'sel-marcar' : 'abrir'}" data-id="${t.id}"${fora ? ' disabled' : ''}${sel ? ` aria-pressed="${!!marcado}"` : ''} aria-label="${esc(t.nome)}">${t.capa
       ? `<img src="${capaUrl(t)}" data-ic="${TIPO[t.tipo][1]}" alt="" width="120" height="180" loading="lazy" decoding="async">` : `<span class="cz-sem">${ic(TIPO[t.tipo][1])}</span>`}
-        ${sel ? `<span class="marca${marcado ? ' on' : ''}">${ic('check', 'ic-s')}</span>` : o.comSit && t.situacao === 'visto' ? `<span class="cz-sit">${ic('visto', 'ic-s')}${sitN(t.tipo, 'visto')}</span>` : ''}</button>${bt ? `<span class="cz-acoes">${bt}</span>` : ''}</div>
+        ${sel ? `<span class="marca${marcado ? ' on' : ''}">${ic('check', 'ic-s')}</span>` : o.comSit && t.situacao === 'visto' ? `<span class="cz-sit">${ic('visto', 'ic-s')}${sitN(t.tipo, 'visto')}</span>` : ''}${selo(t)}</button>${bt ? `<span class="cz-acoes">${bt}</span>` : ''}</div>
       <b class="cz-nome">${esc(t.nome)}</b><small>${esc([meta(t, o.semTipo), o.comData ? vistoEm(t) : ''].filter(Boolean).join(' · '))}</small>${avs(t.quem)}${sel ? '' : tagCatToque(catDe(t), t.id)}</li>`;
   }
   /* 0.84.0 (a ideia OD-R01): o Ordenar por, embaixo do Agrupar por, em Mídias e nos Concluídos (lá, o primeiro é a data em que viu). O toque
@@ -777,13 +787,15 @@
   const temStream = () => ligados().some(ehTV) && (S.e.streamings || []).some(streamOn);
   const nosDaCasa = t => ehTV(t.tipo) ? [...new Set(temOnde(t))].filter(streamOn) : [];
   // o livro e o jogo não têm streaming: num filtro só deles, o Dá para ver agora não aparece nem vale
-  const cabeAgora = () => temStream() && (!ligados().includes(S.busca.tipo) || ehTV(S.busca.tipo));
+  const soTV = () => !ligados().includes(S.busca.tipo) || ehTV(S.busca.tipo), cabeAgora = () => temStream() && soTV();
   const soAgora = () => S.busca.agora === '1' && cabeAgora();
+  // 0.89.0: o Até da Idade: o título sem a idade fica de fora (e o jogo e o livro, que não têm); num filtro só deles, some
+  const ateAgora = () => temIdade() && soTV() && IDADES.includes(S.busca.ate) ? S.busca.ate : '';
   function filtrados() {
-    const b = S.busca, alvo = semAcento(b.texto.trim()), cat = catDaBusca(), sit = opsSit().some(([k]) => k === b.situacao) ? b.situacao : '', ag = soAgora();
+    const b = S.busca, alvo = semAcento(b.texto.trim()), cat = catDaBusca(), sit = opsSit().some(([k]) => k === b.situacao) ? b.situacao : '', ag = soAgora(), ate = ateAgora();
     return S.e.titulos.filter(t => (!alvo || nomeTem(t, alvo))
       && (!b.tipo || t.tipo === b.tipo || !ligados().includes(b.tipo)) && (!b.quem || t.quem.includes(b.quem))
-      && (!sit || sitDe(t) === sit) && (!ag || nosDaCasa(t).length > 0) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat)));
+      && (!sit || sitDe(t) === sit) && (!ag || nosDaCasa(t).length > 0) && (!ate || ateIdade(t, ate)) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat)));
   }
   // a categoria só vale com um tipo escolhido (ou um tipo só ligado)
   // 0.17.0: com as Categorias únicas, uma lista só vale para todos os tipos
@@ -837,6 +849,10 @@
     if (cabeAgora()) {  // 0.88.0
       const ag = soAgora();
       grupos.push({ html: filtroGrupo('agora', 'tv', 'Onde assistir', [['', 'Todos', mini('layers')], ['1', 'Dá para ver agora', mini('play')]], ag ? '1' : ''), ativo: ag ? 'Dá para ver agora' : '', todos: 'Em todo lugar' });
+    }
+    if (temIdade() && soTV()) {  // 0.89.0
+      const ate = ateAgora();
+      grupos.push({ html: filtroGrupo('ate', 'baby', 'Idade', [['', 'Todas', mini('layers')], ...opsIdade()], ate), ativo: ate && (ate === 'L' ? 'Livre' : `Até ${ate} anos`), todos: 'Todas as idades' });
     }
     const ts = ordenarPor(filtrados());
     let h = topo('Mídias');  // 0.78.0 (o dono: "BUscar renomear para Midias")
@@ -2201,10 +2217,9 @@
   const cabe = (t, min) => !min || (t.tipo === 'filme' ? t.duracao > 0 && t.duracao <= min : (epMin(t) || 60) <= min);
   const SORTE_MIN = 10, SORTE_MAX = 600, sorteVale = x => +x >= SORTE_MIN && +x <= SORTE_MAX;
   function sorteaveis() {
-    const { quem, min } = S.sorte;
-    return sorteaveisEm(quem, min).filter(t => !temStream() || nosDaCasa(t).length);
+    return sorteaveisEm(S.sorte).filter(t => !temStream() || nosDaCasa(t).length);
   }
-  const sorteaveisEm = (quem, min) => S.e.titulos.filter(t => ehTV(t.tipo) && quieto(t) && estreou(t) && cabe(t, min) && (!t.quem.length || quem.every(p => t.quem.includes(p))));
+  const sorteaveisEm = ({ quem, min, ate }) => S.e.titulos.filter(t => ehTV(t.tipo) && quieto(t) && estreou(t) && cabe(t, min) && (!ate || ateIdade(t, ate)) && (!t.quem.length || quem.every(p => t.quem.includes(p))));
   function sortear() {
     const o = S.sorte, ts = sorteaveis();
     if (ts.every(t => o.ja.includes(t.id))) o.ja = ts.length > 1 ? [o.id] : [];  // já passaram todos: começa de novo, sem repetir o da tela
@@ -2219,16 +2234,17 @@
     const bt = (v, nome, icone, on) => `<button type="button" class="escolha${on ? ' on' : ''}" data-a="sorte-tempo" data-v="${v}" aria-pressed="${on}">${ic(icone, 'ic-s')}${nome}</button>`;
     const aluga = t && !temOnde(t).length && ((t.onde || {}).alugar || []).length ? 'Para alugar: ' + t.onde.alugar.join(', ') : '', nos = t && temStream() ? nosDaCasa(t) : [];
     const onde = t && (nos.length ? (nos.includes(t.plataforma) ? t.plataforma : nos.join(', ')) : t.plataforma || temOnde(t).join(', ') || aluga);
-    const fora = !t && temStream() && sorteaveisEm(o.quem, o.min).length > 0;  // 0.88.0: há o que ver, mas em nenhum streaming da casa
+    const fora = !t && temStream() && sorteaveisEm(o).length > 0;  // 0.88.0: há o que ver, mas em nenhum streaming da casa
     const info = t && [t.ano, TIPO[t.tipo][0], t.tipo === 'filme' ? duracao(t.duracao) : epMin(t) ? `${duracao(epMin(t))} por episódio` : ''].filter(Boolean).join(' · ');
-    const erro = o.outro && !!o.txt && !sorteVale(o.txt);
-    return { titulo: 'O que ver hoje', icone: 'dices', corpo: `${t ? `<div class="topo-tit">${capa(t, true)}<div class="info"><b class="sorte-nome">${esc(t.nome)}</b><span class="meta">${esc(info)}</span>${onde ? `<span class="meta sorte-onde">${ic('tv', 'ic-s')}<span>${esc(onde)}</span></span>` : ''}
+    const erro = o.outro && !!o.txt && !sorteVale(o.txt), idades = temIdade(), mude = ['o tempo', idades && 'a idade', a.quem && 'quem vai ver'].filter(Boolean);
+    return { titulo: 'O que ver hoje', icone: 'dices', corpo: `${t ? `<div class="topo-tit">${capa(t, true)}<div class="info"><b class="sorte-nome">${esc(t.nome)}</b><span class="meta">${selo(t)}${esc(info)}</span>${onde ? `<span class="meta sorte-onde">${ic('tv', 'ic-s')}<span>${esc(onde)}</span></span>` : ''}
         ${t.generos.length ? `<span class="gens">${t.generos.map(g => `<span class="tag">${esc(g)}</span>`).join('')}</span>` : ''}${comLado() && t.sinopse ? `<p class="sinopse">${esc(t.sinopse)}</p>` : ''}</div></div>`
-      : `<p class="vazio">${fora ? 'Nada do Quero ver está nos streamings da casa com essas escolhas.' : 'Nada no Quero ver com essas escolhas.'} Mude o tempo${a.quem ? ' ou quem vai ver' : ''}.</p>`}
+      : `<p class="vazio">${fora ? 'Nada do Quero ver está nos streamings da casa com essas escolhas.' : 'Nada no Quero ver com essas escolhas.'} Mude ${mude.length > 1 ? mude.slice(0, -1).join(', ') + ' ou ' + mude[mude.length - 1] : mude[0]}.</p>`}
       ${a.quem && S.e.pessoas.length ? `<div class="campo">${lbl('users', 'Quem')}<div class="escolhas" role="group" aria-label="Quem">${S.e.pessoas.map(p => pickPessoa('sorte-quem', p, o.quem.includes(p.id), ` aria-pressed="${o.quem.includes(p.id)}"`)).join('')}</div></div>` : ''}
       <div class="campo">${lbl('hourglass', 'Tempo')}<div class="escolhas" role="group" aria-label="Tempo">${bt(0, 'Qualquer', 'clock', !o.outro && !o.min)}${bt(90, 'Até 1h30', 'hourglass', !o.outro && o.min === 90)}${bt(120, 'Até 2h', 'hourglass', !o.outro && o.min === 120)}${bt('outro', 'Outro', 'nota', o.outro)}</div>${!o.outro ? '' : `
         <div class="pag-sel"><span aria-hidden="true">Até</span><input class="inp" id="sorte-min" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" value="${esc(o.txt)}" placeholder="45" aria-label="Até quantos minutos" aria-describedby="sorte-erro"${erro ? ' aria-invalid="true"' : ''}><span aria-hidden="true">minutos</span></div>
-        <p class="status erro" id="sorte-erro" role="alert"${erro ? '' : ' hidden'}>De ${SORTE_MIN} a ${SORTE_MAX} minutos.</p>`}</div>`,
+        <p class="status erro" id="sorte-erro" role="alert"${erro ? '' : ' hidden'}>De ${SORTE_MIN} a ${SORTE_MAX} minutos.</p>`}</div>${!idades ? '' : `
+      <div class="campo">${lbl('baby', 'Idade')}<div class="escolhas" role="group" aria-label="Idade">${[['', 'Todas', ic('layers', 'ic-s')], ...opsIdade()].map(([v, n, i]) => `<button type="button" class="escolha${o.ate === v ? ' on' : ''}" data-a="sorte-ate" data-v="${v}" aria-pressed="${o.ate === v}">${i}${n}</button>`).join('')}</div></div>`}`,
       pe: t ? `<button class="btn out" data-a="abrir-sorteado" data-id="${t.id}">${ic(TIPO[t.tipo][1], 'ic-s')}Ver a ficha</button>${ts.length > 1 ? `<button class="btn pri" data-a="sorte-outro">${ic('dices', 'ic-s')}Sortear outro</button>` : ''}`
         : fora ? `<button class="btn out" data-a="ir-config" data-v="opcoes">${ic('tv', 'ic-s')}Streamings da casa</button>` : '' };
   }
@@ -2321,7 +2337,7 @@
     const jg = t.tipo === 'jogo', lv = t.tipo === 'livro';
     const info = [t.ano, TIPO[t.tipo][0], lv && t.paginas ? plural(t.paginas, 'página', 'páginas') : t.tipo === 'filme' ? duracao(t.duracao) : t.tipo === 'serie' ? (t.temporadas.length ? plural(t.temporadas.length, 'temporada', 'temporadas') : '') : '',
       t.tipo === 'serie' && t.fim ? 'terminou' : '', t.tipo !== 'serie' && t.data && t.data >= hojeISO() ? 'sai ' + saiEm(t.data) : ''].filter(Boolean).join(' · ');
-    const h = `<div class="topo-tit">${capa(t, true)}<div class="info">${t.original && t.original !== t.nome ? `<span class="orig">${esc(t.original)}</span>` : ''}<span class="meta">${esc(info)}</span>
+    const h = `<div class="topo-tit">${capa(t, true)}<div class="info">${t.original && t.original !== t.nome ? `<span class="orig">${esc(t.original)}</span>` : ''}<span class="meta">${selo(t)}${esc(info)}</span>${t.idade === '' ? '<span class="meta">Sem idade indicada no Brasil</span>' : ''}
       ${t.generos.length ? `<span class="gens">${t.generos.map(g => `<span class="tag">${esc(g)}</span>`).join('')}</span>` : ''}${lado && t.sinopse ? `<p class="sinopse">${esc(t.sinopse)}</p>` : ''}</div></div>`;
     const C = {};  // os campos, pelo nome
     // 0.50.0: num livro, Quero ler, Lendo e Lido. 0.51.2 (o dono, com o print da ficha de um jogo: «Não faz sentido mostrar a
@@ -2548,7 +2564,7 @@
   // o toque no Ver todos do Agora e o link /buscar/quero deixam só a situação
   const soSituacao = (situacao, tipo = '') => soFiltro({ situacao, tipo });
   function soFiltro(f) {
-    Object.assign(S.busca, { texto: '', tipo: '', situacao: '', quem: '', categoria: '', agora: '' }, f);
+    Object.assign(S.busca, { texto: '', tipo: '', situacao: '', quem: '', categoria: '', agora: '', ate: '' }, f);
     salvarBusca();
     if (S.tela !== 'buscar' || S.folha) { ir('buscar'); return; }
     render();
@@ -3117,7 +3133,7 @@
     if (r.fora) p.push(`${r.fora} ainda não ${r.fora === 1 ? 'saiu' : 'saíram'}`);
     return `${r.nome}: ${p.length ? p.join(', ') : 'nada a mudar'}.` + ('categoria' in r ? ` Categoria de todos: ${r.categoria || 'nenhuma'}.` : '');
   }
-  const salvarBusca = () => guardar('odisseia-busca', JSON.stringify({ tipo: S.busca.tipo, situacao: S.busca.situacao, quem: S.busca.quem, categoria: S.busca.categoria, agora: S.busca.agora }));
+  const salvarBusca = () => guardar('odisseia-busca', JSON.stringify({ tipo: S.busca.tipo, situacao: S.busca.situacao, quem: S.busca.quem, categoria: S.busca.categoria, agora: S.busca.agora, ate: S.busca.ate }));
 
   /* ---------- a IA (0.7.0; o dono: "no topo das telas opções de chat e de falar igual os outros apps"; "toda a sorte de IA
      deve estar no OdisseIA"). A Conversa (a IA do Home Assistant com as ferramentas daqui: lê na hora, muda depois do Sim),
@@ -3928,17 +3944,18 @@
     filtros: () => { guardar('odisseia-filtros', filtrosAbertos('odisseia-filtros') ? 'fechado' : 'aberto'); semPular('#app .filtros-h', render); },
     'vistos-filtros': () => { guardar('odisseia-vistos-filtros', filtrosAbertos('odisseia-vistos-filtros') ? 'fechado' : 'aberto'); semPular('#vistos-filtros', render); },
     'b-limpar': () => { S.busca.texto = ''; render(); },
-    'b-limpar-filtros': () => { Object.assign(S.busca, { tipo: '', situacao: '', quem: '', categoria: '', agora: '' }); salvarBusca(); render(); },
+    'b-limpar-filtros': () => { Object.assign(S.busca, { tipo: '', situacao: '', quem: '', categoria: '', agora: '', ate: '' }); salvarBusca(); render(); },
     'v-limpar': () => { S.vtexto = ''; render(); },
     'v-limpar-filtros': () => vCat(''),
     'ver-mais': el => { S.abertos.add(el.dataset.v); semPular('#' + CSS.escape((el.closest('.card') || {}).id || 'app') + ' > .rot', render); },
     sorteio: () => {
-      S.sorte = { id: '', ja: [], min: 0, outro: false, txt: '', quem: S.e.ajustes.quem ? S.e.pessoas.filter(p => p.em_casa).map(p => p.id) : [] };
+      S.sorte = { id: '', ja: [], min: 0, outro: false, txt: '', ate: temIdade() && IDADES.includes(S.busca.ate) ? S.busca.ate : '', quem: S.e.ajustes.quem ? S.e.pessoas.filter(p => p.em_casa).map(p => p.id) : [] };
       if (!sorteaveis().length) S.sorte.quem = [];  // nada serve a todos os que estão em casa: de qualquer um
       sortear();
       abrirFolha({ tipo: 'sorteio' });
     },
     'sorte-outro': () => { sortear(); render(); },
+    'sorte-ate': el => { S.sorte.ate = el.dataset.v; sorteMudou(); },
     'sorte-quem': el => { const q = S.sorte.quem, v = el.dataset.v; S.sorte.quem = q.includes(v) ? q.filter(x => x !== v) : [...q, v]; sorteMudou(); },
     'sorte-tempo': el => {
       const v = el.dataset.v, o = S.sorte;

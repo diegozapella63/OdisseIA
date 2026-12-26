@@ -1,5 +1,13 @@
 # Mudanças
 
+## 0.89.0
+
+- **Idade indicada**: a etiqueta da classificação do Brasil (L, 6, 10, 12, 14, 16 ou 18) na capa e na ficha de cada filme e
+  série. Os títulos que já estavam na lista ganham a deles aos poucos, em algumas horas.
+- **Mídias**: no Filtros, a **Idade** mostra só até a que você escolher.
+- **O que ver hoje**: escolha a idade antes de sortear. Começa com a do Filtros.
+- **Pelo CorrerIA**: peça uma sugestão até uma idade.
+
 ## 0.88.0
 
 - **Streamings da casa** (em Mais › Configurações › Opções): marque os que a casa assina. Com o GerencIA 1.203.0 ou mais
