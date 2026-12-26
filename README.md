@@ -17,6 +17,7 @@ Um app (add-on) do Home Assistant para os filmes, as séries, os jogos e os livr
 - **Adicionar** pelo nome, pelas listas prontas (em alta, mais populares, mais bem avaliados, estreias e coleções) ou escrevendo à mão, com a capa: filmes e séries em português (TMDB), jogos (IGDB); uma série ou uma coleção inteira de uma vez. O **Falar** do alto adiciona pela voz.
 - **Livros** (opcional): pelo nome ou pelo autor no Google Books, pelo código de barras (a câmera ou uma foto) na BrasilAPI, com a capa, a sinopse e o autor; Quero ler, Lendo (com a página e o anel) e Lido.
 - **Situação, episódio, categoria (com cor), quem vê, onde assistir no Brasil** (dados da JustWatch) e **onde jogar**.
+- **Streamings da casa** (opcional): marque os que a casa assina (com o GerencIA, já vêm marcados), e O que ver hoje sorteia só o que dá para ver agora; um aviso no celular diz quando um título da lista entra num deles.
 - **Cada um no seu** (opcional): numa série, cada pessoa marca o episódio em que parou.
 - **Categorias** com cor, uma lista para cada tipo ou uma só para tudo (**Categorias únicas**); no computador, também na barra lateral.
 - **Gráficos** e **Relatório da jornada** (com o PDF): o resumo, quantos entraram e quantos foram concluídos por mês, o que está parado, há quanto tempo a lista espera e os jogos sem plataforma, cada um dizendo se está bom ou ruim; os tipos e quem vê; no Relatório, também os gêneros, as plataformas e as categorias.

@@ -381,7 +381,8 @@ os.environ.update(ODISSEIA_DEV="1", ODISSEIA_DATA=os.path.join(PASTA, "data"), O
                   ODISSEIA_OL=f"http://127.0.0.1:{TMDB.porta}/ol", ODISSEIA_OL_IMG=f"http://127.0.0.1:{TMDB.porta}/olimg", ODISSEIA_OL_INTERVALO="0",
                   ODISSEIA_GB=f"http://127.0.0.1:{TMDB.porta}/gb/books/v1", ODISSEIA_GB_IMG=f"http://127.0.0.1:{TMDB.porta}/gbimg",
                   ODISSEIA_BRASILAPI=f"http://127.0.0.1:{TMDB.porta}/brasilapi/api",
-                  ODISSEIA_CRONOLOGIA=os.path.join(PASTA, "share", "cronologia", "integracao.json"))  # 0.70.0: some no limpar()
+                  ODISSEIA_CRONOLOGIA=os.path.join(PASTA, "share", "cronologia", "integracao.json"),  # 0.70.0: some no limpar()
+                  ODISSEIA_GERENCIA=os.path.join(PASTA, "share", "gerencia", "integracao.json"))  # 0.88.0: também
 os.environ.pop("SUPERVISOR_TOKEN", None)
 import server as S  # noqa: E402
 ESPACO_LIVRE = S.espaco_livre  # 0.87.0: o de verdade; nos testes, o disco de quem roda não conta

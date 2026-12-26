@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 
 import igdb as G
 import regras as R
+import streamings as ST
 import tmdb as T
 
 INSTRUCOES = ("OdisseIA: os filmes, as séries, os jogos e os livros da casa: o que cada pessoa quer ver ou já viu (as duas situações, "
@@ -79,6 +80,7 @@ FERRAMENTAS = [
         "situacao": _SIT, "pessoa": {"type": "string", "description": "O nome de quem vê ou viu."},
         "categoria": {"type": "string", "description": "O nome de uma categoria da casa."},
         "onde": {"type": "string", "description": "O nome de um serviço (parte do nome vale: netflix, prime)."},
+        "da_para_ver_agora": {"type": "boolean", "description": "true: só os filmes e as séries que estão num dos streamings que a casa assina (os marcados nas Opções)."},
         "por_servico": {"type": "boolean", "description": "true: quantos títulos de cada assinatura, no lugar da lista."},
         "limite": {"type": "integer", "minimum": 1, "maximum": 50}}),
     _f("ver", "Ver um título", "Tudo de um título: a sinopse, os gêneros, as temporadas, o episódio, a categoria, as notas, "
@@ -101,7 +103,8 @@ FERRAMENTAS = [
     # 0.15.0 (o dono: "pode adicionar esses também"): o que ver ou jogar hoje
     _f("sugerir", "O que ver hoje", "Sugere o que ver ou jogar da lista da casa, sem pesquisar nada: primeiro as séries em andamento "
        "com episódio para ver, depois o que está em Quero ver numa assinatura ou de graça e combina com os gêneros que a casa "
-       "mais viu. Dá para filtrar pelo tipo, por quem, por um serviço e pelo tempo que há.",
+       "mais viu. Com os streamings da casa marcados nas Opções, os filmes e as séries são só os que estão neles. Dá para filtrar pelo tipo, por "
+       "quem, por um serviço e pelo tempo que há.",
        {"tipo": {"type": "string", "enum": TIPOS}, "quem": _QUEM,
         "servico": {"type": "string", "description": "Só o que está nesse serviço (o nome ou parte dele)."},
         "minutos": {"type": "integer", "minimum": 10, "maximum": 600, "description": "Só o que cabe nesse tempo: o filme inteiro ou um episódio da série."},
@@ -148,7 +151,8 @@ FERRAMENTAS = [
     _f("opcoes", "Opções do app", "As opções de agora do OdisseIA: o que a casa controla (filmes, séries, jogos e livros), as "
        "Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, as Novidades dos jogos e se o TMDB e o "
        "IGDB estão ligados, as lojas das bibliotecas de jogos (ligada e conectada), o Menor preço e o Grátis na Epic; "
-       "avisar_o_que_sai é o aviso no celular no dia em que sai algo da lista; backup_sozinho é um backup por semana na pasta share, sem "
+       "avisar_o_que_sai é o aviso no celular no dia em que sai algo da lista; streamings_da_casa são os serviços que a casa assina (os do "
+       "GerencIA vêm em streamings_do_gerencia) e avisar_quando_entra é o aviso de um título do Quero ver que entra num deles; backup_sozinho é um backup por semana na pasta share, sem "
        "ninguém tocar; novidades_a_cada e menor_preco_a_cada são os dias entre uma conferência sozinha e outra (0: só quando pedir). Mude com "
        "odisseia_mudar_opcoes."),
     _f("mudar_opcoes", "Mudar opções", "Muda opções (só o que for mandado): o que controlar (filmes, series, jogos, livros; pelo "
@@ -158,11 +162,13 @@ FERRAMENTAS = [
        "dos jogos), menor_preco (o menor preço dos jogos que a casa quer, com o aviso de promoção), novidades_a_cada e "
        "menor_preco_a_cada (de quantos em quantos dias o app confere sozinho, de 1 a 365; 0: só quando pedir), gratis_na_epic (os jogos "
        "grátis da Epic), avisar_o_que_sai (um aviso no celular no dia em que sai um episódio, um filme ou um jogo da lista; Quem recebe se "
-       "escolhe na tela), backup_sozinho (um backup por semana na pasta share, sem ninguém tocar), a cor do app e a cor_do_dia (uma cor "
+       "escolhe na tela), marcar_streamings e desmarcar_streamings (os serviços que a casa assina: o sugerir usa só o que está neles), "
+       "avisar_quando_entra (um aviso no celular quando um título do Quero ver entra num deles; Quem recebe se escolhe na tela), backup_sozinho (um backup por semana na pasta share, sem ninguém tocar), a cor do app e a cor_do_dia (uma cor "
        "por dia, a mesma em todos os apps). As lojas (Steam e as outras) só "
        "se conectam pela tela.",
        {**{k: {"type": "boolean"} for k in ("filmes", "series", "jogos", "livros", "categorias_unicas", "marcar_quem_ve", "sensores", "guardar_concluidos",
-                                            "novidades_dos_jogos", "menor_preco", "gratis_na_epic", "avisar_o_que_sai", "backup_sozinho", "cor_do_dia")},
+                                            "novidades_dos_jogos", "menor_preco", "gratis_na_epic", "avisar_o_que_sai", "avisar_quando_entra", "backup_sozinho", "cor_do_dia")},
+         **{k: {"type": "array", "items": {"type": "string"}, "description": "Os nomes: Netflix, Prime Video, Max…"} for k in ("marcar_streamings", "desmarcar_streamings")},
          **{k: {"type": "integer", "minimum": 0, "maximum": R.CADA_MAX} for k in ("novidades_a_cada", "menor_preco_a_cada")},
         "cor": {"type": "string", "enum": list(R.CORES), "description": "A cor do app (Aparência), da paleta; desliga a Cor do dia."}}, grava=True),
     # 0.49.0 (o dono: "No odisseia tem que ter daí aba de gráficos e de relatório"): o que a tela Gráficos mostra
@@ -368,6 +374,20 @@ def _onde(t):
     return ("Onde assistir no Brasil (JustWatch): " + "; ".join(partes) + ".") if partes else "Onde assistir: nada no Brasil, pelo que a JustWatch sabe."
 
 
+def streaming_de(d, nome):
+    """0.88.0: o streaming de um nome dito («prime», «hbo max»), entre os que dá para marcar nas Opções."""
+    todos = ST.todos(d["ajustes"], d["titulos"])
+    alvo = ST.palavras(R.nome_plataforma(nome))
+    achou = [n for n in todos if ST.palavras(n) == alvo] or ST.de_assinaturas([nome], todos)
+    if len(achou) != 1:
+        raise ErroFerramenta(f"Não conheço o streaming «{nome}». Os que dá para marcar: " + ", ".join(todos) + ".")
+    return achou[0]
+
+
+def casa_de(d):
+    return ST.da_casa(d.get("ajustes") or {})
+
+
 def texto_sugestoes(d, a, pessoas, agora):
     """0.15.0: o que ver ou jogar hoje, da lista: as séries em andamento com episódio para ver, depois o Quero ver, o que está
     numa assinatura ou de graça na frente e, entre eles, o que combina com os gêneros que a casa mais viu."""
@@ -385,8 +405,11 @@ def texto_sugestoes(d, a, pessoas, agora):
     def onde(t):
         o = t.get("onde") or {}
         return [n for n in list(o.get("assinatura") or []) + list(o.get("gratis") or []) if not serv or serv in R.sem_acento(n)]
+    casa = [] if serv else casa_de(d)
     if serv:
         ts = [t for t in ts if onde(t)]
+    elif casa:  # 0.88.0: como o Sortear da tela; o jogo e o livro não têm streaming e continuam
+        ts = [t for t in ts if t["tipo"] in ("jogo", "livro") or R.nos_da_casa(t, casa)]
     gosto = {}
     for t in d["titulos"]:
         if t["situacao"] == "visto":
@@ -404,7 +427,7 @@ def texto_sugestoes(d, a, pessoas, agora):
         return (0 if vendo else 1, 0 if (onde(t) or t["tipo"] in ("jogo", "livro")) else 1, -sum(gosto.get(g, 0) for g in t.get("generos") or []), R.sem_acento(t["nome"]))
     ts.sort(key=nota)
     if not ts:
-        return "Nada na lista para sugerir com esses filtros."
+        return "Nada na lista para sugerir com esses filtros" + (f", só nos streamings da casa ({', '.join(casa)})." if casa else ".")
     linhas = [f"{min(quantos, len(ts))} de {len(ts)} {'título' if len(ts) == 1 else 'títulos'} para hoje:"]
     for t in ts[:quantos]:
         porque = []
@@ -550,13 +573,17 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None
             if a.get("onde"):  # 0.13.0: por assinatura ou de graça, num serviço
                 alvo = R.sem_acento(a["onde"])
                 ts = [t for t in ts if any(alvo in R.sem_acento(n) for k in ("assinatura", "gratis") for n in (t.get("onde") or {}).get(k) or [])]
+            if a.get("da_para_ver_agora") is True:  # 0.88.0
+                if not casa_de(d):
+                    raise ErroFerramenta("Nenhum streaming da casa marcado: marque em Configurações › Opções ou com odisseia_mudar_opcoes (marcar_streamings).")
+                ts = [t for t in ts if R.nos_da_casa(t, casa_de(d))]
             if a.get("por_servico") is True:
                 return texto_servicos(ts, a), False
             ts = sorted(ts, key=lambda t: t["atualizado"], reverse=True)
             lim = a.get("limite") or 20
             if not ts:
                 return "Nenhum título com esses filtros.", False
-            com_onde = bool(a.get("onde"))
+            com_onde = bool(a.get("onde") or a.get("da_para_ver_agora"))
             return "\n".join([f"{len(ts)} títulos" + (f" (os {lim} mais recentes)" if len(ts) > lim else "") + ":"]
                               + ["- " + linha(t, pessoas, d) + (" · " + _onde(t) if com_onde else "") for t in ts[:lim]]), False
         t = R.achar(d, a.get("titulo")) if "titulo" in a else None
@@ -595,6 +622,9 @@ def chamar(nome, args, d, pessoas, pessoa=None, det=None, agora=None, novas=None
                     out.append(f"Próximo: {R.ep_txt(t['proximo']['temp'], t['proximo']['ep'])} em {R.data_br(t['proximo']['data'])}.")
             if t["tipo"] in ("filme", "serie"):
                 out.append(_onde(t))
+                if casa_de(d):  # 0.88.0
+                    nos = R.nos_da_casa(t, casa_de(d))
+                    out.append("Nos streamings da casa: " + (", ".join(nos) if nos else "em nenhum") + ".")
             if t["sinopse"]:
                 out.append("Sinopse: " + t["sinopse"])
             if t["notas"]:

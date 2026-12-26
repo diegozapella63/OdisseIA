@@ -165,7 +165,7 @@
   }
   const S = {
     e: null, tela: 'agora', aba: guardada('odisseia-aba') || 'integracoes', tema: guardada('odisseia-tema') || 'auto',
-    folha: null, folhas: [], col: null, hist: guardada('odisseia-vistos') || 'filme', vcat: lerJSON('odisseia-vistos-cat', {}), sel: null, lote: null, catf: null, busca: Object.assign({ texto: '', tipo: '', situacao: '', quem: '', categoria: '' }, lerJSON('odisseia-busca', {})),
+    folha: null, folhas: [], col: null, hist: guardada('odisseia-vistos') || 'filme', vcat: lerJSON('odisseia-vistos-cat', {}), sel: null, lote: null, catf: null, busca: Object.assign({ texto: '', tipo: '', situacao: '', quem: '', categoria: '', agora: '' }, lerJSON('odisseia-busca', {})),
     vtexto: '', abertos: new Set(),  // 0.74.0: o Procurar dos Concluídos e os cartões abertos no Ver mais
     add: { q: '', tipo: '', res: null, erro: '', buscando: false, lista: 'alta', listas: {} }, aband: false, tempEsc: {}, conf: '', dados: null, trocarChave: false,
     gr: Object.assign(G_PER0(), { cal: null, tipo: '', dados: null, qs: '', rev: -1, lendo: false, erro: '' }),  // 0.49.0: os Gráficos e o Relatório; cal: o mês aberto do De ou do Até
@@ -771,11 +771,19 @@
     return [['quero', nomeSit('quero', quais), 'bookmark'], anda.length && ['andamento', anda.length > 1 ? 'Em andamento' : anda[0], 'play'],
       quais.includes('jogo') && ['acompanhando', 'Acompanhando', 'sparkles'], guarda() && ['visto', nomeSit('visto', quais), 'visto']].filter(Boolean);
   }
+  /* 0.88.0 (a ideia OD-N03): os Streamings da casa, nas Opções: o que a pessoa marcou ou desmarcou manda; no resto, vale o que o GerencIA
+     diz. Com algum marcado, O que ver hoje sorteia só o que está neles, e o Filtros das Mídias ganha o Dá para ver agora */
+  const streamOn = n => { const a = S.e.ajustes, v = (a.servicos || {})[n]; return typeof v === 'boolean' ? v : (a.servicos_gerencia || []).includes(n); };
+  const temStream = () => ligados().some(ehTV) && (S.e.streamings || []).some(streamOn);
+  const nosDaCasa = t => ehTV(t.tipo) ? [...new Set(temOnde(t))].filter(streamOn) : [];
+  // o livro e o jogo não têm streaming: num filtro só deles, o Dá para ver agora não aparece nem vale
+  const cabeAgora = () => temStream() && (!ligados().includes(S.busca.tipo) || ehTV(S.busca.tipo));
+  const soAgora = () => S.busca.agora === '1' && cabeAgora();
   function filtrados() {
-    const b = S.busca, alvo = semAcento(b.texto.trim()), cat = catDaBusca(), sit = opsSit().some(([k]) => k === b.situacao) ? b.situacao : '';
+    const b = S.busca, alvo = semAcento(b.texto.trim()), cat = catDaBusca(), sit = opsSit().some(([k]) => k === b.situacao) ? b.situacao : '', ag = soAgora();
     return S.e.titulos.filter(t => (!alvo || nomeTem(t, alvo))
       && (!b.tipo || t.tipo === b.tipo || !ligados().includes(b.tipo)) && (!b.quem || t.quem.includes(b.quem))
-      && (!sit || sitDe(t) === sit) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat)));
+      && (!sit || sitDe(t) === sit) && (!ag || nosDaCasa(t).length > 0) && (!cat || (cat === 'sem' ? !catDe(t) : t.categoria === cat)));
   }
   // a categoria só vale com um tipo escolhido (ou um tipo só ligado)
   // 0.17.0: com as Categorias únicas, uma lista só vale para todos os tipos
@@ -825,6 +833,10 @@
       const ops = [['', 'Todos', mini('layers')]].concat(e.pessoas.map(p => [p.id, p.nome.split(' ')[0], corCron(p.id) ? '' : mini('user'), corCron(p.id)]));
       const pNome = ((e.pessoas.find(p => p.id === b.quem) || {}).nome || '').split(' ')[0];
       grupos.push({ html: filtroGrupo('quem', 'users', 'Quem', ops, b.quem), ativo: pNome, todos: 'Todas as pessoas' });
+    }
+    if (cabeAgora()) {  // 0.88.0
+      const ag = soAgora();
+      grupos.push({ html: filtroGrupo('agora', 'tv', 'Onde assistir', [['', 'Todos', mini('layers')], ['1', 'Dá para ver agora', mini('play')]], ag ? '1' : ''), ativo: ag ? 'Dá para ver agora' : '', todos: 'Em todo lugar' });
     }
     const ts = ordenarPor(filtrados());
     let h = topo('Mídias');  // 0.78.0 (o dono: "BUscar renomear para Midias")
@@ -1462,6 +1474,18 @@
       <button class="sw${a.sai_aviso ? ' on' : ''}" data-a="aj" data-k="sai_aviso" role="switch" aria-checked="${!!a.sai_aviso}" aria-label="Avisar no celular"></button></div>${!a.sai_aviso ? '' : `
       <div class="sub-box"><div class="campo">${lbl('clock', 'Horário', 'sai-hora')}<select class="inp select" id="sai-hora" data-ic="clock">${NOV_HORAS.map(x => `<option value="${x}"${x === a.sai_hora ? ' selected' : ''}>${x}</option>`).join('')}</select></div>${quemRecebe('sai')}</div>`}`);
   }
+  /* 0.88.0 (a ideia OD-N03, aprovada pelo dono em 26/12): os Streamings da casa. Os que o GerencIA diz que a casa assina já vêm marcados,
+     com o nome dele no botão; os conhecidos do Brasil e os dos títulos da casa ficam todos à vista */
+  function cardStreamings() {
+    if (!ligados().some(ehTV)) return '';
+    const a = S.e.ajustes, ger = a.servicos_gerencia || [];
+    const bt = n => { const on = streamOn(n); return `<button class="escolha${on ? ' on' : ''}" data-a="streaming" data-v="${esc(n)}" aria-pressed="${on}">${ic(on ? 'check' : 'tv', 'ic-s')}${esc(n)}${ger.includes(n) ? ' <small>GerencIA</small>' : ''}</button>`; };
+    return card('streamings', 'tv', 'Streamings da casa', `<p class="lead">Marque os que a casa assina: O que ver hoje sorteia só o que está neles.</p>
+      <div class="escolhas c4" role="group" aria-label="Streamings da casa">${(S.e.streamings || []).map(bt).join('')}</div>${!temStream() ? '' : `
+      <div class="linha-sw"><div><b>${ic('send', 'ic-s')}Avisar no celular</b><span>Um aviso quando um título do Quero ver entra num dos marcados.</span></div>
+      <button class="sw${a.ser_aviso ? ' on' : ''}" data-a="aj" data-k="ser_aviso" role="switch" aria-checked="${!!a.ser_aviso}" aria-label="Avisar no celular"></button></div>${!a.ser_aviso ? '' : `
+      <div class="sub-box"><div class="campo">${lbl('clock', 'Horário', 'ser-hora')}<select class="inp select" id="ser-hora" data-ic="clock">${NOV_HORAS.map(x => `<option value="${x}"${x === a.ser_hora ? ' selected' : ''}>${x}</option>`).join('')}</select></div>${quemRecebe('ser')}</div>`}`}`);
+  }
   function cardNovidades() {
     const a = S.e.ajustes;
     if (!a.ia || !a.tipos.jogo) return '';
@@ -1493,7 +1517,7 @@
     return `${q !== 'nov' ? '' : `<div class="campo">${lbl('send', 'Avisar de')}<p class="nota campo-cima">As grandes são temporada nova, expansão e fim dos servidores.</p><div class="escolhas">${[[true, 'Grandes', 'star'], [false, 'Todas', 'list']].map(([v, n, i]) => `<button class="escolha${a.nov_grandes === v ? ' on' : ''}" data-a="nov-grandes" data-v="${v ? 1 : 0}">${ic(i, 'ic-s')}${n}</button>`).join('')}</div></div>`}
       <div class="campo">${lbl('users', 'Quem recebe')}${!P ? FALTA.has('pessoas') ? faltaHtml('pessoas') : '<p class="vazio">Procurando as pessoas da casa…</p>' : !P.length ? '<p class="vazio">Nenhuma pessoa da casa no Home Assistant.</p>'
         : `<div class="escolhas" role="group" aria-label="Quem recebe">${P.map(p => pickPessoa('nov-pessoa', p, para.has(p.id), ` data-p="${q}" aria-pressed="${para.has(p.id)}"`, p.celular ? '' : ' <small>sem celular</small>')).join('')}</div>`}
-        ${sem.length ? `<p class="nota">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>` : !para.size && P && P.length ? `<p class="nota">${q === 'sai' ? 'Escolha quem recebe o aviso.' : 'Ninguém escolhido: o app confere, mas ninguém recebe o aviso.'}</p>` : q === 'sai' && a.quem && para.size ? '<p class="nota">Cada pessoa recebe o que está marcado para ela.</p>' : ''}</div>
+        ${sem.length ? `<p class="nota">Sem celular para ${esc(sem.join(', '))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>` : !para.size && P && P.length ? `<p class="nota">${q === 'sai' || q === 'ser' ? 'Escolha quem recebe o aviso.' : 'Ninguém escolhido: o app confere, mas ninguém recebe o aviso.'}</p>` : (q === 'sai' || q === 'ser') && a.quem && para.size ? '<p class="nota">Cada pessoa recebe o que está marcado para ela.</p>' : ''}</div>
       <div class="acoes larga"><button class="btn out" data-a="nov-testar" data-p="${q}"${por || !P ? ' disabled' : ''}>${ic('send', 'ic-s')}Testar no meu celular</button></div>${por ? `<p class="nota">${esc(por)}</p>` : ''}`;
   }
   /* ---------- 0.54.0 (o dono: «E no odisseia fazer integrações já conhecidos, ea play, Ubisoft, steam, Xbox, etc»; «puxar os
@@ -1911,7 +1935,7 @@
       <button class="sw${guarda() ? ' on' : ''}" data-a="aj" data-k="historico" role="switch" aria-checked="${guarda()}" aria-label="Guardar o que foi concluído"></button></div>`)
       + card('cat-unicas', 'tag', 'Categorias', `<div class="linha-sw"><div><b>${ic('tag', 'ic-s')}Categorias únicas</b><span>Uma lista só de categorias, para todos os tipos.</span></div>
       <button class="sw${a.cat_unicas ? ' on' : ''}" data-a="aj-cat" role="switch" aria-checked="${!!a.cat_unicas}" aria-label="Categorias únicas"></button></div>`) + card('quem-ve', 'users', 'Quem vê', `<div class="linha-sw"><div><b>${ic('users', 'ic-s')}Marcar quem vê</b><span>Cada título diz quem da casa está vendo ou já viu.</span></div>
-      <button class="sw${a.quem ? ' on' : ''}" data-a="aj" data-k="quem" role="switch" aria-checked="${a.quem}" aria-label="Marcar quem vê"></button></div>`) + cardSai() + cardNovidades();
+      <button class="sw${a.quem ? ' on' : ''}" data-a="aj" data-k="quem" role="switch" aria-checked="${a.quem}" aria-label="Marcar quem vê"></button></div>`) + cardStreamings() + cardSai() + cardNovidades();
   }
   /* 0.23.0 (o PADROES.md, «Busca rápida»; o dono: "busca rápida de uma config, vale para todos os apps"; "busca rápida de
      memórias cadastradas"): o campo no alto, sempre à vista; filtra enquanto se escreve, sem acento nem maiúscula. Nas
@@ -1982,7 +2006,7 @@
       g.classList.toggle('mos-um', v.length < 2);
       let meia = null;  // o cartão à espera do par
       const so = c => c && c.classList.add('cfg-so');
-      const toda = c => c.id === 'uso-ia' || (c.id === 'novidades' && !!c.querySelector('.escolhas.cada'));  // 0.85.0: ligadas, as sete escolhas não cabem em meia tela
+      const toda = c => c.id === 'uso-ia' || c.id === 'streamings' || (c.id === 'novidades' && !!c.querySelector('.escolhas.cada'));  // 0.85.0: ligadas, as sete escolhas não cabem em meia tela
       v.forEach(c => {
         c.classList.remove('cfg-so');
         if (toda(c)) { so(meia); so(c); meia = null; } else meia = meia ? null : c;
@@ -2178,8 +2202,9 @@
   const SORTE_MIN = 10, SORTE_MAX = 600, sorteVale = x => +x >= SORTE_MIN && +x <= SORTE_MAX;
   function sorteaveis() {
     const { quem, min } = S.sorte;
-    return S.e.titulos.filter(t => ehTV(t.tipo) && quieto(t) && estreou(t) && cabe(t, min) && (!t.quem.length || quem.every(p => t.quem.includes(p))));
+    return sorteaveisEm(quem, min).filter(t => !temStream() || nosDaCasa(t).length);
   }
+  const sorteaveisEm = (quem, min) => S.e.titulos.filter(t => ehTV(t.tipo) && quieto(t) && estreou(t) && cabe(t, min) && (!t.quem.length || quem.every(p => t.quem.includes(p))));
   function sortear() {
     const o = S.sorte, ts = sorteaveis();
     if (ts.every(t => o.ja.includes(t.id))) o.ja = ts.length > 1 ? [o.id] : [];  // já passaram todos: começa de novo, sem repetir o da tela
@@ -2192,17 +2217,20 @@
   function folhaSorteio() {
     const o = S.sorte, a = S.e.ajustes, ts = sorteaveis(), t = ts.find(x => x.id === o.id);
     const bt = (v, nome, icone, on) => `<button type="button" class="escolha${on ? ' on' : ''}" data-a="sorte-tempo" data-v="${v}" aria-pressed="${on}">${ic(icone, 'ic-s')}${nome}</button>`;
-    const aluga = t && !temOnde(t).length && ((t.onde || {}).alugar || []).length ? 'Para alugar: ' + t.onde.alugar.join(', ') : '', onde = t && (t.plataforma || temOnde(t).join(', ') || aluga);
+    const aluga = t && !temOnde(t).length && ((t.onde || {}).alugar || []).length ? 'Para alugar: ' + t.onde.alugar.join(', ') : '', nos = t && temStream() ? nosDaCasa(t) : [];
+    const onde = t && (nos.length ? (nos.includes(t.plataforma) ? t.plataforma : nos.join(', ')) : t.plataforma || temOnde(t).join(', ') || aluga);
+    const fora = !t && temStream() && sorteaveisEm(o.quem, o.min).length > 0;  // 0.88.0: há o que ver, mas em nenhum streaming da casa
     const info = t && [t.ano, TIPO[t.tipo][0], t.tipo === 'filme' ? duracao(t.duracao) : epMin(t) ? `${duracao(epMin(t))} por episódio` : ''].filter(Boolean).join(' · ');
     const erro = o.outro && !!o.txt && !sorteVale(o.txt);
     return { titulo: 'O que ver hoje', icone: 'dices', corpo: `${t ? `<div class="topo-tit">${capa(t, true)}<div class="info"><b class="sorte-nome">${esc(t.nome)}</b><span class="meta">${esc(info)}</span>${onde ? `<span class="meta sorte-onde">${ic('tv', 'ic-s')}<span>${esc(onde)}</span></span>` : ''}
         ${t.generos.length ? `<span class="gens">${t.generos.map(g => `<span class="tag">${esc(g)}</span>`).join('')}</span>` : ''}${comLado() && t.sinopse ? `<p class="sinopse">${esc(t.sinopse)}</p>` : ''}</div></div>`
-      : `<p class="vazio">Nada no Quero ver com essas escolhas. Mude o tempo${a.quem ? ' ou quem vai ver' : ''}.</p>`}
+      : `<p class="vazio">${fora ? 'Nada do Quero ver está nos streamings da casa com essas escolhas.' : 'Nada no Quero ver com essas escolhas.'} Mude o tempo${a.quem ? ' ou quem vai ver' : ''}.</p>`}
       ${a.quem && S.e.pessoas.length ? `<div class="campo">${lbl('users', 'Quem')}<div class="escolhas" role="group" aria-label="Quem">${S.e.pessoas.map(p => pickPessoa('sorte-quem', p, o.quem.includes(p.id), ` aria-pressed="${o.quem.includes(p.id)}"`)).join('')}</div></div>` : ''}
       <div class="campo">${lbl('hourglass', 'Tempo')}<div class="escolhas" role="group" aria-label="Tempo">${bt(0, 'Qualquer', 'clock', !o.outro && !o.min)}${bt(90, 'Até 1h30', 'hourglass', !o.outro && o.min === 90)}${bt(120, 'Até 2h', 'hourglass', !o.outro && o.min === 120)}${bt('outro', 'Outro', 'nota', o.outro)}</div>${!o.outro ? '' : `
         <div class="pag-sel"><span aria-hidden="true">Até</span><input class="inp" id="sorte-min" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" value="${esc(o.txt)}" placeholder="45" aria-label="Até quantos minutos" aria-describedby="sorte-erro"${erro ? ' aria-invalid="true"' : ''}><span aria-hidden="true">minutos</span></div>
         <p class="status erro" id="sorte-erro" role="alert"${erro ? '' : ' hidden'}>De ${SORTE_MIN} a ${SORTE_MAX} minutos.</p>`}</div>`,
-      pe: t ? `<button class="btn out" data-a="abrir-sorteado" data-id="${t.id}">${ic(TIPO[t.tipo][1], 'ic-s')}Ver a ficha</button>${ts.length > 1 ? `<button class="btn pri" data-a="sorte-outro">${ic('dices', 'ic-s')}Sortear outro</button>` : ''}` : '' };
+      pe: t ? `<button class="btn out" data-a="abrir-sorteado" data-id="${t.id}">${ic(TIPO[t.tipo][1], 'ic-s')}Ver a ficha</button>${ts.length > 1 ? `<button class="btn pri" data-a="sorte-outro">${ic('dices', 'ic-s')}Sortear outro</button>` : ''}`
+        : fora ? `<button class="btn out" data-a="ir-config" data-v="opcoes">${ic('tv', 'ic-s')}Streamings da casa</button>` : '' };
   }
   // 0.5.0 (o dono: "colocar a categoria em cada linha ali"): o toque na categoria de uma linha (ou no Sem categoria) abre só a
   // escolha dela; escolhida, a janela fecha
@@ -2520,7 +2548,7 @@
   // o toque no Ver todos do Agora e o link /buscar/quero deixam só a situação
   const soSituacao = (situacao, tipo = '') => soFiltro({ situacao, tipo });
   function soFiltro(f) {
-    Object.assign(S.busca, { texto: '', tipo: '', situacao: '', quem: '', categoria: '' }, f);
+    Object.assign(S.busca, { texto: '', tipo: '', situacao: '', quem: '', categoria: '', agora: '' }, f);
     salvarBusca();
     if (S.tela !== 'buscar' || S.folha) { ir('buscar'); return; }
     render();
@@ -2535,7 +2563,7 @@
     soFiltro(g ? { categoria: id, tipo: unicas() || ligados().length === 1 ? '' : g[0] } : {});  // a que não existe mais: tudo
   }
   function soCat() {
-    const b = S.busca, id = S.tela === 'buscar' && !b.texto && !b.quem && !b.situacao && !(b.tipo && unicas()) ? catDaBusca() : '';
+    const b = S.busca, id = S.tela === 'buscar' && !b.texto && !b.quem && !b.situacao && !soAgora() && !(b.tipo && unicas()) ? catDaBusca() : '';
     return id && catsLado().some(([, cs]) => cs.some(c => c.id === id)) ? id : '';
   }
   function ladoCategorias() {
@@ -3089,7 +3117,7 @@
     if (r.fora) p.push(`${r.fora} ainda não ${r.fora === 1 ? 'saiu' : 'saíram'}`);
     return `${r.nome}: ${p.length ? p.join(', ') : 'nada a mudar'}.` + ('categoria' in r ? ` Categoria de todos: ${r.categoria || 'nenhuma'}.` : '');
   }
-  const salvarBusca = () => guardar('odisseia-busca', JSON.stringify({ tipo: S.busca.tipo, situacao: S.busca.situacao, quem: S.busca.quem, categoria: S.busca.categoria }));
+  const salvarBusca = () => guardar('odisseia-busca', JSON.stringify({ tipo: S.busca.tipo, situacao: S.busca.situacao, quem: S.busca.quem, categoria: S.busca.categoria, agora: S.busca.agora }));
 
   /* ---------- a IA (0.7.0; o dono: "no topo das telas opções de chat e de falar igual os outros apps"; "toda a sorte de IA
      deve estar no OdisseIA"). A Conversa (a IA do Home Assistant com as ferramentas daqui: lê na hora, muda depois do Sim),
@@ -3900,7 +3928,7 @@
     filtros: () => { guardar('odisseia-filtros', filtrosAbertos('odisseia-filtros') ? 'fechado' : 'aberto'); semPular('#app .filtros-h', render); },
     'vistos-filtros': () => { guardar('odisseia-vistos-filtros', filtrosAbertos('odisseia-vistos-filtros') ? 'fechado' : 'aberto'); semPular('#vistos-filtros', render); },
     'b-limpar': () => { S.busca.texto = ''; render(); },
-    'b-limpar-filtros': () => { Object.assign(S.busca, { tipo: '', situacao: '', quem: '', categoria: '' }); salvarBusca(); render(); },
+    'b-limpar-filtros': () => { Object.assign(S.busca, { tipo: '', situacao: '', quem: '', categoria: '', agora: '' }); salvarBusca(); render(); },
     'v-limpar': () => { S.vtexto = ''; render(); },
     'v-limpar-filtros': () => vCat(''),
     'ver-mais': el => { S.abertos.add(el.dataset.v); semPular('#' + CSS.escape((el.closest('.card') || {}).id || 'app') + ' > .rot', render); },
@@ -4030,10 +4058,14 @@
     'nov-grandes': async el => {
       try { S.e.ajustes = (await api.post('ajustes', { nov_grandes: el.dataset.v === '1' })).ajustes; render(); } catch (err) { toast(err.message); }
     },
+    streaming: async el => {  // 0.88.0: marca ou desmarca um streaming da casa
+      const n = el.dataset.v;
+      try { S.e.ajustes = (await api.post('ajustes', { servicos: { [n]: !streamOn(n) } })).ajustes; render(); } catch (err) { toast(err.message); }
+    },
     'nov-testar': async el => {
       el.disabled = true;
       const q = el.dataset.p || 'nov';
-      try { await (q === 'sai' ? api.post('avisos', { acao: 'testar' }) : q === 'nov' ? api.post('novidades', { acao: 'testar' }) : api.post('precos', { acao: 'testar', qual: q })); toast('Aviso enviado para o seu celular.'); } catch (err) { toast(err.message); }
+      try { await (q === 'sai' || q === 'ser' ? api.post('avisos', { acao: 'testar', qual: q }) : q === 'nov' ? api.post('novidades', { acao: 'testar' }) : api.post('precos', { acao: 'testar', qual: q })); toast('Aviso enviado para o seu celular.'); } catch (err) { toast(err.message); }
       el.disabled = false;
     },
     'ir-relatorio': () => ir('relatorio'),
@@ -4365,7 +4397,7 @@
       mudar(t.id, { temp, ep: +ev.target.value, pessoa: de }, x => `${x.nome}: ${de && de !== S.e.eu ? nomeDe(de) + ' ' : ''}parou em ${ep(parou(x, de).temp, parou(x, de).ep)}.`).then(foi => { if (!foi) render(); });  // não gravou: a caixa volta ao que está guardado
     }
     if (id === 'f-notas' && t) salvarNota(t.id);
-    if (id === 'nov-hora' || id === 'pre-hora' || id === 'sai-hora') {  // 0.52.0: o Horário das Novidades dos jogos; 0.54.0: o dos preços
+    if (id === 'nov-hora' || id === 'pre-hora' || id === 'sai-hora' || id === 'ser-hora') {  // 0.52.0: o Horário das Novidades dos jogos; 0.54.0: o dos preços
       api.post('ajustes', { [id.replace('-', '_')]: ev.target.value }).then(r => { S.e.ajustes = r.ajustes; render(); }).catch(err => toast(err.message));
       return;
     }

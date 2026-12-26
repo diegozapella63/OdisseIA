@@ -48,6 +48,7 @@ O número em vermelho ao lado do **Agora**, na barra de baixo e na do lado, é q
 
 - **Quem** (com o **Marcar quem vê** ligado): começa com quem está em casa, pelo Home Assistant. Entram os títulos marcados para todos os escolhidos e os que não têm ninguém marcado.
 - **Tempo**: **Qualquer**, **Até 1h30**, **Até 2h** ou **Outro**, de 10 a 600 minutos. Vale o filme inteiro ou um episódio da série. O filme sem a duração não entra quando há um tempo; o episódio sem ela conta como 1 hora.
+- **Só nos streamings da casa** (0.88.0): com algum marcado em **Streamings da casa**, o sorteio usa só o que está neles, por assinatura ou de graça, e diz em qual. Sem nada neles, o botão **Streamings da casa** abre a escolha.
 - **Sortear outro** passa por todos antes de repetir. **Ver a ficha** abre o título; o Voltar traz o sorteio de volta.
 
 ## Adicionar (o + no meio da barra)
@@ -101,7 +102,7 @@ Cada campo da janela (Situação, Categoria, Quem, Onde assistir, Sinopse…) fe
 
 ## Mídias e Concluídos
 
-A aba **Mídias** tem os filmes, as séries, os jogos e os livros da casa, e filtra a lista pelo nome e, em **Filtros** (que fecha e abre), pelo tipo, pela situação (o que a casa quer, o que está em andamento, os jogos em **Acompanhando** e os concluídos), pela categoria (também **Sem categoria**; ativa depois de escolher Filmes, Séries ou Jogos, porque as categorias são de cada tipo) e pela pessoa. **Concluídos** mostra o que está salvo como visto, jogado ou lido, o mais recente primeiro, numa aba para cada tipo, também com o **Procurar**, e com a categoria em **Filtros** (que fecha e abre; em **Criar categorias…**, a tela das categorias). Fechado, o **Filtros** mostra ao lado o que está escolhido. O **Filtros** e o **Agrupar por** ficam num cartão só, embaixo da busca, um embaixo do outro. No celular, eles começam fechados, para a lista aparecer logo; no computador, abertos (o Filtros, só numa tela larga).
+A aba **Mídias** tem os filmes, as séries, os jogos e os livros da casa, e filtra a lista pelo nome e, em **Filtros** (que fecha e abre), pelo tipo, pela situação (o que a casa quer, o que está em andamento, os jogos em **Acompanhando** e os concluídos), pela categoria (também **Sem categoria**; ativa depois de escolher Filmes, Séries ou Jogos, porque as categorias são de cada tipo), pela pessoa e, com algum dos **Streamings da casa** marcado, pelo que **Dá para ver agora** (os filmes e as séries que estão neles). **Concluídos** mostra o que está salvo como visto, jogado ou lido, o mais recente primeiro, numa aba para cada tipo, também com o **Procurar**, e com a categoria em **Filtros** (que fecha e abre; em **Criar categorias…**, a tela das categorias). Fechado, o **Filtros** mostra ao lado o que está escolhido. O **Filtros** e o **Agrupar por** ficam num cartão só, embaixo da busca, um embaixo do outro. No celular, eles começam fechados, para a lista aparecer logo; no computador, abertos (o Filtros, só numa tela larga).
 
 Nos dois, no cartão do alto, um embaixo do outro:
 - **Agrupar por** (logo embaixo do Filtros): **Categoria** (na ordem das categorias; Sem categoria no fim), **Gênero** (o primeiro gênero de cada título) ou **Nenhum** (de início; a lista num cartão só, **Títulos** em Mídias e o nome do tipo em Concluídos). Cada grupo é um cartão, com o ícone (a categoria na cor dela), quantos títulos tem, e fecha num toque. O **Abrir tudo** e o **Fechar tudo**, ao lado do Procurar, abrem e fecham todos; o título Agrupar por fecha o bloco (com o escolhido ao lado). O aparelho lembra.
@@ -143,6 +144,18 @@ No **Mais** (no computador, na barra lateral):
 - **Relatório**: os mesmos gráficos (todos os dos Gráficos, também os que esperam ter histórico) e, só nele, **onde a casa assiste ou joga** («Onde assisto os filmes», «Plataformas dos jogos»; sem os livros) e as **Categorias**, com o cabeçalho dos relatórios dos apps e a marca da CorrerIA Code. No alto, o **Filtros** (o dos Gráficos, que fecha pelo título), com o **Período**, o **Tipo** (também com o **Outro**) e o **Mostrar itens** (desligado de início; o aparelho lembra: lista os títulos de cada tipo, com a situação e a data). Embaixo dele, sempre à vista, o **Baixar PDF** (o relatório igual ao da tela, com o período no alto, `relatorio-da-jornada-<data>.pdf`; com todos os cartões escondidos, ele fica apagado). Os cartões do relatório ficam sempre abertos, sem a seta. No fim, a **Ordem dos cartões** (0.87.0): com o **Mostrar itens** ligado, a lista de cada tipo é mais um cartão dela.
 
 O **O que está parado** e o CorrerIA sabem quando cada série e cada livro andaram pelo `/data/andamento.json` (0.53.0): os episódios marcados e as páginas lidas de cada dia, dos últimos 400 dias, gravado de uma vez e só para o app. O que andou antes dele conta pela última mudança do título. Voltar um episódio, o **Já vi** de uma série pela metade e o **Lido** não contam.
+
+## Streamings da casa
+
+Em **Configurações › Opções › Streamings da casa**, marque os que a casa assina. Aparecem os mais comuns do Brasil e os que estão em algum título da lista. Com pelo menos um marcado:
+
+- **O que ver hoje** sorteia só o que está neles, por assinatura ou de graça. O que é só para alugar ou comprar fica de fora.
+- Em **Mídias**, o **Filtros** ganha **Dá para ver agora**. Jogos e livros não têm streaming: ficam de fora desse filtro.
+- **Avisar no celular** (desligado de início) manda um aviso quando um título do **Quero ver** entra num dos marcados: uma vez por título e streaming, no **Horário** escolhido, no máximo um aviso por dia. O que já estava num streaming quando você o marcou não avisa.
+
+A ficha de cada título continua mostrando todos os lugares. Sem nenhum marcado, nada muda.
+
+**Com o GerencIA** 1.203.0 ou mais novo, as assinaturas ativas de lá já vêm marcadas, com **GerencIA** no botão. O GerencIA manda só os nomes, nunca valores, datas nem cartões, e o OdisseIA guarda só os que são streaming. O que você marcar ou desmarcar aqui vale mais. Uma assinatura nova entra marcada sozinha, e uma cancelada sai. O OdisseIA confere a cada dez minutos; com o GerencIA fechado, vale a última leitura.
 
 ## O que sai: o aviso no celular
 
@@ -232,7 +245,7 @@ Em **Mais › Configurações › Integrações**:
 
 ## Pelo CorrerIA
 
-Com **Configurações › Integrações › CorrerIA › Usar com o CorrerIA** ligado, você vê e muda a lista da casa pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA. O cartão mostra o último uso; ligado e sem nenhum, «Nenhum pedido. Faça um pedido na Conversa do CorrerIA.». O CorrerIA pode perguntar o que a casa está vendo e jogando, adicionar um filme, uma série ou um jogo pelo nome (também uma série inteira já vista), uma coleção inteira (de filmes ou de jogos), marcar o próximo episódio, a categoria, a situação e quem vê (também de vários de uma vez), dizer onde assistir e em que plataformas jogar, achar o que a lista tem num serviço (Netflix, Max…) e contar quantos títulos de cada assinatura, mostrar as listas prontas, dizer os episódios e os jogos que vão sair e criar, renomear e apagar as categorias.
+Com **Configurações › Integrações › CorrerIA › Usar com o CorrerIA** ligado, você vê e muda a lista da casa pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA. O cartão mostra o último uso; ligado e sem nenhum, «Nenhum pedido. Faça um pedido na Conversa do CorrerIA.». O CorrerIA pode perguntar o que a casa está vendo e jogando, adicionar um filme, uma série ou um jogo pelo nome (também uma série inteira já vista), uma coleção inteira (de filmes ou de jogos), marcar o próximo episódio, a categoria, a situação e quem vê (também de vários de uma vez), dizer onde assistir e em que plataformas jogar, achar o que a lista tem num serviço (Netflix, Max…) ou o que dá para ver agora nos streamings da casa e contar quantos títulos de cada assinatura, mostrar as listas prontas, dizer os episódios e os jogos que vão sair e criar, renomear e apagar as categorias.
 
 No CorrerIA, o **Adicionar** (ao lado do **Tela cheia**) abre por cima da Conversa a janela do **+** daqui, já no tipo escolhido (Filme, Série, Jogo ou Livro). O título entra com **Quero ver** ou **Já vi** na capa, ou tocando na capa: ela entra em Quero ver e a ficha abre; fechar a ficha termina. A lista mostra só os tipos ligados em **O que controlar** que têm de onde vir: os filmes e as séries com a chave do TMDB, os jogos com a conta do IGDB e os livros. Para abrir a janela, o CorrerIA precisa do endereço da tela daqui, que ele aprende quando alguém abre o OdisseIA pelo Home Assistant; antes disso, o Adicionar leva ao OdisseIA com o **+** aberto.
 
@@ -267,7 +280,7 @@ Para uma análise («como estamos», «o que piorou»), a ferramenta `indicadore
 
 No `mensal`, cada mês leva `entraram` e `concluidos` (com o Guardar o que foi concluído), `episodios` (com as séries), `paginas` (com os livros) e, no mês de agora, `parcial: true`.
 
-Também dá para ver os números dos **Gráficos** (de um dos períodos da tela ou de uma data a outra), ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, as Novidades dos jogos, o aviso do que sai, o backup sozinho, de quantos em quantos dias conferir as novidades e os preços, a cor do app e a Cor do dia), mudar a cor de uma categoria, **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
+Também dá para ver os números dos **Gráficos** (de um dos períodos da tela ou de uma data a outra), ver e mudar as **opções** (o que controlar, as Categorias únicas, o Marcar quem vê, os sensores, o Guardar o que foi concluído, as Novidades dos jogos, o aviso do que sai, os Streamings da casa e o aviso deles, o backup sozinho, de quantos em quantos dias conferir as novidades e os preços, a cor do app e a Cor do dia), mudar a cor de uma categoria, **atualizar** os dados de um título (o próximo episódio, onde assistir, a capa), **desfazer** um apagar feito pela conversa (até 30 minutos depois, como estava) e **fazer um backup** na pasta share.
 
 ## Dados
 

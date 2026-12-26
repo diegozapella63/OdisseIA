@@ -1,5 +1,14 @@
 # Mudanças
 
+## 0.88.0
+
+- **Streamings da casa** (em Mais › Configurações › Opções): marque os que a casa assina. Com o GerencIA 1.203.0 ou mais
+  novo, as assinaturas de lá já vêm marcadas, e o que você marcar ou desmarcar vale mais.
+- **O que ver hoje**: com algum streaming marcado, sorteia só o que está neles.
+- **Mídias**: no Filtros, **Dá para ver agora** mostra só o que está nos streamings da casa.
+- **Aviso no celular** (desligado de início): quando um título do Quero ver entra num dos marcados.
+- **Pelo CorrerIA**: peça uma sugestão só do que dá para ver agora, ou para marcar um streaming.
+
 ## 0.87.6
 
 - **CorrerIA**: os quadros recebem tudo o que há para agora, e não só as 8 primeiras linhas.

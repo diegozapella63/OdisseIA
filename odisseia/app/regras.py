@@ -6,6 +6,8 @@ import secrets
 import unicodedata
 from datetime import date, datetime
 
+import streamings as ST
+
 # 0.3.0 (o dono: "pode tirar a opção de vendo, só vou controlar visto e quero ver"): duas situações; o Vendo e o Abandonado
 # de antes viram Quero ver (a série continua com o episódio em que parou)
 SITUACOES = {"quero": "Quero ver", "visto": "Visto"}
@@ -143,6 +145,16 @@ def plataformas_pt(v, n=12):
     return list(dict.fromkeys(p for p in (nome_plataforma(x) for x in (v if isinstance(v, list) else [])) if p))[:n]
 
 
+def assinaturas_pt(v):
+    """0.88.0: os serviços por assinatura: o mesmo serviço com outro nome («Apple TV», «Claro video») fica com um só."""
+    return list(dict.fromkeys(ST.nome_servico(n) for n in plataformas_pt(v)))
+
+
+def nos_da_casa(t, casa):
+    """0.88.0: em quais dos streamings da casa dá para ver o título agora, sem alugar nem comprar. O livro e o jogo, em nenhum."""
+    return [n for n in opcoes_onde(t) if n in casa] if t["tipo"] in ("filme", "serie") else []
+
+
 def opcoes_onde(t):
     """0.50.0: onde a casa pode jogar ou assistir: as plataformas do jogo; os serviços (assinatura e grátis) do filme e da série."""
     if t["tipo"] == "jogo":
@@ -185,8 +197,10 @@ def limpar_titulo(t):
          "visto_em": str(t.get("visto_em") or "") if DATA_RE.match(str(t.get("visto_em") or "")) else None,
          "tmdb_em": str(t.get("tmdb_em") or "")[:25]}
     w = t.get("onde") if isinstance(t.get("onde"), dict) else {}
-    o["onde"] = {k: plataformas_pt(_nomes(w.get(k))) for k in ("assinatura", "gratis", "alugar", "comprar")}
+    o["onde"] = {k: (assinaturas_pt if k == "assinatura" else plataformas_pt)(_nomes(w.get(k))) for k in ("assinatura", "gratis", "alugar", "comprar")}
     o["plataforma"] = nome_plataforma(_txt(t.get("plataforma"), 60)) if o["tipo"] != "livro" else ""  # 0.50.0: onde a casa joga ou assiste
+    if o["tipo"] in ("filme", "serie") and ST.nome_servico(o["plataforma"]) in o["onde"]["assinatura"]:
+        o["plataforma"] = ST.nome_servico(o["plataforma"])
     o["onde"]["link"] = str(w.get("link") or "")[:300] if str(w.get("link") or "").startswith("https://") else ""
     if o["tipo"] == "livro":  # 0.16.0: da Open Library: a obra (ol), a capa, os autores, as páginas e o ISBN
         o["ol"] = _int(t.get("ol"), 0, 10 ** 12) or None
@@ -368,7 +382,13 @@ def limpar_dados(d):
                # 0.85.0 (a ideia OD-R43): o aviso do que sai (o Horário e Quem recebe), desligado de início
                "sai_aviso": aj.get("sai_aviso") is True,
                "sai_hora": aj["sai_hora"] if isinstance(aj.get("sai_hora"), str) and NOV_HORA_RE.match(aj["sai_hora"]) else "10:00",
-               "sai_para": pessoas_validas(aj.get("sai_para"))}  # 0.74.0
+               "sai_para": pessoas_validas(aj.get("sai_para")),  # 0.74.0
+               # 0.88.0 (a ideia OD-N03): os Streamings da casa: o que a pessoa marcou ou desmarcou, a última leitura do GerencIA e o
+               # aviso de um título do Quero ver que entra num deles (o Horário e Quem recebe), desligado de início
+               "servicos": ST.limpar_decisoes(aj.get("servicos")), "servicos_gerencia": ST.limpar_nomes(aj.get("servicos_gerencia")),
+               "ser_aviso": aj.get("ser_aviso") is True,
+               "ser_hora": aj["ser_hora"] if isinstance(aj.get("ser_hora"), str) and NOV_HORA_RE.match(aj["ser_hora"]) else "10:00",
+               "ser_para": pessoas_validas(aj.get("ser_para"))}
     return {"versao": 1, "rev": _int(d.get("rev"), 0, 10 ** 12), "titulos": titulos[:MAX_TITULOS], "categorias": categorias, "ajustes": ajustes}
 
 
@@ -497,7 +517,7 @@ def aplicar_detalhes(t, det, agora):
     if t["tipo"] == "jogo":
         t["plataformas"] = plataformas_pt(t.get("plataformas"))
     elif t["tipo"] != "livro" and isinstance(t.get("onde"), dict):
-        t["onde"] = dict(t["onde"], **{k: plataformas_pt(t["onde"].get(k)) for k in ("assinatura", "gratis", "alugar", "comprar")})
+        t["onde"] = dict(t["onde"], **{k: (assinaturas_pt if k == "assinatura" else plataformas_pt)(t["onde"].get(k)) for k in ("assinatura", "gratis", "alugar", "comprar")})
     if t["tipo"] == "livro":
         t["capa_ol"] = det.get("capa") or t.get("capa_ol", "")
         t["ol_em"] = agora

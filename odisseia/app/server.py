@@ -54,6 +54,7 @@ import relatorio  # noqa: E402
 import seguranca  # noqa: E402
 import uso as USO_M  # noqa: E402
 import regras as R  # noqa: E402
+import streamings as ST  # noqa: E402
 import tmdb as T  # noqa: E402
 import uma_vez  # noqa: E402
 
@@ -79,6 +80,7 @@ DATA_DIR = os.environ.get("ODISSEIA_DATA", "/data")
 SHARE_DIR = os.environ.get("ODISSEIA_SHARE", "/share/odisseia")
 # 0.70.0: as cores das pessoas e dos pets moram na CronologIA (o `pessoas` do integracao.json de lá)
 CRONOLOGIA_ARQ = os.environ.get("ODISSEIA_CRONOLOGIA", "/share/cronologia/integracao.json")
+GERENCIA_ARQ = os.environ.get("ODISSEIA_GERENCIA", "/share/gerencia/integracao.json")  # 0.88.0: as assinaturas da casa
 WWW = os.environ.get("ODISSEIA_WWW", os.path.join(AQUI, "www"))
 PORTA = int(os.environ.get("ODISSEIA_PORTA", "8099"))
 TOKEN = os.environ.get("SUPERVISOR_TOKEN")
@@ -2012,6 +2014,7 @@ def ferramenta_do_servidor(nome, args):
                            "novidades_a_cada": aj["nov_cada"], "menor_preco_a_cada": aj["pre_cada"],  # 0.75.0: em dias (0: só quando pedir)
                            "lojas": {x["id"]: {"ligada": x["ligada"], "conectada": x["conectada"]} for x in estado_lojas(d)["lojas"]},
                            "menor_preco": aj.get("precos") is True, "gratis_na_epic": aj.get("gratis") is True, "avisar_o_que_sai": aj["sai_aviso"],
+                           "streamings_da_casa": ST.da_casa(aj), "streamings_do_gerencia": aj["servicos_gerencia"], "avisar_quando_entra": aj["ser_aviso"],
                            "backup_sozinho": aj["backup_auto"], "cor": aj["cor"], "cor_do_dia": aj.get("cor_dia") is not False,
                            "tmdb": estado_tmdb()["chave"], "igdb": estado_igdb()["chave"]}, ensure_ascii=False)
     if nome == "mudar_opcoes":
@@ -2023,7 +2026,7 @@ def ferramenta_do_servidor(nome, args):
         for k, c, rot in (("categorias_unicas", "cat_unicas", "categorias únicas"), ("marcar_quem_ve", "quem", "marcar quem vê"), ("sensores", "sensores", "sensores"),
                           ("guardar_concluidos", "historico", "guardar o que foi concluído"), ("novidades_dos_jogos", "novidades", "novidades dos jogos"),
                           ("menor_preco", "precos", "menor preço"), ("gratis_na_epic", "gratis", "grátis na Epic"),
-                          ("avisar_o_que_sai", "sai_aviso", "aviso do que sai"), ("backup_sozinho", "backup_auto", "backup sozinho")):
+                          ("avisar_o_que_sai", "sai_aviso", "aviso do que sai"), ("avisar_quando_entra", "ser_aviso", "aviso de quando entra num streaming da casa"), ("backup_sozinho", "backup_auto", "backup sozinho")):
             if k in a:
                 corpo[c] = a[k]
                 mud.append(f"{rot} {'ligado' if a[k] else 'desligado'}")
@@ -2031,6 +2034,11 @@ def ferramenta_do_servidor(nome, args):
             if k in a:
                 corpo[c] = a[k]
                 mud.append(f"conferir {rot} {NV.cada_nome(a[k]).lower() if a[k] else 'só quando pedir'}")
+        for k, on in (("marcar_streamings", True), ("desmarcar_streamings", False)):  # 0.88.0
+            for x in a.get(k) or []:
+                n = ferramentas.streaming_de(ler(), x)
+                corpo.setdefault("servicos", {})[n] = on
+                mud.append(f"{n} {'marcado' if on else 'desmarcado'} nos streamings da casa")
         if "cor" in a:  # 0.49.0: a cor do app (Aparência), da paleta da família; escolher uma desliga a Cor do dia
             corpo["cor"] = a["cor"]
             mud.append(f"cor do app {a['cor']}")
@@ -3222,8 +3230,8 @@ def avisar_para(chave_para, chave_aviso, texto, tag, caminho, canal, para=None, 
 
 
 def avisos_precisa(d):
-    """Quem recebe: com as Novidades dos jogos, o Menor preço, o Grátis na Epic ou o aviso do que sai ligados."""
-    if R.precos_ligados(d) or R.gratis_ligado(d) or d["ajustes"]["sai_aviso"]:
+    """Quem recebe: com as Novidades dos jogos, o Menor preço, o Grátis na Epic, o aviso do que sai ou o dos streamings ligados."""
+    if R.precos_ligados(d) or R.gratis_ligado(d) or d["ajustes"]["sai_aviso"] or d["ajustes"]["ser_aviso"]:
         return
     nov_precisa(d)
 
@@ -3289,6 +3297,126 @@ def sai_testar(usuario):
     if not n:
         raise ValueError("O Home Assistant não aceitou o aviso.")
     return {"celulares": n}
+
+
+# ---------------------------------------------------------------- 0.88.0 (a ideia OD-N03): os streamings da casa
+STREAMINGS_TICK = max(1, int(os.environ.get("ODISSEIA_STREAMINGS_TICK") or 600))
+GERENCIA_FALHA = {"dito": False}
+ENTROU_ARQ = os.path.join(DATA_DIR, "entrou.json")  # onde cada título do Quero ver já esteve, e o que falta avisar
+ENTROU_JANELA = 120  # minutos depois do Horário em que o aviso ainda sai: o que entra de noite espera o dia seguinte
+
+
+def gerencia_volta():
+    """Uma leitura das assinaturas do GerencIA (só os nomes). Sem ele, ou com ele fechado, vale a última leitura. Devolve se mudou."""
+    c = ST.conexao(GERENCIA_ARQ)
+    if not c:
+        return False
+    try:
+        nomes = ST.ler_assinaturas(c)
+        GERENCIA_FALHA["dito"] = False
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        if not GERENCIA_FALHA["dito"]:  # uma vez no registro, e não de 10 em 10 minutos
+            log("Assinaturas do GerencIA: sem resposta, vale a última leitura:", e)
+        GERENCIA_FALHA["dito"] = True
+        return False
+    with TRAVA:
+        d = ler()
+        if isinstance(d, _NaoAbriu):
+            return False
+        a = d["ajustes"]
+        achados = ST.de_assinaturas(nomes, [n for n in ST.todos(a, d["titulos"]) if n not in ST.CONHECIDOS])
+        if achados == a["servicos_gerencia"]:
+            return False
+        a["servicos_gerencia"] = achados
+        salvar(d)
+    return True
+
+
+def entrou_ler():
+    try:
+        with open(ENTROU_ARQ, encoding="utf-8") as f:
+            m = json.load(f)
+    except (OSError, ValueError):
+        m = {}
+    m = m if isinstance(m, dict) else {}
+    lista = lambda v: {k: [n for n in x if isinstance(n, str)] for k, x in (v.items() if isinstance(v, dict) else ()) if isinstance(x, list)}  # noqa: E731
+    return {"casa": [n for n in m.get("casa") or [] if isinstance(n, str)] if isinstance(m.get("casa"), list) else [], "vistos": lista(m.get("vistos")),
+            "fila": lista(m.get("fila")), "dia": str(m.get("dia") or "")}
+
+
+def entrou_texto(itens):
+    """O aviso, com uma linha por título: [(nome, os streamings em que entrou)]."""
+    linhas = [f"{nome}: {' e '.join(ns)}" for nome, ns in itens]
+    if len(linhas) > 7:
+        linhas = linhas[:6] + [f"e mais {len(linhas) - 6}"]
+    return {"title": "🍿 Dá para ver agora" + ("" if len(itens) == 1 else f": {len(itens)} títulos"), "message": "\n".join(linhas)}
+
+
+def entrou_volta(agora=None):
+    """Uma passada: o que entrou num dos streamings da casa desde a passada de antes vai para a fila; no Horário, um aviso por dia, uma
+    vez por título e streaming. A primeira leitura de um título, ou de um streaming que acabou de ser marcado, só anota."""
+    d, agora = ler(), agora or nov_agora()
+    if isinstance(d, _NaoAbriu):
+        return 0
+    a, casa, m = d["ajustes"], ST.da_casa(d["ajustes"]), entrou_ler()
+    antes = json.dumps(m, sort_keys=True)
+    ligado = a["ser_aviso"] and bool(a["ser_para"]) and bool(casa)
+    conhecidos, tem = set(m["casa"]), {}
+    for t in d["titulos"]:
+        if t["situacao"] == "quero" and t["tipo"] in ("filme", "serie"):
+            tem[t["id"]] = R.nos_da_casa(t, casa)
+            ja = m["vistos"].get(t["id"])
+            novos = [n for n in tem[t["id"]] if n not in ja and n in conhecidos] if ligado and ja is not None else []
+            if novos:
+                m["fila"][t["id"]] = m["fila"].get(t["id"], []) + novos
+    m["vistos"] = {i: sorted(set(m["vistos"].get(i, [])) | set(ns)) for i, ns in tem.items()}
+    m["casa"] = casa
+    # o que saiu da lista, foi visto ou deixou o streaming antes do aviso sai da fila
+    m["fila"] = {i: ns for i, ns in ((i, [n for n in ns if n in tem.get(i, [])]) for i, ns in m["fila"].items()) if ns} if ligado else {}
+    n, hoje = 0, agora.date().isoformat()
+    passou = (agora.hour * 60 + agora.minute) - (int(a["ser_hora"][:2]) * 60 + int(a["ser_hora"][3:]))
+    if m["fila"] and m["dia"] != hoje and 0 <= passou < ENTROU_JANELA:
+        n = entrou_avisar(d, m["fila"])
+        if n:
+            m["dia"], m["fila"] = hoje, {}
+    if json.dumps(m, sort_keys=True) != antes:
+        _gravar_json(ENTROU_ARQ, m)
+    return n
+
+
+def entrou_avisar(d, fila):
+    """Um aviso para cada pessoa de Quem recebe, com o que está marcado para ela e o que é de todos. Sem nenhum celular, a fila fica."""
+    a = d["ajustes"]
+    try:
+        ps = {p["id"]: p for p in AVISOS.pessoas()}
+    except (*ERROS, IA.ErroIA, ValueError, TypeError) as e:
+        log("Avisos: sem as pessoas do Home Assistant:", e)
+        return 0
+    n = 0
+    for pid in a["ser_para"]:
+        meus = [(t["nome"], fila[t["id"]]) for t in d["titulos"] if t["id"] in fila and (not a["quem"] or not t["quem"] or pid in t["quem"])]
+        cels = (ps.get(pid) or {}).get("celulares") or []
+        if meus and cels:
+            n += AVISOS.enviar(cels, entrou_texto(meus), "odisseia-entrou", "/", "Streamings da casa")
+    return n
+
+
+def entrou_testar(usuario):
+    casa = ST.da_casa(ler()["ajustes"]) or list(ST.CONHECIDOS[:1])
+    if not AVISOS.enviar(eu_com_celular(usuario)["celulares"], entrou_texto([("Filme de exemplo", casa[:1])]), "odisseia-teste", "/", "Streamings da casa"):
+        raise ValueError("O Home Assistant não aceitou o aviso.")
+    return {"celulares": 1}
+
+
+def laco_streamings():
+    time.sleep(20)
+    while True:
+        for nome, volta in (("Assinaturas do GerencIA:", gerencia_volta), ("Aviso dos streamings:", entrou_volta)):
+            try:
+                volta()
+            except Exception as e:  # noqa: BLE001 (o laço nunca para)
+                log(nome, e)
+        time.sleep(STREAMINGS_TICK)
 
 
 def precos_testar(qual, usuario):
@@ -3582,6 +3710,7 @@ def indicadores(a):
 def estado(usuario=""):
     d = ler()
     return {"versao": VERSAO, "rev": d["rev"], "nao_abriu": isinstance(d, _NaoAbriu), "voltou": voltou_a(), "titulos": R.visiveis(d),
+            "streamings": ST.todos(d["ajustes"], d["titulos"]),
             "categorias": d["categorias"], "ajustes": d["ajustes"], "hoje": agora_iso()[:10],
             "pessoas": pessoas_tela(), "eu": eu(usuario), "tmdb": estado_tmdb(), "igdb": estado_igdb(), "gb": estado_gb(),
             "correria": {"ligado": d["ajustes"]["correria"], "ultimo": CORRERIA.ultimo}, "lojas": estado_lojas(d), "novas": nov_novas(d)}
@@ -3595,7 +3724,7 @@ def mudar_ajustes(corpo):
             if not isinstance(corpo["cor"], str) or not re.match(r"^[a-z]{2,12}$", corpo["cor"]):
                 raise ValueError("Cor desconhecida.")
             a["cor"], a["cor_dia"] = corpo["cor"], False
-        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico", "novidades", "nov_aviso", "nov_grandes", "sai_aviso", "backup_auto",
+        for k in ("cor_dia", "quem", "correria", "ia", "sensores", "historico", "novidades", "nov_aviso", "nov_grandes", "sai_aviso", "ser_aviso", "backup_auto",
                   *("loja_" + x for x in R.LOJAS), "precos", "pre_aviso", "gratis", "gra_aviso"):  # 0.54.0: as lojas, os preços e o Grátis na Epic
             if k in corpo:
                 if not isinstance(corpo[k], bool):
@@ -3607,17 +3736,25 @@ def mudar_ajustes(corpo):
                 if not R.cada_vale(corpo[k]):
                     raise ValueError(f"{k}: de 1 a {R.CADA_MAX} dias (0: só quando pedir).")
                 a[k] = corpo[k]
-        for k in ("nov_hora", "pre_hora", "sai_hora"):
+        for k in ("nov_hora", "pre_hora", "sai_hora", "ser_hora"):
             if k in corpo:
                 if not isinstance(corpo[k], str) or not R.NOV_HORA_RE.match(corpo[k]):
                     raise ValueError(f"{k}: de meia em meia hora, como 10:00 ou 10:30.")
                 a[k] = corpo[k]
-        for k in ("nov_para", "pre_para", "gra_para", "sai_para"):  # 0.54.0: Quem recebe do Menor preço e do Grátis na Epic; 0.85.0: e do que sai
+        for k in ("nov_para", "pre_para", "gra_para", "sai_para", "ser_para"):  # 0.54.0: Quem recebe do Menor preço e do Grátis na Epic; 0.85.0: e do que sai
             if k in corpo:
                 p = corpo[k]
                 if not isinstance(p, list) or R.pessoas_validas(p) != list(dict.fromkeys(p)):
                     raise ValueError(f"{k}: as pessoas do Home Assistant (person.…).")
                 a[k] = R.pessoas_validas(p)
+        if "servicos" in corpo:  # 0.88.0: só o que a pessoa tocou; igual ao que o GerencIA diz, a decisão sai (a assinatura cancelada lá sai daqui)
+            p = corpo["servicos"]
+            if not isinstance(p, dict) or not p or any(not isinstance(v, bool) or not str(k).strip() for k, v in p.items()):
+                raise ValueError("servicos: o nome do streaming, marcado ou não.")
+            for n, on in ST.limpar_decisoes(p).items():
+                a["servicos"].pop(n, None)
+                if on != (n in a["servicos_gerencia"]):
+                    a["servicos"][n] = on
         for k in ("ia_conversa", "ia_fotos", "ia_pesquisa"):  # 0.7.0: a IA de cada uso
             if k in corpo:
                 # 0.59.0: o Claude e o Gemini do CorrerIA para conversar e para ler fotos; 0.64.0: também para pesquisar
@@ -4045,8 +4182,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.enviar(200, precos_testar("gra" if corpo.get("qual") == "gra" else "pre", self.usuario()))
                 raise ValueError("acao: conferir ou testar.")
             if c == "/api/avisos":  # 0.85.0: o Testar no meu celular do aviso do que sai
-                if corpo.get("acao") == "testar":
-                    return self.enviar(200, sai_testar(self.usuario()))
+                if corpo.get("acao") == "testar":  # 0.88.0: qual ser, o dos streamings da casa
+                    return self.enviar(200, (entrou_testar if corpo.get("qual") == "ser" else sai_testar)(self.usuario()))
                 raise ValueError("acao: testar.")
             if c == "/api/dados/backup":
                 return self.enviar(200, {"nome": fazer_backup(), "backups": backups()})
@@ -4083,6 +4220,7 @@ def main():
     threading.Thread(target=laco_novidades, daemon=True).start()
     threading.Thread(target=laco_lojas, daemon=True).start()
     threading.Thread(target=laco_backup, daemon=True).start()
+    threading.Thread(target=laco_streamings, daemon=True).start()
     srv = _Servidor(("0.0.0.0", PORTA), Handler)
     log(f"OdisseIA {VERSAO} na porta {PORTA}")
     srv.serve_forever()

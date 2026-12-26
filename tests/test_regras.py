@@ -45,7 +45,7 @@ class TestRegras(unittest.TestCase):
         self.assertEqual(d["categorias"], {"filme": [{"id": "c000001", "nome": "Família", "cor": "vermelho"}], "serie": [], "jogo": [], "livro": []}, "sem cor, a primeira livre")
         self.assertEqual(d["ajustes"], {"cor": "lilas", "cor_dia": False, "quem": True, "correria": False, "tipos": {"filme": True, "serie": True, "jogo": True, "livro": False}, "cat_unicas": False,
                                         "ia": True, "ia_conversa": "", "ia_fotos": "", "ia_pesquisa": "", "fala": "", "sensores": False, "historico": True,
-                                        "novidades": False, "nov_cada": 7, "nov_hora": "10:00", "nov_aviso": False, "nov_para": [], "nov_grandes": True, "sai_aviso": False, "sai_hora": "10:00", "sai_para": [],
+                                        "novidades": False, "nov_cada": 7, "nov_hora": "10:00", "nov_aviso": False, "nov_para": [], "nov_grandes": True, "ser_aviso": False, "ser_hora": "10:00", "ser_para": [], "servicos": {}, "servicos_gerencia": [], "sai_aviso": False, "sai_hora": "10:00", "sai_para": [],
                                         **{"loja_" + k: False for k in R.LOJAS}, "precos": False, "pre_cada": 1, "pre_hora": "10:00", "pre_aviso": False, "pre_para": [],
                                         "gratis": False, "gra_aviso": False, "gra_para": [], "graficos_ordem": [], "graficos_ocultos": [],
                                         "relatorio_ordem": [], "relatorio_ocultos": [], "agora_ordem": [], "agora_ocultos": [], "backup_auto": True})
