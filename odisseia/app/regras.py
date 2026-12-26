@@ -70,7 +70,7 @@ PLATAFORMAS_PT = {
     "xbox series s": "Xbox Series", "nintendo switch": "Switch", "nintendo switch 2": "Switch 2", "nintendo 3ds": "3DS",
     "nintendo ds": "DS", "macos": "Mac", "google stadia": "Stadia", "meta quest 2": "Meta Quest", "meta quest 3": "Meta Quest",
     "amazon prime video": "Prime Video", "amazon prime video with ads": "Prime Video", "disney plus": "Disney+", "star plus": "Disney+",
-    "apple tv plus": "Apple TV+", "paramount plus": "Paramount+", "hbo max": "Max", "netflix basic with ads": "Netflix",
+    "apple tv plus": "Apple TV+", "paramount plus": "Paramount+", "max": "HBO Max", "netflix basic with ads": "Netflix",
     "netflix standard with ads": "Netflix",
 }
 MAX_TITULOS = 3000

@@ -62,13 +62,13 @@ class GerenciaFalso:
 class Nomes(unittest.TestCase):
     def test_o_nome_da_assinatura_diz_o_servico(self):
         um = lambda n: ST.de_assinaturas([n], ["Reserva Imovision", "Plex"])  # noqa: E731
-        for nome, servico in (("Netflix Premium", "Netflix"), ("NETFLIX", "Netflix"), ("Amazon Prime", "Prime Video"), ("Prime", "Prime Video"), ("HBO Max", "Max"), ("Max", "Max"),
-                              ("Plano Max anual", "Max"), ("Disney+", "Disney+"), ("Disney Plus Padrão com Anúncios", "Disney+"), ("Globo Play", "Globoplay"), ("Apple One", "Apple TV+"),
+        for nome, servico in (("Netflix Premium", "Netflix"), ("NETFLIX", "Netflix"), ("Amazon Prime", "Prime Video"), ("Prime", "Prime Video"), ("HBO Max", "HBO Max"), ("Max", "HBO Max"),
+                              ("Plano Max anual", "HBO Max"), ("Disney+", "Disney+"), ("Disney Plus Padrão com Anúncios", "Disney+"), ("Globo Play", "Globoplay"), ("Apple One", "Apple TV+"),
                               ("Paramount Plus", "Paramount+"), ("Claro tv+ streaming", "Claro tv+"), ("Reserva Imovision mensal", "Reserva Imovision")):
             self.assertEqual(um(nome), [servico], nome)
         for nome in ("Claude Max", "iPhone 17 Pro Max", "Spotify Família", "Prime Gaming", "Academia do Beto", "", None):
             self.assertEqual(um(nome), [], nome)
-        self.assertEqual(um("Combo Disney+ e HBO Max"), ["Disney+", "Max"])
+        self.assertEqual(um("Combo Disney+ e HBO Max"), ["Disney+", "HBO Max"])
 
     def test_um_nome_so_para_o_mesmo_servico(self):
         t = R.limpar_titulo(tit(1, "filme", "Rio Lua", plataforma="Apple TV", onde=onde("Apple TV", "Claro video", "Netflix", alugar=["Apple TV"])))
@@ -78,7 +78,7 @@ class Nomes(unittest.TestCase):
         self.assertEqual(t["onde"]["assinatura"], ["Paramount+"])
 
     def test_limpar(self):
-        self.assertEqual(ST.limpar_decisoes({"Netflix": True, " Max ": False, "": True, "MUBI": "sim"}), {"Netflix": True, "Max": False})
+        self.assertEqual(ST.limpar_decisoes({"Netflix": True, " Max ": False, "": True, "MUBI": "sim"}), {"Netflix": True, "HBO Max": False})
         self.assertEqual(ST.limpar_decisoes([1]), {})
         self.assertEqual(ST.limpar_nomes(["Netflix", 7, " ", "Netflix"]), ["Netflix"])
         self.assertEqual(ST.limpar_nomes("Netflix"), [])
@@ -108,13 +108,13 @@ class DoGerencia(Base):
         self.assertTrue(S.gerencia_volta())
         self.assertEqual(self.g.pedidos, [("/api/integracao/assinaturas", "OdisseIA")])
         a = self.estado()["ajustes"]
-        self.assertEqual((a["servicos_gerencia"], a["servicos"], self.da_casa()), (["Netflix", "Max", "Univer Vídeo"], {}, ["Netflix", "Max", "Univer Vídeo"]))
+        self.assertEqual((a["servicos_gerencia"], a["servicos"], self.da_casa()), (["Netflix", "HBO Max", "Univer Vídeo"], {}, ["Netflix", "HBO Max", "Univer Vídeo"]))
         with open(S.DADOS_ARQ, encoding="utf-8") as f:
             self.assertNotIn("Spotify", f.read(), "o que não é streaming nem fica guardado")
         self.assertFalse(S.gerencia_volta(), "a mesma leitura não grava de novo")
-        self.pedir("POST", "/api/ajustes", {"servicos": {"Netflix": False, "Prime Video": True, "Max": True}})
+        self.pedir("POST", "/api/ajustes", {"servicos": {"Netflix": False, "Prime Video": True, "HBO Max": True}})
         self.assertEqual(S.ler()["ajustes"]["servicos"], {"Netflix": False, "Prime Video": True}, "só o que difere do GerencIA é decisão")
-        self.assertEqual(self.da_casa(), ["Prime Video", "Max", "Univer Vídeo"])
+        self.assertEqual(self.da_casa(), ["Prime Video", "HBO Max", "Univer Vídeo"])
         self.g.nomes = ["Netflix Premium", "Disney+"]
         S.gerencia_volta()
         self.assertEqual(self.da_casa(), ["Prime Video", "Disney+"], "a nova entra marcada, a cancelada sai, e a decisão fica")
@@ -165,7 +165,7 @@ class Entrou(Base):
     """O aviso de um título do Quero ver que entra num streaming da casa."""
 
     def lista(self, *titulos, **ajustes):
-        return self.casa(*titulos, **dict({"ser_aviso": True, "ser_para": [ANA], "quem": True, "servicos": {"Netflix": True, "Max": True}}, **ajustes))
+        return self.casa(*titulos, **dict({"ser_aviso": True, "ser_para": [ANA], "quem": True, "servicos": {"Netflix": True, "HBO Max": True}}, **ajustes))
 
     def entra(self, i, *servicos):
         d = S.ler()
@@ -183,12 +183,12 @@ class Entrou(Base):
         self.assertEqual(S.entrou_volta(DT.fromisoformat(HOJE + "T09:50:00")), 0, "antes do Horário, só anota")
         self.assertEqual(S.entrou_volta(AS_10), 1)
         self.assertEqual(self.msgs(), [("OdisseIA · 🍿 Dá para ver agora", "Torre: Netflix")], "só o streaming da casa, só o que é da Ana")
-        self.entra(2, "Netflix", "Max")
-        self.entra(1, "Netflix", "Max")
+        self.entra(2, "Netflix", "HBO Max")
+        self.entra(1, "Netflix", "HBO Max")
         self.assertEqual(S.entrou_volta(AS_10 + datetime.timedelta(minutes=30)), 0, "um aviso por dia")
         amanha = AS_10 + datetime.timedelta(days=1)
         self.assertEqual(S.entrou_volta(amanha), 1)
-        self.assertEqual(self.msgs()[-1], ("OdisseIA · 🍿 Dá para ver agora: 2 títulos", "Rio Lua: Max\nTorre: Max"))
+        self.assertEqual(self.msgs()[-1], ("OdisseIA · 🍿 Dá para ver agora: 2 títulos", "Rio Lua: HBO Max\nTorre: HBO Max"))
         self.entra(2)
         S.entrou_volta(amanha)
         self.entra(2, "Netflix")
@@ -218,7 +218,7 @@ class Entrou(Base):
             self.entra(1, "Netflix")
             self.assertEqual(S.entrou_volta(AS_10), 0)
             d = S.ler()
-            d["ajustes"].update(ser_aviso=True, ser_para=[ANA], servicos={"Netflix": True, "Max": True})
+            d["ajustes"].update(ser_aviso=True, ser_para=[ANA], servicos={"Netflix": True, "HBO Max": True})
             S.salvar(d)
             self.assertEqual((S.entrou_volta(AS_10), self.msgs()), (0, []), f"ligar depois não traz o de antes: {ajuste}")
             os.remove(S.ENTROU_ARQ)
@@ -240,8 +240,8 @@ class Entrou(Base):
         self.assertEqual(self.msgs(), [("OdisseIA · 🍿 Dá para ver agora", "Rio Lua: Netflix")])
 
     def test_texto_e_memoria_torta(self):
-        t = S.entrou_texto([(f"Filme {i}", ["Netflix", "Max"]) for i in range(9)])
-        self.assertEqual((t["title"], t["message"].split("\n")[0], t["message"].split("\n")[-1]), ("🍿 Dá para ver agora: 9 títulos", "Filme 0: Netflix e Max", "e mais 3"))
+        t = S.entrou_texto([(f"Filme {i}", ["Netflix", "HBO Max"]) for i in range(9)])
+        self.assertEqual((t["title"], t["message"].split("\n")[0], t["message"].split("\n")[-1]), ("🍿 Dá para ver agora: 9 títulos", "Filme 0: Netflix e HBO Max", "e mais 3"))
         for torto in ("[]", "{", '{"casa": 3, "vistos": [], "fila": {"t1": 4}}'):
             with open(S.ENTROU_ARQ, "w", encoding="utf-8") as f:
                 f.write(torto)
@@ -262,7 +262,7 @@ class Ferramentas(Base):
         return S.usar_ferramenta({"nome": nome, "argumentos": a})["texto"]
 
     def test_as_mesmas_coisas_pelo_correria(self):
-        self.casa(tit(1, "filme", "Rio Lua", onde=onde("Netflix", "MUBI")), tit(2, "filme", "Torre", onde=onde("Max", alugar=["Netflix"])), tit(3, "serie", "Mar Alto", onde=onde(gratis=["Pluto TV"])),
+        self.casa(tit(1, "filme", "Rio Lua", onde=onde("Netflix", "MUBI")), tit(2, "filme", "Torre", onde=onde("HBO Max", alugar=["Netflix"])), tit(3, "serie", "Mar Alto", onde=onde(gratis=["Pluto TV"])),
                   tit(4, "jogo", "Ilha Azul"), tit(5, "livro", "O Farol"))
         self.assertIn("Torre", self.usa("sugerir", quantos=10), "sem nenhum marcado, tudo como antes")
         with self.assertRaisesRegex(F.ErroFerramenta, "Nenhum streaming da casa marcado"):

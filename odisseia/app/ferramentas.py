@@ -75,7 +75,7 @@ FERRAMENTAS = [
     _f("agora", "O que vale agora", "Em poucas linhas, o que vale agora: os episódios, os filmes e os jogos que saem hoje, as séries com episódio "
        "para ver, os jogos com novidade para ler e os episódios dos próximos 7 dias. Para os detalhes e os ids, use odisseia_resumo ou odisseia_buscar."),
     _f("buscar", "Buscar na lista", "Os títulos da lista da casa, com filtros. Sem filtro, os mais recentes. Com onde, só os que estão "
-       "num serviço (Netflix, Max, Prime Video…) por assinatura ou de graça, pelo que a JustWatch sabe; com por_servico, em vez da "
+       "num serviço (Netflix, HBO Max, Prime Video…) por assinatura ou de graça, pelo que a JustWatch sabe; com por_servico, em vez da "
        "lista, quantos títulos de cada assinatura (dos filtrados): para saber que serviço a casa usa e qual sobra.",
        {"texto": {"type": "string", "description": "Parte do nome."}, "tipo": {"type": "string", "enum": TIPOS},
         "situacao": _SIT, "pessoa": {"type": "string", "description": "O nome de quem vê ou viu."},

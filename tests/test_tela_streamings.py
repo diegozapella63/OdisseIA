@@ -22,7 +22,7 @@ class Streamings(unittest.TestCase):
     padrao = T.TestTela.padrao
 
     def lista(self, **ajustes):
-        self.casa(I.filme(1, "Rio Lua", tmdb=101, onde=onde("Netflix", "MUBI")), I.filme(2, "Vale Cinza", onde=onde("Max")), I.filme(3, "Só para alugar", onde=onde(alugar=["Netflix"])),
+        self.casa(I.filme(1, "Rio Lua", tmdb=101, onde=onde("Netflix", "MUBI")), I.filme(2, "Vale Cinza", onde=onde("HBO Max")), I.filme(3, "Só para alugar", onde=onde(alugar=["Netflix"])),
                   I.serie(1, "Mar Alto", tmdb=202, onde=onde("Univer Vídeo", gratis=["Netflix"])), I.jogo(1, "Ilha Azul"), I.filme(4, "Já visto", situacao="visto", onde=onde("Netflix")), **ajustes)
 
     def opcoes(self, pg):
@@ -36,10 +36,10 @@ class Streamings(unittest.TestCase):
     def test_o_cartao_nas_opcoes(self):
         for largura in (320, 390, 1280):
             with self.subTest(largura=largura):
-                self.lista(servicos={}, servicos_gerencia=["Netflix", "Max"], ser_aviso=False, ser_para=[], quem=True)
+                self.lista(servicos={}, servicos_gerencia=["Netflix", "HBO Max"], ser_aviso=False, ser_para=[], quem=True)
                 pg = self.abrir(largura)
                 self.opcoes(pg)
-                self.assertEqual(pg.evaluate(self.MARCADOS), ["Netflix GerencIA", "Max GerencIA"], "os do GerencIA já vêm marcados")
+                self.assertEqual(pg.evaluate(self.MARCADOS), ["Netflix GerencIA", "HBO Max GerencIA"], "os do GerencIA já vêm marcados")
                 self.assertEqual(pg.locator("#streamings .escolha").count(), 13, "os doze do Brasil e o Univer Vídeo, dos títulos")
                 self.padrao(pg, "os Streamings da casa")
                 self.assertEqual(set(pg.evaluate("() => [...document.querySelectorAll('#streamings .escolha')].map(b => Math.round(b.getBoundingClientRect().height))")), {50})
@@ -47,7 +47,7 @@ class Streamings(unittest.TestCase):
                 pg.wait_for_selector("#streamings [data-v='Netflix'][aria-pressed=false]")
                 pg.click("#streamings [data-v='Prime Video']")
                 pg.wait_for_selector("#streamings [data-v='Prime Video'].on")
-                self.assertEqual(pg.evaluate(self.MARCADOS), ["Prime Video", "Max GerencIA"])
+                self.assertEqual(pg.evaluate(self.MARCADOS), ["Prime Video", "HBO Max GerencIA"])
                 self.assertEqual(S.ler()["ajustes"]["servicos"], {"Netflix": False, "Prime Video": True})
                 self.assertEqual(pg.locator("#streamings .sub-box").count(), 0, "o aviso desligado de início")
                 pg.click("#streamings .sw")

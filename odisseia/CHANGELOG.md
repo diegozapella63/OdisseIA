@@ -8,6 +8,7 @@
 - **Você confere antes**: a janela mostra os títulos certos, os que têm mais de um com o mesmo nome e os que não achou.
 - **O que já está na lista** não repete: ganha só o dia e o episódio. As notas e a categoria ficam.
 - **Desfazer** tira a importação inteira.
+- **HBO Max** aparece com esse nome nas capas, no Filtros e nos Gráficos. Antes, era Max.
 
 ## 0.89.0
 

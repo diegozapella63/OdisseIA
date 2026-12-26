@@ -53,7 +53,7 @@ class TestConta(unittest.TestCase):
         # onde a casa assiste ou joga: a escolhida (ou a única); sem ela, «Sem serviço»; nunca todas onde saiu
         self.assertEqual([(k, g[k]["titulo"]) for k in g if k.startswith("plataformas")],
                          [("plataformas_filme", "Onde assisto os filmes"), ("plataformas_serie", "Onde assisto as séries"), ("plataformas_jogo", "Plataformas dos jogos")])
-        self.assertEqual([(x["nome"], x["n"]) for x in g["plataformas_filme"]["linhas"]], [("Max", 1), ("Sem serviço", 1)])
+        self.assertEqual([(x["nome"], x["n"]) for x in g["plataformas_filme"]["linhas"]], [("HBO Max", 1), ("Sem serviço", 1)])
         self.assertEqual([(x["nome"], x["n"]) for x in g["plataformas_jogo"]["linhas"]], [("Switch", 1)])
         self.assertEqual([(x["nome"], x["n"], x["cor"]) for x in g["categorias"]["linhas"]], [("Clássicos", 1, "azul"), ("Para ver a dois", 1, "rosa"), ("Sem categoria", 3, "")])
         # quem vê mais, de cada tipo: o placar (com o empate, ninguém na frente); uma pessoa só, sem placar
@@ -144,7 +144,7 @@ class TestConta(unittest.TestCase):
         ts = {x["nome"]: x for x in d["titulos"]}
         self.assertEqual((ts["Torre Azul"]["generos"], ts["Torre Azul"]["plataformas"], ts["Torre Azul"]["plataforma"]), (["Aventura", "Corrida"], ["PC", "PlayStation 5"], "PC"))
         self.assertEqual((ts["Ilha Verde"]["generos"], ts["Pedra Lua"]["generos"]), (["Aventura", "Tiro"], ["Ficção"]))
-        self.assertEqual((ts["Rio Lua"]["onde"]["assinatura"], ts["Rio Lua"]["plataforma"]), (["Max", "Disney+"], "Max"))
+        self.assertEqual((ts["Rio Lua"]["onde"]["assinatura"], ts["Rio Lua"]["plataforma"]), (["HBO Max", "Disney+"], "HBO Max"))
         r = REL.dados(d, "tudo", "jogo", PESSOAS, HOJE)
         g = {x["k"]: x for x in r["graficos"]}
         self.assertEqual(list(g), ["fila", "idade", "generos_jogo", "plataformas_jogo", "quem_jogo"], "com o tipo, só os cartões dele")

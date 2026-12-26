@@ -630,7 +630,7 @@ class Graficos(unittest.TestCase):
         semonde = {"assinatura": [], "gratis": [], "alugar": [], "comprar": [], "link": ""}
         d["titulos"] = [
             {"id": "t0000d001", "tipo": "filme", "tmdb": 9201, "nome": "Rio Lua", "situacao": "visto", "visto_em": "2026-12-01T10:00:00", "quem": [A, B],
-             "categoria": "c0000d1", "onde": dict(semonde, assinatura=["Netflix", "HBO Max"])},
+             "categoria": "c0000d1", "onde": dict(semonde, assinatura=["Netflix", "Max"])},
             {"id": "t0000d002", "tipo": "filme", "tmdb": 9202, "nome": "Cidade Sol", "situacao": "visto", "visto_em": "2026-12-02T10:00:00", "quem": [A], "onde": semonde},
             {"id": "t0000d003", "tipo": "jogo", "igdb": 9203, "nome": "Jogo Coral", "situacao": "quero", "quem": [A], "plataformas": ["Nintendo Switch"]},
         ]
@@ -649,10 +649,10 @@ class Graficos(unittest.TestCase):
         pg.click("#nav [data-v=buscar]")
         pg.click("#resultado .tit:has-text('Rio Lua')")
         pg.wait_for_selector(".folha .onde-dica >> text=Onde a casa assiste")
-        self.assertEqual(pg.locator(".folha [data-a=plataforma]").all_inner_texts(), ["Netflix", "Max"], "o HBO Max é o Max")
-        pg.click(".folha [data-a=plataforma][data-v=Max]")
-        pg.wait_for_selector(".folha [data-a=plataforma][data-v=Max].on")
-        self.assertEqual(S.ler()["titulos"][0]["plataforma"], "Max")
+        self.assertEqual(pg.locator(".folha [data-a=plataforma]").all_inner_texts(), ["Netflix", "HBO Max"], "o Max é a HBO Max")
+        pg.click(".folha [data-a=plataforma][data-v=\"HBO Max\"]")
+        pg.wait_for_selector(".folha [data-a=plataforma][data-v=\"HBO Max\"].on")
+        self.assertEqual(S.ler()["titulos"][0]["plataforma"], "HBO Max")
         pg.keyboard.press("Escape")
         pg.wait_for_selector(".folha", state="detached")
         # o jogo com uma plataforma só: nada para escolher, ela vale

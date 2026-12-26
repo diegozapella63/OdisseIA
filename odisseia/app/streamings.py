@@ -12,18 +12,18 @@ import urllib.request
 
 # os do Brasil que a JustWatch conhece por assinatura, com o nome da tela e o que os denuncia no nome de uma assinatura
 SERVICOS = (
-    ("Netflix", r"\bnetflix\b"), ("Prime Video", r"\bprime video\b|\bamazon prime\b"), ("Disney+", r"\bdisney"), ("Max", r"\bhbo\b"),
+    ("Netflix", r"\bnetflix\b"), ("Prime Video", r"\bprime video\b|\bamazon prime\b"), ("Disney+", r"\bdisney"), ("HBO Max", r"\bhbo\b"),
     ("Globoplay", r"\bglobo ?play\b"), ("Apple TV+", r"\bapple ?tv\b|\bapple one\b"), ("Paramount+", r"\bparamount"),
     ("Crunchyroll", r"\bcrunchy ?roll\b"), ("Telecine", r"\btelecine\b"), ("MUBI", r"\bmubi\b"), ("Looke", r"\blooke\b"),
     ("Claro tv+", r"\bclaro ?(?:tv|video)\b"),
 )
 CONHECIDOS = tuple(n for n, _ in SERVICOS)
 # o mesmo serviço com outro nome na JustWatch, só entre as assinaturas («Apple TV» para alugar é a loja, e não o Apple TV+)
-IGUAIS = {"apple tv": "Apple TV+", "claro video": "Claro tv+", "netflix kids": "Netflix", "paramount plus premium": "Paramount+", "telecine play": "Telecine"}
-# o que sobra do nome depois delas: «Max anual» e «Plano Max» são o Max; «Claude Max» não é
+IGUAIS = {"max": "HBO Max", "apple tv": "Apple TV+", "claro video": "Claro tv+", "netflix kids": "Netflix", "paramount plus premium": "Paramount+", "telecine play": "Telecine"}
+# o que sobra do nome depois delas: «Max anual» e «Plano Max» são a HBO Max; «Claude Max» não é
 GENERICAS = {"a", "anual", "anuncios", "assinatura", "basico", "casa", "com", "da", "de", "do", "familia", "mensal", "o", "padrao", "plano", "platinum",
              "premium", "sem", "standard", "streaming", "tv", "ultimate"}
-SOZINHOS = {"max": "Max", "prime": "Prime Video"}
+SOZINHOS = {"max": "HBO Max", "prime": "Prime Video"}
 MAX_SERVICOS = 60
 
 
